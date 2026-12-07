@@ -23,6 +23,13 @@ Everything the UI does goes through the public API, so agents and connected apps
 | Models | `GET /models`, `GET /roles` | `models:read` |
 | Workers | `GET /workers` | `workers:read` |
 | Destinations | `POST /assets/:id/deliveries`, `GET /assets/:id/deliveries` | `assets:deliver` |
+| Me | `GET /me` | any caller |
+| Members | `GET /members`, `PATCH /members/:id` (role), `DELETE /members/:id` | `team:read`, `team:write` |
+| Invites | `GET /invites`, `POST /invites` (email, role), `DELETE /invites/:id` | `team:read`, `team:write` |
+| Invite link | `GET /invites/by-token/:token`: the invited e-mail, its inviter and whether it is open | none |
+
+- `team:write` is the owner's alone: a member's session lacks it, and no agent or app token is ever given it.
+- Without a session, a route that needs one answers `401` with `{ error, code: "signed_out" }`.
 
 - A run is the one way to run a model (the minis "run a role" service): the studio picks the route, local or hosted.
 - A run's price is in its answer before it runs: `POST /runs?dryRun=true` answers `{ price, route, model }`.

@@ -26,6 +26,18 @@
 
 - Each module owns its routes, its tables and its client screens; modules talk through exported functions, not tables.
 - The shell owns navigation, the realtime socket, the scroll, toasts and the bug report.
+- A module appears in the navigation only once it has a screen; nothing links to a screen that does not exist.
+
+## Repository layout
+
+- One repository, Yarn workspaces: `apps/studio` (the Worker and the app); later `packages/sdk` and the CLI.
+- `apps/studio/src/server`: the Worker entry, the Hono app, the caller middleware, errors and the environment.
+- `apps/studio/src/client`: the app entry, the router and the screens that belong to no module (sign-in).
+- `apps/studio/src/shell`: rail, bottom bar, phone bar, page bar and the navigation registry.
+- `apps/studio/src/design`: the room tokens, the room hook and the controls (pills, chips, composer).
+- `apps/studio/src/modules/<module>/{server,client}`: each module's routes and tables, and its screens.
+- `apps/studio/src/shared`: what both sides read (the API's error codes, roles, telemetry).
+- `apps/studio/migrations`: D1 migrations, generated from the tables, applied in order.
 
 ## Auth
 
@@ -34,7 +46,23 @@
 - Roles: `owner` (team, keys, caps, apps, model defaults) and `member` (everything else).
 - Agents sign in through the CLI by a device code a member approves; agent tokens are scoped and revocable.
 - Studio workers register by request; a member approves the machine, which then holds its own token.
-- Local development has a "Sign in for development" path on loopback only, never in a build (CI scans for it).
+
+### Admission
+
+- Admission is decided at every sign-in, before a session is made; a refused person gets no user record.
+- A person with a role is admitted; a removed member has no role and is refused unless invited again.
+- An open invite for the person's e-mail admits them with the invite's role and is used up.
+- With no owner yet, only the e-mail in `STUDIO_OWNER_EMAIL` is admitted, as the owner (default).
+- Without `STUDIO_OWNER_EMAIL` and with no owner, every sign-in is refused and an incident is logged.
+- E-mails compare trimmed and lower-cased; Google's verified e-mail is the only one trusted.
+- A refusal sends the browser to `/sign-in?refused=not_invited`, which says so and names no one.
+
+### Sign in for development
+
+- Under `vite dev` only, `POST /api/v1/development/sign-in` with `{ email }` signs that person in.
+- It answers only a request to a loopback host (`localhost`, `127.0.0.1`, `[::1]`); any other is `404`.
+- It goes through admission like Google does, so an uninvited e-mail is refused there too.
+- A build replaces the module with nothing; CI scans the built files for its route and label and fails on either.
 
 ## Worker pool and fair queue
 
@@ -56,6 +84,13 @@
 
 - One socket per browser: the Durable Object pushes invalidations (`jobsChanged`, `workersChanged`, `reviewChanged`).
 - Data always travels over HTTP; polling is the safety net when the socket is down.
+
+## Environment
+
+- Bindings: `STUDIO_DB` (D1), `STUDIO_ASSETS` (R2), `WORKER_CONNECTIONS` (the Durable Object), `ASSETS` (the app).
+- Variables: `STUDIO_ORIGIN`, `STUDIO_OWNER_EMAIL`; secrets: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`.
+- Without `BETTER_AUTH_SECRET` outside development, every authenticated route answers `503` and logs an incident.
 
 ## Observability
 

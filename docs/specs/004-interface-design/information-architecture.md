@@ -69,3 +69,26 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Every run state reads as a word with a shape: Running (filled dot), Waiting (ring), Landed and Done (filled dot),
   Failed and Refused (square), each with its reason where it has one.
 - Lists that can be empty teach the next step in one sentence with one action (default).
+
+## Sign in
+
+- Signed out, every page shows sign-in in the neutral room: the wordmark, one sentence, a "Continue with Google" pill.
+- A refusal reads "This Google account is not invited to this studio. Ask the owner for an invite." with
+  "Use another account" (default).
+- An invite link greets with "<inviter> invited <e-mail>" and the Google pill; a used, revoked or expired invite says
+  which, and to ask the owner for a new one.
+- Under `vite dev` a quiet second form, "Sign in for development", takes an e-mail; it never exists in a build.
+
+## Team (in Settings)
+
+- Members are hairline rows: name, e-mail, role; the owner changes a role in place and removes with a confirmation.
+- Refusals (the last owner) are said in the row, with what to do instead.
+- Invites: an e-mail field, a role, and an "Invite" pill; each open invite is a row with its expiry, Copy link and
+  Revoke.
+- A new invite's link is shown once, with Copy link, since only its hash is kept.
+- Members read the team; only the owner sees the controls.
+
+## Before the modules
+
+- Until a module ships its screens, its navigation entry is absent (architecture: modules).
+- Until Make ships, Home says "Nothing made yet." with one action, Invite your team, for the owner (default).
