@@ -1,0 +1,64 @@
+# Connected apps
+
+A connected app is a separately deployed web app that adds tools to the studio and receives approved assets.
+Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puzzles and game settings.
+
+## Manifest
+
+- An app serves its manifest at `https://<app origin>/.well-known/studio-app.json`.
+- Fields:
+  - `id`: lowercase slug, unique in the studio (`minis`).
+  - `name`: shown in the menu (`Minis`).
+  - `origin`: the app's origin; every entry and destination must be on it.
+  - `icon`: an SVG URL on the origin, shown at 20 px.
+  - `entries`: menu entries, each `{ id, label, path, section? }`; `section` groups entries under the app.
+  - `scopes`: the API scopes the app asks for (`assets:read`, `jobs:run`, `review:write`, ...).
+  - `destinations`: asset kinds it accepts, each `{ id, label, kinds, endpoint }`.
+  - `manifestVersion`: `1`.
+- The studio validates the manifest with a schema; an invalid one is refused with every error named.
+
+## Registration
+
+- The owner adds an app by its origin under Settings → Apps; the studio fetches and validates the manifest.
+- The owner sees the scopes and destinations and approves them; the studio then issues the app a signing secret.
+- The studio re-reads the manifest daily and on demand; a change of scopes needs the owner's approval again.
+- The owner can disable or remove an app; its menu entries disappear and its tokens stop working at once.
+
+## In the shell
+
+- Each entry appears in the navigation under the app's name, with its icon.
+- An entry opens at `/apps/<appId>/<entryId>/<rest>` and renders the app in a full-height iframe.
+- The iframe is sandboxed: `allow-scripts allow-same-origin allow-forms allow-downloads allow-popups`.
+- The app must answer with `Content-Security-Policy: frame-ancestors <studio origin>`.
+- Loading shows the shell's skeleton; an app that does not say `studio:ready` within 10 s shows an error state with
+  Retry and Open in new tab.
+
+## Session handoff
+
+- The app never sees the member's session cookie; it gets an app token instead.
+- On load the studio posts `studio:session` with an app token to the iframe, by `postMessage` to the app's origin only.
+- An app token is a JWT signed by the studio (EdDSA), audience the app id, subject the member, the approved scopes,
+  15 minutes long.
+- The app asks for a fresh one with `app:token` before expiry; the studio answers with `studio:session`.
+- The app's backend verifies tokens against `https://<studio>/.well-known/jwks.json` and calls the public API with it.
+- Both sides check `event.origin` and `event.source` on every message; anything else is dropped and logged.
+
+## Messages
+
+| Direction | Type | Payload |
+| --- | --- | --- |
+| app → studio | `app:ready` | `{ version }` |
+| studio → app | `studio:session` | `{ token, expiresAt, member: { id, name, role }, theme }` |
+| app → studio | `app:token` | `{}` |
+| app → studio | `app:navigate` | `{ path }`: the studio mirrors it in its address bar |
+| studio → app | `studio:navigate` | `{ path }`: back and forward in the studio |
+| app → studio | `app:notify` | `{ level, message }`: shown as a studio toast |
+| studio → app | `studio:theme` | `{ theme }` when the member changes it |
+
+## Destinations
+
+- An asset a reviewer approves can be sent to a destination whose `kinds` include the asset's kind.
+- The studio posts `{ asset, versions, provenance, creditLine }` with an HMAC signature over the body (the app's
+  secret) and an idempotency key.
+- A delivery retries with backoff (1 min, 5 min, 30 min, 2 h, 12 h), then fails; each attempt is in the audit log.
+- The asset shows its deliveries: sent, delivered, failed with the app's reason, with Send again.
