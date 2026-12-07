@@ -1,0 +1,71 @@
+# Information architecture
+
+The studio answers two questions first: what needs me now, and where did I leave off.
+Everything else is one step away.
+Chosen by Webber in plan 0293 (minigames), round 3, "rooms lit by the work".
+The prototype in `prototypes/directions` (option `f`) is the reference build.
+
+## Navigation
+
+- Desktop has a slim rail with labels always visible: Home, Make, Library, Review (with its count), Jobs.
+- Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
+  Game settings).
+- The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
+- Phones have a top bar (page title, queue pill) and a bottom bar: Home, Make, Library, Review, More.
+- More holds Jobs, Machines, Models, Settings and the apps.
+- The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
+- There is no project picker; a project is a filter and a destination, never the first question.
+
+## Home
+
+- Home has no page title; the work in focus is the title (default).
+- The work in focus is the maker's latest thread: the picture at 3:2, its title, a meta line, versions and a composer.
+- The composer continues the thread in place; its primary pill names the next version, the price and the wait.
+- Needs you sits beside the work as hairline rows, each with one action, in this order: my failed runs, my landed
+  runs, everything waiting for review in one row, approvals (machines and agents), providers near their cap.
+- Team now (running and waiting runs, and the wait for a new run) and Machines (one sentence each) follow below.
+- New from the team closes the page as picture tiles.
+- With no thread yet, the work area holds the composer alone with "Make your first picture" (default).
+
+## Make
+
+- Mode is a segmented control: Image, Edit, SVG, Sound; a mode shows only when a model can run it.
+- Modes that need setup are named in one link beside the control ("Music and 3D need setup").
+- The picture sits on a lit stage; versions run as a vertical strip beside it (a row on phones).
+- Under the stage: the work's title, its version, model, machine, time and cost, then Favourite, Download, Send to
+  review.
+- The composer floats under the stage: the prompt, a Picture chip (start from a picture), the model chip (opens the
+  picker), and the primary pill with price and wait.
+- The model is chosen for the maker; the model chip discloses the picker, size, seed and role.
+- A refusal (over a cap, no machine can run it) is said in the composer, with its recovery, never as a red banner.
+
+## Library
+
+- A search field, a Kind segmented control (All, Pictures, SVG, Sounds) and toggle chips (Mine, Favourites,
+  Waiting for review, Sent to an app) that combine.
+- Tiles show the picture only; the title and maker appear on hover or focus, and always below the tile on touch.
+- A waiting item carries a "Waiting" label on its tile in every state.
+- Selecting a tile opens a side panel: the picture, maker, model and machine, versions, where it was sent, the prompt,
+  and Use as start, Send again, Download.
+
+## Review
+
+- Queues are pills with their counts; the current queue shows "n of m" and a thin progress line.
+- One item at a time, large and centred, with its title, maker (or agent) and model beneath.
+- Verdicts are three pills: Reject (`R`, asks for a reason), Skip (`→`), Accept (`A`); `U` undoes the last verdict.
+- The last verdict is announced in a status line with its Undo.
+
+## Jobs, Machines, Models, Settings
+
+- Jobs lists runs newest first, filtered by Everyone or Mine and by state; details (ids, memory, attempts) expand.
+- A failed run names its reason and its recovery as a button ("Run again on Webber's desktop").
+- Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per
+  machine with what it does now, its GPU, warm models, runs today and whom it served today.
+- Models lists each role with its default model, price and speed; other models are disclosed per role.
+- Settings holds Team, Keys and caps (spend against each cap), Agents, Machines, Models and Apps.
+
+## States
+
+- Every run state reads as a word with a shape: Running (filled dot), Waiting (ring), Landed and Done (filled dot),
+  Failed and Refused (square), each with its reason where it has one.
+- Lists that can be empty teach the next step in one sentence with one action (default).

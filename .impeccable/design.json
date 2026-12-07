@@ -1,0 +1,442 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T20:09:15.264Z",
+  "title": "Design System: Studio",
+  "extensions": {
+    "colorMeta": {
+      "room-ground": {
+        "role": "neutral",
+        "displayName": "Room Ground",
+        "canonical": "oklch(0.165 0.0135 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 250)",
+          "oklch(0.27 0.008 250)",
+          "oklch(0.39 0.010 250)",
+          "oklch(0.51 0.012 250)",
+          "oklch(0.63 0.013 250)",
+          "oklch(0.75 0.011 250)",
+          "oklch(0.86 0.009 250)",
+          "oklch(0.95 0.008 250)"
+        ]
+      },
+      "room-chrome": {
+        "role": "neutral",
+        "displayName": "Room Chrome",
+        "canonical": "oklch(0.145 0.0135 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 250)",
+          "oklch(0.27 0.008 250)",
+          "oklch(0.39 0.010 250)",
+          "oklch(0.51 0.012 250)",
+          "oklch(0.63 0.013 250)",
+          "oklch(0.75 0.011 250)",
+          "oklch(0.86 0.009 250)",
+          "oklch(0.95 0.008 250)"
+        ]
+      },
+      "room-surface": {
+        "role": "neutral",
+        "displayName": "Room Surface",
+        "canonical": "oklch(0.205 0.015 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 250)",
+          "oklch(0.27 0.009 250)",
+          "oklch(0.39 0.011 250)",
+          "oklch(0.51 0.013 250)",
+          "oklch(0.63 0.014 250)",
+          "oklch(0.75 0.012 250)",
+          "oklch(0.86 0.010 250)",
+          "oklch(0.95 0.009 250)"
+        ]
+      },
+      "room-surface-raised": {
+        "role": "neutral",
+        "displayName": "Room Surface Raised",
+        "canonical": "oklch(0.25 0.016 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 250)",
+          "oklch(0.27 0.010 250)",
+          "oklch(0.39 0.012 250)",
+          "oklch(0.51 0.014 250)",
+          "oklch(0.63 0.015 250)",
+          "oklch(0.75 0.013 250)",
+          "oklch(0.86 0.011 250)",
+          "oklch(0.95 0.009 250)"
+        ]
+      },
+      "room-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(0.29 0.012 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 250)",
+          "oklch(0.27 0.007 250)",
+          "oklch(0.39 0.009 250)",
+          "oklch(0.51 0.011 250)",
+          "oklch(0.63 0.012 250)",
+          "oklch(0.75 0.010 250)",
+          "oklch(0.86 0.008 250)",
+          "oklch(0.95 0.007 250)"
+        ]
+      },
+      "room-hairline-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "oklch(0.38 0.012 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 250)",
+          "oklch(0.27 0.007 250)",
+          "oklch(0.39 0.009 250)",
+          "oklch(0.51 0.011 250)",
+          "oklch(0.63 0.012 250)",
+          "oklch(0.75 0.010 250)",
+          "oklch(0.86 0.008 250)",
+          "oklch(0.95 0.007 250)"
+        ]
+      },
+      "room-text": {
+        "role": "neutral",
+        "displayName": "Room Text",
+        "canonical": "oklch(0.97 0.008 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 250)",
+          "oklch(0.27 0.005 250)",
+          "oklch(0.39 0.006 250)",
+          "oklch(0.51 0.007 250)",
+          "oklch(0.63 0.008 250)",
+          "oklch(0.75 0.007 250)",
+          "oklch(0.86 0.006 250)",
+          "oklch(0.95 0.005 250)"
+        ]
+      },
+      "room-text-quiet": {
+        "role": "neutral",
+        "displayName": "Quiet Text",
+        "canonical": "oklch(0.78 0.018 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.008 250)",
+          "oklch(0.27 0.011 250)",
+          "oklch(0.39 0.013 250)",
+          "oklch(0.51 0.016 250)",
+          "oklch(0.63 0.017 250)",
+          "oklch(0.75 0.015 250)",
+          "oklch(0.86 0.012 250)",
+          "oklch(0.95 0.010 250)"
+        ]
+      },
+      "work-light": {
+        "role": "primary",
+        "displayName": "Work Light",
+        "canonical": "oklch(0.87 0.053 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.024 250)",
+          "oklch(0.27 0.032 250)",
+          "oklch(0.39 0.040 250)",
+          "oklch(0.51 0.047 250)",
+          "oklch(0.63 0.051 250)",
+          "oklch(0.75 0.043 250)",
+          "oklch(0.86 0.036 250)",
+          "oklch(0.95 0.031 250)"
+        ]
+      },
+      "work-light-hover": {
+        "role": "primary",
+        "displayName": "Work Light Hover",
+        "canonical": "oklch(0.92 0.053 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.024 250)",
+          "oklch(0.27 0.032 250)",
+          "oklch(0.39 0.040 250)",
+          "oklch(0.51 0.047 250)",
+          "oklch(0.63 0.051 250)",
+          "oklch(0.75 0.043 250)",
+          "oklch(0.86 0.036 250)",
+          "oklch(0.95 0.031 250)"
+        ]
+      },
+      "work-light-ink": {
+        "role": "primary",
+        "displayName": "Work Light Ink",
+        "canonical": "oklch(0.2 0.016 250)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 250)",
+          "oklch(0.27 0.010 250)",
+          "oklch(0.39 0.012 250)",
+          "oklch(0.51 0.014 250)",
+          "oklch(0.63 0.015 250)",
+          "oklch(0.75 0.013 250)",
+          "oklch(0.86 0.011 250)",
+          "oklch(0.95 0.009 250)"
+        ]
+      },
+      "state-running": {
+        "role": "tertiary",
+        "displayName": "Running",
+        "canonical": "oklch(0.82 0.1 230)",
+        "tonalRamp": [
+          "oklch(0.15 0.046 230)",
+          "oklch(0.27 0.060 230)",
+          "oklch(0.39 0.075 230)",
+          "oklch(0.51 0.089 230)",
+          "oklch(0.63 0.096 230)",
+          "oklch(0.75 0.082 230)",
+          "oklch(0.86 0.069 230)",
+          "oklch(0.95 0.058 230)"
+        ]
+      },
+      "state-done": {
+        "role": "tertiary",
+        "displayName": "Done",
+        "canonical": "oklch(0.8 0.14 155)",
+        "tonalRamp": [
+          "oklch(0.15 0.064 155)",
+          "oklch(0.27 0.085 155)",
+          "oklch(0.39 0.105 155)",
+          "oklch(0.51 0.125 155)",
+          "oklch(0.63 0.135 155)",
+          "oklch(0.75 0.115 155)",
+          "oklch(0.86 0.096 155)",
+          "oklch(0.95 0.081 155)"
+        ]
+      },
+      "state-waiting": {
+        "role": "tertiary",
+        "displayName": "Waiting",
+        "canonical": "oklch(0.84 0.13 80)",
+        "tonalRamp": [
+          "oklch(0.15 0.060 80)",
+          "oklch(0.27 0.079 80)",
+          "oklch(0.39 0.097 80)",
+          "oklch(0.51 0.116 80)",
+          "oklch(0.63 0.125 80)",
+          "oklch(0.75 0.107 80)",
+          "oklch(0.86 0.089 80)",
+          "oklch(0.95 0.075 80)"
+        ]
+      },
+      "state-failed": {
+        "role": "tertiary",
+        "displayName": "Failed",
+        "canonical": "oklch(0.72 0.17 28)",
+        "tonalRamp": [
+          "oklch(0.15 0.078 28)",
+          "oklch(0.27 0.103 28)",
+          "oklch(0.39 0.127 28)",
+          "oklch(0.51 0.152 28)",
+          "oklch(0.63 0.164 28)",
+          "oklch(0.75 0.139 28)",
+          "oklch(0.86 0.117 28)",
+          "oklch(0.95 0.099 28)"
+        ]
+      },
+      "state-failed-text": {
+        "role": "tertiary",
+        "displayName": "Failed Text",
+        "canonical": "oklch(0.78 0.14 28)",
+        "tonalRamp": [
+          "oklch(0.15 0.064 28)",
+          "oklch(0.27 0.085 28)",
+          "oklch(0.39 0.105 28)",
+          "oklch(0.51 0.125 28)",
+          "oklch(0.63 0.135 28)",
+          "oklch(0.75 0.115 28)",
+          "oklch(0.86 0.096 28)",
+          "oklch(0.95 0.081 28)"
+        ]
+      }
+    },
+    "roomDerivation": {
+      "description": "In the build every room token is oklch(L, room-c × factor, room-h); room-h and room-c come from the work in focus (src/room.ts samples it). Neutral room: h 250, c 0.03.",
+      "tone": "room-c × 0.45",
+      "tokens": {
+        "room-ground": "L 0.165, tone",
+        "room-chrome": "L 0.145, tone",
+        "room-surface": "L 0.205, tone × 1.1",
+        "room-surface-raised": "L 0.25, tone × 1.15",
+        "room-hairline": "L 0.29, tone × 0.9",
+        "room-hairline-strong": "L 0.38, tone × 0.9",
+        "room-text": "L 0.97, 0.008",
+        "room-text-quiet": "L 0.78, tone × 0.6 + 0.01",
+        "work-light": "L 0.87, room-c × 1.1 + 0.02",
+        "work-light-hover": "L 0.92, room-c × 1.1 + 0.02",
+        "work-light-ink": "L 0.2, tone × 1.2"
+      },
+      "sampling": "48 × 48 sample; pixels with OKLCH lightness 0.18 to 0.94 and chroma ≥ 0.025 vote by chroma into 24 hue bins; the heaviest bin gives the hue, its mean chroma (clamped 0.035 to 0.12) the chroma."
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The title of the work in focus on Home."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings and stage titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows, panels, descriptions."
+      },
+      "prompt": {
+        "displayName": "Prompt",
+        "purpose": "The composer."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Meta, chips, counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "work-drop",
+        "value": "0 1px 0 oklch(1 0 0 / 0.08) inset, 0 40px 80px -30px oklch(0 0 0 / 0.7), 0 0 0 1px oklch(1 0 0 / 0.06)",
+        "purpose": "The work picture on Home."
+      },
+      {
+        "name": "composer",
+        "value": "0 1px 0 oklch(1 0 0 / 0.06) inset, 0 24px 60px -30px oklch(0 0 0 / 0.8)",
+        "purpose": "The floating composer."
+      },
+      {
+        "name": "primary-lift",
+        "value": "0 1px 0 oklch(1 0 0 / 0.35) inset, 0 6px 16px -6px oklch(0 0 0 / 0.6)",
+        "purpose": "The primary pill."
+      },
+      {
+        "name": "surface-highlight",
+        "value": "0 1px 0 oklch(1 0 0 / 0.05) inset",
+        "purpose": "Panels and cards."
+      }
+    ],
+    "motion": [
+      {
+        "name": "room-relight",
+        "value": "--room-h, --room-c 600ms cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "The room changes colour with the work; none under reduced motion."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Hover and selection, 150 ms."
+      },
+      {
+        "name": "work-hover",
+        "value": "transform scale(1.012) 400ms",
+        "purpose": "The work picture on hover, pointer devices only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "tablet",
+        "value": "1180px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action that runs work; price and wait inside the label.",
+      "html": "<button class=\"ds-btn-primary\">Make version 6 <span class=\"ds-meta\">free · ~20 s</span></button>",
+      "css": ".ds-btn-primary{display:inline-flex;gap:8px;align-items:center;height:42px;padding:0 24px;border:0;border-radius:999px;background:oklch(0.87 0.053 250);color:oklch(0.2 0.016 250);font:600 0.875rem 'Mona Sans Variable',system-ui,sans-serif;box-shadow:0 1px 0 oklch(1 0 0 / 0.35) inset,0 6px 16px -6px oklch(0 0 0 / 0.6);cursor:pointer;transition:background 150ms cubic-bezier(0.2,0,0,1)}.ds-btn-primary:hover{background:oklch(0.92 0.053 250)}.ds-btn-primary:focus-visible{outline:2px solid oklch(0.87 0.053 250);outline-offset:2px}.ds-meta{font-weight:500;font-size:0.8125rem}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Row actions such as Open and Review.",
+      "html": "<button class=\"ds-btn-secondary\">Start reviewing</button>",
+      "css": ".ds-btn-secondary{height:36px;padding:0 16px;border-radius:999px;border:1px solid oklch(1 0 0 / 0.12);background:oklch(1 0 0 / 0.06);color:oklch(0.97 0.008 250);font:600 0.875rem 'Mona Sans Variable',system-ui,sans-serif;cursor:pointer}.ds-btn-secondary:hover{background:oklch(1 0 0 / 0.1)}.ds-btn-secondary:focus-visible{outline:2px solid oklch(0.87 0.053 250);outline-offset:2px}"
+    },
+    {
+      "name": "Composer",
+      "kind": "input",
+      "refersTo": "composer",
+      "description": "Say what to change; chips for a starting picture and the model; the primary pill.",
+      "html": "<form class=\"ds-composer\"><textarea rows=\"1\" placeholder=\"Say what to change, or describe something new\"></textarea><div class=\"ds-bar\"><button type=\"button\" class=\"ds-chip\">Picture</button><button type=\"button\" class=\"ds-chip\">Qwen-Image 2512</button><button class=\"ds-go\">Make version 6 · free · ~20 s</button></div></form>",
+      "css": ".ds-composer{display:flex;flex-direction:column;gap:8px;padding:12px 12px 12px 24px;border-radius:26px;background:oklch(1 0 0 / 0.055);border:1px solid oklch(1 0 0 / 0.12);font-family:'Mona Sans Variable',system-ui,sans-serif}.ds-composer:focus-within{outline:2px solid oklch(0.87 0.053 250);outline-offset:3px}.ds-composer textarea{resize:none;border:0;background:none;outline:0;color:oklch(0.97 0.008 250);font-size:1rem}.ds-bar{display:flex;gap:8px;align-items:center}.ds-chip{height:34px;padding:0 12px;border-radius:999px;border:1px solid oklch(1 0 0 / 0.1);background:oklch(1 0 0 / 0.04);color:oklch(0.78 0.018 250);font-size:0.8125rem}.ds-chip:hover{color:oklch(0.97 0.008 250)}.ds-go{margin-left:auto;height:42px;padding:0 24px;border:0;border-radius:999px;background:oklch(0.87 0.053 250);color:oklch(0.2 0.016 250);font-weight:600}"
+    },
+    {
+      "name": "Navigation Rail",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Slim rail in room chrome; current item raised.",
+      "html": "<nav class=\"ds-rail\"><a class=\"ds-nav\" aria-current=\"page\" href=\"#\">Home</a><a class=\"ds-nav\" href=\"#\">Make</a><a class=\"ds-nav\" href=\"#\">Library</a><a class=\"ds-nav\" href=\"#\">Review <span class=\"ds-count\">22</span></a></nav>",
+      "css": ".ds-rail{display:flex;flex-direction:column;gap:2px;width:220px;padding:24px 12px;background:oklch(0.145 0.0135 250);font-family:'Mona Sans Variable',system-ui,sans-serif}.ds-nav{display:flex;align-items:center;justify-content:space-between;height:38px;padding:0 8px;border-radius:12px;color:oklch(0.78 0.018 250);text-decoration:none;font-weight:500}.ds-nav:hover{background:oklch(0.2 0.0135 250);color:oklch(0.97 0.008 250)}.ds-nav[aria-current=page]{background:oklch(0.25 0.017 250);color:oklch(0.97 0.008 250);font-weight:620}.ds-nav:focus-visible{outline:2px solid oklch(0.87 0.053 250);outline-offset:2px}.ds-count{min-width:22px;padding:0 6px;border-radius:999px;background:oklch(0.87 0.053 250);color:oklch(0.2 0.016 250);font-size:0.75rem;font-weight:700;text-align:center}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Library filters; pressed chips fill with room text.",
+      "html": "<button class=\"ds-filter\" aria-pressed=\"true\">Mine</button><button class=\"ds-filter\" aria-pressed=\"false\">Favourites</button>",
+      "css": ".ds-filter{height:32px;padding:0 12px;border-radius:999px;border:1px solid oklch(1 0 0 / 0.14);background:none;color:oklch(0.97 0.008 250);font:500 0.875rem 'Mona Sans Variable',system-ui,sans-serif;cursor:pointer}.ds-filter[aria-pressed=true]{background:oklch(0.97 0.008 250);color:oklch(0.165 0.0135 250)}.ds-filter:focus-visible{outline:2px solid oklch(0.87 0.053 250);outline-offset:2px}"
+    },
+    {
+      "name": "Needs-you Row",
+      "kind": "custom",
+      "refersTo": "needs-row",
+      "description": "A hairline row: what needs you, why, and one action.",
+      "html": "<div class=\"ds-needs\"><span class=\"ds-n\">22</span><span class=\"ds-t\"><b>22 waiting for review</b><small>12 pictures · 3 sounds · 7 Minis · Differences</small></span><button class=\"ds-act\">Start reviewing</button></div>",
+      "css": ".ds-needs{display:flex;gap:12px;align-items:center;min-height:64px;border-top:1px solid oklch(0.29 0.012 250);border-bottom:1px solid oklch(0.29 0.012 250);color:oklch(0.97 0.008 250);font-family:'Mona Sans Variable',system-ui,sans-serif}.ds-n{display:grid;place-items:center;width:44px;height:44px;border:1px solid oklch(0.38 0.012 250);border-radius:12px;font-weight:700}.ds-t{display:flex;flex-direction:column;flex:1}.ds-t small{color:oklch(0.78 0.018 250);font-size:0.8125rem}.ds-act{height:36px;padding:0 16px;border-radius:999px;border:1px solid oklch(1 0 0 / 0.12);background:oklch(1 0 0 / 0.06);color:inherit}.ds-act:hover{background:oklch(1 0 0 / 0.1)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lit Room",
+    "overview": "The studio is a dark room, and the work in focus is its only lamp.\nEvery screen takes its hue and chroma from the picture the maker is looking at, so the harbour turns the room misty\nteal, the peacock turns it green and the clockmaker's bench turns it amber; the shell is never the same twice, yet\nalways reads the same, because only hue and chroma move while every lightness stays fixed.\n\nSpace is generous and the chrome is quiet: hairlines instead of boxes, pills instead of buttons with corners, one\nslim rail, no page title where the work itself can be the title.\nType is one family, Mona Sans, set wide and tight for titles and at normal width for the work, so the voice is\nconfident without needing a second face.",
+    "keyCharacteristics": [
+      "The room colour comes from the work in focus, at fixed lightness.",
+      "The work is the largest thing on every screen that has one.",
+      "Hairline rows, pills and soft 18 px surfaces; no boxed dashboards.",
+      "One family, wide for titles, normal for work.",
+      "State colours never follow the room."
+    ],
+    "rules": [
+      {
+        "name": "The Lit Room Rule",
+        "body": "Hue and chroma come from the work in focus; lightness never does.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed State Rule",
+        "body": "Running, done, waiting and failed keep their own hues whatever the room is lit by.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Room Rule",
+        "body": "Screens with no work in focus (jobs, machines, models, settings) stand in the neutral room.",
+        "section": "colors"
+      },
+      {
+        "name": "The Width Carries Voice Rule",
+        "body": "Emphasis comes from width and size, never from a second family or from colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Glow Rule",
+        "body": "No coloured box-shadow or halo on any control; the room already glows.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do derive every room tone from the work's hue and chroma at the fixed lightness in the sidecar.",
+      "Do make the work the largest element of any screen that has one.",
+      "Do put the price and the wait inside the primary pill's label.",
+      "Do keep state colours fixed and paired with a word and a shape."
+    ],
+    "donts": [
+      "Don't add icon tiles, coloured glows or gradient text; the room is the colour.",
+      "Don't box rows that a hairline can separate.",
+      "Don't set a second typeface; use width and size.",
+      "Don't pulse indicators; a static dot and a word say it."
+    ]
+  }
+}
