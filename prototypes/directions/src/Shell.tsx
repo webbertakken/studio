@@ -162,7 +162,7 @@ const PageBar = ({ screen }: { screen: ScreenId }) => {
   }
   return (
     <header className="pagebar">
-      <h1 className="pagebar-title">{title}</h1>
+      <h1 className={option === 'f' && screen === 'home' ? 'pagebar-title visually-hidden' : 'pagebar-title'}>{title}</h1>
       {options[option].nav === 'rail' ? (
         <div className="pagebar-end">
           <button type="button" className="search-button">

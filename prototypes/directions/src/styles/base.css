@@ -515,18 +515,6 @@ td,
   height: 8px;
   border-radius: 50%;
   background: var(--running);
-  box-shadow: 0 0 0 0 var(--running);
-  animation: pulse 2s var(--ease) infinite;
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--running) 60%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 6px transparent;
-  }
 }
 
 .page {

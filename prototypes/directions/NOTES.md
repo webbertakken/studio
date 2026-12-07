@@ -67,3 +67,19 @@ Seed data is synthetic: nouns, models and providers are the minis studio's; peop
   heavy grease marks; F's translucent phone bar showing content through; hero buttons under 44 px on touch.
 - Probe taught: opacity-hidden hover captions and intentional ellipsis are not contrast or clipping failures.
 - Open (S2): Make and Review keep round 1's structure in the new skins; G's mat doubles the white of sticker art.
+
+## Round 3 (Webber: "I like B the best for its simplicity and spacing, but all 4 designs are too generic for me. please use impeccable to make it much much better")
+
+- Read B as Ambient (F), the second option shown; the surface brief records the direction contract (impeccable).
+- Signature: the room is lit by the work. `src/room.ts` samples the picture in focus, finds its dominant OKLCH hue
+  and chroma, and the shell derives every tone at fixed lightness, so contrast holds; registered custom properties
+  crossfade the room in 600 ms (none under reduced motion).
+- Mona Sans: titles wide (112 to 116 %) and tight; work text at normal width. No icon tiles, no glow shadows.
+- New compositions: home without a page title (the work is the title, needs beside it, team and machines below);
+  Make as a lit stage with a vertical version strip and a floating composer; Review as one large item and three
+  verdict pills.
+- Impeccable detector: glow shadow, first-viewport column overflow and a pulsing dot found and fixed; now clean.
+- Finish review ran in-thread (save-tokens mode allows no fresh reviewer): ship at prototype scope; ceiling: live
+  re-lighting on version hover is not built.
+- Probes taught to read OKLCH through a canvas and to wait for the room; clean on 40 pages at five widths.
+- DESIGN.md is owed by impeccable's documenter once Webber approves the direction.

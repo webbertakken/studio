@@ -5,6 +5,7 @@ import { href, isStage, useOption } from '../options'
 import { Art, Button, SectionHeading, WallLabel } from '../parts'
 import { StageHome } from './stage'
 import { BookingSheet, Continue, MachineSentences, NeedsYou, rankedRuns, RunsBoard, TeamNow } from './shared'
+import { AmbientHome } from './ambient'
 
 const QuickMake = () => (
   <form className="quick-make" onSubmit={(event) => event.preventDefault()}>
@@ -143,6 +144,7 @@ const StandardHome = () => (
 
 export const Home = () => {
   const option = useOption()
+  if (option === 'f') return <AmbientHome />
   if (isStage(option)) return <StageHome />
   if (option === 'a') return <RegistrarHome />
   if (option === 'b') return <PrintRoomHome />

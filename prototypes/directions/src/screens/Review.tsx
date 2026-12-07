@@ -3,11 +3,13 @@ import { Check, ChevronRight, Undo2, X } from 'lucide-react'
 import { assets, reviewQueues } from '../data'
 import { useOption } from '../options'
 import { Art, PersonName, WallLabel } from '../parts'
+import { AmbientReview } from './ambient'
 
 const item = assets.find((asset) => asset.art === 'clockmaker')
 
 export const Review = () => {
   const option = useOption()
+  if (option === 'f') return <AmbientReview />
   if (!item) return null
   return (
     <div className="review">

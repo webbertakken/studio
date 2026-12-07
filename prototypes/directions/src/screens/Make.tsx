@@ -4,6 +4,7 @@ import { assets, modes } from '../data'
 import { useOption } from '../options'
 import { Art, Button, PersonName, WallLabel } from '../parts'
 import { BookingSheet } from './shared'
+import { AmbientMake } from './ambient'
 
 const asset = assets.find((candidate) => candidate.art === 'peacock')
 const versionLooks = ['version-1', 'version-2', 'version-3', 'version-4']
@@ -57,6 +58,7 @@ const Details = () => {
 
 export const Make = () => {
   const option = useOption()
+  if (option === 'f') return <AmbientMake />
   return (
     <div className="make">
       <ModeSwitch />

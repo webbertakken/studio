@@ -29,7 +29,17 @@ const probe = (page: Page, touch: boolean, width: number) =>
       const classes = element.getAttribute('class')?.split(' ').slice(0, 2).join('.') ?? ''
       return `${element.tagName.toLowerCase()}${classes ? `.${classes}` : ''} "${text}"`
     }
-    const parse = (colour: string) => {
+    const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const parse = (input: string) => {
+      let colour = input
+      if (!colour.startsWith('rgb') && paint) {
+        if (colour === 'transparent' || colour === 'rgba(0, 0, 0, 0)') return { r: 0, g: 0, b: 0, a: 0 }
+        paint.clearRect(0, 0, 1, 1)
+        paint.fillStyle = colour
+        paint.fillRect(0, 0, 1, 1)
+        const [red = 0, green = 0, blue = 0, alpha = 0] = paint.getImageData(0, 0, 1, 1).data
+        colour = `rgba(${red}, ${green}, ${blue}, ${alpha / 255})`
+      }
       const match = colour.match(/rgba?\(([^)]+)\)/)
       if (!match?.[1]) return null
       const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number)
@@ -165,6 +175,9 @@ for (const viewport of viewports) {
       await page.goto(`${base}/#/${option}/${screen}`)
       await page.reload()
       await page.waitForLoadState('networkidle')
+      if (option === 'f' && ['home', 'make', 'library', 'review'].includes(screen)) {
+        await page.waitForFunction(() => document.documentElement.dataset.roomReady, undefined, { timeout: 5000 })
+      }
       await page.evaluate(async () => {
         await document.fonts.ready
         window.scrollTo(0, 0)

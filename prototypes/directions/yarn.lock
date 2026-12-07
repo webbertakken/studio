@@ -54,6 +54,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/mona-sans@npm:^5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource-variable/mona-sans@npm:5.3.1"
+  checksum: 10c0/4f492264c11eeb31f28a00863b6f0e474b8eae83a08c2067e72ea88719efacf5acd20eab89064bc4ffa2c23a7fc56bd12c9d7d4f6e8162f90ba3914c4fc09c8c
+  languageName: node
+  linkType: hard
+
 "@fontsource/barlow-semi-condensed@npm:^5.3.0":
   version: 5.3.0
   resolution: "@fontsource/barlow-semi-condensed@npm:5.3.0"
@@ -832,6 +839,7 @@ __metadata:
     "@fontsource-variable/hanken-grotesk": "npm:^5.3.0"
     "@fontsource-variable/inter": "npm:^5.3.0"
     "@fontsource-variable/libre-franklin": "npm:^5.3.0"
+    "@fontsource-variable/mona-sans": "npm:^5.3.1"
     "@fontsource/barlow-semi-condensed": "npm:^5.3.0"
     "@fontsource/instrument-serif": "npm:^5.3.0"
     "@types/react": "npm:19.3.3"

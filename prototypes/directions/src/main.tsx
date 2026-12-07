@@ -11,9 +11,11 @@ import '@fontsource-variable/figtree'
 import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
 import '@fontsource-variable/hanken-grotesk'
+import '@fontsource-variable/mona-sans/wdth.css'
 import './styles/base.css'
 import './styles/options.css'
 import './styles/stage.css'
+import './styles/ambient.css'
 
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -26,7 +28,9 @@ import { Machines } from './screens/Machines'
 import { Make } from './screens/Make'
 import { Models } from './screens/Models'
 import { Review } from './screens/Review'
+import { roomArtFor } from './screens/ambient'
 import { Settings } from './screens/Settings'
+import { useRoom } from './room'
 import { Shell } from './Shell'
 
 const parseHash = (): { option: OptionId; screen: ScreenId } => {
@@ -59,6 +63,8 @@ const App = () => {
   useEffect(() => {
     document.documentElement.dataset.option = route.option
   }, [route.option])
+
+  useRoom(route.option === 'f' ? roomArtFor(route.screen) : null)
 
   const Screen = screenComponents[route.screen]
 
