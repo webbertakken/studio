@@ -2,3 +2,4 @@ node_modules/
 dist/
 public/art/
 captures/
+.yarn/install-state.gz
