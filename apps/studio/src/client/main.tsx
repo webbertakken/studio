@@ -1,0 +1,19 @@
+import '@fontsource-variable/mona-sans/wdth.css'
+import 'virtual:room-tokens.css'
+import '../design/base.css'
+import '../design/controls.css'
+import '../shell/shell.css'
+import './screens/screens.css'
+import { RouterProvider } from '@tanstack/react-router'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createStudioRouter } from './router'
+
+const container = document.getElementById('root')
+if (!container) throw new Error('The page has no #root')
+
+createRoot(container).render(
+  <StrictMode>
+    <RouterProvider router={createStudioRouter()} />
+  </StrictMode>,
+)

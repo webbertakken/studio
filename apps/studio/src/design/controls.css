@@ -1,0 +1,267 @@
+/* Controls of the lit room (DESIGN.md, Components): pills, chips, the composer, hairline rows. */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: max(36px, var(--target-min));
+  padding: 0 var(--space-md);
+  border-radius: var(--rounded-pill);
+  border: 1px solid oklch(1 0 0 / 0.12);
+  background: oklch(1 0 0 / 0.06);
+  color: var(--room-text);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 150ms var(--ease-standard),
+    color 150ms var(--ease-standard);
+}
+
+.pill:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pill[data-variant='primary'] {
+  min-height: max(42px, var(--target-min));
+  padding: 0 var(--space-lg);
+  border-color: transparent;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  box-shadow: var(--shadow-primary-lift);
+}
+
+.pill[data-variant='quiet'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--room-text-quiet);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover:not(:disabled) {
+    background: var(--fill-hover);
+  }
+  .pill[data-variant='primary']:hover:not(:disabled) {
+    background: var(--work-light-hover);
+  }
+  .pill[data-variant='quiet']:hover:not(:disabled) {
+    color: var(--room-text);
+  }
+}
+
+.pill-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.pill-meta {
+  font-size: var(--text-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: max(34px, var(--target-min));
+  padding: 0 var(--space-sm);
+  border-radius: var(--rounded-pill);
+  border: 1px solid var(--edge);
+  background: oklch(1 0 0 / 0.04);
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--room-text);
+  border-color: var(--room-text);
+  color: var(--room-ground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not([aria-pressed='true']) {
+    color: var(--room-text);
+    background: oklch(1 0 0 / 0.08);
+  }
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-hair);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--work-light);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.field {
+  min-height: max(40px, var(--target-min));
+  padding: 0 var(--space-md);
+  border-radius: var(--rounded-pill);
+  border: 1px solid oklch(1 0 0 / 0.12);
+  background: var(--fill-quiet);
+  color: var(--room-text);
+}
+
+.field::placeholder {
+  color: var(--room-text-quiet);
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);
+  border-radius: 26px;
+  background: oklch(1 0 0 / 0.055);
+  border: 1px solid oklch(1 0 0 / 0.12);
+  box-shadow: var(--shadow-composer);
+}
+
+.composer:focus-within {
+  outline: 2px solid var(--work-light);
+  outline-offset: 3px;
+}
+
+.composer-prompt {
+  resize: none;
+  min-height: 44px;
+  padding: var(--space-xs) 0 0;
+  border: 0;
+  background: none;
+  outline: 0;
+  font-size: var(--text-prompt);
+  line-height: 1.45;
+  field-sizing: content;
+}
+
+.composer-prompt::placeholder {
+  color: var(--room-text-quiet);
+}
+
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.composer-go {
+  margin-left: auto;
+}
+
+/* A refusal is said in the composer, with its recovery, never as a red banner (IA, Make). */
+.composer-refusal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--room-text-quiet);
+}
+
+@media (max-width: 760px) {
+  .composer {
+    padding: var(--space-sm);
+  }
+  .composer-bar {
+    flex-wrap: wrap;
+  }
+  .composer-go {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+/* Rows are separated by hairlines, not boxes (DESIGN.md, Don'ts). */
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 60px;
+  padding: var(--space-sm) 0;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--room-hairline);
+}
+
+.row-text {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-text > * {
+  overflow-wrap: anywhere;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+/* State is a word and a shape, never colour alone (The Fixed State Rule). */
+.state-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.state-mark {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.state-word[data-state='running'] .state-mark {
+  background: var(--state-running);
+}
+
+.state-word[data-state='waiting'] .state-mark {
+  border: 2px solid var(--state-waiting);
+}
+
+.state-word[data-state='done'] .state-mark {
+  background: var(--state-done);
+}
+
+.state-word[data-state='failed'] {
+  color: var(--state-failed-text);
+}
+
+.state-word[data-state='failed'] .state-mark {
+  border-radius: 1px;
+  background: var(--state-failed);
+}
+
+.surface {
+  padding: var(--space-lg);
+  border-radius: var(--rounded-surface);
+  border: 1px solid oklch(1 0 0 / 0.08);
+  background: oklch(1 0 0 / 0.035);
+  box-shadow: var(--shadow-surface-highlight);
+}

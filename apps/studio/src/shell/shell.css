@@ -1,0 +1,217 @@
+/* The shell (DESIGN.md, Navigation and Layout): a 220 px rail in room chrome on desktop; below
+   760 px a top bar and a bottom bar, 16 px gutters and 104 px clearance above the bottom bar. */
+
+.shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+/* The light the work throws: a soft wash from the top of the room, the only coloured light. */
+.shell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -20% -10% auto 10%;
+  height: 90vh;
+  background: var(--room-art, none) center / cover;
+  filter: blur(110px) saturate(1.5);
+  opacity: 0.32;
+  mask-image: radial-gradient(70% 60% at 40% 30%, #000 20%, transparent 75%);
+  pointer-events: none;
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--space-xs);
+  left: var(--space-xs);
+  z-index: 10;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--rounded-pill);
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100vh;
+  padding: var(--space-lg) var(--space-sm);
+  overflow-y: auto;
+  background: var(--room-chrome);
+}
+
+.rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-foot {
+  margin-top: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+  margin-bottom: var(--space-lg);
+  padding: 0 var(--space-xs);
+  font-size: 1.0625rem;
+  font-stretch: 118%;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.brand-mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--room-art, var(--work-light)) center / cover;
+  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.18);
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: max(38px, var(--target-min));
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--rounded-control);
+  background: none;
+  color: var(--room-text-quiet);
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color 150ms var(--ease-standard),
+    color 150ms var(--ease-standard);
+}
+
+.nav-link[aria-current='page'] {
+  background: var(--room-surface-raised);
+  color: var(--room-text);
+  font-weight: 620;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-link:hover:not([aria-current='page']) {
+    background: var(--room-surface);
+    color: var(--room-text);
+  }
+}
+
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 1.75;
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 80px;
+  padding: var(--space-lg) var(--space-page) 0;
+}
+
+.page {
+  min-width: 0;
+  padding: var(--space-lg) var(--space-page) 80px;
+}
+
+.phone-bar,
+.bottom-bar {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .page-bar,
+  .page {
+    padding-left: var(--space-xl);
+    padding-right: var(--space-xl);
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    display: block;
+  }
+  .rail,
+  .page-bar {
+    display: none;
+  }
+  .page {
+    padding: var(--space-md) var(--space-md) 104px;
+  }
+  .phone-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 56px;
+    padding: 0 var(--space-md);
+    border-bottom: 1px solid var(--room-hairline);
+    background: var(--room-chrome);
+  }
+  .phone-bar-title {
+    flex: 1;
+    font-size: 1.125rem;
+    font-stretch: 112%;
+    font-weight: 640;
+  }
+  .bottom-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--room-hairline);
+    background: var(--room-chrome);
+  }
+  .nav-link-compact {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .nav-link-compact .nav-label {
+    flex: none;
+  }
+}

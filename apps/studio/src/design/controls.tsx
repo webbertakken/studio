@@ -1,0 +1,136 @@
+// Controls of the lit room (DESIGN.md, Components). Every control is a pill; the primary pill is
+// the one action that runs work and carries its price and wait inside its label.
+import type { LucideIcon } from 'lucide-react'
+import { type ButtonHTMLAttributes, type FormEvent, type ReactNode, useId, useState } from 'react'
+
+type PillVariant = 'primary' | 'secondary' | 'quiet'
+
+type PillProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & {
+  readonly variant?: PillVariant
+  readonly icon?: LucideIcon
+  readonly meta?: string
+}
+
+export const Pill = ({
+  variant = 'secondary',
+  icon: Icon,
+  meta,
+  children,
+  type = 'button',
+  ...rest
+}: PillProps) => (
+  <button {...rest} type={type} className="pill" data-variant={variant}>
+    {Icon ? <Icon className="pill-icon" aria-hidden="true" /> : null}
+    <span>{children}</span>
+    {meta ? (
+      <>
+        {' '}
+        <span className="pill-meta">{meta}</span>
+      </>
+    ) : null}
+  </button>
+)
+
+type ChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'type'> & {
+  readonly icon?: LucideIcon
+}
+
+export const Chip = ({ icon: Icon, children, ...rest }: ChipProps) => (
+  <button {...rest} type="button" className="chip">
+    {Icon ? <Icon className="inline-icon" aria-hidden="true" /> : null}
+    <span>{children}</span>
+  </button>
+)
+
+export type RunState = 'running' | 'waiting' | 'done' | 'failed'
+
+const runStateWords: Record<RunState, string> = {
+  running: 'Running',
+  waiting: 'Waiting',
+  done: 'Done',
+  failed: 'Failed',
+}
+
+export const StateWord = ({ state, children }: { state: RunState; children?: ReactNode }) => (
+  <span className="state-word" data-state={state}>
+    <span className="state-mark" aria-hidden="true" />
+    {children ?? runStateWords[state]}
+  </span>
+)
+
+export const SectionHeading = ({
+  id,
+  children,
+  action,
+}: {
+  id: string
+  children: ReactNode
+  action?: ReactNode
+}) => (
+  <div className="section-heading">
+    <h2 className="type-title" id={id}>
+      {children}
+    </h2>
+    {action}
+  </div>
+)
+
+export type ComposerRefusal = { readonly message: string; readonly recovery?: ReactNode }
+
+type ComposerProps = {
+  readonly placeholder: string
+  readonly action: string
+  /** The price and the wait, said before the press (PRODUCT.md, principles). */
+  readonly meta: string
+  readonly chips?: ReactNode
+  readonly refusal?: ComposerRefusal | undefined
+  readonly onSubmit: (prompt: string) => void
+}
+
+export const Composer = ({
+  placeholder,
+  action,
+  meta,
+  chips,
+  refusal,
+  onSubmit,
+}: ComposerProps) => {
+  const promptId = useId()
+  const refusalId = useId()
+  const [prompt, setPrompt] = useState('')
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const trimmed = prompt.trim()
+    if (trimmed) onSubmit(trimmed)
+  }
+  return (
+    <form className="composer" onSubmit={submit}>
+      <label className="visually-hidden" htmlFor={promptId}>
+        Prompt
+      </label>
+      <textarea
+        id={promptId}
+        className="composer-prompt"
+        rows={1}
+        placeholder={placeholder}
+        value={prompt}
+        aria-describedby={refusal ? refusalId : undefined}
+        onChange={(event) => setPrompt(event.target.value)}
+      />
+      {refusal ? (
+        <output className="composer-refusal" id={refusalId}>
+          <span>{refusal.message}</span>
+          {refusal.recovery}
+        </output>
+      ) : null}
+      <div className="composer-bar">
+        {chips}
+        <span className="composer-go">
+          <Pill type="submit" variant="primary" meta={meta} disabled={prompt.trim() === ''}>
+            {action}
+          </Pill>
+        </span>
+      </div>
+    </form>
+  )
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "studio",
+  "main": "./src/server/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // The app: Vite builds it into dist/client; the Worker answers /api first, the app the rest.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  // No ids: wrangler provisions the database and the bucket on the first deploy and keeps them.
+  "d1_databases": [
+    { "binding": "STUDIO_DB", "database_name": "studio", "migrations_dir": "migrations" },
+  ],
+  "r2_buckets": [{ "binding": "STUDIO_ASSETS", "bucket_name": "studio-assets" }],
+  "durable_objects": {
+    "bindings": [{ "name": "WORKER_CONNECTIONS", "class_name": "WorkerConnections" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkerConnections"] }],
+  // STUDIO_ORIGIN and STUDIO_OWNER_EMAIL are set per deployment; development reads .dev.vars.
+  "vars": { "MODE": "production" },
+}

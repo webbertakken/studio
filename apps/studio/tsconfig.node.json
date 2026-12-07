@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "@cloudflare/workers-types"]
+  },
+  "include": [
+    "*.ts",
+    "build",
+    "scripts",
+    "e2e",
+    "src/server/**/*.test.ts",
+    "src/modules/*/server/**/*.test.ts",
+    "src/test/worker"
+  ]
+}

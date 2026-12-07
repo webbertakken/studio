@@ -1,0 +1,6 @@
+MODE=development
+STUDIO_ORIGIN=http://localhost:5400
+STUDIO_OWNER_EMAIL=owner@studio.test
+# Optional locally: Google sign-in needs an OAuth client for http://localhost:5400.
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=

@@ -1,0 +1,28 @@
+// The public API's stable error codes (public-api.md, Shape): every refusal is { error, code }.
+
+export const apiErrorCodes = [
+  'already_member',
+  'bad_request',
+  'forbidden',
+  'internal',
+  'invite_not_found',
+  'last_owner',
+  'member_not_found',
+  'not_found',
+  'not_configured',
+  'scope_missing',
+  'signed_out',
+  'unavailable',
+] as const
+
+export type ApiErrorCode = (typeof apiErrorCodes)[number]
+
+export type ApiErrorBody = { readonly error: string; readonly code: ApiErrorCode }
+
+export const isApiErrorBody = (value: unknown): value is ApiErrorBody =>
+  typeof value === 'object' &&
+  value !== null &&
+  'code' in value &&
+  'error' in value &&
+  typeof value.error === 'string' &&
+  apiErrorCodes.some((code) => code === value.code)

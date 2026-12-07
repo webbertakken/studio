@@ -1,0 +1,24 @@
+/* Pages outside the shell (sign-in, not found) stand alone in the neutral room. */
+.lone-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-lg);
+  width: min(440px, 100% - 2 * var(--space-md));
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-section) 0;
+}
+
+.more-link {
+  flex: 1;
+  min-height: 44px;
+}

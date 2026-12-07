@@ -1,0 +1,201 @@
+/* The lit room's ground rules (DESIGN.md). Room colours come from virtual:room-tokens.css; only
+   --room-h and --room-c move, set by the room hook from the work in focus. */
+
+@property --room-h {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 250;
+}
+
+@property --room-c {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.03;
+}
+
+:root {
+  --font: 'Mona Sans Variable', system-ui, sans-serif;
+  --text-label: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-prompt: 1rem;
+  --space-hair: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-page: 48px;
+  --space-section: 56px;
+  --space-column: 64px;
+  --rounded-pill: 999px;
+  --rounded-stage: 22px;
+  --rounded-surface: 18px;
+  --rounded-art: 14px;
+  --rounded-control: 12px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --edge: oklch(1 0 0 / 0.1);
+  --edge-strong: oklch(1 0 0 / 0.14);
+  --fill-quiet: oklch(1 0 0 / 0.05);
+  --fill-hover: oklch(1 0 0 / 0.1);
+  --shadow-surface-highlight: 0 1px 0 oklch(1 0 0 / 0.05) inset;
+  --shadow-composer: 0 1px 0 oklch(1 0 0 / 0.06) inset, 0 24px 60px -30px oklch(0 0 0 / 0.8);
+  --shadow-primary-lift: 0 1px 0 oklch(1 0 0 / 0.35) inset, 0 6px 16px -6px oklch(0 0 0 / 0.6);
+  --target-min: 24px;
+  color-scheme: dark;
+  /* The room relights with the work over 600 ms (DESIGN.md, The work in focus). */
+  transition:
+    --room-h 600ms var(--ease-standard),
+    --room-c 600ms var(--ease-standard);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-min: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--room-ground);
+  color: var(--room-text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: var(--text-body);
+}
+
+::selection {
+  background: var(--work-light);
+  color: var(--work-light-ink);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--room-text-quiet);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.inline-icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+  flex: none;
+}
+
+/* Type (DESIGN.md, Typography): width and size carry the voice, never a second family. */
+.type-display {
+  font-size: 3rem;
+  font-stretch: 116%;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.type-headline {
+  font-size: 1.875rem;
+  font-stretch: 112%;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.type-title {
+  font-size: 1rem;
+  font-stretch: 112%;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.type-label {
+  font-size: var(--text-label);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+  .type-display {
+    font-size: 2.125rem;
+  }
+}
