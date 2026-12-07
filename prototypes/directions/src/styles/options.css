@@ -1,0 +1,349 @@
+/* A · Registrar: a collection's back room. Gallery-wall green chrome, a neutral dark floor for
+   judging pictures, catalogue-card buff for every label and for the primary action. */
+[data-option='a'] {
+  --font: 'Libre Franklin Variable', system-ui, sans-serif;
+  --font-heading: var(--font);
+  --bg: #161715;
+  --surface: #1e1f1c;
+  --surface-2: #292a26;
+  --canvas-bg: #121311;
+  --border: #31332e;
+  --border-strong: #464841;
+  --fg: #ecebe5;
+  --fg-muted: #a8a69c;
+  --link: #e6d9b8;
+  --accent: #e6d9b8;
+  --accent-hover: #f1e7cd;
+  --accent-fg: #1a1a17;
+  --accent-text: #e6d9b8;
+  --focus: #f0c75e;
+  --selected: #e6d9b8;
+  --running: #7fb3d5;
+  --ok: #86c08f;
+  --warn: #e2b553;
+  --danger: #e0705a;
+  --danger-bg: #2a1d19;
+  --track-bg: #2c2e29;
+  --chrome-bg: #1d2f2a;
+  --chrome-fg: #eae2cc;
+  --chrome-muted: #b6c2b5;
+  --chrome-border: #2c433c;
+  --chrome-hover-bg: #253a34;
+  --chrome-active-bg: #e6d9b8;
+  --chrome-active-fg: #1a1a17;
+  --count-bg: #b3452f;
+  --count-fg: #fff7ee;
+  --segment-active-bg: #e6d9b8;
+  --segment-active-fg: #1a1a17;
+  --label-bg: #e6d9b8;
+  --label-fg: #1c1b17;
+  --label-muted: #5a5345;
+  --label-rule: #c7b994;
+  --brand-mark: #c8553d;
+  --brand-radius: 50%;
+  --accept-bg: #e6d9b8;
+  --accept-fg: #1a1a17;
+  --favourite: #e2b553;
+  --unseen: #e6d9b8;
+  --unseen-fg: #1a1a17;
+  --unseen-bg: #22231f;
+  --shadow: rgb(0 0 0 / 0.4);
+  --radius: 6px;
+  --radius-small: 4px;
+  --art-radius: 2px;
+}
+
+[data-option='a'] .pagebar-title {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+[data-option='a'] .section-heading h2 {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+[data-option='a'] .exhibit .art {
+  aspect-ratio: 16 / 10;
+}
+
+[data-option='a'] .exhibit .wall-label {
+  flex: 1;
+}
+
+[data-option='a'] .needs-count {
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+/* B · Print room: the community risograph studio. Paper ground, federal-blue chrome, every
+   teammate an ink; machines read as a booking sheet inked by whom they served. */
+[data-option='b'] {
+  color-scheme: light;
+  --font: 'Archivo Variable', system-ui, sans-serif;
+  --font-heading: var(--font);
+  --heading-stretch: 82%;
+  --title-weight: 750;
+  --heading-weight: 750;
+  --title-tracking: -0.01em;
+  --bg: #efebe2;
+  --surface: #faf8f3;
+  --surface-2: #e6e1d5;
+  --canvas-bg: #e4dfd2;
+  --border: #d6cfbf;
+  --border-strong: #b4ac9a;
+  --fg: #1d1b18;
+  --fg-muted: #5b564c;
+  --link: #2d4a85;
+  --accent: #2d4a85;
+  --accent-hover: #243d6f;
+  --accent-fg: #ffffff;
+  --accent-text: #2d4a85;
+  --focus: #e0258f;
+  --selected: #2d4a85;
+  --running: #2d7fd6;
+  --ok: #1f7a4a;
+  --warn: #b36b00;
+  --warn-text: #8a5200;
+  --danger: #c4361f;
+  --danger-text: #a12812;
+  --ok-text: #17633a;
+  --danger-bg: #f8e5df;
+  --track-bg: #e4dfd3;
+  --chrome-bg: #2d4a85;
+  --chrome-fg: #ffffff;
+  --chrome-muted: #d6def0;
+  --chrome-border: #3e5c99;
+  --chrome-hover-bg: #375693;
+  --chrome-active-bg: #faf8f3;
+  --chrome-active-fg: #1d1b18;
+  --chrome-pill-bg: #243d6f;
+  --count-bg: #ff48b0;
+  --count-fg: #1d1b18;
+  --segment-active-bg: #1d1b18;
+  --segment-active-fg: #faf8f3;
+  --brand-mark: #ff48b0;
+  --brand-radius: 50%;
+  --accept-bg: #1d1b18;
+  --accept-fg: #faf8f3;
+  --favourite: #b36b00;
+  --unseen: #ff48b0;
+  --unseen-fg: #1d1b18;
+  --unseen-bg: #fdebf4;
+  --shadow: rgb(60 50 30 / 0.14);
+  --ink-blend: multiply;
+  --radius: 4px;
+  --radius-small: 3px;
+  --art-radius: 2px;
+}
+
+[data-option='b'] [data-person='webber'] {
+  --person-bg: #00838a;
+  --person-fg: #ffffff;
+}
+[data-option='b'] [data-person='sam'] {
+  --person-bg: #ff48b0;
+  --person-fg: #1d1b18;
+}
+[data-option='b'] [data-person='noor'] {
+  --person-bg: #ff6c2f;
+  --person-fg: #1d1b18;
+}
+[data-option='b'] [data-person='jules'] {
+  --person-bg: #ffd400;
+  --person-fg: #1d1b18;
+  --ink-edge: #b39500;
+}
+
+[data-option='b'] .shell-top .page {
+  max-width: 1360px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+[data-option='b'] .pagebar {
+  max-width: 1360px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+[data-option='b'] .booking {
+  background: #fffdf8;
+}
+
+[data-option='b'] .booking-block {
+  opacity: 0.92;
+}
+
+[data-option='b'] .pagebar-title {
+  font-size: 2rem;
+}
+
+[data-option='b'] .section-heading h2 {
+  font-size: 1.25rem;
+}
+
+/* C · Departures: the station board. Night-navy board, white tabular rows, amber held on every
+   change until it has been seen; the command line is always at the top. */
+[data-option='c'] {
+  --font: 'Barlow Semi Condensed', system-ui, sans-serif;
+  --font-heading: var(--font);
+  --text-body: 0.9375rem;
+  --title-weight: 700;
+  --heading-weight: 700;
+  --bg: #0b1220;
+  --surface: #101a2d;
+  --surface-2: #17243b;
+  --canvas-bg: #08101c;
+  --border: #1f2e48;
+  --border-strong: #31456a;
+  --fg: #f1f4f9;
+  --fg-muted: #9fb0c9;
+  --link: #ffc145;
+  --accent: #ffb320;
+  --accent-hover: #ffc54d;
+  --accent-fg: #14110a;
+  --accent-text: #ffb320;
+  --focus: #ffd27a;
+  --selected: #ffb320;
+  --running: #4fc3ff;
+  --ok: #4fd18b;
+  --warn: #ffb320;
+  --danger: #ff6b5e;
+  --danger-bg: #2a1520;
+  --track-bg: #1b2840;
+  --chrome-bg: #070d18;
+  --chrome-fg: #f1f4f9;
+  --chrome-muted: #9fb0c9;
+  --chrome-border: #18253c;
+  --chrome-hover-bg: #121e33;
+  --chrome-active-bg: #1b2a45;
+  --chrome-active-fg: #ffc145;
+  --count-bg: #ffb320;
+  --count-fg: #14110a;
+  --segment-active-bg: #f1f4f9;
+  --segment-active-fg: #0b1220;
+  --brand-mark: #ffb320;
+  --brand-radius: 2px;
+  --accept-bg: #4fd18b;
+  --accept-fg: #08140d;
+  --favourite: #ffb320;
+  --unseen: #ffb320;
+  --unseen-fg: #14110a;
+  --unseen-bg: #1e1f22;
+  --shadow: rgb(0 0 0 / 0.5);
+  --board-head-case: uppercase;
+  --board-head-tracking: 0.08em;
+  --radius: 4px;
+  --radius-small: 3px;
+  --art-radius: 2px;
+}
+
+[data-option='c'] .board td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+[data-option='c'] .board tr[data-unseen='true'] td {
+  background: #1d1a12;
+}
+
+[data-option='c'] .board tr[data-unseen='true'] .board-what {
+  color: #ffd27a;
+}
+
+[data-option='c'] .section-heading h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+}
+
+[data-option='c'] .tally-number {
+  font-size: 2rem;
+}
+
+/* D · Standard: the category canon played straight. */
+[data-option='d'] {
+  --font: 'Inter Variable', system-ui, sans-serif;
+  --font-heading: var(--font);
+  --bg: #0f0f11;
+  --surface: #17171a;
+  --surface-2: #212125;
+  --canvas-bg: #0b0b0d;
+  --border: #26262b;
+  --border-strong: #36363d;
+  --fg: #ededf0;
+  --fg-muted: #9d9da7;
+  --link: #a99dff;
+  --accent: #6e5ff0;
+  --accent-hover: #7d70f3;
+  --accent-fg: #ffffff;
+  --accent-text: #a99dff;
+  --focus: #a99dff;
+  --selected: #8a7df5;
+  --running: #5aa9ff;
+  --ok: #4cc38a;
+  --warn: #e5a93b;
+  --danger: #f0645c;
+  --danger-bg: #24161a;
+  --track-bg: #26262b;
+  --chrome-bg: #131316;
+  --chrome-fg: #ededf0;
+  --chrome-muted: #a3a3ad;
+  --chrome-border: #222226;
+  --chrome-hover-bg: #1d1d21;
+  --chrome-active-bg: #24242a;
+  --chrome-active-fg: #ffffff;
+  --count-bg: #6e5ff0;
+  --count-fg: #ffffff;
+  --segment-active-bg: #2b2b31;
+  --segment-active-fg: #ffffff;
+  --brand-mark: linear-gradient(135deg, #6e5ff0, #5aa9ff);
+  --brand-radius: 5px;
+  --accept-bg: #6e5ff0;
+  --accept-fg: #ffffff;
+  --favourite: #e5a93b;
+  --unseen: #6e5ff0;
+  --unseen-fg: #ffffff;
+  --unseen-bg: #1a1a20;
+  --shadow: rgb(0 0 0 / 0.45);
+  --radius: 10px;
+  --radius-small: 7px;
+}
+
+/* Person colours outside the print room stay quiet: a tinted initial, never a whole field. */
+:root:not([data-option='b']) [data-person] {
+  --person-bg: var(--surface-2);
+  --person-fg: var(--fg);
+}
+
+[data-option='c'] .details dt {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+[data-option='c'] .details dd {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-option='c'] .make .composer {
+  order: -1;
+  position: static;
+  box-shadow: none;
+}
+
+[data-option='c'] .make .mode-row {
+  order: -2;
+}
+
+[data-option='b'] .topnav :focus-visible,
+[data-option='b'] .phonebar :focus-visible,
+[data-option='b'] .bottombar :focus-visible {
+  outline-color: #ffffff;
+}

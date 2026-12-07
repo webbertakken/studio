@@ -1,0 +1,50 @@
+# Direction prototypes (plan 0293, phase 3)
+
+Throwaway Vite + React prototype of the studio shell and eight screens in four directions.
+Run `yarn install`, `yarn seed-art` (copies minis game art), `yarn dev` (port 5300), then `#/<a|b|c|d>/<screen>`.
+`node scripts/capture.mts <round> [abcd]` captures and probes; `ALL_VIEWPORTS=1` adds 1280, 820, 320 and forced colours.
+Seed data is synthetic: nouns, models and providers are the minis studio's; people, prices and counts are invented.
+
+## The roll
+
+- Seed reference `seed:b5e59e6bec612277`, mode Operate, code-led (Operate surfaces are always code-led).
+- Grounded list, by resonance: 1 community risograph print room, 2 film-lab contact sheet with grease-pencil selects,
+  3 workshop shadow board, 4 kitchen ticket rail, 5 animation dope sheet, 6 museum registrar and wall labels,
+  7 Braun product system.
+- Assigned: 6, the registrar. Pick: 1, the print room.
+- Challengers: gate board (competitive on clarity, fused into option C); streaming wall, zoo map, Emigre bitmap,
+  star atlas and split-flap declined (split-flap duplicates the gate board).
+- Kept from the declined, still to build into the chosen option: metadata revealed on focus (streaming wall), a 1:1
+  pixel toggle on the canvas (Emigre), one fixed size ramp for importance (star atlas).
+- Standing exit: D, the category standard (Linear-like), offered and never recommended.
+
+## Options
+
+- **A Registrar**: gallery-green rail, neutral dark floor for judging pictures, catalogue-buff wall labels on every
+  asset (number, title, maker, model on machine, where it was sent); buff is also the primary action.
+- **B Print room**: paper ground, federal-blue top bar, one riso ink per teammate; machines read as a booking sheet
+  inked by whom they served (home, jobs, machines, make).
+- **C Departures**: night-navy board, condensed tabular type, command line on every page; runs rank with changes
+  held in amber until seen; home opens on a tally and the board.
+- **D Standard**: the category canon played straight: neutral dark, violet accent, Inter, cards.
+
+## Critique summary (rounds r1 to final)
+
+- Probes (contrast on the real background, 12 px floor, 44 px touch and 24 px pointer targets, covered targets,
+  clipped text, horizontal scroll, off-screen targets measured against the configured width) are clean on all 160
+  pages: 4 options × 8 screens × 1440, 1280, 820, 390, 320.
+- Fixed S4/S3: phone needs-rows squeezing text to one word a line; C's two prompts on Make; C board without a
+  recovery action; mixed-dimension single-select filters; grey share bars; verdict bar off-screen at 320; tablet
+  overflow on review, settings and B's top bar; target sizes keyed to width instead of `pointer: coarse`; B's focus
+  ring at 1.99:1 on the blue bar (now 8.64:1); seed titles contradicting their pictures.
+- The h-scroll probe was blind under mobile emulation (the layout viewport widens to the content); proven by
+  re-injecting the verdict-bar defect, then fixed.
+- S2 for Webber: B is light-only (a riso-on-black dark variant is possible); B's booking sheet shows blank lanes in
+  forced colours (words on Machines carry it); C hides model and machine columns below 1180 px.
+- S1 kept: B repeats the page title under an active tab; empty space under the filmstrip on Make.
+
+## Gaps against the process
+
+- References were captured after the first look, not before; Midjourney's page sits behind a bot wall.
+- The adversarial pass ran in the same session: save-tokens mode allows no fresh reviewer session.
+- The impeccable decision page was not used: Spinner asks through `question` fences.
