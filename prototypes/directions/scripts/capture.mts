@@ -56,7 +56,9 @@ const probe = (page: Page, touch: boolean, width: number) =>
       const rect = element.getBoundingClientRect()
       const style = getComputedStyle(element)
       const hiddenInDetails = element.closest('details:not([open])') && !element.closest('summary')
-      return !hiddenInDetails && rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !element.closest('.visually-hidden')
+      let opacity = 1
+      for (let current: Element | null = element; current; current = current.parentElement) opacity *= Number(getComputedStyle(current).opacity)
+      return opacity > 0.05 && !hiddenInDetails && rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !element.closest('.visually-hidden')
     }
 
     // Horizontal overflow
@@ -134,6 +136,7 @@ const probe = (page: Page, touch: boolean, width: number) =>
       const html = element as HTMLElement
       const style = getComputedStyle(html)
       if (style.webkitLineClamp && style.webkitLineClamp !== 'none') continue
+      if (style.textOverflow === 'ellipsis') continue
       if (html.scrollWidth > html.clientWidth + 1 && style.overflowX !== 'visible' && style.overflowX !== 'auto') {
         findings.push({ check: 'clipped', selector: describe(element), value: `${html.scrollWidth}>${html.clientWidth}`, threshold: 'fits' })
       }

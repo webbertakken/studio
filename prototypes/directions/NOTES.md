@@ -48,3 +48,22 @@ Seed data is synthetic: nouns, models and providers are the minis studio's; peop
 - References were captured after the first look, not before; Midjourney's page sits behind a bot wall.
 - The adversarial pass ran in the same session: save-tokens mode allows no fresh reviewer session.
 - The impeccable decision page was not used: Spinner asks through `question` fences.
+
+## Round 2 (Webber: "A and D are the best, but they're both still very generic. We need something actually stylish with great design")
+
+- Gap named: A and D boxed everything, set one small type size, and showed marketing tiles with baked-in titles.
+- References chosen before designing: Krea (app), Raycast, Cosmos, Teenage Engineering (`scripts/refs.mts`).
+- Content: 56 real studio outputs from R2, read-only (`scripts/seed-work.sh`, keys in `scripts/work-keys.txt`).
+- Shared stage layout (E to H): the current thread as a hero with versions and a composer; needs as hairline rows;
+  team work as picture tiles whose words appear on hover or focus (kept from the streaming wall).
+- **E Lightbox**: darkroom black, Geist; safelight red only for marks; grease-pencil circles on accepted work,
+  crosses on rejected; frame numbers in Geist Mono.
+- **F Ambient**: Figtree, soft 16 px surfaces, white pills; a blurred glow of the current work behind the shell;
+  coloured tiles per section in the rail.
+- **G Gallery**: A elevated: green walls, works on a cream mat, museum labels with Instrument Serif italic titles,
+  brass primary, serif page and section titles.
+- **H Graphite**: Geist with Hanken Grotesk light numerals; hairline module grid, signal orange.
+- Fixed in critique: composer crammed into 140 px; E's red as both primary and danger (primary is now paper);
+  heavy grease marks; F's translucent phone bar showing content through; hero buttons under 44 px on touch.
+- Probe taught: opacity-hidden hover captions and intentional ellipsis are not contrast or clipping failures.
+- Open (S2): Make and Review keep round 1's structure in the new skins; G's mat doubles the white of sticker art.

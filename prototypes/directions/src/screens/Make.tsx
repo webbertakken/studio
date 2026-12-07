@@ -5,7 +5,7 @@ import { useOption } from '../options'
 import { Art, Button, PersonName, WallLabel } from '../parts'
 import { BookingSheet } from './shared'
 
-const asset = assets.find((candidate) => candidate.art === 'klaverjassen')
+const asset = assets.find((candidate) => candidate.art === 'peacock')
 const versionLooks = ['version-1', 'version-2', 'version-3', 'version-4']
 
 const ModeSwitch = () => {
@@ -30,7 +30,7 @@ const ModeSwitch = () => {
 const Details = () => {
   const option = useOption()
   if (!asset) return null
-  if (option === 'a') return <WallLabel asset={asset} full />
+  if (option === 'a' || option === 'g') return <WallLabel asset={asset} full />
   return (
     <dl className="details">
       <div>
@@ -62,7 +62,7 @@ export const Make = () => {
       <ModeSwitch />
       <div className="make-stage">
         <figure className="canvas">
-          <Art name="klaverjassen" alt="Klaverjassen cover, four cards fanned on emerald felt, version 4" className="canvas-art" />
+          <Art name="peacock" alt="Peacock sticker with its tail fanned, version 4" className="canvas-art" />
           <figcaption className="canvas-bar">
             <span className="version-step">
               <button type="button" className="icon-button" aria-label="Previous version">
@@ -90,7 +90,7 @@ export const Make = () => {
             {versionLooks.map((look, index) => (
               <li key={look}>
                 <button type="button" className="film" aria-current={index === 3 ? 'true' : undefined} aria-label={`Version ${index + 1}`}>
-                  <Art name="klaverjassen" alt="" className={`art ${look}`} />
+                  <Art name="peacock" alt="" className={`art ${look}`} />
                   <span className="film-number">{index + 1}</span>
                 </button>
               </li>
@@ -103,7 +103,7 @@ export const Make = () => {
         <label className="visually-hidden" htmlFor="prompt">
           Prompt
         </label>
-        <textarea id="prompt" rows={2} defaultValue="Klaverjassen cover: four cards fanned on emerald felt, gold title, a thinner border" />
+        <textarea id="prompt" rows={2} defaultValue="Peacock, sticker style: bold flat colours, thick white outline, tail fanned wide, on white" />
         <div className="composer-bar">
           <Button variant="quiet" icon={Upload}>
             Start from a picture

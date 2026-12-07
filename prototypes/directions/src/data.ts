@@ -186,15 +186,15 @@ export type Run = {
 }
 
 export const runs: ReadonlyArray<Run> = [
-  { id: 'r1', what: 'Sailboat at dusk, for a 12-difference set', mode: 'Image', who: 'webber', model: 'Qwen-Image 2512', machine: "Sam's tower", state: 'failed', detail: 'Out of memory', when: '4 min ago', cost: 'Free', reason: "Qwen-Image 2512 needs 16 GB; Sam's tower has 10 GB.", recovery: "Run again on Webber's desktop", unseen: true },
-  { id: 'r2', what: 'Remove the pencil from the scorecard', mode: 'Edit', who: 'webber', model: 'LaMa', machine: "Sam's tower", state: 'landed', detail: 'Landed', when: '2 min ago', cost: 'Free', art: 'yacht', unseen: true },
-  { id: 'r3', what: 'Lighthouse on a stormy cliff, flat vector', mode: 'Image', who: 'sam', model: 'FLUX.2 klein 4B', machine: "Webber's desktop", state: 'running', detail: '0:14 of ~0:20', when: 'now', cost: 'Free' },
-  { id: 'r4', what: 'Toy shop: 24 pictures for Find the Differences', mode: 'Image', who: 'webber', viaAgent: 'minis-cli', model: 'FLUX.2 klein 4B', machine: '2 machines', state: 'running', detail: '18 of 24 done', when: 'since 13:40', cost: 'Free', batch: { done: 18, running: 2, waiting: 4, total: 24 } },
+  { id: 'r1', what: 'Puffins on a sea cliff, for a 12-difference set', mode: 'Image', who: 'webber', model: 'Qwen-Image 2512', machine: "Sam's tower", state: 'failed', detail: 'Out of memory', when: '4 min ago', cost: 'Free', reason: "Qwen-Image 2512 needs 16 GB; Sam's tower has 10 GB.", recovery: "Run again on Webber's desktop", unseen: true },
+  { id: 'r2', what: 'Remove the lamp from the workbench', mode: 'Edit', who: 'webber', model: 'LaMa', machine: "Sam's tower", state: 'landed', detail: 'Landed', when: '2 min ago', cost: 'Free', art: 'attic-workshop', unseen: true },
+  { id: 'r3', what: 'Lighthouse on a stormy cliff, sticker style', mode: 'Image', who: 'sam', model: 'FLUX.2 klein 4B', machine: "Webber's desktop", state: 'running', detail: '0:14 of ~0:20', when: 'now', cost: 'Free' },
+  { id: 'r4', what: 'Workshops: 24 pictures for Find the Differences', mode: 'Image', who: 'webber', viaAgent: 'minis-cli', model: 'FLUX.2 klein 4B', machine: '2 machines', state: 'running', detail: '18 of 24 done', when: 'since 13:40', cost: 'Free', batch: { done: 18, running: 2, waiting: 4, total: 24 } },
   { id: 'r5', what: 'Dice clatter on a wooden table', mode: 'Sound', who: 'jules', model: 'Stable Audio 3 small', machine: 'Next free GPU', state: 'waiting', detail: '2nd in line · ~1 min', when: 'queued 30 s ago', cost: 'Free' },
-  { id: 'r6', what: 'Klaverjassen cover, emerald felt', mode: 'Image', who: 'noor', model: 'FLUX.2 pro', machine: 'BFL', state: 'done', detail: 'Done in 7 s', when: '11 min ago', cost: '$0.03', art: 'klaverjassen' },
+  { id: 'r6', what: 'Peacock, sticker style', mode: 'Image', who: 'noor', model: 'FLUX.2 pro', machine: 'BFL', state: 'done', detail: 'Done in 7 s', when: '11 min ago', cost: '$0.03', art: 'peacock' },
   { id: 'r7', what: 'Eight poker chip stacks, top view ×8', mode: 'Image', who: 'noor', model: 'FLUX.2 pro', machine: 'BFL', state: 'refused', detail: 'Over the BFL cap', when: '12 min ago', cost: '$0.24', reason: 'BFL has $1.30 left of its $50 monthly cap; this needs $0.24 × 8.', recovery: 'Run on the team GPUs instead' },
-  { id: 'r8', what: 'Tiny dinosaur tower, isometric', mode: 'Image', who: 'sam', model: 'Krea 2 Turbo', machine: "Webber's desktop", state: 'done', detail: 'Done in 26 s', when: '25 min ago', cost: 'Free', art: 'dinoTd' },
-  { id: 'r9', what: 'Chess board, trace to SVG', mode: 'SVG', who: 'jules', model: 'Unlimited SVG', machine: "Sam's tower", state: 'done', detail: 'Done in 31 s', when: '40 min ago', cost: 'Free', art: 'chess' },
+  { id: 'r8', what: 'Iguana, sticker style', mode: 'Image', who: 'sam', model: 'Krea 2 Turbo', machine: "Webber's desktop", state: 'done', detail: 'Done in 26 s', when: '25 min ago', cost: 'Free', art: 'iguana' },
+  { id: 'r9', what: 'Bicycle, trace to SVG', mode: 'SVG', who: 'jules', model: 'Unlimited SVG', machine: "Sam's tower", state: 'done', detail: 'Done in 31 s', when: '40 min ago', cost: 'Free', art: 'bicycle' },
 ]
 
 export type Asset = {
@@ -216,28 +216,30 @@ export type Asset = {
 }
 
 const assetSeed: ReadonlyArray<[string, string, Asset['kind'], PersonId, string, string, Asset['status'], number, boolean?, string?]> = [
-  ['yacht', 'Yacht scorecard on felt, pencil removed', 'Edit', 'webber', 'LaMa', "Sam's tower", 'Waiting', 3, true],
-  ['klaverjassen', 'Klaverjassen cover, emerald felt', 'Picture', 'noor', 'FLUX.2 pro', 'BFL', 'Accepted', 4, true, 'Minis · Card games'],
-  ['dinoTd', 'Tiny dinosaur tower, isometric', 'Picture', 'sam', 'Krea 2 Turbo', "Webber's desktop", 'Waiting', 2],
-  ['chess', 'Chess board, traced', 'SVG', 'jules', 'Unlimited SVG', "Sam's tower", 'Accepted', 1, false, 'Minis · Chess'],
-  ['findTheDifferences', 'Toy shop, picture 7', 'Picture', 'webber', 'FLUX.2 klein 4B', "Webber's desktop", 'Waiting', 1],
-  ['gameOfElements', 'Four elements, emblem set', 'Picture', 'sam', 'FLUX.2 klein 4B', "Sam's tower", 'Accepted', 6, true, 'Minis · Game of Elements'],
-  ['bonaken', 'Bonaken table, warm lamp light', 'Picture', 'webber', 'Qwen-Image 2512', "Webber's desktop", 'Accepted', 3, false, 'Minis · Bonaken'],
-  ['capitalism', 'Board of streets, top down', 'Picture', 'noor', 'Z-Image Turbo', "Noor's laptop", 'Rejected', 2],
-  ['glimpse', 'Glimpse: colour grid puzzle', 'Picture', 'jules', 'FLUX.2 klein 4B', "Webber's desktop", 'Waiting', 1],
-  ['brix', 'Brick wall, bright tiles', 'Picture', 'sam', 'Z-Image Turbo', "Sam's tower", 'Draft', 5],
-  ['poker', 'Poker table, green baize', 'Picture', 'noor', 'Imagen 4', 'Google', 'Accepted', 2, false, 'Minis · Poker'],
-  ['checkers', 'Checkers board, worn wood', 'Picture', 'webber', 'FLUX.2 klein 4B', "Webber's desktop", 'Draft', 1],
-  ['abalone', 'Marbles on a hex board', 'Picture', 'jules', 'Krea 2 Turbo', "Sam's tower", 'Waiting', 2],
-  ['fruitSweeper', 'Fruit crate, sweeper grid', 'Picture', 'sam', 'FLUX.2 klein 4B', "Webber's desktop", 'Accepted', 3, true, 'Minis · Fruit Sweeper'],
-  ['hexagon', 'Hexagon tiles, pastel', 'Picture', 'noor', 'Z-Image Turbo', "Noor's laptop", 'Draft', 1],
-  ['letterSwap', 'Letter tiles on felt', 'Picture', 'webber', 'Qwen-Image 2512', "Webber's desktop", 'Accepted', 2, false, 'Minis · Letter Swap'],
-  ['quickFireQuiz', 'Quiz stage, spotlights', 'Picture', 'jules', 'FLUX.2 pro', 'BFL', 'Waiting', 1],
-  ['tenThousand', 'Dice cup and six dice', 'Picture', 'sam', 'FLUX.2 klein 4B', "Sam's tower", 'Accepted', 2],
-  ['trivia', 'Trivia cards fanned', 'Picture', 'noor', 'FLUX.2 klein 4B', "Webber's desktop", 'Draft', 1],
-  ['dudo', 'Dudo cups on a tavern table', 'Picture', 'webber', 'Krea 2 Turbo', "Webber's desktop", 'Waiting', 4],
-  ['doodleGames', 'Doodle pad, crayons', 'Picture', 'jules', 'Z-Image Turbo', "Sam's tower", 'Rejected', 1],
-  ['wordGames', 'Word tiles, morning light', 'Picture', 'sam', 'FLUX.2 klein 4B', "Webber's desktop", 'Draft', 2],
+  ['peacock', 'Peacock, sticker style', 'Picture', 'noor', 'FLUX.2 pro', 'BFL', 'Accepted', 4, true, 'Minis · Game of Elements'],
+  ['attic-workshop', 'Attic workshop, lamp removed', 'Edit', 'webber', 'LaMa', "Sam's tower", 'Waiting', 3, true],
+  ['iguana', 'Iguana, sticker style', 'Picture', 'sam', 'Krea 2 Turbo', "Webber's desktop", 'Waiting', 2],
+  ['bicycle', 'Bicycle, traced', 'SVG', 'jules', 'Unlimited SVG', "Sam's tower", 'Accepted', 1, false, 'Minis · Glimpse'],
+  ['clockmaker', "Clockmaker's workshop, picture 7", 'Picture', 'webber', 'FLUX.2 klein 4B', "Webber's desktop", 'Waiting', 1],
+  ['fox', 'Fox in autumn colours', 'Picture', 'sam', 'FLUX.2 klein 4B', "Sam's tower", 'Accepted', 6, true, 'Minis · Glimpse'],
+  ['misty-harbour', 'Misty harbour at night', 'Picture', 'webber', 'Qwen-Image 2512', "Webber's desktop", 'Accepted', 3, false, 'Minis · Differences'],
+  ['lion', 'Lion, sticker style', 'Picture', 'noor', 'Z-Image Turbo', "Noor's laptop", 'Rejected', 2],
+  ['orchid', 'Orchid, sticker style', 'Picture', 'jules', 'FLUX.2 klein 4B', "Webber's desktop", 'Waiting', 1],
+  ['spice-shop', 'Spice shop, picture 3', 'Picture', 'sam', 'Z-Image Turbo', "Sam's tower", 'Draft', 5],
+  ['dew-grass', 'Dew on grass, macro', 'Picture', 'noor', 'Imagen 4', 'Google', 'Accepted', 2, false, 'Minis · Glimpse'],
+  ['raccoon', 'Raccoon, sticker style', 'Picture', 'webber', 'FLUX.2 klein 4B', "Webber's desktop", 'Draft', 1],
+  ['library', 'Old library, picture 11', 'Picture', 'jules', 'Krea 2 Turbo', "Sam's tower", 'Waiting', 2],
+  ['butterfly', 'Monarch butterfly, sticker', 'Picture', 'sam', 'FLUX.2 klein 4B', "Webber's desktop", 'Accepted', 3, true, 'Minis · Game of Elements'],
+  ['reef', 'Reef with a sea turtle', 'Picture', 'noor', 'Z-Image Turbo', "Noor's laptop", 'Draft', 1],
+  ['locomotive', 'Steam locomotive, sticker', 'Picture', 'webber', 'Qwen-Image 2512', "Webber's desktop", 'Accepted', 2, false, 'Minis · Glimpse'],
+  ['puffin-cliff', 'Puffins on a sea cliff', 'Picture', 'jules', 'FLUX.2 pro', 'BFL', 'Waiting', 1],
+  ['croissant', 'Croissant, studio photo', 'Picture', 'sam', 'FLUX.2 klein 4B', "Sam's tower", 'Accepted', 2],
+  ['forge', 'Blacksmith forge, picture 2', 'Picture', 'noor', 'FLUX.2 klein 4B', "Webber's desktop", 'Draft', 1],
+  ['dragonfly', 'Dragonfly, sticker style', 'Picture', 'webber', 'Krea 2 Turbo', "Webber's desktop", 'Waiting', 4],
+  ['pottery-shop', 'Pottery shop, picture 5', 'Picture', 'jules', 'Z-Image Turbo', "Sam's tower", 'Rejected', 1],
+  ['mushroom', 'Mushroom, sticker style', 'Picture', 'sam', 'FLUX.2 klein 4B', "Webber's desktop", 'Draft', 2],
+  ['seaplane', 'Seaplane, sticker style', 'Picture', 'noor', 'FLUX.2 klein 4B', "Sam's tower", 'Accepted', 1],
+  ['snowy-farm', 'Snowy farm with cows', 'Picture', 'webber', 'Qwen-Image 2512', "Webber's desktop", 'Accepted', 2],
 ]
 
 export const assets: ReadonlyArray<Asset> = assetSeed.map(([art, title, kind, who, model, machine, status, versions, favourite, delivered], index) => ({
@@ -259,13 +261,13 @@ export const assets: ReadonlyArray<Asset> = assetSeed.map(([art, title, kind, wh
 }))
 
 export const threads = [
-  { id: 't1', title: 'Klaverjassen cover, emerald felt', art: 'klaverjassen', version: 4, of: 4, when: '11 min ago', mode: 'Image' as Mode },
-  { id: 't2', title: 'Yacht scorecard on felt', art: 'yacht', version: 3, of: 3, when: '2 min ago', mode: 'Edit' as Mode },
-  { id: 't3', title: 'Bonaken table, warm lamp', art: 'bonaken', version: 3, of: 5, when: 'yesterday', mode: 'Image' as Mode },
+  { id: 't1', title: 'Peacock, sticker style', art: 'peacock', version: 4, of: 4, when: '11 min ago', mode: 'Image' as Mode },
+  { id: 't2', title: 'Attic workshop', art: 'attic-workshop', version: 3, of: 3, when: '2 min ago', mode: 'Edit' as Mode },
+  { id: 't3', title: 'Misty harbour at night', art: 'misty-harbour', version: 3, of: 5, when: 'yesterday', mode: 'Image' as Mode },
 ]
 
 export const reviewQueues = [
-  { id: 'pictures', name: 'Pictures', waiting: 12, from: 'Toy shop batch and 4 others' },
+  { id: 'pictures', name: 'Pictures', waiting: 12, from: 'Workshops batch and 4 others' },
   { id: 'sounds', name: 'Sounds', waiting: 3, from: 'Dice clatter and 2 others' },
   { id: 'minis-differences', name: 'Minis · Differences', waiting: 7, from: 'Find the Differences sets', app: true },
 ]

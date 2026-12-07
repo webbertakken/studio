@@ -4,7 +4,7 @@ import { assets, reviewQueues } from '../data'
 import { useOption } from '../options'
 import { Art, PersonName, WallLabel } from '../parts'
 
-const item = assets.find((asset) => asset.art === 'findTheDifferences')
+const item = assets.find((asset) => asset.art === 'clockmaker')
 
 export const Review = () => {
   const option = useOption()
@@ -35,13 +35,13 @@ export const Review = () => {
         <figure className="review-stage">
           <Art name={item.art} alt={item.title} className="review-art" />
           <figcaption className="review-context">
-            {option === 'a' ? (
+            {option === 'a' || option === 'g' ? (
               <WallLabel asset={item} />
             ) : (
               <>
                 <p className="review-name">{item.title}</p>
                 <p className="muted">
-                  <PersonName who={item.who} viaAgent="minis-cli" /> · {item.model} on {item.machine} · part of Toy shop
+                  <PersonName who={item.who} viaAgent="minis-cli" /> · {item.model} on {item.machine} · part of Workshops
                 </p>
               </>
             )}

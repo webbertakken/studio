@@ -5,7 +5,7 @@ import { type Asset, type Person, type PersonId, people, queueSummary, type Run,
 import { useOption } from './options'
 
 export const Art = ({ name, alt, className }: { name: string; alt: string; className?: string }) => (
-  <img className={className ?? 'art'} src={`/art/${name}.webp`} alt={alt} loading="lazy" />
+  <img className={className ?? 'art'} src={`/work/${name}.webp`} alt={alt} loading="lazy" />
 )
 
 export const Avatar = ({ person, size = 'small' }: { person: Person; size?: 'small' | 'large' }) => (

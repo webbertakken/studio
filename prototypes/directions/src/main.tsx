@@ -5,8 +5,15 @@ import '@fontsource/barlow-semi-condensed/500.css'
 import '@fontsource/barlow-semi-condensed/600.css'
 import '@fontsource/barlow-semi-condensed/700.css'
 import '@fontsource-variable/inter'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/figtree'
+import '@fontsource/instrument-serif/400.css'
+import '@fontsource/instrument-serif/400-italic.css'
+import '@fontsource-variable/hanken-grotesk'
 import './styles/base.css'
 import './styles/options.css'
+import './styles/stage.css'
 
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -24,7 +31,7 @@ import { Shell } from './Shell'
 
 const parseHash = (): { option: OptionId; screen: ScreenId } => {
   const [, option = 'a', screen = 'home'] = window.location.hash.split('/')
-  const knownOption = (['a', 'b', 'c', 'd'] as const).find((candidate) => candidate === option) ?? 'a'
+  const knownOption = (['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const).find((candidate) => candidate === option) ?? 'a'
   const knownScreen = screens.find((candidate) => candidate.id === screen)?.id ?? 'home'
   return { option: knownOption, screen: knownScreen }
 }

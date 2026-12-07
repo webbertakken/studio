@@ -1,8 +1,9 @@
 import { Upload } from 'lucide-react'
 
 import { assets, reviewWaitingTotal, threads } from '../data'
-import { href, useOption } from '../options'
+import { href, isStage, useOption } from '../options'
 import { Art, Button, SectionHeading, WallLabel } from '../parts'
+import { StageHome } from './stage'
 import { BookingSheet, Continue, MachineSentences, NeedsYou, rankedRuns, RunsBoard, TeamNow } from './shared'
 
 const QuickMake = () => (
@@ -142,6 +143,7 @@ const StandardHome = () => (
 
 export const Home = () => {
   const option = useOption()
+  if (isStage(option)) return <StageHome />
   if (option === 'a') return <RegistrarHome />
   if (option === 'b') return <PrintRoomHome />
   if (option === 'c') return <DeparturesHome />

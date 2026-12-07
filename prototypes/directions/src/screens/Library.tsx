@@ -1,13 +1,14 @@
 import { Download, RotateCcw, Send, Star, X } from 'lucide-react'
 
 import { assets, people } from '../data'
-import { useOption } from '../options'
+import { isStage, useOption } from '../options'
 import { Art, Button, PersonName, StatusWord, WallLabel } from '../parts'
+import { WorkTile } from './stage'
 
 const kinds = ['All', 'Pictures', 'SVG', 'Sounds']
 const toggles = ['Mine', 'Favourites', 'Waiting for review', 'Sent to Minis']
 
-const selected = assets.find((asset) => asset.art === 'gameOfElements')
+const selected = assets.find((asset) => asset.art === 'fox')
 
 export const Library = () => {
   const option = useOption()
@@ -36,8 +37,13 @@ export const Library = () => {
         </div>
       </div>
       <div className="library-body">
-        <ul className="grid" aria-label="Everything, newest first">
-          {assets.map((asset) => (
+        <ul className={isStage(option) ? 'grid grid-stage' : 'grid'} aria-label="Everything, newest first">
+          {assets.map((asset) =>
+            isStage(option) ? (
+              <li key={asset.id}>
+                <WorkTile asset={asset} selected={asset.id === selected?.id} />
+              </li>
+            ) : (
             <li key={asset.id}>
               <button type="button" className="tile" aria-pressed={asset.id === selected?.id} aria-describedby={`tile-meta-${asset.id}`}>
                 <Art name={asset.art} alt="" />
@@ -51,12 +57,13 @@ export const Library = () => {
                 {asset.favourite ? <Star className="tile-favourite" aria-label="Favourite" /> : null}
               </button>
             </li>
-          ))}
+            ),
+          )}
         </ul>
         {selected ? (
           <aside className="panel" aria-labelledby="panel-title">
-            <div className={option === 'a' ? 'panel-head panel-head-bare' : 'panel-head'}>
-              <h2 id="panel-title" className={option === 'a' ? 'visually-hidden' : undefined}>
+            <div className={option === 'a' || option === 'g' ? 'panel-head panel-head-bare' : 'panel-head'}>
+              <h2 id="panel-title" className={option === 'a' || option === 'g' ? 'visually-hidden' : undefined}>
                 {selected.title}
               </h2>
               <button type="button" className="icon-button" aria-label="Close">
@@ -64,7 +71,7 @@ export const Library = () => {
               </button>
             </div>
             <Art name={selected.art} alt={selected.title} className="panel-art" />
-            {option === 'a' ? (
+            {option === 'a' || option === 'g' ? (
               <WallLabel asset={selected} full />
             ) : (
               <dl className="details">
@@ -100,7 +107,7 @@ export const Library = () => {
               </Button>
             </div>
             <p className="panel-prompt">
-              <span className="muted">Prompt</span> Four element emblems, fire, water, earth, air, flat game icons on a dark ground
+              <span className="muted">Prompt</span> Fox in autumn colours, sticker style, layered flat shapes, white outline
             </p>
           </aside>
         ) : null}

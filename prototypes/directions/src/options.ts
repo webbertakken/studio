@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type OptionId = 'a' | 'b' | 'c' | 'd'
+export type OptionId = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h'
 export type NavModel = 'rail' | 'top' | 'command'
 export type ScreenId = 'home' | 'make' | 'library' | 'review' | 'jobs' | 'machines' | 'models' | 'settings'
 
@@ -9,7 +9,13 @@ export const options: Record<OptionId, { readonly name: string; readonly nav: Na
   b: { name: 'Print room', nav: 'top' },
   c: { name: 'Departures', nav: 'command' },
   d: { name: 'Standard', nav: 'rail' },
+  e: { name: 'Lightbox', nav: 'rail' },
+  f: { name: 'Ambient', nav: 'rail' },
+  g: { name: 'Gallery', nav: 'rail' },
+  h: { name: 'Graphite', nav: 'rail' },
 }
+
+export const isStage = (option: OptionId): boolean => ['e', 'f', 'g', 'h'].includes(option)
 
 export const screens: ReadonlyArray<{ readonly id: ScreenId; readonly title: string }> = [
   { id: 'home', title: 'Home' },

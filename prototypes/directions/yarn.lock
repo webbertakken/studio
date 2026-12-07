@@ -12,6 +12,34 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/figtree@npm:^5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource-variable/figtree@npm:5.3.0"
+  checksum: 10c0/0048a260ba9104b62925589c0113f525c179c47e02aea264f6e5487791fb706fafdcd7a3043f70786600e0e79a28093189eec3db992f71b76b924d3b06eb1d2c
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/geist-mono@npm:^5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource-variable/geist-mono@npm:5.3.0"
+  checksum: 10c0/21a4097b3ccce08cbc181199f68a9193adc17d997ef8d883eab7565c6d79a82b2f8d7656f32f97b66f1f0b4ebba78a1a822c6318d55e0c5f572d74683ab036ee
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/geist@npm:^5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource-variable/geist@npm:5.3.0"
+  checksum: 10c0/6b1d1d249643377c885d040769bf0964f242e8d03c4470535329ad4eed3d30a8134fea0d45c0b99b8069924a1f506a3bcb5b8d9cea77b7b5234dc7dd57371842
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/hanken-grotesk@npm:^5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource-variable/hanken-grotesk@npm:5.3.0"
+  checksum: 10c0/b513e1fe799b66ed77b4c71433a82be47031b3eb9cc947bd9ca471532ba7bc924149c194dcafc1ffc6cb12316a177e16a93e9f25d514842314e27ae4bde77647
+  languageName: node
+  linkType: hard
+
 "@fontsource-variable/inter@npm:^5.3.0":
   version: 5.3.0
   resolution: "@fontsource-variable/inter@npm:5.3.0"
@@ -30,6 +58,13 @@ __metadata:
   version: 5.3.0
   resolution: "@fontsource/barlow-semi-condensed@npm:5.3.0"
   checksum: 10c0/13a9473f53778df55c79ab42b1a58d59ce9a236a18812003594cd48a86f14332760381131d509c6be9ca9ce81177a9a2e9ed05631130dfe32baf2122eead7fe9
+  languageName: node
+  linkType: hard
+
+"@fontsource/instrument-serif@npm:^5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource/instrument-serif@npm:5.3.0"
+  checksum: 10c0/4b04757b67e17b00b631d6ecc9897fbe3129bff2a4320d222827be54f5685565b055ed7b656885da32c3cc05827b080513705d92aa746c666b5a785b3c9f30a2
   languageName: node
   linkType: hard
 
@@ -791,9 +826,14 @@ __metadata:
   resolution: "studio-directions-prototype@workspace:."
   dependencies:
     "@fontsource-variable/archivo": "npm:^5.3.0"
+    "@fontsource-variable/figtree": "npm:^5.3.0"
+    "@fontsource-variable/geist": "npm:^5.3.0"
+    "@fontsource-variable/geist-mono": "npm:^5.3.0"
+    "@fontsource-variable/hanken-grotesk": "npm:^5.3.0"
     "@fontsource-variable/inter": "npm:^5.3.0"
     "@fontsource-variable/libre-franklin": "npm:^5.3.0"
     "@fontsource/barlow-semi-condensed": "npm:^5.3.0"
+    "@fontsource/instrument-serif": "npm:^5.3.0"
     "@types/react": "npm:19.3.3"
     "@types/react-dom": "npm:19.3.0"
     "@vitejs/plugin-react": "npm:6.3.1"
