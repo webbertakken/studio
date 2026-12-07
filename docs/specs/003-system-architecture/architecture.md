@@ -11,18 +11,18 @@
 
 ## Modules
 
-| Module | Owns |
-| --- | --- |
-| `make` | Playground modes: image, edit, SVG, 3D; music and sound |
-| `library` | Assets, versions, favourites, search, downloads |
-| `review` | Review queues, verdicts, undo, audit |
-| `content` | Content sets, lifecycle, provenance, credit lines |
-| `jobs` | The generation queue, states, reasons, the activity feed |
-| `workers` | Joining, sharing, dispatch, liveness, contribution |
-| `models` | Registry, roles, benchmark, conversion |
-| `hosted` | Provider gateway, costing, monthly caps |
-| `team` | Members, invites, roles, agents, the audit log |
-| `apps` | Connected app manifests, menu entries, session handoff, destinations |
+| Module    | Owns                                                                 |
+| --------- | -------------------------------------------------------------------- |
+| `make`    | Playground modes: image, edit, SVG, 3D; music and sound              |
+| `library` | Assets, versions, favourites, search, downloads                      |
+| `review`  | Review queues, verdicts, undo, audit                                 |
+| `content` | Content sets, lifecycle, provenance, credit lines                    |
+| `jobs`    | The generation queue, states, reasons, the activity feed             |
+| `workers` | Joining, sharing, dispatch, liveness, contribution                   |
+| `models`  | Registry, roles, benchmark, conversion                               |
+| `hosted`  | Provider gateway, costing, monthly caps                              |
+| `team`    | Members, invites, roles, agents, the audit log                       |
+| `apps`    | Connected app manifests, menu entries, session handoff, destinations |
 
 - Each module owns its routes, its tables and its client screens; modules talk through exported functions, not tables.
 - The shell owns navigation, the realtime socket, the scroll, toasts and the bug report.

@@ -1,0 +1,31 @@
+{
+  "singleQuote": true,
+  "trailingComma": "all",
+  "printWidth": 100,
+  "semi": false,
+  "proseWrap": "preserve",
+  "sortPackageJson": false,
+  "sortImports": {
+    "newlinesBetween": false,
+    "groups": [
+      ["type-import", "value-builtin", "value-external"],
+      ["type-internal", "value-internal"],
+      ["type-parent", "value-parent", "type-sibling", "value-sibling", "type-index", "value-index"],
+      "unknown"
+    ]
+  },
+  "ignorePatterns": [
+    "prototypes/**",
+    ".impeccable/**",
+    "DESIGN.md",
+    "PRODUCT.md",
+    "**/.wrangler/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/node_modules/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "**/worker-configuration.d.ts",
+    "apps/studio/migrations/meta/**"
+  ]
+}

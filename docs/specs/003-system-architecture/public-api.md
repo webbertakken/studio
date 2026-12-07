@@ -13,20 +13,20 @@ Everything the UI does goes through the public API, so agents and connected apps
 
 ## Resources
 
-| Resource | Routes | Scope |
-| --- | --- | --- |
-| Runs | `POST /runs` (role, mode, inputs), `GET /runs/:id`, `GET /runs` | `jobs:run`, `jobs:read` |
-| Jobs | `GET /jobs`, `GET /jobs/:id`, `POST /jobs/:id/cancel` | `jobs:read`, `jobs:run` |
-| Assets | `GET /assets`, `GET /assets/:id`, `GET /assets/:id/versions/:n`, `POST /assets` | `assets:read`, `assets:write` |
-| Review | `GET /review/queues`, `GET /review/queues/:id/next`, `POST /review/verdicts`, `DELETE /review/verdicts/:id` | `review:read`, `review:write` |
-| Content sets | `GET /content-sets`, `POST /content-sets`, `POST /content-sets/:id/moves` | `content:read`, `content:write` |
-| Models | `GET /models`, `GET /roles` | `models:read` |
-| Workers | `GET /workers` | `workers:read` |
-| Destinations | `POST /assets/:id/deliveries`, `GET /assets/:id/deliveries` | `assets:deliver` |
-| Me | `GET /me` | any caller |
-| Members | `GET /members`, `PATCH /members/:id` (role), `DELETE /members/:id` | `team:read`, `team:write` |
-| Invites | `GET /invites`, `POST /invites` (email, role), `DELETE /invites/:id` | `team:read`, `team:write` |
-| Invite link | `GET /invites/by-token/:token`: the invited e-mail, its inviter and whether it is open | none |
+| Resource     | Routes                                                                                                      | Scope                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Runs         | `POST /runs` (role, mode, inputs), `GET /runs/:id`, `GET /runs`                                             | `jobs:run`, `jobs:read`         |
+| Jobs         | `GET /jobs`, `GET /jobs/:id`, `POST /jobs/:id/cancel`                                                       | `jobs:read`, `jobs:run`         |
+| Assets       | `GET /assets`, `GET /assets/:id`, `GET /assets/:id/versions/:n`, `POST /assets`                             | `assets:read`, `assets:write`   |
+| Review       | `GET /review/queues`, `GET /review/queues/:id/next`, `POST /review/verdicts`, `DELETE /review/verdicts/:id` | `review:read`, `review:write`   |
+| Content sets | `GET /content-sets`, `POST /content-sets`, `POST /content-sets/:id/moves`                                   | `content:read`, `content:write` |
+| Models       | `GET /models`, `GET /roles`                                                                                 | `models:read`                   |
+| Workers      | `GET /workers`                                                                                              | `workers:read`                  |
+| Destinations | `POST /assets/:id/deliveries`, `GET /assets/:id/deliveries`                                                 | `assets:deliver`                |
+| Me           | `GET /me`                                                                                                   | any caller                      |
+| Members      | `GET /members`, `PATCH /members/:id` (role), `DELETE /members/:id`                                          | `team:read`, `team:write`       |
+| Invites      | `GET /invites`, `POST /invites` (email, role), `DELETE /invites/:id`                                        | `team:read`, `team:write`       |
+| Invite link  | `GET /invites/by-token/:token`: the invited e-mail, its inviter and whether it is open                      | none                            |
 
 - `team:write` is the owner's alone: a member's session lacks it, and no agent or app token is ever given it.
 - Without a session, a route that needs one answers `401` with `{ error, code: "signed_out" }`.

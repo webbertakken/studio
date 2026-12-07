@@ -45,15 +45,15 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 
 ## Messages
 
-| Direction | Type | Payload |
-| --- | --- | --- |
-| app → studio | `app:ready` | `{ version }` |
-| studio → app | `studio:session` | `{ token, expiresAt, member: { id, name, role }, theme }` |
-| app → studio | `app:token` | `{}` |
-| app → studio | `app:navigate` | `{ path }`: the studio mirrors it in its address bar |
-| studio → app | `studio:navigate` | `{ path }`: back and forward in the studio |
-| app → studio | `app:notify` | `{ level, message }`: shown as a studio toast |
-| studio → app | `studio:theme` | `{ theme }` when the member changes it |
+| Direction    | Type              | Payload                                                   |
+| ------------ | ----------------- | --------------------------------------------------------- |
+| app → studio | `app:ready`       | `{ version }`                                             |
+| studio → app | `studio:session`  | `{ token, expiresAt, member: { id, name, role }, theme }` |
+| app → studio | `app:token`       | `{}`                                                      |
+| app → studio | `app:navigate`    | `{ path }`: the studio mirrors it in its address bar      |
+| studio → app | `studio:navigate` | `{ path }`: back and forward in the studio                |
+| app → studio | `app:notify`      | `{ level, message }`: shown as a studio toast             |
+| studio → app | `studio:theme`    | `{ theme }` when the member changes it                    |
 
 ## Destinations
 

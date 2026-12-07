@@ -1,0 +1,41 @@
+{
+  "name": "studio",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@4.18.1",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "prepare": "husky",
+    "dev": "yarn workspace @studio/app dev",
+    "build": "yarn workspace @studio/app build",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives",
+    "typecheck": "yarn workspaces foreach --all --parallel --exclude studio run typecheck",
+    "test": "vitest run",
+    "e2e": "yarn workspace @studio/app e2e",
+    "scan:build": "yarn workspace @studio/app scan:build"
+  },
+  "lint-staged": {
+    "*.@(json|jsonc|md|yaml|yml|css)": "oxfmt --write --no-error-on-unmatched-pattern",
+    "*.@(ts|tsx|mts)": [
+      "oxlint --type-aware --fix --deny-warnings --report-unused-disable-directives",
+      "oxfmt --write --no-error-on-unmatched-pattern"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.0.0",
+    "@commitlint/config-conventional": "^21.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.0.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.88.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.0.0"
+  }
+}

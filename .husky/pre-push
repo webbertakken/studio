@@ -1,0 +1,1 @@
+mise exec -- yarn format:check && mise exec -- yarn lint && mise exec -- yarn typecheck && mise exec -- yarn test

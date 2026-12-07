@@ -1,3 +1,14 @@
 plans/
 node_modules/
 .impeccable/review/
+.yarn/*
+!.yarn/patches
+dist/
+.wrangler/
+.dev.vars
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+DECISIONS.md
+AMBIGUITIES.md
