@@ -9,3 +9,6 @@ export type RealtimeMessage =
   | { readonly type: 'invalidate'; readonly topic: RealtimeTopic }
 
 export const REALTIME_PATH = '/api/v1/realtime'
+
+/** One WorkerConnections instance serves the whole studio: a small team fits one object. */
+export const WORKER_CONNECTIONS_NAME = 'studio'

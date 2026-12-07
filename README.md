@@ -1,0 +1,11 @@
+# Studio
+
+A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.md](PRODUCT.md) and [docs](docs/README.md).
+
+## Work on it
+
+- `mise install`, then `yarn install`.
+- `cp apps/studio/.dev.vars.example apps/studio/.dev.vars`, then `yarn workspace @studio/app db:migrate:local`.
+- `yarn dev` serves the app and the Worker at http://127.0.0.1:5400; sign in for development as `owner@studio.test`.
+- Before every commit: `yarn format:check`, `yarn lint`, `yarn typecheck`, `yarn test`.
+- `yarn e2e` probes every screen at five widths; `yarn build && yarn scan:build` proves nothing local ships.

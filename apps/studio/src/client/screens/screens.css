@@ -22,3 +22,33 @@
   flex: 1;
   min-height: 44px;
 }
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: 1.0625rem;
+  font-stretch: 118%;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.development-sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--room-hairline);
+}
+
+.development-sign-in-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.development-sign-in-row .field {
+  flex: 1 1 200px;
+  min-width: 0;
+}

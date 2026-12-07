@@ -83,8 +83,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 - Members are hairline rows: name, e-mail, role; the owner changes a role in place and removes with a confirmation.
 - Refusals (the last owner) are said in the row, with what to do instead.
-- Invites: an e-mail field, a role, and an "Invite" pill; each open invite is a row with its expiry, Copy link and
-  Revoke.
+- Invites: an e-mail field, a role, and an "Invite" pill; each open invite is a row with its expiry and Revoke.
 - A new invite's link is shown once, with Copy link, since only its hash is kept.
 - Members read the team; only the owner sees the controls.
 

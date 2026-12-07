@@ -44,6 +44,14 @@
     "**/worker-configuration.d.ts"
   ],
   "overrides": [
+    // The probe runs in the page: Playwright serialises the one function, so its helpers stay inside.
+    {
+      "files": ["**/e2e/probes.ts"],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off",
+        "complexity": "off"
+      }
+    },
     {
       "files": ["**/*.test.ts", "**/*.test.tsx", "**/e2e/**"],
       "rules": {

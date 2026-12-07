@@ -1,0 +1,51 @@
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section);
+  max-width: 820px;
+}
+
+.invite-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.invite-form input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.invite-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.invite-link-url {
+  overflow-wrap: anywhere;
+  color: var(--room-text);
+}
+
+.row-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.row-refusal {
+  width: 100%;
+  color: var(--state-failed-text);
+}
+
+fieldset.row-confirm {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

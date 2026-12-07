@@ -1,6 +1,6 @@
 // The shell (information-architecture.md, Navigation): a slim rail on desktop; a top bar and a
 // bottom bar on phones. The page title comes from the current route's static data.
-import { Link, useMatches } from '@tanstack/react-router'
+import { Link, useMatches, useRouterState } from '@tanstack/react-router'
 import { Ellipsis } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { type NavEntry, moreEntries, phoneBarEntries, railEntries } from './navigation'
@@ -68,19 +68,30 @@ const PhoneBar = ({ title }: { title: string }) => (
   </header>
 )
 
-const BottomBar = () => (
-  <nav className="bottom-bar" aria-label="Main">
-    {phoneBarEntries().map((entry) => (
-      <NavLink key={entry.id} entry={entry} compact />
-    ))}
-    {moreEntries().length > 0 ? (
-      <Link to="/more" className="nav-link nav-link-compact">
-        <Ellipsis className="nav-icon" aria-hidden="true" />
-        <span className="nav-label">More</span>
-      </Link>
-    ) : null}
-  </nav>
-)
+const BottomBar = () => {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // More stays current on every page it holds (information-architecture.md, Navigation).
+  const inMore =
+    pathname === '/more' || moreEntries().some((entry) => pathname.startsWith(entry.to))
+  return (
+    <nav className="bottom-bar" aria-label="Main">
+      {phoneBarEntries().map((entry) => (
+        <NavLink key={entry.id} entry={entry} compact />
+      ))}
+      {moreEntries().length > 0 ? (
+        <Link
+          to="/more"
+          className="nav-link nav-link-compact"
+          aria-current={inMore ? 'page' : undefined}
+          activeProps={{}}
+        >
+          <Ellipsis className="nav-icon" aria-hidden="true" />
+          <span className="nav-label">More</span>
+        </Link>
+      ) : null}
+    </nav>
+  )
+}
 
 export const Shell = ({ children, profile }: { children: ReactNode; profile?: ReactNode }) => {
   const { title, hidden } = usePageTitle()

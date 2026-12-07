@@ -7,9 +7,6 @@ import { telemetry } from '../../../shared/telemetry'
 
 const BROWSER_TAG = 'browser'
 
-/** One instance serves the whole studio: a small team fits one object. */
-export const WORKER_CONNECTIONS_NAME = 'studio'
-
 export class WorkerConnections extends DurableObject<StudioEnv> {
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade') !== 'websocket') {

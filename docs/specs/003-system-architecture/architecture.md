@@ -55,7 +55,8 @@
 - With no owner yet, only the e-mail in `STUDIO_OWNER_EMAIL` is admitted, as the owner (default).
 - Without `STUDIO_OWNER_EMAIL` and with no owner, every sign-in is refused and an incident is logged.
 - E-mails compare trimmed and lower-cased; Google's verified e-mail is the only one trusted.
-- A refusal sends the browser to `/sign-in?refused=not_invited`, which says so and names no one.
+- A refusal sends the browser to `/sign-in?error=NOT_INVITED`, which says so and names no one.
+- A person needs a verified e-mail; an unverified one is refused the same way.
 
 ### Sign in for development
 

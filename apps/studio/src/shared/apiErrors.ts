@@ -9,6 +9,7 @@ export const apiErrorCodes = [
   'last_owner',
   'member_not_found',
   'not_found',
+  'not_invited',
   'not_configured',
   'scope_missing',
   'signed_out',
@@ -17,7 +18,11 @@ export const apiErrorCodes = [
 
 export type ApiErrorCode = (typeof apiErrorCodes)[number]
 
-export type ApiErrorBody = { readonly error: string; readonly code: ApiErrorCode }
+export type ApiErrorBody = {
+  readonly error: string
+  readonly code: ApiErrorCode
+  readonly scope?: string
+}
 
 export const isApiErrorBody = (value: unknown): value is ApiErrorBody =>
   typeof value === 'object' &&

@@ -1,21 +1,42 @@
-// The Worker's HTTP surface (architecture.md, Shape): the public API under /api/v1; the app's
-// files are served by the assets binding before the Worker ever runs.
+// The Worker's HTTP surface (architecture.md, Shape): better-auth under /api/auth, the public API
+// under /api/v1; the app's files are served by the assets binding before the Worker ever runs.
 import { Hono } from 'hono'
-import { WORKER_CONNECTIONS_NAME } from '../modules/workers/server/workerConnections'
-import { REALTIME_PATH } from '../shared/realtime'
+import { developmentSignIn } from 'virtual:development-sign-in'
+import { teamRoutes } from '../modules/team/server/routes'
+import { WORKER_CONNECTIONS_NAME } from '../shared/realtime'
 import { telemetry } from '../shared/telemetry'
+import { AUTH_BASE_PATH, AuthNotConfigured, authServer } from './auth/authServer'
+import { type CallerContext, requireCaller, resolveCaller } from './caller'
 import type { StudioEnv } from './env'
 import { ApiRefusal, answerRefusal } from './errors'
 
-export type StudioApp = { Bindings: StudioEnv }
-
-export const createApp = () => {
-  const app = new Hono<StudioApp>()
-
-  app.get(REALTIME_PATH, (context) => {
+const publicApi = () => {
+  const api = new Hono<CallerContext>()
+  if (developmentSignIn) api.route('/', developmentSignIn)
+  api.use(resolveCaller)
+  api.route('/', teamRoutes)
+  api.get('/realtime', (context) => {
+    requireCaller(context.get('caller'))
     const connections = context.env.WORKER_CONNECTIONS
     return connections.get(connections.idFromName(WORKER_CONNECTIONS_NAME)).fetch(context.req.raw)
   })
+  return api
+}
+
+export const createApp = () => {
+  const app = new Hono<{ Bindings: StudioEnv }>()
+
+  app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, (context) => {
+    try {
+      return authServer(context.env).handler(context.req.raw)
+    } catch (error) {
+      if (!(error instanceof AuthNotConfigured)) throw error
+      telemetry.incident('auth', 'auth is not configured', { error })
+      throw new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio')
+    }
+  })
+
+  app.route('/api/v1', publicApi())
 
   app.all('/api/*', (context) =>
     answerRefusal(context, new ApiRefusal(404, 'not_found', 'No such route')),
