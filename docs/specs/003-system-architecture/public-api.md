@@ -34,6 +34,20 @@ Everything the UI does goes through the public API, so agents and connected apps
 - A run is the one way to run a model (the minis "run a role" service): the studio picks the route, local or hosted.
 - A run's price is in its answer before it runs: `POST /runs?dryRun=true` answers `{ price, route, model }`.
 
+## Asset reads
+
+- A file download (`GET /api/v1/generation/assets/<key>`) needs no credential: its key is the capability.
+- A job files its result under its id, a random UUID unless the caller names the job; an upload under the name
+  its uploader gives. Nothing secret goes under a name a caller chose.
+- Released studio-workers fetch job inputs (init, mask and reference pictures) by URL without a credential;
+  member-only downloads would break every released worker, so downloads stay capability reads.
+- Listings, versions, metadata and uploads need a member, an agent or an app token.
+- Keys under a private-asset policy (Brainstorming pictures, benchmark sources) are never served by the public
+  download; their owners read them through an authenticated route.
+- Connected apps get approved assets pushed to their destination; they never read the studio's downloads.
+- A worker release that sends its token on downloads from its own studio lets downloads become worker-or-member
+  reads; until every worker runs it, capability reads stay.
+
 ## SDK
 
 - `@studio/sdk`: typed client for every route, generated from the route schemas; used by the CLI and the minis app.
