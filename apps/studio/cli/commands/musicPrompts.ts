@@ -1,5 +1,5 @@
 /**
- * `music-prompts list|put|show|status|delete`: a game's Suno recipes, one per track
+ * `music-prompts list|put|show|status|delete`: a project's Suno recipes, one per track
  * (docs/specs/015-studio/music-and-sfx.md, "Music prompts"). Agents write them here; Webber pastes
  * them from the studio page. A track is named by its track name, its title or an id prefix.
  */
@@ -30,10 +30,10 @@ const listOf = async (context: CommandContext, game: string): Promise<ReadonlyAr
   (
     await context
       .client()
-      .getJson(`${API}/prompts?game=${encodeURIComponent(game)}`, decodeMusicPromptsAnswer)
+      .getJson(`${API}/prompts?project=${encodeURIComponent(game)}`, decodeMusicPromptsAnswer)
   ).prompts
 
-/** The game's prompt a reference names: its track name, its title, or an id prefix of 4 or more. */
+/** The project's prompt a reference names: its track name, its title, or an id prefix of 4 or more. */
 async function promptNamed(context: CommandContext, game: string, reference: string) {
   const prompts = await listOf(context, game)
   const trackName = GameMusic.trackName(reference)
@@ -94,10 +94,10 @@ const fieldsOf = (prompt: CheckedMusicPrompt) => ({
 
 const listCommand: Command = {
   path: ['music-prompts', 'list'],
-  usage: '<game>',
-  summary: "a game's music prompts: track, use, status, revision",
+  usage: '<project>',
+  summary: "a project's music prompts: track, use, status, revision",
   run: async (context) => {
-    const game = operand(context, listCommand, 0, 'game')
+    const game = operand(context, listCommand, 0, 'project')
     const prompts = await listOf(context, game)
     if (prompts.length === 0) {
       return {
@@ -125,14 +125,14 @@ const listCommand: Command = {
 
 const putCommand: Command = {
   path: ['music-prompts', 'put'],
-  usage: '<game> --file <prompts.json> [--dry-run]',
+  usage: '<project> --file <prompts.json> [--dry-run]',
   summary: 'create or edit prompts from a file, matched by track name',
   flags: {
     file: 'a JSON array of { title, use, style, lyrics?, exclude?, notes? }',
     'dry-run': 'show each change only',
   },
   run: async (context) => {
-    const game = operand(context, putCommand, 0, 'game')
+    const game = operand(context, putCommand, 0, 'project')
     const fix = `yarn studio music-prompts put ${game} --file prompts.json`
     const file = textFlag(context, 'file')
     if (file === null) throw usage('Missing --file', fix)
@@ -150,7 +150,7 @@ const putCommand: Command = {
           changes.push(
             await context
               .client()
-              .postJson(`${API}/prompts`, { game, ...fieldsOf(prompt) }, Codec.unknown),
+              .postJson(`${API}/prompts`, { project: game, ...fieldsOf(prompt) }, Codec.unknown),
           )
         }
       } else if (musicPromptChanged(current, prompt)) {
@@ -179,10 +179,10 @@ const putCommand: Command = {
 
 const showCommand: Command = {
   path: ['music-prompts', 'show'],
-  usage: '<game> <track>',
+  usage: '<project> <track>',
   summary: 'one music prompt, every field',
   run: async (context) => {
-    const game = operand(context, showCommand, 0, 'game')
+    const game = operand(context, showCommand, 0, 'project')
     const prompt = await promptNamed(context, game, operand(context, showCommand, 1, 'track'))
     return {
       lines: [
@@ -200,10 +200,10 @@ const showCommand: Command = {
 
 const statusCommand: Command = {
   path: ['music-prompts', 'status'],
-  usage: `<game> <track> <${MUSIC_PROMPT_STATUSES.join('|')}>`,
+  usage: `<project> <track> <${MUSIC_PROMPT_STATUSES.join('|')}>`,
   summary: 'set how far a track got',
   run: async (context) => {
-    const game = operand(context, statusCommand, 0, 'game')
+    const game = operand(context, statusCommand, 0, 'project')
     const reference = operand(context, statusCommand, 1, 'track')
     const status = operand(context, statusCommand, 2, 'status')
     if (!isMusicPromptStatus(status)) {
@@ -230,11 +230,11 @@ const statusCommand: Command = {
 
 const deleteCommand: Command = {
   path: ['music-prompts', 'delete'],
-  usage: '<game> <track> [--dry-run]',
+  usage: '<project> <track> [--dry-run]',
   summary: 'delete a music prompt and its revisions',
   flags: { 'dry-run': 'show the change only' },
   run: async (context) => {
-    const game = operand(context, deleteCommand, 0, 'game')
+    const game = operand(context, deleteCommand, 0, 'project')
     const prompt = await promptNamed(context, game, operand(context, deleteCommand, 1, 'track'))
     if (isDryRun(context)) {
       return {

@@ -94,7 +94,7 @@ describe('sfx generate with a sound model', () => {
       {
         path: '/api/v1/sfx/generate',
         body: {
-          game: 'vehicle-td',
+          project: 'vehicle-td',
           prompt: 'a diesel engine idling',
           duration: 5,
           model: MODEL,

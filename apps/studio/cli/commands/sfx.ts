@@ -1,5 +1,5 @@
 /**
- * `sfx generate|regenerate|jobs|download`: a game's sound effects through the studio's SFX module
+ * `sfx generate|regenerate|jobs|download`: a project's sound effects through the studio's SFX module
  * (docs/specs/015-studio/music-and-sfx.md). Each take is a version of its job's asset, so a shipped
  * file names its job and version and is reproducible from storage. Without `--model` ElevenLabs
  * makes the take at once; with a `sound` model a studio worker makes it, and `--wait` waits for it.
@@ -148,8 +148,8 @@ const WAIT_FLAG = `wait for a worker's take and print it (default ${WAIT_DEFAULT
 
 const generateCommand: Command = {
   path: ['sfx', 'generate'],
-  usage: '<game> --prompt <text> [--model <id>] (help lists the rest)',
-  summary: 'generate a sound effect for a game',
+  usage: '<project> --prompt <text> [--model <id>] (help lists the rest)',
+  summary: 'generate a sound effect for a project',
   flags: {
     prompt: 'what the sound is',
     duration: DURATION_FLAG,
@@ -159,7 +159,7 @@ const generateCommand: Command = {
     wait: WAIT_FLAG,
   },
   run: async (context) => {
-    const game = operand(context, generateCommand, 0, 'game')
+    const game = operand(context, generateCommand, 0, 'project')
     const fix = `yarn studio sfx generate vehicle-td --prompt "A diesel engine idling" --model ${SOUND_MODEL_ID} --duration 5 --loop`
     const prompt = textFlag(context, 'prompt')
     if (prompt === null) throw usage('Missing --prompt', fix)
@@ -175,7 +175,7 @@ const generateCommand: Command = {
     const answer = await client.postJson(
       `${API}/generate`,
       {
-        game,
+        project: game,
         prompt,
         ...(duration === null ? {} : { duration }),
         ...(model === null ? {} : { model }),
@@ -229,13 +229,13 @@ const regenerateCommand: Command = {
 
 const jobsCommand: Command = {
   path: ['sfx', 'jobs'],
-  usage: '<game>',
-  summary: "a game's sound-effect jobs, newest first",
+  usage: '<project>',
+  summary: "a project's sound-effect jobs, newest first",
   run: async (context) => {
-    const game = operand(context, jobsCommand, 0, 'game')
+    const game = operand(context, jobsCommand, 0, 'project')
     const view = await context
       .client()
-      .getJson(`${API}/jobs?game=${encodeURIComponent(game)}`, decodeSfxJobs)
+      .getJson(`${API}/jobs?project=${encodeURIComponent(game)}`, decodeSfxJobs)
     if (view.jobs.length === 0) return { lines: [`No sound effects for ${game}.`], json: view }
     return {
       lines: table([
@@ -257,11 +257,11 @@ const jobsCommand: Command = {
 
 const downloadCommand: Command = {
   path: ['sfx', 'download'],
-  usage: '<game> <jobId> <version> --out <file>',
+  usage: '<project> <jobId> <version> --out <file>',
   summary: "save one version of a job's audio",
   flags: { out: 'the file to write' },
   run: async (context) => {
-    const game = operand(context, downloadCommand, 0, 'game')
+    const game = operand(context, downloadCommand, 0, 'project')
     const jobId = operand(context, downloadCommand, 1, 'job id')
     const version = operand(context, downloadCommand, 2, 'version')
     const fix = `yarn studio sfx download ${game} ${jobId} 1 --out /tmp/sound.wav`

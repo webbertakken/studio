@@ -50,7 +50,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     const decoded = await decodedBody(
       c.req,
       Codec.object({
-        game: Codec.optional(Codec.string),
+        project: Codec.optional(Codec.string),
         prompt: Codec.optional(Codec.string),
         tags: Codec.optional(Codec.string),
         mood: Codec.optional(Codec.string),
@@ -66,8 +66,8 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
       return c.json({ error: 'Prompt is required' }, 400)
     }
 
-    if (!body.game?.trim()) {
-      return c.json({ error: 'Game is required' }, 400)
+    if (!body.project?.trim()) {
+      return c.json({ error: 'Project is required' }, 400)
     }
 
     if (body.duration !== undefined && body.duration < 30) {
@@ -105,7 +105,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
 
     await database.insert(studioMusicJobs).values({
       id,
-      game: body.game,
+      game: body.project,
       prompt: body.prompt,
       tags: body.tags ?? null,
       mood: body.mood ?? null,
@@ -121,10 +121,10 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
   })
 
   .get('/jobs', async (c) => {
-    const game = c.req.query('game')
+    const game = c.req.query('project')
 
     if (!game) {
-      return c.json({ error: 'game query parameter is required' }, 400)
+      return c.json({ error: 'project query parameter is required' }, 400)
     }
 
     const database = c.get('database')

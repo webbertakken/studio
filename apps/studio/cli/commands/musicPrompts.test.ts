@@ -45,7 +45,7 @@ const run = async (argv: ReadonlyArray<string>, prompts: MusicPrompt[] = [LOUNGE
     const target = new URL(url instanceof Request ? url.url : url)
     const path = target.pathname + target.search
     const method = init?.method ?? 'GET'
-    if (method === 'GET' && path.startsWith('/api/v1/music/prompts?game=')) {
+    if (method === 'GET' && path.startsWith('/api/v1/music/prompts?project=')) {
       return Response.json({ prompts })
     }
     if (method === 'GET' && path.endsWith('/revisions')) {
@@ -146,7 +146,7 @@ describe('music-prompts put', () => {
         method: 'POST',
         path: '/api/v1/music/prompts',
         body: {
-          game: 'poker',
+          project: 'poker',
           title: 'Velvet Room',
           use: 'lobby',
           style: 'soft jazz',

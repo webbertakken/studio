@@ -34,6 +34,14 @@ Everything the UI does goes through the public API, so agents and connected apps
 - A run is the one way to run a model (the minis "run a role" service): the studio picks the route, local or hosted.
 - A run's price is in its answer before it runs: `POST /runs?dryRun=true` answers `{ price, route, model }`.
 
+## Projects
+
+- A project is the id every job, asset and model-role override is filed under (`adhoc` when a job names none).
+- Requests name it as `project` (query) or `projectId` / `project` (body); one short slug, `[a-zA-Z0-9_-]`.
+- Stored rows and the worker wire keep the field `gameId` (or `game` for music and sound jobs): released studio-workers
+  read it in every offer, and production rows copy across unchanged. Answers carry the stored names.
+- An asset key starts with its project: `<project>/<kind>/<name>/latest.<ext>`.
+
 ## Asset reads
 
 - A file download (`GET /api/v1/generation/assets/<key>`) needs no credential: its key is the capability.

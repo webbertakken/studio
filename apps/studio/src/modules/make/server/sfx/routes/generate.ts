@@ -72,7 +72,7 @@ const decodeRegenerate = Codec.object({
 type TakeRequest = Decoded<typeof decodeRegenerate>
 
 const decodeGenerate = Codec.object({
-  game: Codec.optional(Codec.string),
+  project: Codec.optional(Codec.string),
   prompt: Codec.optional(Codec.string),
   duration: Codec.optional(Codec.number),
   model: Codec.optional(Codec.string),
@@ -285,13 +285,13 @@ export const generateRoutes = new Hono<SfxApp>()
   .post('/generate', async (c) => {
     const decoded = await decodedBody(c.req, decodeGenerate)
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
-    const { game, prompt, model, ...request } = decoded.value
+    const { project: game, prompt, model, ...request } = decoded.value
 
     if (!prompt?.trim()) {
       return c.json({ error: 'Prompt is required' }, 400)
     }
     if (!game?.trim()) {
-      return c.json({ error: 'Game is required' }, 400)
+      return c.json({ error: 'Project is required' }, 400)
     }
 
     const job = { id: crypto.randomUUID(), game, prompt }
@@ -301,10 +301,10 @@ export const generateRoutes = new Hono<SfxApp>()
   })
 
   .get('/jobs', async (c) => {
-    const game = c.req.query('game')
+    const game = c.req.query('project')
 
     if (!game) {
-      return c.json({ error: 'game query parameter is required' }, 400)
+      return c.json({ error: 'project query parameter is required' }, 400)
     }
 
     const database = c.get('database')

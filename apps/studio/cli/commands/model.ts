@@ -1,6 +1,6 @@
 /**
  * Model conversion from the command line (docs/specs/015-studio/model-conversion.md, "The CLI"):
- * `model convert` queues a `model_convert` job for a game on the studio worker and, with `--wait`,
+ * `model convert` queues a `model_convert` job for a project on the studio worker and, with `--wait`,
  * prints its gate table; `model download` saves the ONNX file and its report under the model version,
  * after checking the file against the report's sha256.
  */
@@ -38,7 +38,7 @@ const TaskDefaults = {
 } as const
 
 const statusPath = (gameId: string, id: string) =>
-  `${API}/${encodeURIComponent(id)}?game=${encodeURIComponent(gameId)}`
+  `${API}/${encodeURIComponent(id)}?project=${encodeURIComponent(gameId)}`
 
 const downloadHint = (gameId: string, id: string) =>
   `yarn studio model download ${gameId} ${id} --out <dir> --prefix <prefix>`
@@ -142,7 +142,7 @@ const waitSecondsOf = (context: CommandContext, fix: string): number | null => {
 
 const convertCommand: Command = {
   path: ['model', 'convert'],
-  usage: '<gameId> --source <hf:repo@sha> --file <name> [--wait] (help lists the rest)',
+  usage: '<projectId> --source <hf:repo@sha> --file <name> [--wait] (help lists the rest)',
   summary: 'convert a model to ONNX on the worker, gated',
   flags: {
     source: 'the model: hf:<owner>/<repo>@<full commit sha>',
@@ -155,7 +155,7 @@ const convertCommand: Command = {
     wait: `wait for the result and print the gate table (default ${WAIT_DEFAULT_SECONDS}s)`,
   },
   run: async (context) => {
-    const gameId = operand(context, convertCommand, 0, 'game id')
+    const gameId = operand(context, convertCommand, 0, 'project id')
     const fix = `yarn studio model convert ${gameId} --source hf:<owner>/<repo>@<sha> --file <name>`
     const labels = textFlag(context, 'labels')
     const task = decodeModelConvertTask({
@@ -183,7 +183,7 @@ const convertCommand: Command = {
     const client = context.client()
     const { conversion } = await client.postJson(
       API,
-      { gameId, task: task.value },
+      { projectId: gameId, task: task.value },
       ModelConversionAnswer.queued,
     )
     if (waitSeconds === null) {
@@ -209,14 +209,14 @@ const convertCommand: Command = {
 
 const downloadCommand: Command = {
   path: ['model', 'download'],
-  usage: '<gameId> <jobId> --out <dir> --prefix <prefix>',
+  usage: '<projectId> <jobId> --out <dir> --prefix <prefix>',
   summary: 'save a conversion, sha256 checked',
   flags: {
     out: 'the folder to write into (created when missing)',
     prefix: 'the model version prefix, such as qd345 for the Doodle Games guesser',
   },
   run: async (context) => {
-    const gameId = operand(context, downloadCommand, 0, 'game id')
+    const gameId = operand(context, downloadCommand, 0, 'project id')
     const id = operand(context, downloadCommand, 1, 'job id')
     const fix = `yarn studio model download ${gameId} ${id} --out <dir> --prefix qd345`
     const out = textFlag(context, 'out')

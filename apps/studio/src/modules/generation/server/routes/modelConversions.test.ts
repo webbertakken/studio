@@ -71,7 +71,7 @@ describe('POST /model-conversions', () => {
   it('queues a model_convert job for the game with model tf2onnx, on the CPU', async () => {
     const database = makeStudioTestDatabase()
 
-    const response = await queue(makeApp(database), { gameId: 'doodleGames', task: TASK })
+    const response = await queue(makeApp(database), { projectId: 'doodleGames', task: TASK })
 
     expect(response.status).toBe(201)
     const answer = ModelConversionAnswer.queued(await response.json())
@@ -99,7 +99,7 @@ describe('POST /model-conversions', () => {
     const database = makeStudioTestDatabase()
 
     const response = await queue(makeApp(database), {
-      gameId: 'doodleGames',
+      projectId: 'doodleGames',
       task: { ...TASK, source: 'hf:zarqankhn/quickdraw-345-tflite@main' },
     })
 
@@ -116,7 +116,7 @@ describe('POST /model-conversions', () => {
 
   it("lets the game's creator queue one", async () => {
     const app = makeApp(makeStudioTestDatabase(), 'member')
-    const response = await queue(app, { gameId: 'doodleGames', task: TASK })
+    const response = await queue(app, { projectId: 'doodleGames', task: TASK })
     expect(response.status).toBe(201)
   })
 
@@ -128,7 +128,7 @@ describe('POST /model-conversions', () => {
       .where(eq(studioModels.id, 'tf2onnx'))
       .run()
 
-    const response = await queue(makeApp(database), { gameId: 'doodleGames', task: TASK })
+    const response = await queue(makeApp(database), { projectId: 'doodleGames', task: TASK })
 
     expect(response.status).toBe(503)
     expect(await database.select().from(graphicsJobs).all()).toEqual([])
@@ -137,10 +137,10 @@ describe('POST /model-conversions', () => {
 
 describe('GET /model-conversions/:id', () => {
   const read = (app: ReturnType<typeof makeApp>, id: string, game = 'doodleGames') =>
-    app.request(`/model-conversions/${id}?game=${game}`, {}, ENV)
+    app.request(`/model-conversions/${id}?project=${game}`, {}, ENV)
 
   const queued = async (database: RegistryTestDatabase) => {
-    const response = await queue(makeApp(database), { gameId: 'doodleGames', task: TASK })
+    const response = await queue(makeApp(database), { projectId: 'doodleGames', task: TASK })
     const answer = ModelConversionAnswer.queued(await response.json())
     if (!answer.ok) throw new Error(answer.violation.message)
     return answer.value.conversion.id

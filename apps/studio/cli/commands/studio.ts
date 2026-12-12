@@ -24,8 +24,7 @@ const MODEL_ROWS = Codec.object({
 
 const jobsPath = (project: string | null, status: string | null): string => {
   const query = new URLSearchParams()
-  // The queue files each job under its project; the stored column is still named `game`.
-  if (project) query.set('game', project)
+  if (project) query.set('project', project)
   if (status) query.set('status', status)
   const text = query.toString()
   return `/api/v1/generation/jobs/all${text ? `?${text}` : ''}`
