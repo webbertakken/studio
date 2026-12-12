@@ -38,7 +38,7 @@ describe('restoreLatestAlias', () => {
     })
     const restored = await restoreLatestAlias(
       bucket,
-      '/differences/api/assets/findTheDifferences/variant-left/ps-1/latest.webp?v=2',
+      '/api/v1/generation/assets/findTheDifferences/variant-left/ps-1/latest.webp?v=2',
     )
     expect(restored).toBe(true)
     expect(puts[0]).toEqual(['findTheDifferences/variant-left/ps-1/latest.webp', 'v2-bytes'])
@@ -48,10 +48,10 @@ describe('restoreLatestAlias', () => {
     const { bucket, puts } = bucketWith({})
     for (const path of [
       null,
-      '/differences/api/assets/findTheDifferences/variant-left/ps-1/latest.webp',
-      '/differences/api/assets/findTheDifferences/variant-left/ps-1/v2.webp',
+      '/api/v1/generation/assets/findTheDifferences/variant-left/ps-1/latest.webp',
+      '/api/v1/generation/assets/findTheDifferences/variant-left/ps-1/v2.webp',
       '/elsewhere/latest.webp?v=2',
-      '/differences/api/assets/findTheDifferences/variant-left/ps-1/latest.webp?v=9',
+      '/api/v1/generation/assets/findTheDifferences/variant-left/ps-1/latest.webp?v=9',
     ]) {
       expect(await restoreLatestAlias(bucket, path)).toBe(false)
     }

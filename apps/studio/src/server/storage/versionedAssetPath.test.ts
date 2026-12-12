@@ -3,9 +3,9 @@ import { versionedAssetPath } from './versionedAssetPath'
 
 describe('versionedAssetPath', () => {
   it('appends a ?v= cache-buster to a latest alias path', () => {
-    expect(versionedAssetPath('/differences/api/assets/ftd/variant-left/ps-1/latest.webp', 3)).toBe(
-      '/differences/api/assets/ftd/variant-left/ps-1/latest.webp?v=3',
-    )
+    expect(
+      versionedAssetPath('/api/v1/generation/assets/ftd/variant-left/ps-1/latest.webp', 3),
+    ).toBe('/api/v1/generation/assets/ftd/variant-left/ps-1/latest.webp?v=3')
   })
 
   it('replaces an existing v= param rather than duplicating it', () => {

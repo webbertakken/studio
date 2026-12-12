@@ -4,7 +4,7 @@
  * by one rule. Shared by the worker routes, the studio pages and the `yarn studio` CLI.
  */
 import { Codec, isPlainObject, type Decoder, memberOf } from '../kernel'
-import type { BenchMode, BenchModel } from './bench'
+import type { BenchMode } from './bench'
 import { isBenchId } from './benchParsers'
 
 export const MODEL_ROLES = ['remove', 'change', 'generate'] as const
@@ -51,28 +51,31 @@ export const resolveModelRole = (
   return fallback === null ? null : { modelId: fallback, source: 'global' }
 }
 
-type EligibilityRefusal = 'unknownModel' | 'researchOnly' | 'wrongMode'
+type EligibilityRefusal = 'unknownModel' | 'wrongMode'
 
 export type Eligibility =
   | { readonly ok: true }
   | { readonly ok: false; readonly code: EligibilityRefusal; readonly message: string }
 
-/** Whether a bench model may be a role's default or override: production use, and the role's mode. */
-export const eligibilityFor = (role: ModelRole, model: BenchModel | undefined): Eligibility => {
-  if (model === undefined) {
-    return { ok: false, code: 'unknownModel', message: 'No such model in the benchmark' }
-  }
-  if (model.usage === 'research-only') {
+/**
+ * Whether a model may be a role's default or override: the studio runs it (a local or hosted route)
+ * in the role's mode. A research-only model has no route, so it is never chosen.
+ */
+export const eligibilityFor = (
+  role: ModelRole,
+  modelId: string,
+  modes: ReadonlyArray<BenchMode> | null,
+): Eligibility => {
+  if (modes === null) {
     return {
       ok: false,
-      code: 'researchOnly',
-      message: `${model.label} is research-only: it can be compared, never chosen`,
+      code: 'unknownModel',
+      message: `${modelId} isn't registered to run in the studio yet`,
     }
   }
   const mode = modeOfRole(role)
-  if (!model.modes.includes(mode)) {
-    return { ok: false, code: 'wrongMode', message: `${model.label} does not take ${mode}` }
-  }
+  if (!modes.includes(mode))
+    return { ok: false, code: 'wrongMode', message: `${modelId} does not take ${mode}` }
   return { ok: true }
 }
 
@@ -82,9 +85,9 @@ export type ModelRolesView = {
   readonly overrides: ReadonlyArray<ModelRoleOverride>
 }
 
-/** One game's roles: its override (null: "Global default") and what the resolver chooses. */
-export type GameModelRolesView = {
-  readonly gameId: string
+/** One project's roles: its override (null: "Global default") and what the resolver chooses. */
+export type ProjectModelRolesView = {
+  readonly projectId: string
   readonly roles: Readonly<
     Record<ModelRole, { readonly override: string | null; readonly resolved: ResolvedModelRole }>
   >
@@ -142,8 +145,8 @@ const gameRole = Codec.object({
   ),
 })
 
-/** One game's roles: each role's override and what the resolver chooses. */
-export const decodeGameModelRolesView: Decoder<GameModelRolesView> = Codec.object({
-  gameId: Codec.string,
+/** One project's roles: each role's override and what the resolver chooses. */
+export const decodeProjectModelRolesView: Decoder<ProjectModelRolesView> = Codec.object({
+  projectId: Codec.string,
   roles: Codec.object({ remove: gameRole, change: gameRole, generate: gameRole }),
 })

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { BenchModel } from './bench'
 import {
   eligibilityFor,
   modeOfRole,
@@ -9,22 +8,6 @@ import {
   type ModelRoleDefaults,
   type ModelRoleOverride,
 } from './modelRoles'
-
-const model = (id: string, over: Partial<BenchModel> = {}): BenchModel => ({
-  id,
-  label: id,
-  provider: 'Test',
-  route: 'hosted',
-  modes: ['removal', 'edit'],
-  licence: 'terms',
-  usage: 'production',
-  availability: 'ready',
-  priceUsd: 0.01,
-  note: '',
-  noiseFloor: null,
-  sortOrder: 1,
-  ...over,
-})
 
 const defaults: ModelRoleDefaults = { remove: 'flux2-klein-4b', change: 'flux-3', generate: null }
 const overrides: ModelRoleOverride[] = [
@@ -64,16 +47,15 @@ describe('resolveModelRole', () => {
 })
 
 describe('eligibilityFor', () => {
-  it('accepts a production model that takes the role', () => {
-    expect(eligibilityFor('change', model('flux-3'))).toEqual({ ok: true })
+  it("accepts a model the studio runs in the role's mode", () => {
+    expect(eligibilityFor('change', 'flux-3', ['removal', 'edit'])).toEqual({ ok: true })
   })
 
   it.each([
-    ['an unknown model', undefined, 'unknownModel'],
-    ['a research-only model', model('fill-dev', { usage: 'research-only' }), 'researchOnly'],
-    ['a model without the mode', model('lama', { modes: ['removal'] }), 'wrongMode'],
-  ])('refuses %s', (_label, candidate, code) => {
-    const answer = eligibilityFor('change', candidate)
+    ['a model without a route', null, 'unknownModel'],
+    ['a model without the mode', ['removal'] as const, 'wrongMode'],
+  ])('refuses %s', (_label, modes, code) => {
+    const answer = eligibilityFor('change', 'lama', modes)
     expect(answer.ok).toBe(false)
     expect(!answer.ok && answer.code).toBe(code)
   })

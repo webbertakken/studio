@@ -9,6 +9,7 @@
     "drizzle.config.ts",
     "build",
     "scripts",
+    "cli",
     "src/server/**/*.test.ts",
     "src/modules/*/server/**/*.test.ts",
     "src/test/worker",

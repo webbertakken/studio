@@ -17,7 +17,8 @@
     "typecheck": "yarn workspaces foreach --all --parallel --exclude studio run typecheck",
     "test": "vitest run",
     "e2e": "yarn workspace @studio/app e2e",
-    "scan:build": "yarn workspace @studio/app scan:build"
+    "scan:build": "yarn workspace @studio/app scan:build",
+    "studio": "STUDIO_CALLER_FOLDER=$INIT_CWD yarn workspace @studio/app studio"
   },
   "lint-staged": {
     "*.@(json|jsonc|md|yaml|yml|css)": "oxfmt --write --no-error-on-unmatched-pattern",
