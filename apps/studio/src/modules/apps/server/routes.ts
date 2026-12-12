@@ -60,7 +60,7 @@ export const deliveryWorld = (env: CallerContext['Bindings']): DeliveryWorld => 
   studioOrigin:
     env.STUDIO_ORIGIN ?? refuse(503, 'not_configured', 'STUDIO_ORIGIN is not configured'),
   rootSecret: authSecret(env),
-  fetcher: fetch,
+  fetcher: (input, init) => fetch(input, init),
   now: () => new Date(),
 })
 
@@ -110,7 +110,7 @@ export const appRoutes = new Hono<CallerContext>()
     const app = settle(
       await addApp(
         database(context.env.STUDIO_DB),
-        { origin, actorId: caller.userId, fetcher: fetch },
+        { origin, actorId: caller.userId, fetcher: (input, init) => fetch(input, init) },
         new Date(),
       ),
     )
@@ -222,7 +222,7 @@ export const appRoutes = new Hono<CallerContext>()
       settle(
         await rereadApp(
           database(context.env.STUDIO_DB),
-          { id: context.req.param('id'), fetcher: fetch },
+          { id: context.req.param('id'), fetcher: (input, init) => fetch(input, init) },
           new Date(),
         ),
       ),
