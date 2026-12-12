@@ -66,6 +66,14 @@ export const sqlLiteral = (value: unknown): string => {
   throw new Error(`no SQL literal for a ${typeof value}`)
 }
 
+/** A value as SQLite binds it: booleans as 0 and 1, like the literals. */
+export const sqlValueOf = (value: unknown): string | number | null => {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'boolean') return value ? 1 : 0
+  if (typeof value === 'number' || typeof value === 'string') return value
+  throw new Error(`no SQL value for a ${typeof value}`)
+}
+
 /** A row with every member column's minis uid replaced by its studio member id; an unmapped uid stays as it is. */
 export const remapMembers = (
   row: Row,
@@ -80,20 +88,41 @@ export const remapMembers = (
   return remapped
 }
 
+/** D1 refuses a statement over 100 KB (SQLITE_TOOBIG); a row whose literal statement is longer goes with bound values. */
+export const MAX_STATEMENT_BYTES = 90_000
+
+/** One row's `INSERT OR REPLACE`, its values written as literals. */
+const insertOf = (table: string, columns: ReadonlyArray<string>, row: Row): string =>
+  `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns
+    .map((column) => sqlLiteral(row[column]))
+    .join(', ')});`
+
 /** One `INSERT OR REPLACE` per row: the minis rows win over anything the studio seeded under the same key. */
 export const insertsOf = (
   table: string,
   columns: ReadonlyArray<string>,
   rows: ReadonlyArray<Row>,
-): string =>
-  rows
-    .map(
-      (row) =>
-        `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns
-          .map((column) => sqlLiteral(row[column]))
-          .join(', ')});`,
-    )
-    .join('\n')
+): string => rows.map((row) => insertOf(table, columns, row)).join('\n')
+
+/** The rows a statement file can carry, and the rows too long for one, which go with bound values. */
+export const splitBySize = (
+  table: string,
+  columns: ReadonlyArray<string>,
+  rows: ReadonlyArray<Row>,
+): { readonly inFile: ReadonlyArray<Row>; readonly oversized: ReadonlyArray<Row> } => {
+  const inFile: Row[] = []
+  const oversized: Row[] = []
+  for (const row of rows)
+    (new TextEncoder().encode(insertOf(table, columns, row)).byteLength > MAX_STATEMENT_BYTES
+      ? oversized
+      : inFile
+    ).push(row)
+  return { inFile, oversized }
+}
+
+/** The `INSERT OR REPLACE` with one placeholder per column, for a row sent with bound values. */
+export const boundInsertOf = (table: string, columns: ReadonlyArray<string>): string =>
+  `INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
 
 /** A content hash of rows in their order, over the named columns: the same rows hash the same on both sides. */
 export const rowsHash = (columns: ReadonlyArray<string>, rows: ReadonlyArray<Row>): string => {

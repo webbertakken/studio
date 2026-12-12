@@ -8,6 +8,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
+  boundInsertOf,
   insertsOf,
   membersOf,
   MOVING_TABLES,
@@ -15,6 +16,8 @@ import {
   remapMembers,
   type Row,
   rowsHash,
+  splitBySize,
+  sqlValueOf,
   unmappedMembers,
 } from './splitFromMinis.ts'
 
@@ -43,13 +46,17 @@ const log = (line: string) => {
   writeFileSync(join(run, 'report.txt'), `${line}\n`, { flag: 'a' })
 }
 
-const query = async (database: string, sql: string): Promise<Row[]> => {
+const query = async (
+  database: string,
+  sql: string,
+  params: ReadonlyArray<unknown> = [],
+): Promise<Row[]> => {
   const response = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/d1/database/${database}/query`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sql }),
+      body: JSON.stringify(params.length > 0 ? { sql, params } : { sql }),
     },
   )
   const body = await response.json<{
@@ -94,22 +101,26 @@ let failures = 0
 
 for (const [index, table] of MOVING_TABLES.entries()) {
   const columns = await columnsOf(table.name)
-  const source = (await readAll(MINIS_STUDIO_DB, table, columns)).map((row) =>
-    remapMembers(row, table, members),
-  )
-  const file = join(run, `${String(index).padStart(2, '0')}-${table.name}.sql`)
-  writeFileSync(file, `${insertsOf(table.name, columns, source)}\n`)
-  for (const [uid, count] of unmappedMembers(table, source, members))
+  const read = await readAll(MINIS_STUDIO_DB, table, columns)
+  for (const [uid, count] of unmappedMembers(table, read, members))
     log(`  ${table.name}: member ${uid} unmapped in ${count} row(s)`)
+  const source = read.map((row) => remapMembers(row, table, members))
+  const { inFile, oversized } = splitBySize(table.name, columns, source)
+  const file = join(run, `${String(index).padStart(2, '0')}-${table.name}.sql`)
+  writeFileSync(file, `${insertsOf(table.name, columns, inFile)}\n`)
+  if (oversized.length > 0)
+    log(`  ${table.name}: ${oversized.length} row(s) too long for a statement go bound`)
   const everyRow = { name: table.name, orderBy: table.orderBy, memberColumns: table.memberColumns }
   let copied: Row[]
   if (local) {
-    if (source.length > 0) local.exec(readFileSync(file, 'utf8'))
+    if (inFile.length > 0) local.exec(readFileSync(file, 'utf8'))
+    const bound = local.prepare(boundInsertOf(table.name, columns))
+    for (const row of oversized) bound.run(...columns.map((column) => sqlValueOf(row[column])))
     copied = local
       .prepare(`SELECT ${columns.join(', ')} FROM ${table.name} ORDER BY ${table.orderBy}`)
       .all()
   } else {
-    if (source.length > 0)
+    if (inFile.length > 0)
       execFileSync(
         'npx',
         ['wrangler', 'd1', 'execute', 'STUDIO_DB', '--remote', '--yes', '--file', file],
@@ -117,6 +128,12 @@ for (const [index, table] of MOVING_TABLES.entries()) {
           cwd: appRoot,
           stdio: ['ignore', 'ignore', 'inherit'],
         },
+      )
+    for (const row of oversized)
+      await query(
+        STUDIO_DB,
+        boundInsertOf(table.name, columns),
+        columns.map((column) => sqlValueOf(row[column])),
       )
     copied = await readAll(STUDIO_DB, everyRow, columns)
   }
