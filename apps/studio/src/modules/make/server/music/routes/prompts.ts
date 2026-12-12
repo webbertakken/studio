@@ -2,7 +2,7 @@
  * Music prompt routes (docs/specs/015-studio/music-and-sfx.md, "Music prompts"). They call no
  * provider, so they answer without `APIFRAME_API_KEY`.
  *
- * GET    /prompts?game=<id>       a game's prompts
+ * GET    /prompts?project=<id>    a project's prompts
  * POST   /prompts                 create one
  * PATCH  /prompts/:id             edit, from the revision the editor started at
  * POST   /prompts/:id/status      set its status
@@ -58,19 +58,19 @@ const checkedDraft = (body: DraftBody) =>
 
 export const promptRoutes = new Hono<PromptEnv>()
   .get('/prompts', async (c) => {
-    const game = c.req.query('game')?.trim()
-    if (!game) return c.json({ error: 'game is required' }, 400)
+    const game = c.req.query('project')?.trim()
+    if (!game) return c.json({ error: 'project is required' }, 400)
     return c.json({ prompts: await repositoryOf(c).list(game) })
   })
 
   .post('/prompts', async (c) => {
     const decoded = await decodedBody(
       c.req,
-      Codec.object({ game: Codec.optional(Codec.string), ...draftFields }),
+      Codec.object({ project: Codec.optional(Codec.string), ...draftFields }),
     )
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
-    const game = decoded.value.game?.trim() ?? ''
-    if (game === '') return c.json({ error: 'game is required' }, 400)
+    const game = decoded.value.project?.trim() ?? ''
+    if (game === '') return c.json({ error: 'project is required' }, 400)
     const draft = checkedDraft(decoded.value)
     if (!draft.ok) return c.json({ error: draft.reason }, 400)
 

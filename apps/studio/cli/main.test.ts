@@ -277,7 +277,7 @@ describe('yarn studio sfx', () => {
     expect(sent.at(-1)).toMatchObject({
       method: 'POST',
       path: '/api/v1/sfx/generate',
-      body: { game: 'chess', prompt: 'A wooden tap', duration: 0.5 },
+      body: { project: 'chess', prompt: 'A wooden tap', duration: 0.5 },
     })
     expect(out[0]).toBe(`${JOB_ID} v1 chess/sfx/${JOB_ID}/v1.mp3`)
   })
@@ -286,7 +286,7 @@ describe('yarn studio sfx', () => {
     routes['POST /api/v1/sfx/generate'] = () =>
       Response.json({ id: JOB_ID, status: 'done', assetKey: 'k', version: 1 }, { status: 201 })
     expect(await run('sfx', 'generate', 'chess', '--prompt', 'A wooden tap')).toBe(0)
-    expect(sent.at(-1)?.body).toEqual({ game: 'chess', prompt: 'A wooden tap' })
+    expect(sent.at(-1)?.body).toEqual({ project: 'chess', prompt: 'A wooden tap' })
   })
 
   it('refuses a missing prompt or a duration outside 0.5 to 30 seconds; nothing is sent', async () => {
@@ -348,7 +348,7 @@ describe('yarn studio sfx', () => {
   })
 
   it("lists a game's jobs, newest first, failures with their error", async () => {
-    routes['GET /api/v1/sfx/jobs?game=chess'] = () =>
+    routes['GET /api/v1/sfx/jobs?project=chess'] = () =>
       Response.json({
         jobs: [
           {
@@ -386,7 +386,7 @@ describe('yarn studio sfx', () => {
   })
 
   it('says so when a game has no jobs', async () => {
-    routes['GET /api/v1/sfx/jobs?game=chess'] = () => Response.json({ jobs: [] })
+    routes['GET /api/v1/sfx/jobs?project=chess'] = () => Response.json({ jobs: [] })
     expect(await run('sfx', 'jobs', 'chess')).toBe(0)
     expect(out[0]).toBe('No sound effects for chess.')
   })

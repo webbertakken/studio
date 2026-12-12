@@ -27,7 +27,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
 
   .get('/jobs/all', async (c) => {
     const conditions = []
-    const game = c.req.query('game')
+    const game = c.req.query('project')
     const status = c.req.query('status')
     const worker = c.req.query('worker')
     const model = c.req.query('model')
@@ -95,7 +95,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       c.req,
       Codec.object({
         id: Codec.optional(Codec.string),
-        gameId: Codec.optional(Codec.string),
+        projectId: Codec.optional(Codec.string),
         assetName: Codec.optional(Codec.string),
         model: Codec.string,
         vramGbEstimate: Codec.optional(Codec.number),
@@ -110,7 +110,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       const refused = new TextLlmForbidden(body.id === undefined ? 'job' : `job ${body.id}`)
       return c.json({ error: refused.code, reason: refused.message }, 400)
     }
-    const gameId = body.gameId ?? 'adhoc'
+    const gameId = body.projectId ?? 'adhoc'
     const id = body.id ?? crypto.randomUUID()
     const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
     const vramGbEstimate = body.vramGbEstimate ?? 0

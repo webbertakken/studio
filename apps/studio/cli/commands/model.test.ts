@@ -147,7 +147,7 @@ describe('model convert', () => {
       {
         path: '/api/v1/generation/model-conversions',
         body: {
-          gameId: 'doodleGames',
+          projectId: 'doodleGames',
           task: {
             kind: 'model_convert',
             source: SOURCE,
@@ -208,7 +208,11 @@ describe('model convert', () => {
   })
 
   it.each([
-    ['the game', ['model', 'convert', '--source', SOURCE, '--file', 'm.tflite'], 'Missing game id'],
+    [
+      'the project',
+      ['model', 'convert', '--source', SOURCE, '--file', 'm.tflite'],
+      'Missing project id',
+    ],
     ['the source', ['model', 'convert', 'doodleGames', '--file', 'm.tflite'], '--source'],
     ['the file', ['model', 'convert', 'doodleGames', '--source', SOURCE], '--file'],
   ])('refuses without %s', async (_name, argv, message) => {

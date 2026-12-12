@@ -41,10 +41,10 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
   .post('/model-conversions', async (c) => {
     const decoded = await decodedBody(
       c.req,
-      Codec.object({ gameId: decodeConversionGameId, task: decodeModelConvertTask }),
+      Codec.object({ projectId: decodeConversionGameId, task: decodeModelConvertTask }),
     )
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
-    const { gameId, task } = decoded.value
+    const { projectId: gameId, task } = decoded.value
 
     const database = c.get('database')
     const modelSource = await resolveModelSourceFromDatabase(database, MODEL_CONVERSION_MODEL_ID)
@@ -98,7 +98,7 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
   })
 
   .get('/model-conversions/:id', async (c) => {
-    const gameId = c.req.query('game') ?? ''
+    const gameId = c.req.query('project') ?? ''
     const id = c.req.param('id')
 
     const row = await c

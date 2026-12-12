@@ -31,7 +31,7 @@ const AGENT: StudioActor = {
 }
 
 const LOUNGE = {
-  game: 'poker',
+  project: 'poker',
   title: 'Poker Lounge',
   use: 'lobby',
   style: 'instrumental, no vocals, lounge jazz, 92 BPM',
@@ -103,11 +103,11 @@ describe('music prompt routes', () => {
 
     expect(status).toBe(400)
     expect(json.error).toBe('style is over 1000 characters')
-    expect((await send('GET', '/prompts?game=poker')).json.prompts).toEqual([])
+    expect((await send('GET', '/prompts?project=poker')).json.prompts).toEqual([])
   })
 
   it('refuses a missing project', async () => {
-    expect((await send('POST', '/prompts', { ...LOUNGE, game: '' })).status).toBe(400)
+    expect((await send('POST', '/prompts', { ...LOUNGE, project: '' })).status).toBe(400)
     expect((await send('GET', '/prompts')).status).toBe(400)
   })
 
@@ -129,7 +129,7 @@ describe('music prompt routes', () => {
     if (!chess.ok) throw new Error(chess.reason)
     await new MusicPromptRepository(env.STUDIO_DB as D1Database).create('chess', chess.value, 'x')
 
-    const { json } = await send('GET', '/prompts?game=poker')
+    const { json } = await send('GET', '/prompts?project=poker')
 
     expect((json.prompts as MusicPrompt[]).map((prompt) => prompt.title)).toEqual([
       'After Hours',
@@ -243,7 +243,7 @@ describe('music prompt routes', () => {
     const prompt = await create()
 
     expect((await send('DELETE', `/prompts/${prompt.id}`)).json).toEqual({ deleted: prompt.id })
-    expect((await send('GET', '/prompts?game=poker')).json.prompts).toEqual([])
+    expect((await send('GET', '/prompts?project=poker')).json.prompts).toEqual([])
     expect((await send('GET', `/prompts/${prompt.id}/revisions`)).status).toBe(404)
     await create()
   })
