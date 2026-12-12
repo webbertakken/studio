@@ -1,5 +1,5 @@
 // One middleware resolves who is calling (public-api.md, Shape): a member's session cookie or an
-// agent token, through the same resolver as every module; app tokens join it with the apps module.
+// agent token or a connected app's token, through the same resolver as every module.
 import { createMiddleware } from 'hono/factory'
 import type { Role } from '../shared/roles'
 import { type Scope, sessionScopes } from '../shared/scopes'
@@ -8,8 +8,11 @@ import type { StudioEnv } from './env'
 import { refuse } from './errors'
 
 export type Caller = {
-  /** A member by their session, or an agent by a token a member approved (team.md, Agents). */
-  readonly kind: 'member' | 'agent'
+  /**
+   * A member by their session, an agent by a token a member approved (team.md, Agents), or a
+   * connected app acting for a member with its approved scopes (connected-apps.md).
+   */
+  readonly kind: 'member' | 'agent' | 'app'
   readonly userId: string
   readonly role: Role
   readonly scopes: ReadonlySet<Scope>
@@ -23,10 +26,10 @@ export const resolveCaller = createMiddleware<CallerContext>(async (context, nex
     'caller',
     access.ok
       ? {
-          kind: access.actor.kind === 'agent' ? 'agent' : 'member',
+          kind: access.appScopes ? 'app' : access.actor.kind === 'agent' ? 'agent' : 'member',
           userId: access.uid,
           role: access.role,
-          scopes: sessionScopes(access.role),
+          scopes: access.appScopes ? new Set(access.appScopes) : sessionScopes(access.role),
         }
       : null,
   )

@@ -11,8 +11,10 @@ import playgroundModule from '../modules/make/server/playground/index'
 import sfxModule from '../modules/make/server/sfx/index'
 import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
+import { JWKS_PATH } from '../shared/apiPaths'
 import { telemetry } from '../shared/telemetry'
-import { AUTH_BASE_PATH, AuthNotConfigured, authServer } from './auth/authServer'
+import { publicJwks } from './auth/appTokens'
+import { AUTH_BASE_PATH, AuthNotConfigured, authSecret, authServer } from './auth/authServer'
 import { type CallerContext, resolveCaller } from './caller'
 import type { StudioEnv } from './env'
 import { ApiRefusal, answerRefusal } from './errors'
@@ -38,6 +40,13 @@ export const createApp = () => {
       throw new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio')
     }
   })
+
+  // Connected apps verify their tokens against this key (connected-apps.md, Session handoff).
+  app.get(JWKS_PATH, async (context) =>
+    context.json(await publicJwks(authSecret(context.env)), 200, {
+      'cache-control': 'public, max-age=300',
+    }),
+  )
 
   // Each module answers under /api/v1/<module> (and the generation module on the worker wire too);
   // the team's routes and the session handoff under /api/v1 itself.

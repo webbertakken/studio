@@ -1,11 +1,15 @@
+import { eq } from 'drizzle-orm'
 // The connected apps' routes (connected-apps.md, Registration; public-api.md, Apps): members read the
 // approved apps for the shell; the owner adds, approves, re-reads, disables and removes them.
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { issueAppToken } from '../../../server/auth/appTokens'
 import { authSecret } from '../../../server/auth/authServer'
+import { user } from '../../../server/auth/schema'
 import { type CallerContext, requireCaller, requireScope } from '../../../server/caller'
 import { database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
+import { sessionScopes } from '../../../shared/scopes'
 import {
   addApp,
   type AppOutcome,
@@ -15,6 +19,7 @@ import {
   rereadApp,
   setAppEnabled,
 } from './apps'
+import { connectedApp } from './schema'
 
 const newApp = z.object({ origin: z.string().max(200) })
 const enabledChange = z.object({ enabled: z.boolean() })
@@ -57,6 +62,41 @@ export const appRoutes = new Hono<CallerContext>()
       ),
     )
     return context.json(app, 201)
+  })
+  // The session handoff (connected-apps.md): a member in the studio asks for a token the app acts
+  // with for them, holding the scopes approved for the app that the member holds too.
+  .post('/apps/:id/token', async (context) => {
+    const caller = requireCaller(context.get('caller'))
+    if (caller.kind !== 'member')
+      return refuse(403, 'forbidden', 'Only a member in the studio hands a session to an app')
+    const db = database(context.env.STUDIO_DB)
+    const app = await db
+      .select({ status: connectedApp.status, approvedScopes: connectedApp.approvedScopes })
+      .from(connectedApp)
+      .where(eq(connectedApp.id, context.req.param('id')))
+      .get()
+    if (app?.status !== 'approved') return refuse(404, 'app_not_found', 'No such approved app')
+    const member = await db
+      .select({ id: user.id, name: user.name })
+      .from(user)
+      .where(eq(user.id, caller.userId))
+      .get()
+    if (!member) return refuse(401, 'signed_out', 'Sign in first')
+    const held = sessionScopes(caller.role)
+    const granted = app.approvedScopes.filter((scope) => held.has(scope))
+    const issuer =
+      context.env.STUDIO_ORIGIN ?? refuse(503, 'not_configured', 'STUDIO_ORIGIN is not configured')
+    const { token, expiresAt } = await issueAppToken(
+      { rootSecret: authSecret(context.env), issuer },
+      { appId: context.req.param('id'), memberId: member.id, scopes: granted },
+      new Date(),
+    )
+    return context.json({
+      token,
+      expiresAt,
+      scopes: granted,
+      member: { id: member.id, name: member.name, role: caller.role },
+    })
   })
   .post('/apps/:id/approve', async (context) => {
     const caller = requireScope(context.get('caller'), 'team:write')

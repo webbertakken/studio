@@ -2,15 +2,18 @@
 // realtime socket: a member's session cookie, or an agent token a member approved. An agent acts
 // for its member but never with the owner's role, and stops working the moment its member leaves.
 import { eq } from 'drizzle-orm'
+import { connectedApp } from '../../modules/apps/server/schema'
 import { AGENT_ACCESS_TOKEN_PREFIX, StudioActor } from '../../shared/agentAccess'
 import { PlayerUid } from '../../shared/kernel'
 import { isRole, type Role } from '../../shared/roles'
+import type { Scope } from '../../shared/scopes'
 import { telemetry } from '../../shared/telemetry'
 import { database } from '../db/database'
 import { createStudioDatabase } from '../db/studioClient'
 import type { StudioEnv } from '../env'
 import { AgentTokenStore } from './agentTokens'
-import { authServer } from './authServer'
+import { looksLikeAppToken, verifyAppToken } from './appTokens'
+import { authSecret, authServer } from './authServer'
 import { user } from './schema'
 
 export type StudioAccess =
@@ -21,12 +24,14 @@ export type StudioAccess =
       readonly displayName: string
       readonly role: Role
       readonly actor: StudioActor
+      /** A connected app's approved scopes, when an app token called (connected-apps.md). */
+      readonly appScopes?: ReadonlyArray<Scope>
     }
   | {
       readonly ok: false
       readonly status: 401
       readonly error: string
-      readonly code: 'signed_out' | 'agentTokenInvalid'
+      readonly code: 'signed_out' | 'agentTokenInvalid' | 'appTokenInvalid'
     }
 
 const BEARER_PREFIX = 'Bearer '
@@ -43,6 +48,13 @@ const AGENT_REFUSED = {
   status: 401,
   error: 'Agent token invalid, expired or revoked',
   code: 'agentTokenInvalid',
+} as const
+
+const APP_REFUSED = {
+  ok: false,
+  status: 401,
+  error: 'App token invalid, expired or revoked',
+  code: 'appTokenInvalid',
 } as const
 
 const bearerOf = (request: Request): string | undefined => {
@@ -87,12 +99,60 @@ const resolveAgent = async (
   }
 }
 
+/**
+ * A connected app's token (connected-apps.md, Session handoff): signed by this studio, for an app
+ * that is still approved, within the scopes still approved for it, for a member who is still on the
+ * team. Disabling or removing the app stops its tokens at once.
+ */
+const resolveApp = async (env: StudioEnv, token: string): Promise<StudioAccess> => {
+  const claims = env.STUDIO_ORIGIN
+    ? await verifyAppToken(
+        { rootSecret: authSecret(env), issuer: env.STUDIO_ORIGIN },
+        token,
+        new Date(),
+      )
+    : null
+  if (!claims) {
+    telemetry.trace('access', 'app token refused', { reason: 'not valid' })
+    return APP_REFUSED
+  }
+  const app = await database(env.STUDIO_DB)
+    .select({ status: connectedApp.status, approvedScopes: connectedApp.approvedScopes })
+    .from(connectedApp)
+    .where(eq(connectedApp.id, claims.appId))
+    .get()
+  const member = await memberOf(env, claims.memberId)
+  const uid = PlayerUid.parse(claims.memberId)
+  if (app?.status !== 'approved' || !member || !uid.ok) {
+    telemetry.trace('access', 'app token refused', {
+      appId: claims.appId,
+      reason: app?.status === 'approved' ? 'member left' : 'app not approved',
+    })
+    return APP_REFUSED
+  }
+  const actor = await StudioActor.agent({
+    uid: uid.value,
+    label: `app ${claims.appId}`,
+    tokenId: `app:${claims.appId}`,
+  })
+  return {
+    ok: true,
+    uid: uid.value,
+    email: member.email,
+    displayName: actor.label,
+    role: 'member',
+    actor,
+    appScopes: claims.scopes.filter((scope) => app.approvedScopes.includes(scope)),
+  }
+}
+
 export const resolveStudioAccess = async (
   env: StudioEnv,
   request: Request,
 ): Promise<StudioAccess> => {
   const token = bearerOf(request)
   if (token?.startsWith(AGENT_ACCESS_TOKEN_PREFIX)) return resolveAgent(env, token)
+  if (token !== undefined && looksLikeAppToken(token)) return resolveApp(env, token)
   const found = await authServer(env).api.getSession({ headers: request.headers })
   const role = found?.user.role
   const uid = PlayerUid.parse(found?.user.id)
