@@ -19,9 +19,17 @@ import {
   rereadApp,
   setAppEnabled,
 } from './apps'
+import {
+  type DeliveryOutcome,
+  type DeliveryWorld,
+  deliveriesOf,
+  sendAgain,
+  sendAsset,
+} from './deliveries'
 import { connectedApp } from './schema'
 
 const newApp = z.object({ origin: z.string().max(200) })
+const newDelivery = z.object({ asset: z.string().max(260) })
 const enabledChange = z.object({ enabled: z.boolean() })
 
 const parseBody = async <Schema extends z.ZodType>(
@@ -44,7 +52,50 @@ const settle = <Value>(outcome: AppOutcome<Value>): Value => {
   return refuse(400, refusal.code, refusal.message)
 }
 
+const deliveryWorld = (env: CallerContext['Bindings']): DeliveryWorld => ({
+  db: database(env.STUDIO_DB),
+  bucket: env.STUDIO_ASSETS,
+  studioOrigin:
+    env.STUDIO_ORIGIN ?? refuse(503, 'not_configured', 'STUDIO_ORIGIN is not configured'),
+  rootSecret: authSecret(env),
+  fetcher: fetch,
+  now: () => new Date(),
+})
+
+const settleDelivery = <Value>(outcome: DeliveryOutcome<Value>): Value => {
+  if (outcome.ok) return outcome.value
+  const status =
+    outcome.refusal === 'bad_asset' || outcome.refusal === 'kind_not_accepted' ? 400 : 404
+  return refuse(status, outcome.refusal, outcome.message)
+}
+
 export const appRoutes = new Hono<CallerContext>()
+  .post('/apps/:id/destinations/:destinationId/deliveries', async (context) => {
+    const caller = requireScope(context.get('caller'), 'assets:deliver')
+    const { asset } = await parseBody(context.req.raw, newDelivery)
+    const delivery = settleDelivery(
+      await sendAsset(deliveryWorld(context.env), {
+        appId: context.req.param('id'),
+        destinationId: context.req.param('destinationId'),
+        asset,
+        actorId: caller.userId,
+      }),
+    )
+    return context.json(delivery, 201)
+  })
+  .get('/deliveries', async (context) => {
+    requireScope(context.get('caller'), 'assets:read')
+    const asset =
+      context.req.query('asset') ?? refuse(400, 'bad_request', 'Name the asset: ?asset=')
+    const items = await deliveriesOf(database(context.env.STUDIO_DB), asset)
+    return context.json({ items, nextCursor: null })
+  })
+  .post('/deliveries/:id/send-again', async (context) => {
+    requireScope(context.get('caller'), 'assets:deliver')
+    return context.json(
+      settleDelivery(await sendAgain(deliveryWorld(context.env), context.req.param('id'))),
+    )
+  })
   .get('/apps', async (context) => {
     const caller = requireCaller(context.get('caller'))
     const owner = caller.scopes.has('team:write')

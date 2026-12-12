@@ -66,7 +66,13 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 ## Destinations
 
 - An asset a reviewer approves can be sent to a destination whose `kinds` include the asset's kind.
-- The studio posts `{ asset, versions, provenance, creditLine }` with an HMAC signature over the body (the app's
-  secret) and an idempotency key.
+- `POST /api/v1/apps/:id/destinations/:destinationId/deliveries` with `{ asset: "<project>/<kind>/<name>" }`
+  (scope `assets:deliver`) sends the asset's newest file.
+- The studio posts `{ deliveryId, destinationId, asset: { key, project, kind, name, url, contentType, bytes },
+  versions, provenance, creditLine }` with `idempotency-key: <deliveryId>` and
+  `studio-signature: t=<unix seconds>,v1=<hex HMAC-SHA-256 of "<t>.<body>">` under the app's secret.
+- A `2xx` delivers it; a `4xx` (but `408` and `429`) fails it at once with the app's answer as the reason.
 - A delivery retries with backoff (1 min, 5 min, 30 min, 2 h, 12 h), then fails; each attempt is in the audit log.
-- The asset shows its deliveries: sent, delivered, failed with the app's reason, with Send again.
+- The asset shows its deliveries (`GET /api/v1/deliveries?asset=`): sent, delivered, failed with the app's reason,
+  with Send again (`POST /api/v1/deliveries/:id/send-again`), which starts the attempts over.
+- The five-minute cron attempts every due delivery; a disabled or removed app's deliveries fail.

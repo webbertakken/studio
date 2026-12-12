@@ -34,6 +34,8 @@ export const auditActions = [
   'app.disabled',
   'app.enabled',
   'app.removed',
+  'delivery.sent',
+  'delivery.attempted',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]
