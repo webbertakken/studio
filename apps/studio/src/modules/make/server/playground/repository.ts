@@ -46,6 +46,7 @@ export const viewOf = (image: StoredPlaygroundImage): PlaygroundImage => ({
   route: image.route,
   status: image.status,
   error: image.error,
+  asset: image.assetKey,
   picturePath: image.assetKey ? `/api/v1/playground/images/${image.id}/picture` : null,
   width: image.width,
   height: image.height,

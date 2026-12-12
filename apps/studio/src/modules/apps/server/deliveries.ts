@@ -23,7 +23,7 @@ const ATTEMPT_TIMEOUT_MS = 15_000
 const REASON_MAX = 500
 
 /** An asset folder: `<project>/<kind>/<name>`, each a safe segment. */
-const ASSET_FOLDER = /^[a-zA-Z0-9_-]{1,64}\/[a-z][a-z0-9_]{0,31}\/[a-zA-Z0-9._-]{1,128}$/
+export const ASSET_FOLDER = /^[a-zA-Z0-9_-]{1,64}\/[a-z][a-z0-9_]{0,31}\/[a-zA-Z0-9._-]{1,128}$/
 
 export type DeliveryView = {
   readonly id: string
@@ -82,7 +82,7 @@ export type DeliveryWorld = {
 }
 
 /** The newest file of an asset folder, `latest.<ext>`, or null when it has none. */
-const latestOf = async (bucket: R2Bucket, folder: string) => {
+export const latestFileOf = async (bucket: R2Bucket, folder: string) => {
   const listed = await bucket.list({
     prefix: `${folder}/latest.`,
     limit: 1,
@@ -142,7 +142,7 @@ export const attemptDelivery = async (
   const now = world.now()
   const app = await world.db.select().from(connectedApp).where(eq(connectedApp.id, row.appId)).get()
   const destination = app?.manifest.destinations.find((each) => each.id === row.destinationId)
-  const latest = await latestOf(world.bucket, row.asset)
+  const latest = await latestFileOf(world.bucket, row.asset)
   let outcome: {
     readonly delivered: boolean
     readonly final: boolean
@@ -258,7 +258,7 @@ export const sendAsset = async (
       'kind_not_accepted',
       `${destination.label} takes ${destination.kinds.join(', ')}, not ${kind}`,
     )
-  if (!(await latestOf(world.bucket, input.asset)))
+  if (!(await latestFileOf(world.bucket, input.asset)))
     return refused('asset_not_found', `No asset ${input.asset}`)
   const now = world.now()
   const row: DeliveryRow = {

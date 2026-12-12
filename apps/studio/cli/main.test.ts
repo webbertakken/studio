@@ -419,6 +419,7 @@ describe('playground generate', () => {
     route: 'local',
     status,
     error: status === 'failed' ? 'the worker gave up' : null,
+    asset: status === 'done' ? '__prototype__/image/img-1' : null,
     picturePath: status === 'done' ? '/api/v1/playground/images/img-1/picture' : null,
     width: 1184,
     height: 880,

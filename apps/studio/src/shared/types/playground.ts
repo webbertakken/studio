@@ -28,6 +28,8 @@ export type PlaygroundImage = {
    */
   readonly status: 'pending' | 'landed' | 'done' | 'failed'
   readonly error: string | null
+  /** Its asset folder, `<project>/<kind>/<name>`, once it has a picture: what review and deliveries name. */
+  readonly asset: string | null
   /** Where its picture is served from (authenticated), once it has one. */
   readonly picturePath: string | null
   readonly width: number | null
@@ -86,6 +88,7 @@ const playgroundImage: Decoder<PlaygroundImage> = Codec.object({
   route: Codec.nullable(Codec.oneOf(['local', 'hosted'])),
   status: Codec.oneOf(['pending', 'landed', 'done', 'failed']),
   error: nullableString,
+  asset: nullableString,
   picturePath: nullableString,
   width: nullableNumber,
   height: nullableNumber,

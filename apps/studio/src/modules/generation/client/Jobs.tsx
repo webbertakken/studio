@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
+import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
 
@@ -70,7 +71,7 @@ const JobRow = ({
   }
   const when = job.updatedAt ?? job.completedAt ?? job.startedAt ?? job.claimedAt
   const meta = [
-    job.gameId,
+    projectName(job.gameId),
     job.model,
     machineName ? `on ${machineName}` : undefined,
     when ? ago(when, now) : undefined,
@@ -182,7 +183,7 @@ export const Jobs = ({ jobs, machines, api, onChanged, now: givenNow }: JobsProp
               <option value="">Every project</option>
               {projects.map((each) => (
                 <option key={each} value={each}>
-                  {each}
+                  {projectName(each)}
                 </option>
               ))}
             </select>

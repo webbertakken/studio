@@ -22,6 +22,7 @@ const image = (id: string, overrides: Partial<PlaygroundImage> = {}): Playground
   route: 'local',
   status: 'done',
   error: null,
+  asset: `__prototype__/image/${id}`,
   picturePath: `/api/v1/playground/images/${id}/picture`,
   width: 1184,
   height: 880,

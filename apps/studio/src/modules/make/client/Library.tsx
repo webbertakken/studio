@@ -7,8 +7,10 @@ import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
 import { Pill } from '../../../design/controls'
 import { useRoom } from '../../../design/useRoom'
+import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, WorkerView } from '../../../shared/types/worker'
 import { runTitleOf } from '../../generation/client/Jobs'
+import { SendToReview } from '../../review/client/SendToReview'
 
 export type LibraryKind = 'all' | 'image' | 'svg' | 'sound'
 
@@ -97,7 +99,7 @@ const Panel = ({
     </h2>
     <dl className="facts">
       <dt>Project</dt>
-      <dd>{job.gameId}</dd>
+      <dd>{projectName(job.gameId)}</dd>
       {job.model ? (
         <>
           <dt>Model</dt>
@@ -117,10 +119,18 @@ const Panel = ({
         </>
       ) : null}
     </dl>
-    <a className="pill" data-variant="secondary" href={job.resultPath ?? ''} download>
-      <Download className="pill-icon" aria-hidden="true" />
-      <span>Download</span>
-    </a>
+    <span className="row-actions">
+      <SendToReview
+        key={job.id}
+        asset={`${job.gameId}/${job.kind || 'creatures'}/${job.id}`}
+        title={runTitleOf(job)}
+        model={job.model}
+      />
+      <a className="pill" data-variant="secondary" href={job.resultPath ?? ''} download>
+        <Download className="pill-icon" aria-hidden="true" />
+        <span>Download</span>
+      </a>
+    </span>
   </aside>
 )
 
@@ -180,7 +190,7 @@ export const Library = ({ jobs, machines, selected, now }: LibraryProps) => {
                   <Face job={job} />
                   <span className="tile-words">
                     <span>{runTitleOf(job)}</span>
-                    <span className="quiet type-label">{job.gameId}</span>
+                    <span className="quiet type-label">{projectName(job.gameId)}</span>
                   </span>
                 </Link>
               </li>

@@ -37,6 +37,9 @@ export const auditActions = [
   'app.secret_rotated',
   'delivery.sent',
   'delivery.attempted',
+  'review.accepted',
+  'review.rejected',
+  'review.undone',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]

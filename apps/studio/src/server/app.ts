@@ -9,6 +9,7 @@ import hostedModule from '../modules/hosted/server/settings/index'
 import musicModule from '../modules/make/server/music/index'
 import playgroundModule from '../modules/make/server/playground/index'
 import sfxModule from '../modules/make/server/sfx/index'
+import { reviewRoutes } from '../modules/review/server/routes'
 import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
 import { JWKS_PATH } from '../shared/apiPaths'
@@ -25,6 +26,7 @@ const publicApi = () => {
   api.use(resolveCaller)
   api.route('/', teamRoutes)
   api.route('/', appRoutes)
+  api.route('/', reviewRoutes)
   return api
 }
 
