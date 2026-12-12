@@ -61,3 +61,20 @@ export const assetDelivery = sqliteTable(
     index('assetDelivery_due_idx').on(table.status, table.nextAttemptAt),
   ],
 )
+
+/**
+ * Where a job's or run's file goes once it lands (connected-apps.md, Destinations: job deliveries): the app and
+ * destination its caller named, and the delivery started for it, once.
+ */
+export const jobDeliveryTarget = sqliteTable('jobDeliveryTarget', {
+  jobId: text('jobId').primaryKey(),
+  appId: text('appId').notNull(),
+  destinationId: text('destinationId').notNull(),
+  /** The file's folder, `<project>/<kind>/<name>`. */
+  asset: text('asset').notNull(),
+  requestedBy: text('requestedBy')
+    .notNull()
+    .references(() => user.id),
+  deliveryId: text('deliveryId'),
+  createdAt: integer('createdAt', { mode: 'timestamp_ms' }).notNull(),
+})

@@ -88,3 +88,7 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - The asset shows its deliveries (`GET /api/v1/deliveries?asset=`): sent, delivered, failed with the app's reason,
   with Send again (`POST /api/v1/deliveries/:id/send-again`), which starts the attempts over.
 - The five-minute cron attempts every due delivery; a disabled or removed app's deliveries fail.
+- Job deliveries: `POST /generation/jobs/create` and `POST /generation/runs` take `deliverTo: { app, destination }`;
+  the destination is checked (an approved app, a destination taking the file's kind) or refused `400 bad_deliver_to`.
+- A job's or run's delivery starts, once, the first time its state is read as done (`GET /generation/jobs/:id`,
+  `GET /generation/runs/:id`), sent by the member who queued it; a refused start (no file yet) starts on a later read.
