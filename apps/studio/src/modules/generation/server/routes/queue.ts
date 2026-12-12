@@ -142,11 +142,6 @@ export const queueRoutes = new Hono<GraphicsApp>()
     if (body.deliverTo) {
       const checked = await checkDeliverTo(appDatabase(c.env.STUDIO_DB), body.deliverTo, assetName)
       if (!checked.ok) return c.json({ error: checked.reason, code: 'bad_deliver_to' }, 400)
-      await rememberDeliverTo(
-        appDatabase(c.env.STUDIO_DB),
-        { jobId: id, deliverTo: body.deliverTo, asset: assetName, requestedBy: c.get('uid') },
-        new Date(),
-      )
     }
     const modelSourceJson = JSON.stringify(modelSource)
     await database
@@ -183,6 +178,13 @@ export const queueRoutes = new Hono<GraphicsApp>()
         },
       })
       .run()
+    // Remembered once the job reads as queued, so a read in between never delivers a requeued job's old file.
+    if (body.deliverTo)
+      await rememberDeliverTo(
+        appDatabase(c.env.STUDIO_DB),
+        { jobId: id, deliverTo: body.deliverTo, asset: assetName, requestedBy: c.get('uid') },
+        new Date(),
+      )
 
     defer(
       c,

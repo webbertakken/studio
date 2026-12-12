@@ -151,7 +151,16 @@ export const runRoutes = new Hono<GraphicsApp>()
       role: run.role,
     })
     return c.json(
-      { run: { runId, route: result.run.route, status: result.run.status, asset } },
+      {
+        run: {
+          runId,
+          route: result.run.route,
+          status: result.run.status,
+          asset,
+          model: result.run.plan.modelId,
+          estimateUsd: result.run.plan.estimateUsd,
+        },
+      },
       201,
     )
   })
