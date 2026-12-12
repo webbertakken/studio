@@ -2,12 +2,15 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import {
+  boundInsertOf,
   insertsOf,
+  MAX_STATEMENT_BYTES,
   membersOf,
   MOVING_TABLES,
   remapMembers,
   rowsHash,
   sqlLiteral,
+  splitBySize,
   unmappedMembers,
 } from './splitFromMinis.ts'
 
@@ -64,5 +67,21 @@ describe('the data split from minis', () => {
       .prepare('SELECT id, displayName, enabled FROM studioModels ORDER BY id')
       .all()
     expect(rowsHash(columns, loaded)).toBe(rowsHash(columns, rows))
+  })
+})
+
+describe('splitBySize', () => {
+  it('sends a row too long for one statement with bound values, and keeps the rest in the file', () => {
+    const columns = ['id', 'task']
+    const rows = [
+      { id: 'small', task: 'x' },
+      { id: 'big', task: 'y'.repeat(MAX_STATEMENT_BYTES) },
+    ]
+    const { inFile, oversized } = splitBySize('graphicsJobs', columns, rows)
+    expect(inFile.map((row) => row.id)).toEqual(['small'])
+    expect(oversized.map((row) => row.id)).toEqual(['big'])
+    expect(boundInsertOf('graphicsJobs', columns)).toBe(
+      'INSERT OR REPLACE INTO graphicsJobs (id, task) VALUES (?, ?)',
+    )
   })
 })
