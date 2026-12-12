@@ -5,7 +5,8 @@
  */
 
 import { PlayerUid, Result } from '../kernel'
-import { isPlatformOwner, Text } from '../kernel'
+import { Text } from '../kernel'
+import type { Role } from '../roles'
 import { uidHash } from './secrets'
 
 export const STUDIO_ACTOR_KINDS = ['person', 'agent', 'system'] as const
@@ -77,7 +78,7 @@ export const StudioActor = {
   /** True for a person: someone signed in to the studio in their own browser. */
   isPerson: (actor: StudioActor): boolean => actor.kind === 'person',
 
-  /** True for Webber acting in person: the only actor who may withdraw without a reason. */
-  isOwnerInPerson: (actor: StudioActor): boolean =>
-    actor.kind === 'person' && isPlatformOwner(actor.uid),
+  /** True for the team's owner acting in person: the only actor who may withdraw without a reason. */
+  isOwnerInPerson: (actor: StudioActor, role: Role): boolean =>
+    role === 'owner' && actor.kind === 'person',
 } as const

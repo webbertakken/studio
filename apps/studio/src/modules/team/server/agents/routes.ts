@@ -17,7 +17,8 @@ import {
   UserCode,
   type AccessMe,
 } from '../../../../shared/agentAccess'
-import { parseWholeNumber, telemetry } from '../../../../shared/kernel'
+import { parseWholeNumber } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import type { AccessApp } from './types'
 
 /** The sign-in request a route's `:userCode` names, or the answer when there is none. */

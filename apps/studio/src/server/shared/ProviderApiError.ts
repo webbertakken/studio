@@ -13,7 +13,8 @@
  * misconfigured API key or schema drift is investigated. The same split as
  * {@link CloudflareGraphQlError} in `apps/api/src/cloudflare/CloudflareGraphQlClient.ts`.
  */
-import { messageOf, telemetry } from '../../shared/kernel'
+import { messageOf } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 
 type ProviderApiErrorKind = 'http' | 'network'
 

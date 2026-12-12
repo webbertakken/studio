@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { migratedDatabase } from '../../../server/test/migratedDatabase'
 import type { HostedCall } from '../../../shared/hosted/calls'
-import { installTelemetrySink, objectContaining } from '../../../shared/kernel/testing'
+import { objectContaining } from '../../../shared/kernel/testing'
+import { installTelemetrySink } from '../../../test/telemetrySink'
 import {
   createHostedGateway,
   HOSTED_CALL_TIMEOUT_MS,
@@ -138,7 +139,7 @@ describe('submitting a hosted call', () => {
       call: { status: 'submitted', provider: 'bfl', endpoint: 'flux-3-image', taskId: 'task-1' },
     })
     expect((await repository.spend('bfl', '2026-10')).spentMicroUsd).toBe(24_000)
-    sink.expectTelemetry({ scope: 'ftdHosted', message: 'hosted call submitted', channel: 'trace' })
+    sink.expectTelemetry({ scope: 'hosted', message: 'hosted call submitted', channel: 'trace' })
   })
 
   it('refuses a provider without a key and records the refusal', async () => {
@@ -152,7 +153,7 @@ describe('submitting a hosted call', () => {
     })
     sink.expectTelemetry({
       channel: 'degraded',
-      scope: 'ftdHosted',
+      scope: 'hosted',
       message: 'hosted call refused',
       fieldsContaining: { reason: 'no-key', provider: 'bfl' },
     })

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { isTransientD1Error, retryableD1, runWithD1Retry } from '../../server/db/withD1Retry'
-import { installTelemetrySink, anyInstanceOf } from '../../shared/kernel/testing'
+import { anyInstanceOf } from '../../shared/kernel/testing'
+import { installTelemetrySink } from '../../test/telemetrySink'
 
 const noSleep = async () => {}
 
@@ -133,7 +134,7 @@ describe('runWithD1Retry', () => {
     await runWithD1Retry(operation, { sleep: noSleep })
     sink.expectTelemetry({
       channel: 'transient',
-      scope: 'studioD1',
+      scope: 'd1',
       fieldsContaining: { attempt: 1 },
     })
     sink.uninstall()

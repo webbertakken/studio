@@ -3,7 +3,7 @@
  * call. It refuses what it cannot send (no key, cap reached, a request the route cannot make),
  * reserves the estimate under the provider's cap before sending, polls a sent call when its state
  * is asked (at most once per interval), stores the finished picture, and settles the cost. Every
- * refusal and failure is logged with the scope `ftdHosted`.
+ * refusal and failure is logged with the scope `hosted`.
  */
 
 import { trimError, type HostedCall, type HostedRefusal } from '../../../shared/hosted/calls'
@@ -22,13 +22,13 @@ import {
   type HostedRequestInput,
 } from '../../../shared/hosted/requests'
 import { hostedRouteOf, type HostedRoute } from '../../../shared/hosted/routes'
-import { telemetry } from '../../../shared/kernel'
+import { telemetry } from '../../../shared/telemetry'
 import type { BenchMode } from '../../../shared/types/bench'
 import type { HostedPictures, HostedProviderClient } from './port'
 import type { HostedRepository, NewHostedCall } from './repository'
 import type { HostedResultStore } from './resultStore'
 
-const SCOPE = 'ftdHosted'
+const SCOPE = 'hosted'
 
 /** At most one provider poll per call this often: BFL tasks take 10 to 60 s. */
 export const HOSTED_POLL_INTERVAL_MS = 3_000

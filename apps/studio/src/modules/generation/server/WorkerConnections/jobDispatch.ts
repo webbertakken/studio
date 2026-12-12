@@ -1,5 +1,5 @@
 import type { JobClaimResponse } from '../../../../shared'
-import { telemetry } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import {
   explainEligibility,
   pickWorkerForJob,
@@ -129,7 +129,7 @@ export class JobDispatch {
         .map((session) => toConnectedWorker(session, this.clock()))
       const choice = pickWorkerForJob(candidates, job)
       // Why each worker could or could not take it, so a timeline can be explained from logs.
-      telemetry.trace('studioDispatch', 'Dispatching a queued job', {
+      telemetry.trace('dispatch', 'Dispatching a queued job', {
         jobId: job.jobId,
         kind: job.kind ?? 'image',
         vramGbEstimate: job.vramGbEstimate,

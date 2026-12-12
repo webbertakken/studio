@@ -1,5 +1,5 @@
+import { telemetry, type TelemetryFields as Fields } from '../../../telemetry'
 import { Result } from '../patterns/Result'
-import { telemetry, type Fields } from '../telemetry/telemetry'
 import { Codec, type OptionalDecoder } from './combinators'
 import { joinIndex, type DecodeFailure, type Decoder } from './Decoder'
 

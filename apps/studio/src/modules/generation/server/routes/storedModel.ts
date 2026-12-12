@@ -4,7 +4,7 @@ import type { studioModels } from '../../../../server/db/graphicsSchema'
  * models-and-profiles.md): the body a save carries, and a `studioModels` row with its JSON columns
  * read through decoders, so neither is ever a shape its types do not hold.
  */
-import { Codec, telemetry, type Decoder } from '../../../../shared/kernel'
+import { Codec, type Decoder } from '../../../../shared/kernel'
 import type { ModelEngine } from '../../../../shared/registry/views'
 import {
   decodeModelView,
@@ -13,6 +13,7 @@ import {
   type ModelView,
 } from '../../../../shared/registry/views'
 import { parseStored } from '../../../../shared/storedJson'
+import { telemetry } from '../../../../shared/telemetry'
 import {
   WORKER_TASK_KINDS,
   type WorkerModelFile,

@@ -2,7 +2,8 @@
  * Functions for reading and writing _meta.json in R2.
  * Each asset directory stores a sibling _meta.json that tracks version history.
  */
-import { requireDecodedBody, telemetry } from '../../shared/kernel'
+import { requireDecodedBody } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 import { decodeAssetMeta, type AssetMeta } from '../../shared/types/asset'
 import { buildMetaKey } from './assetPath'
 import { retryTransientR2Op } from './retryTransientR2Op'
@@ -55,7 +56,7 @@ export const updateAssetMeta = async (
       { label: `put ${key}` },
     )
     if (written) return next
-    telemetry.transient('studioAssets', 'Asset meta changed during update; retrying', {
+    telemetry.transient('assets', 'Asset meta changed during update; retrying', {
       key,
       attempt,
     })

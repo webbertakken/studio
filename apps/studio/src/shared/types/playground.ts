@@ -7,6 +7,9 @@ import { Codec, type Decoder } from '../kernel'
 import { EditShape } from './editShape'
 import { MODEL_ROLES, type ModelRole } from './modelRoles'
 
+/** The project the Playground files its pictures under; the stored keys keep this value. */
+export const PLAYGROUND_PROJECT_ID = '__prototype__'
+
 export type PlaygroundOrigin = 'upload' | 'generate' | 'iterate' | 'edit'
 
 export type PlaygroundImage = {

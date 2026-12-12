@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { makeStudioTestD1 } from '../../modules/generation/server/routes/test/registryTestDatabase'
 import type { StudioActor } from '../../shared/agentAccess'
-import { installTelemetrySink, objectContaining, aPlayerUid } from '../../shared/kernel/testing'
+import { objectContaining, aPlayerUid } from '../../shared/kernel/testing'
+import { installTelemetrySink } from '../../test/telemetrySink'
 import { createStudioDatabase } from '../db/studioClient'
 import { StudioAuditLog } from './studioAuditLog'
 
@@ -95,7 +96,7 @@ describe('StudioAuditLog', () => {
     expect(sink.entries).toContainEqual(
       objectContaining({
         channel: 'incident',
-        scope: 'studioAudit',
+        scope: 'audit',
         message: 'audit entry lost',
       }),
     )

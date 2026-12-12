@@ -21,15 +21,16 @@ import {
   type HostedProviderView,
   type HostedProvidersAnswer,
 } from '../../../../shared/hosted/views'
-import { telemetry, bodyFields } from '../../../../shared/kernel'
+import { bodyFields } from '../../../../shared/kernel'
 import {
   providerKeyStatus,
   type ProviderKeysAnswer,
 } from '../../../../shared/providers/providerKeys'
+import { telemetry } from '../../../../shared/telemetry'
 import type { HostedRepository } from '../repository'
 import type { SettingsApp } from './types'
 
-const SCOPE = 'ftdHosted'
+const SCOPE = 'hosted'
 
 const providerView = async (
   repository: HostedRepository,

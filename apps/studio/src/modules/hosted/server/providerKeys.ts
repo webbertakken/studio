@@ -1,11 +1,12 @@
 import type { Context } from 'hono'
-import { telemetry, isPlainObject } from '../../../shared/kernel'
+import { isPlainObject } from '../../../shared/kernel'
 import {
   notConfiguredMessage,
   providerKeyStatus,
   toolsOff,
   type ProviderKeyName,
 } from '../../../shared/providers/providerKeys'
+import { telemetry } from '../../../shared/telemetry'
 
 /**
  * Refuses a call whose provider key this studio lacks, by name, so the provider is never called

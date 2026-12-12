@@ -97,3 +97,6 @@
 
 - `telemetry` facade with trace, transient, degraded and incident channels; Sentry for Workers.
 - Every decision point and failure logs with a recognisable scope; no silent path.
+- One facade, `shared/telemetry.ts`: a closed `TelemetryScope` union, one JSON line per entry, `once` and `changeOnly`
+  rate keys, and `background` for fire-and-forget promises.
+- Tests read entries through `installTelemetrySink` (`src/test/telemetrySink.ts`), never console prose.

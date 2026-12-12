@@ -10,28 +10,22 @@ import { uploadAsset } from '../../../../server/storage'
 import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
 import { microUsdOf } from '../../../../shared/hosted/providers'
 import { jsonOrNull } from '../../../../shared/jsonText'
-import {
-  bodyFields,
-  Codec,
-  memberOf,
-  PictureFormat,
-  PictureSize,
-  telemetry,
-} from '../../../../shared/kernel'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
+import { bodyFields, Codec, memberOf, PictureFormat, PictureSize } from '../../../../shared/kernel'
 import {
   GENERATE_SIZES,
   GenerateSizes,
   type GenerateSize,
 } from '../../../../shared/roles/generateSizes'
+import { telemetry } from '../../../../shared/telemetry'
 import { EditShape } from '../../../../shared/types/editShape'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { ModelRole } from '../../../../shared/types/modelRoles'
+import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { readRun, runRole, type RoleRunResult } from '../../../generation/server/roles/runRole'
 import { viewOf, type StoredPlaygroundImage } from './repository'
 import type { PlaygroundApp } from './types'
 
-const GAME = PROTOTYPE_PROJECT_ID
+const GAME = PLAYGROUND_PROJECT_ID
 /** The largest picture the Playground takes, as a studio upload. */
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 const PROMPT_MAX = 2000
@@ -43,7 +37,7 @@ const sizeOf = async (
 ): Promise<{ width: number; height: number } | null> => {
   const object = await readLatestAsset(bucket, assetKey)
   const size = object ? PictureSize.ofHeader(new Uint8Array(await object.arrayBuffer())) : null
-  if (!size) telemetry.degraded('studioPlayground', 'landed picture size unread', { assetKey })
+  if (!size) telemetry.degraded('playground', 'landed picture size unread', { assetKey })
   return size ? { width: size.width, height: size.height } : null
 }
 
@@ -119,7 +113,7 @@ const settle = async (
     assetKey,
   }
   await c.get('playgroundRepository').settle(image.id, { ...outcome, size })
-  telemetry.trace('studioPlayground', 'picture settled', {
+  telemetry.trace('playground', 'picture settled', {
     imageId: image.id,
     status: outcome.status,
     route: image.route,
@@ -146,7 +140,7 @@ const recordRun = async (
   role: ModelRole,
 ) => {
   if (!result.ok) {
-    telemetry.trace('studioPlayground', 'run refused', {
+    telemetry.trace('playground', 'run refused', {
       origin: image.origin,
       reason: result.reason,
     })
@@ -221,7 +215,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       createdAt: c.get('now')(),
     }
     await c.get('playgroundRepository').add(stored)
-    telemetry.trace('studioPlayground', 'picture uploaded', { imageId: id, format })
+    telemetry.trace('playground', 'picture uploaded', { imageId: id, format })
     return c.json({ image: viewOf(stored) }, 201)
   })
 
@@ -392,7 +386,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     })
     if (!(await repository.composited(image.id, `${GAME}/playground/${image.id}`)))
       return c.json({ error: 'the edit is not waiting for its composite' }, 409)
-    telemetry.trace('studioPlayground', 'edit composited', { imageId: image.id })
+    telemetry.trace('playground', 'edit composited', { imageId: image.id })
     return c.json({
       image: viewOf({ ...image, status: 'done', assetKey: `${GAME}/playground/${image.id}` }),
     })
@@ -423,7 +417,7 @@ export const runInputRoutes = new Hono<PlaygroundApp>().get(
     if (input !== 'picture' && input !== 'mask') return c.notFound()
     const job = await c.get('runRoleDeps').readLocalJob(runId)
     if (!job || (job.status !== 'queued' && job.status !== 'claimed')) {
-      telemetry.trace('studioRoles', 'run input refused', {
+      telemetry.trace('roles', 'run input refused', {
         runId,
         input,
         status: job?.status ?? null,

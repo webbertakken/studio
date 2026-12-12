@@ -1,11 +1,8 @@
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  installTelemetrySink,
-  type TelemetrySinkHandle,
-  aPlayerUid,
-} from '../../../../shared/kernel/testing'
+import { aPlayerUid } from '../../../../shared/kernel/testing'
 import type { LogEntry } from '../../../../shared/logging'
+import { installTelemetrySink, type TelemetrySinkHandle } from '../../../../test/telemetrySink'
 import type { GraphicsApp } from '../types'
 import { CLIENT_LOG_MAX_BODY_BYTES, clientLogRoutes } from './clientLog'
 
@@ -61,17 +58,17 @@ describe('POST /client-log', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true, accepted: 2 })
-    const degraded = sink.expectTelemetry({ channel: 'degraded', scope: 'studioClient' })
+    const degraded = sink.expectTelemetry({ channel: 'degraded', scope: 'client' })
     expect(degraded.fields).toMatchObject({ uid: aPlayerUid('caller-uid'), path: '/jobs/promote' })
     expect(degraded.error).toBe('denied for [email]')
-    const trace = sink.expectTelemetry({ channel: 'trace', scope: 'studioClient' })
+    const trace = sink.expectTelemetry({ channel: 'trace', scope: 'client' })
     expect(trace.fields).toMatchObject({ path: '/jobs', status: 200 })
   })
 
   it('answers 400 for a malformed batch', async () => {
     const response = await post(makeApp(), { entries: [{ level: 'fatal' }] })
     expect(response.status).toBe(400)
-    expect(sink.entries.filter((logged) => logged.scope === 'studioClient')).toEqual([])
+    expect(sink.entries.filter((logged) => logged.scope === 'client')).toEqual([])
   })
 
   it('answers 413 for a body over the size cap', async () => {
@@ -97,6 +94,6 @@ describe('POST /client-log', () => {
 
     expect(response.status).toBe(429)
     expect(limit).toHaveBeenCalledWith({ key: 'caller-uid' })
-    expect(sink.entries.filter((logged) => logged.scope === 'studioClient')).toEqual([])
+    expect(sink.entries.filter((logged) => logged.scope === 'client')).toEqual([])
   })
 })

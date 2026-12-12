@@ -1,9 +1,9 @@
-// Tests read telemetry as structured entries (captureTelemetry), never as console prose.
+// Tests read telemetry as structured entries (installTelemetrySink), never as console prose.
 import { afterAll } from 'vitest'
-import { captureTelemetry } from '../shared/telemetry'
+import { installTelemetrySink } from './telemetrySink'
 
-const quiet = captureTelemetry()
+const quiet = installTelemetrySink()
 
 afterAll(() => {
-  quiet.restore()
+  quiet.uninstall()
 })

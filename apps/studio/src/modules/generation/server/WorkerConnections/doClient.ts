@@ -8,7 +8,8 @@
  * readyForMore tick will recover.  Reads (`readLiveWorkers`) throw, so
  * the caller can say the answer is unavailable.
  */
-import { requireDecodedBody, telemetry, requireOk } from '../../../../shared/kernel'
+import { requireDecodedBody, requireOk } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import { DoMessage } from './doMessages'
 import type { LiveWorker } from './liveness'
 

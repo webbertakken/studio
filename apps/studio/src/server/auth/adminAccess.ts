@@ -1,5 +1,5 @@
 import { createMiddleware } from 'hono/factory'
-import { telemetry } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 import type { StudioAuthContext } from './types'
 
 type StudioAuthEnvironment = { Variables: StudioAuthContext['Variables'] }
@@ -11,7 +11,7 @@ type StudioAuthEnvironment = { Variables: StudioAuthContext['Variables'] }
  */
 export const requireStudioAdmin = createMiddleware<StudioAuthEnvironment>(async (c, next) => {
   if (c.get('role') !== 'owner') {
-    telemetry.trace('studioAccess', 'owner-only route refused', {
+    telemetry.trace('access', 'owner-only route refused', {
       uid: c.get('uid'),
       method: c.req.method,
       path: c.req.path,

@@ -20,16 +20,17 @@ import {
  * SQL migration (`0017_seed_registry.sql`) and any future
  * D1-backed UI flows share one well-tested helper.
  */
-import { isPlainObject, telemetry, isWholeNumber } from '../../../shared/kernel'
+import { isPlainObject, isWholeNumber } from '../../../shared/kernel'
 import { isModelEngine } from '../../../shared/registry/views'
 import { storedList, storedRecord } from '../../../shared/storedJson'
+import { telemetry } from '../../../shared/telemetry'
 import { decodeWorkerModelFile } from '../../../shared/workerModelFile'
 
 /** The model's stored files; one it cannot read is dropped and logged. */
 function readModelFiles(modelId: string, raw: string): readonly WorkerModelFile[] {
   const { values, dropped } = storedList(raw, decodeWorkerModelFile)
   if (dropped > 0)
-    telemetry.degraded('graphics', 'Dropped stored model files it cannot read', {
+    telemetry.degraded('generation', 'Dropped stored model files it cannot read', {
       modelId,
       dropped,
     })

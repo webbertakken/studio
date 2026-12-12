@@ -23,8 +23,9 @@ import {
   type AgentTokenGrant,
   type AgentTokenView,
 } from '../../shared/agentAccess'
-import { telemetry, type PlayerUid, memberOf } from '../../shared/kernel'
+import { type PlayerUid, memberOf } from '../../shared/kernel'
 import { sha256Hex } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 import type { StudioDatabase } from '../db/studioClient'
 import {
   studioAgentLogins,

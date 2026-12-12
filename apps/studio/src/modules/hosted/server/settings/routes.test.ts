@@ -6,9 +6,10 @@ import {
   decodeHostedProvidersAnswer,
 } from '../../../../shared/hosted/views'
 import { requireDecodedBody } from '../../../../shared/kernel'
-import { installTelemetrySink, aGameId, aPlayerUid } from '../../../../shared/kernel/testing'
+import { aGameId, aPlayerUid } from '../../../../shared/kernel/testing'
 import { decodeProviderKeysAnswer } from '../../../../shared/providers/providerKeys'
 import type { Role } from '../../../../shared/roles'
+import { installTelemetrySink } from '../../../../test/telemetrySink'
 import { HostedRepository } from '../repository'
 import { settingsRoutes } from './routes'
 import type { SettingsApp } from './types'
@@ -107,7 +108,7 @@ describe('PUT /hosted/providers/:provider/cap', () => {
     const { provider } = await requireDecodedBody(response, decodeHostedProviderAnswer, 'Cap')
     expect(provider).toMatchObject({ capCents: 750, capUpdatedBy: 'webber', capUpdatedAt: NOW })
     sink.expectTelemetry({
-      scope: 'ftdHosted',
+      scope: 'hosted',
       message: 'hosted cap changed',
       fieldsContaining: { provider: 'replicate', beforeEur: 5, afterEur: 7.5, by: 'webber' },
     })

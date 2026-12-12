@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installTelemetrySink, type TelemetrySinkHandle } from '../kernel/testing'
+import { installTelemetrySink, type TelemetrySinkHandle } from '../../test/telemetrySink'
 import {
   decodeHostedProviderAnswer,
   decodeHostedProvidersAnswer,

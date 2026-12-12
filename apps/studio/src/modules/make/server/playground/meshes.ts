@@ -8,15 +8,16 @@
 import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
-import { messageOf, PictureFormat, telemetry } from '../../../../shared/kernel'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
+import { messageOf, PictureFormat } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
+import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { meshViewOf, type StoredPlaygroundMesh } from './meshRepository'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import type { PlaygroundApp } from './types'
 
-const GAME = PROTOTYPE_PROJECT_ID
+const GAME = PLAYGROUND_PROJECT_ID
 
 /** Where a run's GLB lands: the completion route's `<game>/<kind>/<jobId>`. */
 const meshAssetKey = (id: string): string => `${GAME}/mesh/${id}`
@@ -32,7 +33,7 @@ const settled = async (
   if (!outcome) return mesh
   const settledAt = c.get('now')()
   if (await c.get('meshRepository').settle(mesh.id, { ...outcome, settledAt })) {
-    telemetry.trace('studioPlayground', 'mesh settled', {
+    telemetry.trace('playground', 'mesh settled', {
       meshId: mesh.id,
       modelId: mesh.modelId,
       status: outcome.status,
@@ -105,7 +106,7 @@ export const meshRoutes = new Hono<PlaygroundApp>()
       const reason = messageOf(error)
       const settledAt = c.get('now')()
       await repository.settle(id, { status: 'failed', error: reason, assetKey: null, settledAt })
-      telemetry.degraded('studioPlayground', 'mesh not queued', {
+      telemetry.degraded('playground', 'mesh not queued', {
         meshId: id,
         modelId,
         error: reason,
@@ -115,7 +116,7 @@ export const meshRoutes = new Hono<PlaygroundApp>()
         502,
       )
     }
-    telemetry.trace('studioPlayground', 'mesh queued', { meshId: id, modelId, format })
+    telemetry.trace('playground', 'mesh queued', { meshId: id, modelId, format })
     return c.json({ mesh: meshViewOf(mesh) }, 201)
   })
 

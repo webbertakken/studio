@@ -8,7 +8,6 @@
     "**/*.test.ts",
     "src/**/test/*.ts",
     "src/shared/kernel/testing.ts",
-    "src/shared/kernel/fabric/testing/*.ts",
-    "src/shared/kernel/fabric/telemetry/testSink.ts"
+    "src/shared/kernel/fabric/testing/*.ts"
   ]
 }

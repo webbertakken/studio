@@ -15,8 +15,9 @@ import { eq } from 'drizzle-orm'
 import type { Context, MiddlewareHandler } from 'hono'
 import { studioWorkers, workerRegistrationRequests } from '../../../server/db/graphicsSchema'
 import { isTransientD1Error } from '../../../server/db/withD1Retry'
-import { telemetry, hexOf, randomHex } from '../../../shared/kernel'
+import { hexOf, randomHex } from '../../../shared/kernel'
 import { sha256Hex, Text } from '../../../shared/kernel'
+import { telemetry } from '../../../shared/telemetry'
 import type { RegistrationPollApp, WorkerApp } from './types'
 
 /** A worker token's random bytes: 256 bits. */
