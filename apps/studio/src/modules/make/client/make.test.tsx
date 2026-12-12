@@ -162,7 +162,7 @@ describe('Make', () => {
     await userEvent.click(screen.getByRole('button', { name: /Make version 4 free/ }))
     expect(calls.iterate).toHaveBeenCalledWith('d', 'more fog')
     expect(onStarted).toHaveBeenCalled()
-    expect((screen.getByLabelText('Prompt') as HTMLTextAreaElement).value).toBe('')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt').value).toBe('')
   })
 
   it('says a refusal in the composer and keeps the words', async () => {
@@ -189,7 +189,7 @@ describe('Make', () => {
     await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
     await userEvent.click(screen.getByRole('button', { name: /Make a picture/ }))
     expect(screen.getByText('No machine can run this now')).toBeDefined()
-    expect((screen.getByLabelText('Prompt') as HTMLTextAreaElement).value).toBe('A lighthouse')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt').value).toBe('A lighthouse')
   })
 
   it('names a failed version’s reason on the stage', () => {
