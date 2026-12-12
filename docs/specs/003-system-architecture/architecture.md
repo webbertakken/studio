@@ -74,6 +74,8 @@
 - Asking for links is limited to 3 a minute from an address and 3 a minute for an e-mail (`SIGN_IN_RATE_LIMIT`)
   (default).
 - The mail never logs the address; a refusal by Email Service is logged with its code.
+- Whoever holds the account's Cloudflare credentials can write a link into D1 instead of mailing it
+  (`scripts/operator-sign-in.ts`); it is opened through admission like a mailed one and written only to a file.
 
 ### Sign in for development
 
