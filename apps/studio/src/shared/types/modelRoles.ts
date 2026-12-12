@@ -79,17 +79,43 @@ export const eligibilityFor = (
   return { ok: true }
 }
 
-/** Everything the studio holds on model roles. */
+/** A role's global default with when it was last set and by whom. */
+export type ModelRoleDefaultRecord = {
+  readonly modelId: string
+  readonly since: string
+  readonly by: string
+}
+
+/** Everything the studio holds on model roles, with each default's record. */
 export type ModelRolesView = {
   readonly defaults: ModelRoleDefaults
   readonly overrides: ReadonlyArray<ModelRoleOverride>
+  readonly records: Readonly<Record<ModelRole, ModelRoleDefaultRecord | null>>
 }
+
+/** What a role's run on a project would be, planned before it runs: its model, route and price, or why not. */
+export type RolePlanView =
+  | {
+      readonly ok: true
+      readonly modelId: string
+      readonly route: 'local' | 'hosted'
+      readonly provider: string | null
+      readonly estimateUsd: number
+    }
+  | { readonly ok: false; readonly message: string }
 
 /** One project's roles: its override (null: "Global default") and what the resolver chooses. */
 export type ProjectModelRolesView = {
   readonly projectId: string
   readonly roles: Readonly<
-    Record<ModelRole, { readonly override: string | null; readonly resolved: ResolvedModelRole }>
+    Record<
+      ModelRole,
+      {
+        readonly override: string | null
+        readonly resolved: ResolvedModelRole
+        readonly plan: RolePlanView
+      }
+    >
   >
 }
 
@@ -130,19 +156,36 @@ export const parseRoleChoice = (
 
 const roleModelId = Codec.nullable(Codec.string)
 
-/** `GET /model-roles`: the global defaults and every game's override. */
+const defaultRecord = Codec.nullable(
+  Codec.object({ modelId: Codec.string, since: Codec.string, by: Codec.string }),
+)
+
+/** `GET /model-roles`: the global defaults with their records, and every game's override. */
 export const decodeModelRolesView: Decoder<ModelRolesView> = Codec.object({
   defaults: Codec.object({ remove: roleModelId, change: roleModelId, generate: roleModelId }),
   overrides: Codec.array(
     Codec.object({ gameId: Codec.string, role: Codec.oneOf(MODEL_ROLES), modelId: Codec.string }),
   ),
+  records: Codec.object({ remove: defaultRecord, change: defaultRecord, generate: defaultRecord }),
 })
+
+const decodeRolePlan: Decoder<RolePlanView> = Codec.union(
+  Codec.object({
+    ok: Codec.literal(true),
+    modelId: Codec.string,
+    route: Codec.oneOf(['local', 'hosted'] as const),
+    provider: Codec.nullable(Codec.string),
+    estimateUsd: Codec.number,
+  }),
+  Codec.object({ ok: Codec.literal(false), message: Codec.string }),
+)
 
 const gameRole = Codec.object({
   override: roleModelId,
   resolved: Codec.nullable(
     Codec.object({ modelId: Codec.string, source: Codec.oneOf(['override', 'global']) }),
   ),
+  plan: decodeRolePlan,
 })
 
 /** One project's roles: each role's override and what the resolver chooses. */

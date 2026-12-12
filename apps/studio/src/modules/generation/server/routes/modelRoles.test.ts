@@ -47,6 +47,10 @@ describe('model roles', () => {
       modelId: 'z-image-turbo',
       changed: true,
     })
+    const view = await worker.request(ROLES, { cookie: ownerCookie })
+    const { records } = await view.json<{ records: Record<string, { modelId: string } | null> }>()
+    expect(records['generate']?.modelId).toBe('z-image-turbo')
+    expect(Object.keys(records['generate'] ?? {}).toSorted()).toEqual(['by', 'modelId', 'since'])
     const history = await worker.request(`${ROLES}/history?role=generate`, { cookie: ownerCookie })
     const { entries } = await history.json<{ entries: { action: string }[] }>()
     expect(entries.map((entry) => entry.action)).toContain('modelRoleDefaultChanged')
@@ -67,15 +71,25 @@ describe('model roles', () => {
   it('lets a member override a project and resolves the override before the default', async () => {
     const set = await put('/projects/minis-ftd/remove', memberCookie, { modelId: 'flux-erase' })
     expect(set.status).toBe(200)
-    const view = await set.json<{ projectId: string; roles: Record<string, unknown> }>()
+    const view = await set.json<{
+      projectId: string
+      roles: Record<string, { override: string | null; resolved: unknown; plan: unknown }>
+    }>()
     expect(view.projectId).toBe('minis-ftd')
-    expect(view.roles['remove']).toEqual({
-      override: 'flux-erase',
-      resolved: { modelId: 'flux-erase', source: 'override' },
-    })
+    expect(view.roles['remove']?.override).toBe('flux-erase')
+    expect(view.roles['remove']?.resolved).toEqual({ modelId: 'flux-erase', source: 'override' })
+    expect(view.roles['remove']?.plan).toMatchObject({ ok: true, modelId: 'flux-erase' })
     const cleared = await put('/projects/minis-ftd/remove', memberCookie, { modelId: null })
     const after = await cleared.json<{ roles: Record<string, { override: string | null }> }>()
     expect(after.roles['remove']?.override).toBeNull()
+  })
+
+  it('plans each role of a project before it runs, or says why it cannot', async () => {
+    const read = await worker.request(`${ROLES}/projects/minis-plans`, { cookie: memberCookie })
+    const view = await read.json<{ roles: Record<string, { plan: { ok: boolean } }> }>()
+    expect(view.roles['generate']?.plan).toMatchObject({ ok: true, modelId: 'z-image-turbo' })
+    for (const role of ['remove', 'change', 'generate'])
+      expect(view.roles[role]?.plan).toHaveProperty('ok')
   })
 
   it('refuses a malformed project id and an unknown role', async () => {

@@ -8,6 +8,7 @@ import { Hono, type Context } from 'hono'
 import { retryableD1 } from '../../../../server/db/withD1Retry'
 import { productionRouteOf } from '../../../../shared/hosted/routes'
 import { parsedBody } from '../../../../shared/kernel'
+import { planRun } from '../../../../shared/roles/planRun'
 import { telemetry } from '../../../../shared/telemetry'
 import {
   eligibilityFor,
@@ -18,6 +19,7 @@ import {
   type ModelRole,
   type ModelRolesView,
   type ProjectModelRolesView,
+  type RolePlanView,
 } from '../../../../shared/types/modelRoles'
 import { ModelRoleRepository } from '../roles/modelRoleRepository'
 import type { GraphicsApp } from '../types'
@@ -44,9 +46,18 @@ const projectView = async (c: RolesContext, projectId: string): Promise<ProjectM
     repository.defaults(),
     repository.overrides(projectId),
   ])
+  const at = now()
+  // What a run of each role would be, so a connected app shows its model and price before it runs.
+  const planOf = (role: ModelRole): RolePlanView => {
+    const planned = planRun({ role, gameId: projectId, modelId: null, at }, defaults, overrides)
+    if (!planned.ok) return { ok: false, message: planned.message }
+    const { modelId, route, provider, estimateUsd } = planned.plan
+    return { ok: true, modelId, route, provider, estimateUsd }
+  }
   const roles = perModelRole((role) => ({
     override: overrides.find((entry) => entry.role === role)?.modelId ?? null,
     resolved: resolveModelRole(role, projectId, defaults, overrides),
+    plan: planOf(role),
   }))
   return { projectId, roles }
 }
@@ -65,8 +76,12 @@ const refuseIneligible = (c: RolesContext, role: ModelRole, modelId: string) => 
 export const modelRoleRoutes = new Hono<GraphicsApp>()
   .get('/model-roles', async (c) => {
     const repository = repositoryOf(c)
-    const [defaults, overrides] = await Promise.all([repository.defaults(), repository.overrides()])
-    const view: ModelRolesView = { defaults, overrides }
+    const [defaults, overrides, records] = await Promise.all([
+      repository.defaults(),
+      repository.overrides(),
+      repository.defaultRecords(),
+    ])
+    const view: ModelRolesView = { defaults, overrides, records }
     return c.json(view)
   })
 

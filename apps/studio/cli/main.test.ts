@@ -183,6 +183,7 @@ describe('yarn studio defaults', () => {
       Response.json({
         defaults: { remove: 'flux2-klein-4b', change: 'flux-3', generate: null },
         overrides: [],
+        records: { remove: null, change: null, generate: null },
       })
     expect(await run('defaults', 'get')).toBe(0)
     const lines = out[0]?.split('\n') ?? []
@@ -196,9 +197,21 @@ describe('yarn studio defaults', () => {
       Response.json({
         projectId: 'findTheDifferences',
         roles: {
-          remove: { override: null, resolved: { modelId: 'flux2-klein-4b', source: 'global' } },
-          change: { override: 'gemini', resolved: { modelId: 'gemini', source: 'override' } },
-          generate: { override: null, resolved: null },
+          remove: {
+            override: null,
+            resolved: { modelId: 'flux2-klein-4b', source: 'global' },
+            plan: { ok: false, message: 'No model is chosen to generate' },
+          },
+          change: {
+            override: 'gemini',
+            resolved: { modelId: 'gemini', source: 'override' },
+            plan: { ok: false, message: 'No model is chosen to generate' },
+          },
+          generate: {
+            override: null,
+            resolved: null,
+            plan: { ok: false, message: 'No model is chosen to generate' },
+          },
         },
       })
     expect(await run('defaults', 'get', '--project', 'findTheDifferences')).toBe(0)
