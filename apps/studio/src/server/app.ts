@@ -52,6 +52,16 @@ export const createApp = () => {
 
   app.onError((error, context) => {
     if (error instanceof ApiRefusal) return answerRefusal(context, error)
+    if (error instanceof AuthNotConfigured) {
+      telemetry.incident('auth', 'auth is not configured; every signed-in route answers 503', {
+        error,
+        path: context.req.path,
+      })
+      return answerRefusal(
+        context,
+        new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio'),
+      )
+    }
     telemetry.incident('http', 'unhandled error', {
       error,
       method: context.req.method,
