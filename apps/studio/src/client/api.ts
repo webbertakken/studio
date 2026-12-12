@@ -1,6 +1,7 @@
 // The app's one way to the public API: every answer is validated with the schema both sides share.
 import type { z } from 'zod'
 import { type ApiErrorBody, isApiErrorBody } from '../shared/apiErrors'
+import { type Decoder, describeDecodeFailure } from '../shared/kernel/fabric/codec/Decoder'
 import { telemetry } from '../shared/telemetry'
 
 export type ApiResult<Value> =
@@ -59,3 +60,21 @@ export const commandApi = async (path: string, init: RequestInit): Promise<ApiRe
 }
 
 export const jsonBody = (value: unknown): RequestInit => ({ body: JSON.stringify(value) })
+
+/** Calls a module route whose answer the kernel decoders read (the ported modules' wire). */
+export const callDecoded = async <Value>(
+  path: string,
+  decode: Decoder<Value>,
+  init: RequestInit = {},
+): Promise<ApiResult<Value>> => {
+  const response = await send(path, init)
+  if (!response) return { ok: false, status: 0, error: UNREACHABLE }
+  if (!response.ok) return refusal(response, path)
+  const decoded = decode(await response.json().catch(() => undefined))
+  if (decoded.ok) return { ok: true, value: decoded.value }
+  telemetry.incident('http', 'answer does not match its decoder', {
+    path,
+    violation: describeDecodeFailure(decoded.violation),
+  })
+  return { ok: false, status: response.status, error: MALFORMED }
+}

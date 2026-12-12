@@ -57,12 +57,19 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Jobs, Machines, Models, Settings
 
-- Jobs lists runs newest first, filtered by Everyone or Mine and by state; details (ids, memory, attempts) expand.
-- A failed run names its reason and its recovery as a button ("Run again on Webber's desktop").
+- Jobs lists runs newest first, filtered by state (a segmented control with counts) and by project; details (ids,
+  memory, attempts) expand.
+- A run records no maker yet, so Jobs has no Mine filter until runs carry one (default).
+- A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
 - Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per
   machine with what it does now, its GPU, warm models, runs today and whom it served today.
 - Models lists each role with its default model, price and speed; other models are disclosed per role.
-- Settings holds Team, Keys and caps (spend against each cap), Agents, Machines, Models and Apps.
+- Settings holds Team, Keys and caps (spend against each cap), Agents, Machines, Models and Apps, joined by one row of
+  links: Team and apps (`/settings`), Keys and caps (`/settings/keys`), Agents (`/agents`), Models, Machines.
+- Agents lists the sign-ins waiting by their code (the CLI links to `/agents?code=`, shown first) with Let it in and
+  Turn away, then the signed-in agents with Revoke.
+- Machines asking to join are let in or turned away (with a reason their owner sees) by the owner; the owner pauses a
+  machine with an optional reason and resumes it.
 
 ## States
 
