@@ -19,5 +19,6 @@
     "src/**/test/*.ts",
     "src/shared/kernel/testing.ts",
     "src/shared/kernel/fabric/testing/*.ts"
-  ]
+  ],
+  "exclude": ["src/modules/*/client"]
 }
