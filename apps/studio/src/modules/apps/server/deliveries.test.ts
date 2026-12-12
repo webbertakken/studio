@@ -7,7 +7,8 @@ import {
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
-import { attemptDueDeliveries, RETRY_DELAYS_MS, signatureOf } from './deliveries'
+import { signatureOf } from './appSignature'
+import { attemptDueDeliveries, RETRY_DELAYS_MS } from './deliveries'
 import { MANIFEST_PATH } from './manifest'
 
 const ORIGIN = 'https://studio-app.minis.gg'

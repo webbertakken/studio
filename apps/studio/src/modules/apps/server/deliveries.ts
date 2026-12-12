@@ -8,6 +8,7 @@ import { moduleApi } from '../../../shared/apiPaths'
 import { telemetry } from '../../../shared/telemetry'
 import { recordAudit } from '../../team/server/team'
 import { SECRET_PURPOSE } from './apps'
+import { signatureOf } from './appSignature'
 import { assetDelivery, connectedApp, type DeliveryStatus } from './schema'
 
 /** Waits after each failed attempt (connected-apps.md): 1 min, 5 min, 30 min, 2 h, 12 h; then it fails. */
@@ -90,23 +91,6 @@ export const latestFileOf = async (bucket: R2Bucket, folder: string) => {
   })
   const [object] = listed.objects
   return object ?? null
-}
-
-const hex = (bytes: ArrayBuffer): string =>
-  [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-
-/** `t=<unix seconds>,v1=<hex HMAC-SHA-256 of "<t>.<body>">`, as the app verifies it. */
-export const signatureOf = async (secret: string, body: string, at: Date): Promise<string> => {
-  const seconds = Math.floor(at.getTime() / 1000)
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${seconds}.${body}`))
-  return `t=${seconds},v1=${hex(mac)}`
 }
 
 /** The body an app receives: the asset, its versions, and room for provenance and credit. */

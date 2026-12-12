@@ -28,7 +28,7 @@ export default {
         bucket: env.STUDIO_ASSETS,
         studioOrigin: env.STUDIO_ORIGIN,
         rootSecret: authSecret(env),
-        fetcher: fetch,
+        fetcher: (input, init) => fetch(input, init),
         now: () => new Date(),
       })
       if (attempted > 0) telemetry.trace('apps', 'due deliveries attempted', { attempted })

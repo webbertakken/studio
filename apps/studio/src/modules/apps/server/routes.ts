@@ -18,6 +18,7 @@ import {
   removeApp,
   rereadApp,
   rotateAppSecret,
+  serverTokenSubject,
   setAppEnabled,
 } from './apps'
 import {
@@ -59,7 +60,7 @@ export const deliveryWorld = (env: CallerContext['Bindings']): DeliveryWorld => 
   studioOrigin:
     env.STUDIO_ORIGIN ?? refuse(503, 'not_configured', 'STUDIO_ORIGIN is not configured'),
   rootSecret: authSecret(env),
-  fetcher: fetch,
+  fetcher: (input, init) => fetch(input, init),
   now: () => new Date(),
 })
 
@@ -109,7 +110,7 @@ export const appRoutes = new Hono<CallerContext>()
     const app = settle(
       await addApp(
         database(context.env.STUDIO_DB),
-        { origin, actorId: caller.userId, fetcher: fetch },
+        { origin, actorId: caller.userId, fetcher: (input, init) => fetch(input, init) },
         new Date(),
       ),
     )
@@ -148,6 +149,38 @@ export const appRoutes = new Hono<CallerContext>()
       expiresAt,
       scopes: granted,
       member: { id: member.id, name: member.name, role: caller.role },
+    })
+  })
+  // An app's own backend, signing its ask with the app's secret, gets a token for the work it does
+  // without a member in the moment (connected-apps.md, Session handoff).
+  .post('/apps/:id/server-token', async (context) => {
+    const appId = context.req.param('id')
+    const subject = await serverTokenSubject(
+      database(context.env.STUDIO_DB),
+      {
+        id: appId,
+        rootSecret: authSecret(context.env),
+        signature: context.req.header('studio-signature') ?? '',
+        body: await context.req.text(),
+      },
+      new Date(),
+    )
+    if (!subject)
+      return refuse(401, 'app_signature_invalid', 'No approved app signed this with its secret')
+    const held = sessionScopes('member')
+    const granted = subject.approvedScopes.filter((scope) => held.has(scope))
+    const issuer =
+      context.env.STUDIO_ORIGIN ?? refuse(503, 'not_configured', 'STUDIO_ORIGIN is not configured')
+    const { token, expiresAt } = await issueAppToken(
+      { rootSecret: authSecret(context.env), issuer },
+      { appId, memberId: subject.memberId, scopes: granted },
+      new Date(),
+    )
+    return context.json({
+      token,
+      expiresAt,
+      scopes: granted,
+      member: { id: subject.memberId, name: subject.memberName, role: 'member' },
     })
   })
   .post('/apps/:id/approve', async (context) => {
@@ -189,7 +222,7 @@ export const appRoutes = new Hono<CallerContext>()
       settle(
         await rereadApp(
           database(context.env.STUDIO_DB),
-          { id: context.req.param('id'), fetcher: fetch },
+          { id: context.req.param('id'), fetcher: (input, init) => fetch(input, init) },
           new Date(),
         ),
       ),
