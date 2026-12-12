@@ -20,8 +20,12 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 ## Registration
 
 - The owner adds an app by its origin under Settings → Apps; the studio fetches and validates the manifest.
-- The owner sees the scopes and destinations and approves them; the studio then issues the app a signing secret.
-- The studio re-reads the manifest daily and on demand; a change of scopes needs the owner's approval again.
+- The owner sees the scopes and destinations and approves them; the studio then issues the app a signing secret,
+  shown once and kept sealed (AES-GCM under a key derived from the studio's secret).
+- An added app waits as `pending`, hidden from members; an approved one shows; a `disabled` one hides again.
+- The studio re-reads the manifest daily and on demand; a change of scopes needs the owner's approval again: new
+  scopes wait as `pendingScopes`, dropped ones are withdrawn at once.
+- A re-read that fails keeps the last good manifest and records why (`readErrors`).
 - The owner can disable or remove an app; its menu entries disappear and its tokens stop working at once.
 
 ## In the shell
@@ -30,7 +34,7 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - An entry opens at `/apps/<appId>/<entryId>/<rest>` and renders the app in a full-height iframe.
 - The iframe is sandboxed: `allow-scripts allow-same-origin allow-forms allow-downloads allow-popups`.
 - The app must answer with `Content-Security-Policy: frame-ancestors <studio origin>`.
-- Loading shows the shell's skeleton; an app that does not say `studio:ready` within 10 s shows an error state with
+- Loading shows the shell's skeleton; an app that does not say `app:ready` within 10 s shows an error state with
   Retry and Open in new tab.
 
 ## Session handoff

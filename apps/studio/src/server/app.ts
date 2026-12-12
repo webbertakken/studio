@@ -2,6 +2,7 @@
 // under /api/v1; the app's files are served by the assets binding before the Worker ever runs.
 import { Hono } from 'hono'
 import { developmentSignIn } from 'virtual:development-sign-in'
+import { appRoutes } from '../modules/apps/server/routes'
 import brainstormModule from '../modules/brainstorm/server/index'
 import generationModule from '../modules/generation/server/index'
 import hostedModule from '../modules/hosted/server/settings/index'
@@ -21,6 +22,7 @@ const publicApi = () => {
   if (developmentSignIn) api.route('/', developmentSignIn)
   api.use(resolveCaller)
   api.route('/', teamRoutes)
+  api.route('/', appRoutes)
   return api
 }
 

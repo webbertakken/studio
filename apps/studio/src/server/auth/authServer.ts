@@ -37,7 +37,8 @@ const WITHOUT_PROVIDER_TOKENS = {
   refreshTokenExpiresAt: null,
 } as const
 
-const authSecret = (env: StudioEnv): string => {
+/** The studio's secret: better-auth's, and the root of every key the studio derives from it. */
+export const authSecret = (env: StudioEnv): string => {
   if (env.BETTER_AUTH_SECRET && env.BETTER_AUTH_SECRET.length >= AUTH_SECRET_MIN_LENGTH) {
     return env.BETTER_AUTH_SECRET
   }

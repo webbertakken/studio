@@ -2,9 +2,13 @@
 
 export const apiErrorCodes = [
   'already_member',
+  'app_exists',
+  'app_not_found',
+  'bad_origin',
   'bad_request',
   'forbidden',
   'internal',
+  'invalid_manifest',
   'invite_not_found',
   'last_owner',
   'member_not_found',

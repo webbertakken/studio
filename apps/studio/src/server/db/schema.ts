@@ -1,3 +1,4 @@
 // Every table, for drizzle and its migrations.
 export * from '../auth/schema'
 export * from '../../modules/team/server/schema'
+export * from '../../modules/apps/server/schema'

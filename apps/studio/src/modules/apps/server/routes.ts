@@ -1,0 +1,112 @@
+// The connected apps' routes (connected-apps.md, Registration; public-api.md, Apps): members read the
+// approved apps for the shell; the owner adds, approves, re-reads, disables and removes them.
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { authSecret } from '../../../server/auth/authServer'
+import { type CallerContext, requireCaller, requireScope } from '../../../server/caller'
+import { database } from '../../../server/db/database'
+import { refuse } from '../../../server/errors'
+import {
+  addApp,
+  type AppOutcome,
+  approveApp,
+  listApps,
+  removeApp,
+  rereadApp,
+  setAppEnabled,
+} from './apps'
+
+const newApp = z.object({ origin: z.string().max(200) })
+const enabledChange = z.object({ enabled: z.boolean() })
+
+const parseBody = async <Schema extends z.ZodType>(
+  request: Request,
+  schema: Schema,
+): Promise<z.infer<Schema>> => {
+  const parsed = schema.safeParse(await request.json().catch(() => undefined))
+  if (parsed.success) return parsed.data
+  return refuse(400, 'bad_request', z.prettifyError(parsed.error))
+}
+
+/** The value, or the refusal as the API answers it; an invalid manifest names every error. */
+const settle = <Value>(outcome: AppOutcome<Value>): Value => {
+  if (outcome.ok) return outcome.value
+  const { refusal } = outcome
+  if (refusal.code === 'invalid_manifest')
+    return refuse(422, 'invalid_manifest', refusal.errors.join('\n'))
+  if (refusal.code === 'app_not_found') return refuse(404, refusal.code, refusal.message)
+  if (refusal.code === 'app_exists') return refuse(409, refusal.code, refusal.message)
+  return refuse(400, refusal.code, refusal.message)
+}
+
+export const appRoutes = new Hono<CallerContext>()
+  .get('/apps', async (context) => {
+    const caller = requireCaller(context.get('caller'))
+    const owner = caller.scopes.has('team:write')
+    const items = await listApps(database(context.env.STUDIO_DB), { approvedOnly: !owner })
+    return context.json({ items, nextCursor: null })
+  })
+  .post('/apps', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    const { origin } = await parseBody(context.req.raw, newApp)
+    const app = settle(
+      await addApp(
+        database(context.env.STUDIO_DB),
+        { origin, actorId: caller.userId, fetcher: fetch },
+        new Date(),
+      ),
+    )
+    return context.json(app, 201)
+  })
+  .post('/apps/:id/approve', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    const approved = settle(
+      await approveApp(
+        database(context.env.STUDIO_DB),
+        {
+          id: context.req.param('id'),
+          actorId: caller.userId,
+          rootSecret: authSecret(context.env),
+        },
+        new Date(),
+      ),
+    )
+    // The signing secret is shown this once; the studio keeps it sealed.
+    return context.json(approved)
+  })
+  .post('/apps/:id/reread', async (context) => {
+    requireScope(context.get('caller'), 'team:write')
+    return context.json(
+      settle(
+        await rereadApp(
+          database(context.env.STUDIO_DB),
+          { id: context.req.param('id'), fetcher: fetch },
+          new Date(),
+        ),
+      ),
+    )
+  })
+  .patch('/apps/:id', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    const { enabled } = await parseBody(context.req.raw, enabledChange)
+    return context.json(
+      settle(
+        await setAppEnabled(
+          database(context.env.STUDIO_DB),
+          { id: context.req.param('id'), actorId: caller.userId, enabled },
+          new Date(),
+        ),
+      ),
+    )
+  })
+  .delete('/apps/:id', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    settle(
+      await removeApp(
+        database(context.env.STUDIO_DB),
+        { id: context.req.param('id'), actorId: caller.userId },
+        new Date(),
+      ),
+    )
+    return context.body(null, 204)
+  })
