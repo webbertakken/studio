@@ -29,6 +29,7 @@ export const loadHome = async (owner: boolean): Promise<HomeData> => {
     orEmpty('roles', loadModelRoles, {
       defaults: { generate: null, change: null, remove: null },
       overrides: [],
+      records: { generate: null, change: null, remove: null },
     }),
     orEmpty('jobs', loadJobs, []),
     orEmpty('machines', () => loadMachines(owner), { workers: [], joins: [] }),
