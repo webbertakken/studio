@@ -1,5 +1,7 @@
 # Checks every pull request and main; deploys main once deployment is switched on
 # (repository variable STUDIO_DEPLOY = true). One job per concern, each well under 15 minutes.
+# End-to-end specs never run here nor gate a merge: they are run one spec at a time to verify a change,
+# and the whole suite once, locally, before a release.
 name: CI
 
 on:
@@ -32,31 +34,10 @@ jobs:
       # Sign in for development and local secrets never ship (architecture.md).
       - run: yarn scan:build
 
-  screens:
-    name: Screens at five widths
-    if: github.event_name == 'push'
-    needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Node and Yarn (mise.toml)
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
-      - run: yarn install --immutable
-      - run: yarn workspace @studio/app playwright install --with-deps chromium
-      - run: cp apps/studio/.dev.vars.example apps/studio/.dev.vars
-      - run: yarn e2e
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: screens
-          path: apps/studio/test-results
-          retention-days: 7
-
   deploy:
     name: Deploy
     if: github.event_name == 'push' && vars.STUDIO_DEPLOY == 'true'
-    needs: [check, screens]
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production

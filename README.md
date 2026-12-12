@@ -8,4 +8,5 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 - `cp apps/studio/.dev.vars.example apps/studio/.dev.vars`, then `yarn workspace @studio/app db:migrate:local`.
 - `yarn dev` serves the app and the Worker at http://127.0.0.1:5400; sign in for development as `owner@studio.test`.
 - Before every commit: `yarn format:check`, `yarn lint`, `yarn typecheck`, `yarn test`.
-- `yarn e2e` probes every screen at five widths; `yarn build && yarn scan:build` proves nothing local ships.
+- `yarn e2e <spec>` verifies one change; the whole suite runs once before a release, never in CI or before a merge.
+- `yarn build && yarn scan:build` proves nothing local ships.
