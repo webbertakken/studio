@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
 import type { SfxDatabase } from '../../../../server/db/sfxClient'
@@ -39,6 +39,17 @@ export async function findSoundModel(env: SoundTakeEnv, id: string): Promise<Sou
   const { maxSeconds } = storedRecord(row.cliDefaultsJson)
   if (typeof maxSeconds !== 'number' || !(maxSeconds > 0)) return null
   return { id, maxSeconds }
+}
+
+/** The id of the first enabled `sound` model, for a job that names none on a studio without ElevenLabs. */
+export async function firstSoundModelId(env: SoundTakeEnv): Promise<string | null> {
+  const row = await createGraphicsDatabase(env.STUDIO_DB)
+    .select({ id: studioModels.id })
+    .from(studioModels)
+    .where(and(eq(studioModels.kind, 'sound'), eq(studioModels.enabled, 1)))
+    .orderBy(asc(studioModels.id))
+    .get()
+  return row?.id ?? null
 }
 
 /** One take of a job: its words, length, seed and loop. */

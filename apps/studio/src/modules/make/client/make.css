@@ -324,3 +324,122 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Make's modes (information-architecture.md, Make): the mode bar, Edit's shape over the picture, and
+   Sound's and Music's takes as hairline rows. */
+
+.mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.setup-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--room-text-quiet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.edit-stage {
+  display: grid;
+  place-items: center;
+}
+
+.edit-canvas {
+  position: relative;
+  width: min(100%, calc((58vh - 2 * var(--space-lg)) * var(--ratio, 1.5)));
+  aspect-ratio: var(--ratio, 1.5);
+  line-height: 0;
+}
+
+.edit-canvas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  border-radius: var(--rounded-art);
+  user-select: none;
+}
+
+.edit-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  border-radius: var(--rounded-art);
+}
+
+.edit-layer:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 3px;
+}
+
+.edit-shape {
+  fill: oklch(1 0 0 / 0.12);
+  stroke: var(--work-light);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.chip-number {
+  width: max(4.5ch, var(--target-min));
+  min-height: var(--target-min);
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--room-text);
+  font: inherit;
+  text-align: right;
+}
+
+.takes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--room-hairline);
+}
+
+.take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  min-height: 64px;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--room-hairline);
+}
+
+.take-words {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.take-prompt {
+  color: var(--room-text);
+  font-size: var(--text-prompt);
+  overflow-wrap: anywhere;
+}
+
+.edit-layer {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.edit-layer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}

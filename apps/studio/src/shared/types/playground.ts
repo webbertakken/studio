@@ -131,3 +131,44 @@ export const PlaygroundAnswer = {
   svgs: Codec.object({ svgs: Codec.array(playgroundSvg) }),
   svg: Codec.object({ svg: playgroundSvg }),
 } as const
+
+/** Make's modes (information-architecture.md, Make), in the order the segmented control shows them. */
+export const MAKE_MODES = ['image', 'edit', 'svg', 'sound', 'music'] as const
+export type MakeMode = (typeof MAKE_MODES)[number]
+
+/** What the studio can run now, per mode: the modes that can run and those that need setup first. */
+export type MakeModes = {
+  readonly ready: ReadonlyArray<MakeMode>
+  readonly needsSetup: ReadonlyArray<MakeMode>
+}
+
+/** The facts that decide which modes can run: role defaults, enabled models by kind, provider keys. */
+export type MakeModeFacts = {
+  readonly roleDefaults: Readonly<Record<ModelRole, string | null>>
+  readonly enabledModelKinds: ReadonlySet<string>
+  readonly elevenLabsKey: boolean
+  readonly apiframeKey: boolean
+}
+
+const canRun: Readonly<Record<MakeMode, (facts: MakeModeFacts) => boolean>> = {
+  image: (facts) => facts.roleDefaults.generate !== null,
+  edit: (facts) => facts.roleDefaults.change !== null,
+  svg: (facts) => facts.enabledModelKinds.has('svg'),
+  sound: (facts) => facts.elevenLabsKey || facts.enabledModelKinds.has('sound'),
+  music: (facts) => facts.apiframeKey,
+}
+
+export const MakeModes = {
+  /** Splits the modes into those that can run and those that need setup. */
+  of: (facts: MakeModeFacts): MakeModes => ({
+    ready: MAKE_MODES.filter((mode) => canRun[mode](facts)),
+    needsSetup: MAKE_MODES.filter((mode) => !canRun[mode](facts)),
+  }),
+  /** The mode shown: the asked one when it can run, else Image. */
+  shown: (asked: string | undefined, modes: MakeModes): MakeMode =>
+    modes.ready.find((mode) => mode === asked) ?? 'image',
+  decode: Codec.object({
+    ready: Codec.array(Codec.oneOf(MAKE_MODES)),
+    needsSetup: Codec.array(Codec.oneOf(MAKE_MODES)),
+  }) satisfies Decoder<{ ready: MakeMode[]; needsSetup: MakeMode[] }>,
+} as const

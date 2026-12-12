@@ -27,6 +27,7 @@ import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { generateSoundEffect } from '../providers/elevenlabs'
 import {
   findSoundModel,
+  firstSoundModelId,
   queueSoundTake,
   settleSoundJob,
   versionOf,
@@ -295,9 +296,12 @@ export const generateRoutes = new Hono<SfxApp>()
     }
 
     const job = { id: crypto.randomUUID(), game, prompt }
-    return model === undefined
+    // No model named: ElevenLabs when its key is set, else the first enabled sound model (IA, Make: Sound).
+    const chosen =
+      model ?? (c.env.ELEVENLABS_API_KEY?.trim() ? undefined : await firstSoundModelId(c.env))
+    return chosen === undefined || chosen === null
       ? generateWithElevenLabs(c, job, request)
-      : generateWithModel(c, job, model, request)
+      : generateWithModel(c, job, chosen, request)
   })
 
   .get('/jobs', async (c) => {
