@@ -11,6 +11,7 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router'
+import { useCallback } from 'react'
 import { z } from 'zod'
 import { AppFrame } from '../modules/apps/client/AppFrame'
 import { Apps } from '../modules/apps/client/Apps'
@@ -26,9 +27,10 @@ import { Jobs } from '../modules/generation/client/Jobs'
 import { Machines } from '../modules/generation/client/Machines'
 import { Models } from '../modules/generation/client/Models'
 import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
+import { useCompositeLanded } from '../modules/make/client/editing/useCompositeLanded'
 import { Library } from '../modules/make/client/Library'
-import { Make } from '../modules/make/client/Make'
-import { loadThread, playgroundApi } from '../modules/make/client/playgroundApi'
+import { loadMake, MakeScreen } from '../modules/make/client/MakeScreen'
+import { playgroundApi } from '../modules/make/client/playgroundApi'
 import { isRunning } from '../modules/make/client/thread'
 import { Review } from '../modules/review/client/Review'
 import { loadQueues, reviewApi } from '../modules/review/client/reviewApi'
@@ -123,12 +125,14 @@ const homeRoute = createRoute({
     const router = useRouter()
     const data = homeRoute.useLoaderData()
     useRefresh(isRunning(data.images) ? REFRESH_INTERVAL_MS : HOME_REFRESH_MS)
+    const reload = useCallback(() => router.invalidate(), [router])
+    useCompositeLanded(data.images, playgroundApi, reload)
     return (
       <Home
         me={homeRoute.useRouteContext().me}
         {...data}
         api={playgroundApi}
-        onStarted={() => router.invalidate()}
+        onStarted={reload}
         now={useNow()}
       />
     )
@@ -139,29 +143,28 @@ const makeRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/make',
   staticData: { title: 'Make' },
-  validateSearch: z.object({ v: z.string().max(64).optional() }),
-  loader: async () => {
-    const [images, roles] = await Promise.all([loadThread(), loadModelRoles()])
-    return { images, defaults: roles.defaults }
-  },
+  validateSearch: z.object({
+    v: z.string().max(64).optional(),
+    mode: z.string().max(16).optional(),
+  }),
+  loaderDeps: ({ search }) => ({ mode: search.mode }),
+  loader: ({ deps }) => loadMake(deps.mode),
   component: function MakeRoute() {
-    const router = useRouter()
     const navigate = useNavigate()
-    const { images, defaults } = makeRoute.useLoaderData()
-    useRefresh(isRunning(images) ? REFRESH_INTERVAL_MS : HOME_REFRESH_MS)
-    const pick = (imageId: string) => void navigate({ to: '/make', search: { v: imageId } })
+    const search = makeRoute.useSearch()
     return (
-      <Make
-        images={images}
-        chosenId={makeRoute.useSearch().v}
-        defaults={defaults}
-        api={playgroundApi}
-        onPick={pick}
-        onStarted={async (image) => {
-          await router.invalidate()
-          pick(image.id)
-        }}
-        now={useNow()}
+      <MakeScreen
+        data={makeRoute.useLoaderData()}
+        chosenId={search.v}
+        onMode={(mode) =>
+          void navigate({
+            to: '/make',
+            search: (previous) => ({ ...previous, mode: mode === 'image' ? undefined : mode }),
+          })
+        }
+        onPick={(imageId) =>
+          void navigate({ to: '/make', search: (previous) => ({ ...previous, v: imageId }) })
+        }
       />
     )
   },

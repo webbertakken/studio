@@ -9,6 +9,7 @@ import { studioModule } from '../../../../server/shared/studioModule'
 import { runRoleDependenciesOf } from '../../../generation/server/roles/dependencies'
 import { meshRoutes } from './meshes'
 import { MeshRepository } from './meshRepository'
+import { modeRoutes } from './modes'
 import { pictureRunDependenciesOf } from './pictureRunDependencies'
 import { PlaygroundRepository } from './repository'
 import { playgroundRoutes, runInputRoutes } from './routes'
@@ -32,5 +33,10 @@ export default studioModule<PlaygroundApp>({
     await next()
   },
   publicRoutes: (api) => api.route('/', runInputRoutes),
-  routes: (api) => api.route('/', playgroundRoutes).route('/', meshRoutes).route('/', svgRoutes),
+  routes: (api) =>
+    api
+      .route('/', modeRoutes)
+      .route('/', playgroundRoutes)
+      .route('/', meshRoutes)
+      .route('/', svgRoutes),
 })

@@ -77,4 +77,43 @@ export const EditShape = {
   decode,
   /** What a shape does: `remove` unless it says `change`. */
   operationOf: (shape: EditShape): EditOperation => shape.operation ?? 'remove',
+  /** The shape as a closed ring: a freehand line as drawn, else the ellipse in its box. */
+  outline: (shape: EditShape): ReadonlyArray<Point> =>
+    shape.kind === 'freehand' && shape.points && shape.points.length >= 2
+      ? shape.points
+      : ellipsePoints(shape),
+  /**
+   * The shape the mask and compositor erase: the removal outline (a freehand shape with its own box)
+   * when the region grows past the drawn object, else the drawn shape itself.
+   */
+  removalShape: (shape: EditShape): EditShape => {
+    const points = shape.removal?.points
+    if (!points || points.length < 3) return shape
+    const xs = points.map((point) => point.x)
+    const ys = points.map((point) => point.y)
+    const x = Math.min(...xs)
+    const y = Math.min(...ys)
+    return {
+      ...shape,
+      kind: 'freehand',
+      x,
+      y,
+      width: Math.max(...xs) - x,
+      height: Math.max(...ys) - y,
+      points,
+    }
+  },
 } as const
+
+/** A box's ellipse as a closed ring of normalised points. */
+export const ellipsePoints = (
+  box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  segments = 24,
+): Point[] => {
+  const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+  return Array.from({ length: segments }, (_, index) => {
+    const angle = (index / segments) * Math.PI * 2
+    return { x: cx + (box.width / 2) * Math.cos(angle), y: cy + (box.height / 2) * Math.sin(angle) }
+  })
+}

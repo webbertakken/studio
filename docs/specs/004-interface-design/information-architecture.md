@@ -42,6 +42,22 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   picker), and the primary pill with price and wait.
 - The model is chosen for the maker; the model chip discloses the picker, size, seed and role.
 - A refusal (over a cap, no machine can run it) is said in the composer, with its recovery, never as a red banner.
+- The studio answers which modes can run (`GET /playground/modes`): Image with a `generate` model, Edit with a
+  `change` model, SVG with an enabled SVG model, Sound with a sound model or the ElevenLabs key, Music with the Apiframe
+  key; the others are listed as needing setup (default).
+- The mode lives in the address (`/make?mode=edit`); an unknown or unready mode shows Image (default).
+- Edit: the stage shows the version in focus; dragging over it draws an ellipse, the shape; the prompt says what
+  happens inside it, and a prompt that starts with "remove" or "delete" takes the thing away (default).
+- An edit becomes the next version of the work; when its run lands, the page clips the frame to the shape, blends it
+  onto the picture and stores the result, once (default).
+- SVG: the composer turns the version in focus, or a picture of the maker's own, into a drawing; the drawings run as
+  the versions strip and the one in focus sits on the stage, with Download (default).
+- Sound: the composer describes a sound and its length in seconds (0.5 to 30, default 2); the takes run as rows with
+  a Play pill, newest first, in the Playground project (default).
+- Music: the composer describes a song, with an Instrumental chip; songs run as rows with a Play pill and their state,
+  a running song is asked for news every 5 s until it lands, and a landed song is kept in the studio at once
+  (default).
+- 3D joins as a mode when a mesh model is registered; until then it is not listed (default).
 
 ## Library
 

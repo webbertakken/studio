@@ -2,15 +2,15 @@
 // by words and by kind; a tile shows only the picture, its words on hover, focus or touch; the
 // selected item opens a side panel with its facts and Download. The room takes its light from it.
 import { Link } from '@tanstack/react-router'
-import { Download, Play, Square, X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
-import { Pill } from '../../../design/controls'
 import { useRoom } from '../../../design/useRoom'
 import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, WorkerView } from '../../../shared/types/worker'
 import { runTitleOf } from '../../generation/client/Jobs'
 import { SendToReview } from '../../review/client/SendToReview'
+import { SoundPlayer } from './SoundPlayer'
 
 export type LibraryKind = 'all' | 'image' | 'svg' | 'sound'
 
@@ -51,30 +51,6 @@ const Face = ({ job }: { job: GlobalJobView }) =>
   ) : (
     <img src={job.resultPath ?? ''} alt="" loading="lazy" />
   )
-
-// A sound plays by a button: its words are its prompt, said beside it.
-const SoundPlayer = ({ src, words }: { src: string; words: string }) => {
-  const [playing, setPlaying] = useState<HTMLAudioElement | null>(null)
-  const toggle = () => {
-    if (playing) {
-      playing.pause()
-      setPlaying(null)
-      return
-    }
-    const sound = new Audio(src)
-    sound.addEventListener('ended', () => setPlaying(null))
-    void sound.play().then(
-      () => setPlaying(sound),
-      () => setPlaying(null),
-    )
-  }
-  return (
-    <Pill variant="primary" icon={playing ? Square : Play} onClick={toggle}>
-      {playing ? 'Stop' : 'Play'}
-      <span className="visually-hidden"> {words}</span>
-    </Pill>
-  )
-}
 
 const Panel = ({
   job,

@@ -140,6 +140,9 @@ describe('Make', () => {
     generate: vi.fn(async () => ({ ok: true as const, value: { image: image('n') } })),
     iterate: vi.fn(async () => ({ ok: true as const, value: { image: image('n') } })),
     upload: vi.fn(),
+    edit: vi.fn(),
+    composite: vi.fn(),
+    draw: vi.fn(),
   })
   const defaults = { generate: 'z-image-turbo', change: 'qwen-image-edit-2511', remove: null }
 
