@@ -1,8 +1,8 @@
-// Removal models for an edit by shape (scope.md, Make); ported from minis (plan 0293).
+// Removal models for an edit by shape (scope.md, Make).
 /**
- * Find the Differences — removal models. The studio registry ids of the engines that erase a
- * difference, and what each needs from the author. Shared by the studio worker (task building),
- * the editor (region form) and the publish gate (approved provenance).
+ * Removal models: the studio registry ids of the engines that erase a
+ * region, and what each needs from the author. Shared by the studio worker (task building),
+ * the editor (region form) and the review of approved provenance.
  */
 
 const LAMA = 'lama-removal'
@@ -20,8 +20,8 @@ const REQUIRES_OBJECT_NAME: ReadonlyArray<string> = [
 
 /**
  * Seeded candidates one generate of a shape queues with the generative remover: a 4-step distilled
- * model differs from seed to seed, so the author picks the best of several by eye (FTD decision
- * D13; every gain of best-of-8 landed by the fourth seed, plan 0189 phase 1).
+ * model differs from seed to seed, so the author picks the best of several by eye (every gain of
+ * best-of-8 landed by the fourth seed).
  */
 const GENERATIVE_CANDIDATES = 4
 
@@ -48,7 +48,7 @@ export const RemovalModel = {
   candidatesFor: (modelId: string): number =>
     modelId === FLUX_2_KLEIN ? GENERATIVE_CANDIDATES : 1,
   /**
-   * The default remover for a shape (FTD decision D4): the generative remover once the shape
+   * The default remover for a shape: the generative remover once the shape
    * names its object, LaMa otherwise or when the generative remover is not among `available`.
    */
   defaultFor: (objectName: string, available?: ReadonlyArray<string>): string =>

@@ -6,7 +6,7 @@
  */
 
 export type PrivateAssetPolicy = {
-  /** The first segment of every key the policy governs, such as `findTheDifferences`. */
+  /** The first segment of every key the policy governs, such as `brainstorm`. */
   readonly keyPrefix: string
   /** Asset types starting with one of these are public; an empty list keeps the prefix private. */
   readonly publicTypePrefixes: ReadonlyArray<string>

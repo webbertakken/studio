@@ -31,37 +31,37 @@ describe('StudioAuditLog', () => {
     const log = makeLog()
     await log.record({
       actor: person,
-      action: 'photoSetTierChanged',
+      action: 'modelRoleOverrideChanged',
       target: 's1',
-      detail: { from: 'easy', to: 'hard', reason: null },
+      detail: { from: 'lama', to: 'flux-3', reason: null },
     })
     await log.record({
       actor: agent,
-      action: 'photoSetStatusChanged',
+      action: 'modelRoleDefaultChanged',
       target: 's1',
-      detail: { from: 'live', to: 'retired', reason: 'halo' },
+      detail: { from: 'lama', to: 'flux-3', reason: 'halo' },
     })
-    await log.record({ actor: agent, action: 'photoSetStatusChanged', target: 's2' })
+    await log.record({ actor: agent, action: 'modelRoleDefaultChanged', target: 's2' })
 
     const entries = await log.forTarget('s1')
 
     expect(entries.map((entry) => entry.action)).toEqual([
-      'photoSetStatusChanged',
-      'photoSetTierChanged',
+      'modelRoleDefaultChanged',
+      'modelRoleOverrideChanged',
     ])
     expect(entries[0]).toMatchObject({
       actorKind: 'agent',
       actorLabel: 'agent-cli (on behalf of 1)',
       tokenId: 't1',
       target: 's1',
-      detail: { from: 'live', to: 'retired', reason: 'halo' },
+      detail: { from: 'lama', to: 'flux-3', reason: 'halo' },
     })
     expect(entries[0]).not.toHaveProperty('actorUid')
   })
 
   it('reads the latest entries of some actor kinds', async () => {
     const log = makeLog()
-    await log.record({ actor: person, action: 'photoSetStatusChanged', target: 's1' })
+    await log.record({ actor: person, action: 'modelRoleDefaultChanged', target: 's1' })
     await log.record({
       actor: agent,
       action: 'agentRequest',

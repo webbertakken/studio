@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   autoPassOf,
-  benchOriginalKey,
-  benchResultKey,
   BENCH_COMPOSITE_LEAKAGE,
   BENCH_MAX_DRIFT,
   passOf,
@@ -400,15 +398,5 @@ describe('parseBenchDecision', () => {
   it('needs a model and reasoning', () => {
     expect(parseBenchDecision({ modelId: 'lama', reasoning: 'cheapest' }).ok).toBe(true)
     expect(parseBenchDecision({ modelId: 'lama', reasoning: '' }).ok).toBe(false)
-  })
-})
-
-describe('R2 keys', () => {
-  it('keeps every bench picture under the private FTD prefix', () => {
-    expect(benchOriginalKey('v1', 'c')).toBe('findTheDifferences/bench/v1/cases/c/original.webp')
-    expect(benchResultKey('v1', 'c', 'm')).toBe('findTheDifferences/bench/v1/results/c/m.webp')
-    expect(benchResultKey('v1', 'c', 'm', 'matched')).toBe(
-      'findTheDifferences/bench/v1/results/c/m.matched.webp',
-    )
   })
 })

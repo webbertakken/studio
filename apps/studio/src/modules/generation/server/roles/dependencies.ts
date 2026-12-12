@@ -1,7 +1,7 @@
 /**
  * The run-a-role service as the Worker builds it per request (docs/specs/015-studio/playground.md,
  * "Running a role"): the model roles in D1, the graphics queue, run inputs in R2, and the hosted
- * gateway. The Playground and the Find the Differences editor both run roles through it.
+ * gateway. Make and the public runs both run roles through it.
  */
 
 import { eq } from 'drizzle-orm'

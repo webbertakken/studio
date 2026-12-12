@@ -7,7 +7,7 @@
 
 import { clamp } from '../../../../shared/kernel'
 
-/** Interleaved 8-bit RGB (the FTD lab's raster shape). */
+/** Interleaved 8-bit RGB (the lab's raster shape). */
 export type RgbImage = {
   readonly width: number
   readonly height: number
@@ -217,7 +217,7 @@ export const shiftRgb = (image: RgbImage, dx: number, dy: number): RgbImage => {
 
 /**
  * Smallest drift worth correcting (px): below it, resampling blurs more than it fixes. Provenance:
- * FTD lab 5.6 (drift above 1 px on 7 % of Qwen-Image-2.1 fills; aligned fills scored as before).
+ * lab 5.6 (drift above 1 px on 7 % of Qwen-Image-2.1 fills; aligned fills scored as before).
  */
 export const ALIGN_MIN_SHIFT_PX = 1
 /** Largest drift trusted as a translation (px); beyond it the edit reframed or rescaled. */

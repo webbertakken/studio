@@ -137,7 +137,7 @@ export type QueueJobView = {
 
 /**
  * Raw queue row for the studio-wide jobs overview. Unlike `QueueJobView` this is read straight from
- * the `graphicsJobs` table across every game (so FTD / ad-hoc jobs are included), not reconstructed
+ * the `graphicsJobs` table across every project (ad-hoc jobs included), not reconstructed
  * from a game's manifest job descriptors.
  */
 export type GlobalJobView = {
