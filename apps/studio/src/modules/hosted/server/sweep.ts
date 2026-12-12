@@ -4,13 +4,13 @@
  * one has the editor open. A failing sweep is logged and never stops the rest of the cron.
  */
 
-import { telemetry } from '../../../shared/kernel'
+import { telemetry } from '../../../shared/telemetry'
 import type { HostedGateway } from './gateway'
 
 export const runHostedSweep = async (gateway: () => HostedGateway): Promise<void> => {
   try {
     await gateway().sweep()
   } catch (error) {
-    telemetry.transient('ftdHosted', 'hosted sweep failed', { error })
+    telemetry.transient('hosted', 'hosted sweep failed', { error })
   }
 }

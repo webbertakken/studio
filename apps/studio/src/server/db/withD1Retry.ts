@@ -21,8 +21,9 @@
  * bug. Sentry is therefore only notified once retries are exhausted.
  */
 
-import { messageOf, telemetry } from '../../shared/kernel'
+import { messageOf } from '../../shared/kernel'
 import { retryWithBackoff } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 
 /**
  * Substrings that identify a retryable, short-lived D1/edge failure. Kept a
@@ -115,7 +116,7 @@ type D1RetryOptions = {
  */
 function defaultOnRetry(error: unknown, attempt: number): void {
   const message = messageOf(error)
-  telemetry.transient('studioD1', 'Query failed, retrying', { attempt, message })
+  telemetry.transient('d1', 'Query failed, retrying', { attempt, message })
 }
 
 /**

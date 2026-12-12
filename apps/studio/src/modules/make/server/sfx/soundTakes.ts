@@ -11,8 +11,8 @@ import { buildVersionedKey } from '../../../../server/storage/assetPath'
  * and its row follows that queue job whenever it is read. The take lands at the queue's default
  * asset name, `<game>/sound/<jobId>`, so a reroll of the same job is the asset's next version.
  */
-import { telemetry } from '../../../../shared/kernel'
 import { storedRecord } from '../../../../shared/storedJson'
+import { telemetry } from '../../../../shared/telemetry'
 import { SOUND_EXTENSION, type WorkerSoundTaskPayload } from '../../../../shared/types/sound'
 import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
 
@@ -70,7 +70,7 @@ export async function queueSoundTake(
     prompt: take.prompt,
     task,
   })
-  telemetry.trace('studioSfx', 'sound take queued', {
+  telemetry.trace('sfx', 'sound take queued', {
     jobId: job.id,
     game: job.game,
     model: job.model,
@@ -94,7 +94,7 @@ async function settlementOf(env: SoundTakeEnv, job: StudioSfxJob): Promise<Settl
     .where(and(eq(graphicsJobs.gameId, job.game), eq(graphicsJobs.id, job.id)))
     .get()
   if (!queued) {
-    telemetry.incident('studioSfx', 'a sound job lost its queue job', { jobId: job.id })
+    telemetry.incident('sfx', 'a sound job lost its queue job', { jobId: job.id })
     return { status: 'failed', assetKey: job.assetKey, error: 'its queue job is gone' }
   }
   if (queued.status === 'failed') {
@@ -104,7 +104,7 @@ async function settlementOf(env: SoundTakeEnv, job: StudioSfxJob): Promise<Settl
   const meta = await getAssetMeta(env.STUDIO_ASSETS, job.game, SOUND_ASSET_TYPE, job.id)
   const latest = Math.max(0, ...(meta?.versions ?? []).map((entry) => entry.version))
   if (latest === 0) {
-    telemetry.incident('studioSfx', 'a done sound job has no stored take', { jobId: job.id })
+    telemetry.incident('sfx', 'a done sound job has no stored take', { jobId: job.id })
     return { status: 'failed', assetKey: job.assetKey, error: 'its take was not stored' }
   }
   return { status: 'done', assetKey: takeKey(job, latest), error: null }
@@ -127,7 +127,7 @@ export async function settleSoundJob(
     .update(studioSfxJobs)
     .set({ ...settled, updatedAt })
     .where(and(eq(studioSfxJobs.id, job.id), eq(studioSfxJobs.status, 'pending')))
-  telemetry.trace('studioSfx', 'sound job settled', {
+  telemetry.trace('sfx', 'sound job settled', {
     jobId: job.id,
     status: settled.status,
     assetKey: settled.assetKey,

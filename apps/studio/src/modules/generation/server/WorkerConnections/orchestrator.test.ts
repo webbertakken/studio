@@ -16,11 +16,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sha256Hex } from '../../../../shared/kernel'
-import {
-  installTelemetrySink,
-  objectContaining,
-  stringMatching,
-} from '../../../../shared/kernel/testing'
+import { objectContaining, stringMatching } from '../../../../shared/kernel/testing'
+import { installTelemetrySink } from '../../../../test/telemetrySink'
 import { WorkerConnectionsOrchestrator } from './orchestrator'
 import {
   acceptFrame,

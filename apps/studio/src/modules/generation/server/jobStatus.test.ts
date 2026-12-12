@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { installTelemetrySink } from '../../../shared/kernel/testing'
+import { installTelemetrySink } from '../../../test/telemetrySink'
 import { jobStatusOf } from './jobStatus'
 
 describe('jobStatusOf', () => {
@@ -15,7 +15,7 @@ describe('jobStatusOf', () => {
   it('reads an unknown status as pending, logged', () => {
     const sink = installTelemetrySink()
     expect(jobStatusOf('teleported')).toBe('pending')
-    sink.expectTelemetry({ channel: 'degraded', scope: 'graphicsQueue' })
+    sink.expectTelemetry({ channel: 'degraded', scope: 'queue' })
     sink.uninstall()
   })
 })

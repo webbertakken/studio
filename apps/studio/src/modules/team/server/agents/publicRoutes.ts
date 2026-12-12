@@ -12,7 +12,8 @@ import {
   StudioActor,
   type AgentLoginStart,
 } from '../../../../shared/agentAccess'
-import { bodyFields, telemetry } from '../../../../shared/kernel'
+import { bodyFields } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import type { AccessPublicApp } from './types'
 
 const LABEL_PATTERN = new RegExp(`^[\\w .@:-]{1,${AGENT_LABEL_MAX}}$`)

@@ -3,8 +3,9 @@
 // for its member but never with the owner's role, and stops working the moment its member leaves.
 import { eq } from 'drizzle-orm'
 import { AGENT_ACCESS_TOKEN_PREFIX, StudioActor } from '../../shared/agentAccess'
-import { PlayerUid, telemetry } from '../../shared/kernel'
+import { PlayerUid } from '../../shared/kernel'
 import { isRole, type Role } from '../../shared/roles'
+import { telemetry } from '../../shared/telemetry'
 import { database } from '../db/database'
 import { createStudioDatabase } from '../db/studioClient'
 import type { StudioEnv } from '../env'

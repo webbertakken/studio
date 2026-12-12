@@ -15,8 +15,9 @@ import { formText } from '../../../../server/shared/formText'
 import { uploadAsset } from '../../../../server/storage'
 import { putLatestAsset, type LatestAssetInput } from '../../../../server/storage/putLatestAsset'
 import { UNVERSIONED_ASSET_GAMES, WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
-import { telemetry, describeDecodeFailure, Json } from '../../../../shared/kernel'
+import { describeDecodeFailure, Json } from '../../../../shared/kernel'
 import { sha256Hex, Text } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import {
   ConversionReportCheck,
   decodeConversionReport,
@@ -269,7 +270,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
       })
     }
 
-    telemetry.trace('studioQueue', 'job completed', {
+    telemetry.trace('queue', 'job completed', {
       jobId,
       workerId,
       gameId: claim.gameId,

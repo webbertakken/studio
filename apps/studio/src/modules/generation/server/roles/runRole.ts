@@ -9,9 +9,10 @@
 import type { HostedCall } from '../../../../shared/hosted/calls'
 import type { HostedBox } from '../../../../shared/hosted/prompts'
 import { productionRouteOf } from '../../../../shared/hosted/routes'
-import { messageOf, telemetry } from '../../../../shared/kernel'
+import { messageOf } from '../../../../shared/kernel'
 import { GENERATE_SIZES, type GenerateSize } from '../../../../shared/roles/generateSizes'
 import { planRun, type RunPlan } from '../../../../shared/roles/planRun'
+import { telemetry } from '../../../../shared/telemetry'
 import type {
   ModelRole,
   ModelRoleDefaults,
@@ -222,7 +223,7 @@ export const runRole = async (
   )
   const fields = { role: input.role, gameId: input.gameId, runId: input.runId }
   if (!planned.ok) {
-    telemetry.trace('studioRoles', 'run refused before running', {
+    telemetry.trace('roles', 'run refused before running', {
       ...fields,
       reason: planned.reason,
     })
@@ -240,7 +241,7 @@ export const runRole = async (
         prompt: task.kind === 'image' ? task.prompt : '',
         task,
       })
-      telemetry.trace('studioRoles', 'run queued on the workers', {
+      telemetry.trace('roles', 'run queued on the workers', {
         ...fields,
         model: plan.modelId,
       })
@@ -249,7 +250,7 @@ export const runRole = async (
     const refusal = hostedRefusal(input, plan.modelId)
     if (refusal !== null) {
       if (refusal.reason === 'size') {
-        telemetry.trace('studioRoles', 'run refused before running', { ...fields, reason: 'size' })
+        telemetry.trace('roles', 'run refused before running', { ...fields, reason: 'size' })
       }
       return refusal.result
     }
@@ -264,21 +265,21 @@ export const runRole = async (
       pictures: { image: input.picture?.bytes ?? null, mask: input.mask?.bytes ?? null },
     })
     if (!submitted.ok) {
-      telemetry.degraded('studioRoles', 'hosted run not submitted', {
+      telemetry.degraded('roles', 'hosted run not submitted', {
         ...fields,
         model: plan.modelId,
         reason: submitted.reason,
       })
       return { ok: false, reason: submitted.reason, message: submitted.message }
     }
-    telemetry.trace('studioRoles', 'run submitted to its provider', {
+    telemetry.trace('roles', 'run submitted to its provider', {
       ...fields,
       model: plan.modelId,
     })
     return { ok: true, run: { runId: input.runId, plan, route: 'hosted', status: 'submitted' } }
   } catch (error) {
     const message = messageOf(error)
-    telemetry.degraded('studioRoles', 'run could not start', { ...fields, error: message })
+    telemetry.degraded('roles', 'run could not start', { ...fields, error: message })
     return { ok: false, reason: 'invalid-request', message }
   }
 }

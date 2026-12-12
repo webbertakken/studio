@@ -19,8 +19,9 @@
  * The loop and its full-jitter backoff are `retryWithBackoff` from `@shared/domain`.
  */
 
-import { messageOf, telemetry } from '../../shared/kernel'
+import { messageOf } from '../../shared/kernel'
 import { retryWithBackoff } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 import { isTransientR2Error } from './isTransientR2Error'
 
 type R2RetryPolicy = {

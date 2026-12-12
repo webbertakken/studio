@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { installTelemetrySink } from '../../../shared/kernel/testing'
+import { installTelemetrySink } from '../../../test/telemetrySink'
 import { reportMissingProviderKeys } from './providerKeys'
 
 describe('reportMissingProviderKeys', () => {

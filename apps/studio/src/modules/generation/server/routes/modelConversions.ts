@@ -10,7 +10,8 @@ import { graphicsJobs } from '../../../../server/db/graphicsSchema'
  * The worker uploads the ONNX file and its report through the shared `/complete` route; the file
  * downloads through the public asset routes.
  */
-import { Codec, decodedBody, telemetry, Json } from '../../../../shared/kernel'
+import { Codec, decodedBody, Json } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import {
   conversionAssetPath,
   decodeConversionGameId,

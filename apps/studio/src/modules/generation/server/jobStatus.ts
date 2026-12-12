@@ -1,4 +1,5 @@
-import { telemetry, memberOf } from '../../../shared/kernel'
+import { memberOf } from '../../../shared/kernel'
+import { telemetry } from '../../../shared/telemetry'
 import type { JobQueueStatus } from '../../../shared/types/worker'
 
 const JOB_QUEUE_STATUSES = [
@@ -18,7 +19,7 @@ export function jobStatusOf(stored: string): JobQueueStatus {
   if (known !== null) return known
   if (stored === 'running') return 'claimed'
   telemetry.degraded(
-    'graphicsQueue',
+    'queue',
     'A stored job status this build does not know reads as pending',
     { stored },
     { once: `jobStatus:${stored}` },

@@ -3,7 +3,8 @@ import { Hono } from 'hono'
  * The studio Worker's notifications to the `WorkerConnections` Durable Object, as a route table:
  * one row per D1-side event the orchestrator acts on, and the live workers it reports.
  */
-import { decodedBody, telemetry, type Decoder } from '../../../../shared/kernel'
+import { decodedBody, type Decoder } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import { DoMessage } from './doMessages'
 import type { WorkerConnectionsOrchestrator } from './orchestrator'
 

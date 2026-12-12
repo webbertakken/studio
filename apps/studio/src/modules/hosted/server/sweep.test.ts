@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installTelemetrySink } from '../../../shared/kernel/testing'
+import { installTelemetrySink } from '../../../test/telemetrySink'
 import type { HostedGateway } from './gateway'
 import { runHostedSweep } from './sweep'
 
@@ -41,7 +41,7 @@ describe('runHostedSweep', () => {
 
     sink.expectTelemetry({
       channel: 'transient',
-      scope: 'ftdHosted',
+      scope: 'hosted',
       message: 'hosted sweep failed',
     })
   })

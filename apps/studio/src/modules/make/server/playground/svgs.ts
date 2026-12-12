@@ -7,8 +7,9 @@
 
 import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
-import { messageOf, PictureFormat, telemetry } from '../../../../shared/kernel'
+import { messageOf, PictureFormat } from '../../../../shared/kernel'
 import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
@@ -39,7 +40,7 @@ const settled = async (
   if (!outcome) return svg
   const settledAt = c.get('now')()
   if (await c.get('svgRepository').settle(svg.id, { ...outcome, settledAt })) {
-    telemetry.trace('studioPlayground', 'svg settled', {
+    telemetry.trace('playground', 'svg settled', {
       svgId: svg.id,
       modelId: svg.modelId,
       temperature: svg.temperature,
@@ -66,7 +67,7 @@ const chosenModel = async (
   }
   const [first] = models
   if (first) return { id: first.id }
-  telemetry.degraded('studioPlayground', 'svg refused: no svg model enabled', {})
+  telemetry.degraded('playground', 'svg refused: no svg model enabled', {})
   return { error: 'no SVG model is enabled in the studio registry', status: 503 }
 }
 
@@ -129,14 +130,14 @@ export const svgRoutes = new Hono<PlaygroundApp>()
       const reason = messageOf(error)
       const settledAt = c.get('now')()
       await repository.settle(id, { status: 'failed', error: reason, assetKey: null, settledAt })
-      telemetry.degraded('studioPlayground', 'svg not queued', {
+      telemetry.degraded('playground', 'svg not queued', {
         svgId: id,
         modelId: model.id,
         error: reason,
       })
       return c.json({ svg: svgViewOf({ ...svg, status: 'failed', error: reason, settledAt }) }, 502)
     }
-    telemetry.trace('studioPlayground', 'svg queued', {
+    telemetry.trace('playground', 'svg queued', {
       svgId: id,
       modelId: model.id,
       temperature: temperature.value,
@@ -160,7 +161,7 @@ export const svgRoutes = new Hono<PlaygroundApp>()
     if (!svg?.assetKey) return c.json({ error: 'not found' }, 404)
     const object = await readLatestAsset(c.env.STUDIO_ASSETS, svg.assetKey)
     if (!object) {
-      telemetry.incident('studioPlayground', 'svg drawing missing from storage', { svgId: id })
+      telemetry.incident('playground', 'svg drawing missing from storage', { svgId: id })
       return c.json({ error: 'the drawing is missing from storage' }, 404)
     }
     return new Response(object.body, {

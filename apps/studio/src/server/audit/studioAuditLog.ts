@@ -16,7 +16,8 @@ import {
   type StudioAuditEntry,
 } from '../../shared/agentAccess'
 import { jsonOrNull } from '../../shared/jsonText'
-import { clamp, Codec, telemetry, type Decoder, memberOf } from '../../shared/kernel'
+import { clamp, Codec, type Decoder, memberOf } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 import type { StudioDatabase } from '../db/studioClient'
 import { studioAuditLog, type StudioAuditRow } from '../db/studioSchema'
 
@@ -35,12 +36,12 @@ const AUDIT_DETAIL: Decoder<StudioAuditDetail> = Codec.record(
 const toEntry = (row: StudioAuditRow): StudioAuditEntry[] => {
   const detail = row.detail ? jsonOrNull(row.detail, AUDIT_DETAIL) : null
   if (row.detail && detail === null) {
-    telemetry.degraded('studioAudit', 'audit detail unreadable', { id: row.id })
+    telemetry.degraded('audit', 'audit detail unreadable', { id: row.id })
   }
   const actorKind = memberOf(STUDIO_ACTOR_KINDS, row.actorKind)
   const action = memberOf(STUDIO_AUDIT_ACTIONS, row.action)
   if (actorKind === null || action === null) {
-    telemetry.degraded('studioAudit', 'audit entry of an unknown actor or action left out', {
+    telemetry.degraded('audit', 'audit entry of an unknown actor or action left out', {
       id: row.id,
     })
     return []
@@ -87,13 +88,13 @@ export class StudioAuditLog {
           detail: record.detail ? JSON.stringify(record.detail) : null,
         })
         .run()
-      telemetry.trace('studioAudit', 'recorded', {
+      telemetry.trace('audit', 'recorded', {
         action: record.action,
         target: record.target,
         actorKind: record.actor.kind,
       })
     } catch (error) {
-      telemetry.incident('studioAudit', 'audit entry lost', {
+      telemetry.incident('audit', 'audit entry lost', {
         action: record.action,
         target: record.target,
         actorKind: record.actor.kind,

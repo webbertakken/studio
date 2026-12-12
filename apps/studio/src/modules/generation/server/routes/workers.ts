@@ -31,14 +31,9 @@ import {
   type WorkerView,
 } from '../../../../shared'
 import { Reason, Withdrawal } from '../../../../shared/agentAccess'
-import {
-  bodyFields,
-  decodedBody,
-  telemetry,
-  memberOf,
-  WholeSeconds,
-} from '../../../../shared/kernel'
+import { bodyFields, decodedBody, memberOf, WholeSeconds } from '../../../../shared/kernel'
 import { storedStrings } from '../../../../shared/storedJson'
+import { telemetry } from '../../../../shared/telemetry'
 import { decodeAutoRegisterRequest } from '../../../../shared/types/workerDecoders'
 import type { GraphicsApp, WorkerApp } from '../types'
 import {
@@ -96,7 +91,7 @@ function refuseDecision(
   requestId: string,
   refusal: RegistrationRefusal,
 ): Response {
-  telemetry.trace('studioWorkers', 'registration decision refused', { requestId, ...refusal })
+  telemetry.trace('workers', 'registration decision refused', { requestId, ...refusal })
   if (refusal.outcome === 'notFound') return c.json({ error: 'pending request not found' }, 404)
   return c.json({ error: `request already ${refusal.status}` }, 409)
 }
@@ -249,7 +244,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     const actor = c.get('actor')
     const paused = body.paused
     if (paused && Withdrawal.missingReason(actor, 'pause', reason.reason)) {
-      telemetry.trace('studioWorkers', 'pause refused without a reason', {
+      telemetry.trace('workers', 'pause refused without a reason', {
         workerId: id,
         actorKind: actor.kind,
         actor: actor.label,
@@ -273,7 +268,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
       detail: { machineName: worker.machineName, reason: reason.reason },
     })
     c.set('audited', true)
-    telemetry.trace('studioWorkers', paused ? 'worker paused' : 'worker resumed', {
+    telemetry.trace('workers', paused ? 'worker paused' : 'worker resumed', {
       workerId: id,
       machineName: worker.machineName,
       actorKind: actor.kind,
@@ -338,7 +333,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
       c.get('uid'),
     )
     if (approval.outcome !== 'approved') return refuseDecision(c, requestId, approval)
-    telemetry.trace('studioWorkers', 'registration approved', {
+    telemetry.trace('workers', 'registration approved', {
       requestId,
       workerId: approval.workerId,
     })
@@ -360,7 +355,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
       reason || null,
     )
     if (rejection.outcome !== 'rejected') return refuseDecision(c, requestId, rejection)
-    telemetry.trace('studioWorkers', 'registration rejected', { requestId })
+    telemetry.trace('workers', 'registration rejected', { requestId })
     return c.json({ status: 'rejected' as const })
   })
 

@@ -4,8 +4,9 @@ import { Hono } from 'hono'
  * they reach the Worker's telemetry. Rate-limited per operator, size-capped, validated and
  * sanitised with the same rules the browser applies (`shared/logging/clientLogEntry.ts`).
  */
-import { telemetry, parsedBody } from '../../../../shared/kernel'
+import { parsedBody } from '../../../../shared/kernel'
 import { parseClientLogBatch } from '../../../../shared/logging/clientLogEntry'
+import { telemetry } from '../../../../shared/telemetry'
 import type { GraphicsApp } from '../types'
 
 /** Largest request body accepted; a full batch of sanitised entries fits well within it. */
@@ -27,8 +28,8 @@ export const clientLogRoutes = new Hono<GraphicsApp>().post('/client-log', async
   for (const entry of batch.entries) {
     const message = `Browser ${entry.category}: ${entry.method} ${entry.path}`.replace('  ', ' ')
     const fields = { uid, ...entry }
-    if (entry.level === 'info') telemetry.trace('studioClient', message, fields)
-    else telemetry.degraded('studioClient', message, fields)
+    if (entry.level === 'info') telemetry.trace('client', message, fields)
+    else telemetry.degraded('client', message, fields)
   }
   return c.json({ ok: true, accepted: batch.entries.length })
 })

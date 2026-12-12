@@ -16,8 +16,8 @@ import type {
   WsCloseCode,
 } from '../../../../shared'
 import { closeCodeForError } from '../../../../shared'
-import { telemetry } from '../../../../shared/kernel'
 import { sha256Hex } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import type { GraphicsEnv } from '../types'
 import type { QueuedJob } from './candidateSelection'
 import { JobDispatch } from './jobDispatch'

@@ -13,13 +13,14 @@
 import { Hono, type Context } from 'hono'
 import type { StudioAuthContext } from '../../../../../server/auth'
 import { foundRow, type FoundRow } from '../../../../../server/shared/foundRow'
-import { Codec, decodedBody, telemetry } from '../../../../../shared/kernel'
+import { Codec, decodedBody } from '../../../../../shared/kernel'
 import {
   MUSIC_PROMPT_STATUSES,
   checkMusicPromptDraft,
   isMusicPromptStatus,
   type MusicPrompt,
 } from '../../../../../shared/musicPrompts/musicPrompt'
+import { telemetry } from '../../../../../shared/telemetry'
 import { MusicPromptRepository } from '../promptRepository'
 
 type PromptEnv = { Bindings: { STUDIO_DB: D1Database } } & StudioAuthContext
@@ -75,7 +76,7 @@ export const promptRoutes = new Hono<PromptEnv>()
 
     const prompt = await repositoryOf(c).create(game, draft.value, c.get('actor').label)
     if (!prompt) return trackTaken(c, game, draft.value.trackName)
-    telemetry.trace('studioMusicPrompts', 'music prompt created', {
+    telemetry.trace('musicPrompts', 'music prompt created', {
       game,
       promptId: prompt.id,
       trackName: prompt.trackName,
@@ -105,7 +106,7 @@ export const promptRoutes = new Hono<PromptEnv>()
       c.get('actor').label,
     )
     if (edit.kind === 'stale') {
-      telemetry.trace('studioMusicPrompts', 'stale music prompt edit refused', {
+      telemetry.trace('musicPrompts', 'stale music prompt edit refused', {
         promptId: found.row.id,
         from: decoded.value.revision,
         latest: edit.revision,
@@ -114,7 +115,7 @@ export const promptRoutes = new Hono<PromptEnv>()
     }
     if (edit.kind === 'trackTaken') return trackTaken(c, found.row.game, draft.value.trackName)
     if (edit.kind === 'unchanged') return c.json({ prompt: edit.prompt, changed: false })
-    telemetry.trace('studioMusicPrompts', 'music prompt edited', {
+    telemetry.trace('musicPrompts', 'music prompt edited', {
       promptId: edit.prompt.id,
       revision: edit.prompt.revision,
       actor: edit.prompt.updatedBy,
@@ -133,7 +134,7 @@ export const promptRoutes = new Hono<PromptEnv>()
     const found = await promptOf(c)
     if (found.refusal) return found.refusal
     const prompt = await repositoryOf(c).setStatus(found.row.id, status)
-    telemetry.trace('studioMusicPrompts', 'music prompt status set', {
+    telemetry.trace('musicPrompts', 'music prompt status set', {
       promptId: found.row.id,
       from: found.row.status,
       to: status,
@@ -152,7 +153,7 @@ export const promptRoutes = new Hono<PromptEnv>()
     const found = await promptOf(c)
     if (found.refusal) return found.refusal
     await repositoryOf(c).delete(found.row.id)
-    telemetry.trace('studioMusicPrompts', 'music prompt deleted', {
+    telemetry.trace('musicPrompts', 'music prompt deleted', {
       promptId: found.row.id,
       game: found.row.game,
       trackName: found.row.trackName,

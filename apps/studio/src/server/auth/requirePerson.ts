@@ -7,7 +7,7 @@
 import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { PERSON_ONLY_REFUSAL, StudioActor } from '../../shared/agentAccess'
-import { telemetry } from '../../shared/kernel'
+import { telemetry } from '../../shared/telemetry'
 import type { StudioAuthContext } from './types'
 
 type ActorVariables = { Variables: Pick<StudioAuthContext['Variables'], 'actor'> }
