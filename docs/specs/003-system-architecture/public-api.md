@@ -34,6 +34,9 @@ Everything the UI does goes through the public API, so agents and connected apps
 
 - A run is the one way to run a model (the minis "run a role" service): the studio picks the route, local or hosted.
 - A run's price is in its answer before it runs: `POST /runs?dryRun=true` answers `{ price, route, model }`.
+- `POST /generation/runs` is multipart: `run` (JSON: role, project, runId?, modelId?, prompt?, size?, instruction?, box?,
+  seed?, deliverTo?) and the `picture` and `mask` files (8 MiB each at most); it answers `201 { run: { runId, route,
+  status, asset } }`, or `409 { error, reason }` when no route can run it. `GET /generation/runs/:id?route=` reads it.
 
 ## Projects
 

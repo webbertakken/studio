@@ -53,7 +53,7 @@ const settle = <Value>(outcome: AppOutcome<Value>): Value => {
   return refuse(400, refusal.code, refusal.message)
 }
 
-const deliveryWorld = (env: CallerContext['Bindings']): DeliveryWorld => ({
+export const deliveryWorld = (env: CallerContext['Bindings']): DeliveryWorld => ({
   db: database(env.STUDIO_DB),
   bucket: env.STUDIO_ASSETS,
   studioOrigin:

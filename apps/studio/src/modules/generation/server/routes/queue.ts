@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { isPrivateAssetKey } from '../../../../server/storage/privateAssets'
 import type { GlobalJobView } from '../../../../shared'
@@ -14,6 +15,12 @@ import { moduleApi } from '../../../../shared/apiPaths'
 import { Codec, decodedBody } from '../../../../shared/kernel'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
 import { decodeWorkerTaskPayload } from '../../../../shared/types/workerDecoders'
+import {
+  checkDeliverTo,
+  deliverDoneJobSafely,
+  rememberDeliverTo,
+} from '../../../apps/server/jobDeliveries'
+import { deliveryWorld } from '../../../apps/server/routes'
 import { jobStatusOf } from '../jobStatus'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
@@ -91,6 +98,12 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .where(eq(graphicsJobs.id, c.req.param('id')))
       .get()
     if (!row) return c.json({ error: 'Job not found' }, 404)
+    // A done job whose caller named a destination starts its delivery on this read (job deliveries).
+    if (jobStatusOf(row.status) === 'done')
+      defer(
+        c,
+        deliverDoneJobSafely(() => deliveryWorld(c.env), row.id),
+      )
     return c.json({ ...row, status: jobStatusOf(row.status) })
   })
 
@@ -104,6 +117,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         model: Codec.string,
         vramGbEstimate: Codec.optional(Codec.number),
         task: decodeWorkerTaskPayload,
+        deliverTo: Codec.optional(Codec.object({ app: Codec.string, destination: Codec.string })),
       }),
     )
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
@@ -124,6 +138,15 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const modelSource = await resolveModelSourceFromDatabase(database, body.model)
     if (!modelSource) {
       return c.json({ error: `model "${body.model}" is not in the registry (or is disabled)` }, 400)
+    }
+    if (body.deliverTo) {
+      const checked = await checkDeliverTo(appDatabase(c.env.STUDIO_DB), body.deliverTo, assetName)
+      if (!checked.ok) return c.json({ error: checked.reason, code: 'bad_deliver_to' }, 400)
+      await rememberDeliverTo(
+        appDatabase(c.env.STUDIO_DB),
+        { jobId: id, deliverTo: body.deliverTo, asset: assetName, requestedBy: c.get('uid') },
+        new Date(),
+      )
     }
     const modelSourceJson = JSON.stringify(modelSource)
     await database

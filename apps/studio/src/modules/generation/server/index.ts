@@ -17,6 +17,7 @@ import { profilesRoutes } from './routes/profiles'
 import { queueRoutes } from './routes/queue'
 import { queueWorkerRoutes } from './routes/queueWorkerRoutes'
 import { realtimeRoutes } from './routes/realtime'
+import { runRoutes } from './routes/runs'
 import { workerAdminRoutes, workerAgentRoutes } from './routes/workers'
 import type { GraphicsApp } from './types'
 
@@ -41,6 +42,7 @@ export default studioModule<GraphicsApp>({
       .route('/', modelRoleRoutes)
       .route('/', profilesRoutes)
       .route('/', queueRoutes)
+      .route('/', runRoutes)
       .route('/', modelConversionRoutes)
       .route('/', workerAdminRoutes)
       .route('/', favouriteRoutes)
