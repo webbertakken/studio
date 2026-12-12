@@ -8,6 +8,7 @@ import { formatConsoleArguments } from './kernel/fabric/logging/consoleSerialisa
 export type TelemetryScope =
   | 'access'
   | 'admission'
+  | 'apps'
   | 'agentAccess'
   | 'assets'
   | 'audit'

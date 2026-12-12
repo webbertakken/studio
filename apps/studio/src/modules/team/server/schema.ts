@@ -29,6 +29,11 @@ export const auditActions = [
   'member.admitted',
   'member.role_changed',
   'member.removed',
+  'app.added',
+  'app.approved',
+  'app.disabled',
+  'app.enabled',
+  'app.removed',
 ] as const
 
 export type AuditAction = (typeof auditActions)[number]
