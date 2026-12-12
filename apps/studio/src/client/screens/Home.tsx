@@ -12,6 +12,7 @@ import { titleOf, versionInFocus, versionNumberOf, worksOf } from '../../modules
 import { Versions, WorkComposer } from '../../modules/make/client/Work'
 import type { AgentLoginView } from '../../shared/agentAccess/wire'
 import type { HostedProviderView } from '../../shared/hosted/views'
+import { projectName } from '../../shared/projectNames'
 import type { Me } from '../../shared/team'
 import type { ModelRole } from '../../shared/types/modelRoles'
 import type { PlaygroundImage } from '../../shared/types/playground'
@@ -120,7 +121,7 @@ const TeamNow = ({ jobs }: { jobs: ReadonlyArray<GlobalJobView> }) => {
           <StateWord state={runStateOf(job.status)} />
           <span className="row-text">
             <span className="job-title">{runTitleOf(job)}</span>
-            <span className="quiet type-label">{job.gameId}</span>
+            <span className="quiet type-label">{projectName(job.gameId)}</span>
           </span>
         </li>
       ))}
@@ -242,7 +243,7 @@ export const Home = ({
                   <img src={job.resultPath ?? ''} alt="" loading="lazy" />
                   <span className="tile-words">
                     <span>{runTitleOf(job)}</span>
-                    <span className="quiet type-label">{job.gameId}</span>
+                    <span className="quiet type-label">{projectName(job.gameId)}</span>
                   </span>
                 </Link>
               </li>

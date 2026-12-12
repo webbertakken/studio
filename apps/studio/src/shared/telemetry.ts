@@ -9,6 +9,7 @@ export type TelemetryScope =
   | 'access'
   | 'admission'
   | 'apps'
+  | 'review'
   | 'agentAccess'
   | 'assets'
   | 'audit'

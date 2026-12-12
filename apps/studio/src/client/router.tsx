@@ -30,6 +30,8 @@ import { Library } from '../modules/make/client/Library'
 import { Make } from '../modules/make/client/Make'
 import { loadThread, playgroundApi } from '../modules/make/client/playgroundApi'
 import { isRunning } from '../modules/make/client/thread'
+import { Review } from '../modules/review/client/Review'
+import { loadQueues, reviewApi } from '../modules/review/client/reviewApi'
 import { Agents, agentsApi, loadAgents } from '../modules/team/client/Agents'
 import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
@@ -160,6 +162,40 @@ const makeRoute = createRoute({
           pick(image.id)
         }}
         now={useNow()}
+      />
+    )
+  },
+})
+
+const reviewRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/review',
+  staticData: { title: 'Review' },
+  validateSearch: z.object({ queue: z.string().max(64).optional() }),
+  loaderDeps: ({ search }) => ({ queue: search.queue }),
+  loader: async ({ deps }) => {
+    const queues = await loadQueues()
+    const queue =
+      deps.queue ?? queues.find((each) => each.waiting > 0)?.id ?? queues[0]?.id ?? undefined
+    if (!queue) return { queues, queue, first: undefined }
+    const first = await reviewApi.next(queue, [])
+    if (!first.ok) throw new Error(first.error.error)
+    return { queues, queue, first: first.value }
+  },
+  component: function ReviewRoute() {
+    const router = useRouter()
+    const navigate = useNavigate()
+    const { queues, queue, first } = reviewRoute.useLoaderData()
+    return (
+      <Review
+        key={queue}
+        queues={queues}
+        queue={queue}
+        first={first}
+        onQueue={(next) => void navigate({ to: '/review', search: { queue: next } })}
+        apps={studioRoute.useLoaderData().apps}
+        api={reviewApi}
+        onChanged={() => router.invalidate()}
       />
     )
   },
@@ -381,6 +417,7 @@ const routeTree = rootRoute.addChildren([
     homeRoute,
     makeRoute,
     libraryRoute,
+    reviewRoute,
     moreRoute,
     settingsRoute,
     keysRoute,

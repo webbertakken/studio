@@ -4,6 +4,7 @@ import {
   Cpu,
   House,
   Images,
+  Inbox,
   ListChecks,
   type LucideIcon,
   Settings,
@@ -36,6 +37,7 @@ export const navigation: ReadonlyArray<NavEntry> = [
     place: 'primary',
     onPhoneBar: true,
   },
+  { id: 'review', label: 'Review', to: '/review', icon: Inbox, place: 'primary', onPhoneBar: true },
   { id: 'jobs', label: 'Jobs', to: '/jobs', icon: ListChecks, place: 'primary', onPhoneBar: false },
   {
     id: 'machines',

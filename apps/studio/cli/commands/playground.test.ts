@@ -15,6 +15,7 @@ const DONE: PlaygroundImage = {
   route: 'local',
   status: 'done',
   error: null,
+  asset: null,
   picturePath: '/api/v1/playground/images/pic-1/picture',
   width: 1024,
   height: 1024,

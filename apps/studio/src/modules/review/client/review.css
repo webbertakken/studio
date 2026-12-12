@@ -1,0 +1,86 @@
+/* Review (information-architecture.md, Review): one item at a time, large and centred. */
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.review-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.review-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.review-progress progress {
+  width: 160px;
+  height: 3px;
+  accent-color: var(--work-light);
+}
+
+.review-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.review-audio {
+  width: min(520px, 100%);
+}
+
+.review-caption {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.review-verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+}
+
+.review-verdicts kbd,
+.review-last kbd {
+  margin-left: var(--space-hair);
+  font: inherit;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.review-reason {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: min(520px, 100%);
+}
+
+.review-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs) var(--space-sm);
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .review-verdicts {
+    position: sticky;
+    bottom: 80px;
+  }
+  .review-verdicts kbd {
+    display: none;
+  }
+}

@@ -75,7 +75,7 @@ describe('Jobs', () => {
       />,
     )
     expect(screen.getByText('Out of memory')).toBeDefined()
-    expect(screen.getByText(/adhoc · z-image-turbo · on PCWebber · 4 min ago/)).toBeDefined()
+    expect(screen.getByText(/Ad hoc · z-image-turbo · on PCWebber · 4 min ago/)).toBeDefined()
     await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
     expect(api.retry).toHaveBeenCalledWith('job-1')
     expect(onChanged).toHaveBeenCalled()

@@ -7,6 +7,7 @@ import { StateWord } from '../../../design/controls'
 import { useRoom } from '../../../design/useRoom'
 import type { ModelRole } from '../../../shared/types/modelRoles'
 import type { PlaygroundImage } from '../../../shared/types/playground'
+import { SendToReview } from '../../review/client/SendToReview'
 import type { PlaygroundApi } from './playgroundApi'
 import { titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
 import { priceWords, Versions, WorkComposer } from './Work'
@@ -93,10 +94,20 @@ export const Make = ({ images, chosenId, defaults, api, onPick, onStarted, now }
                 <p className="quiet type-label">{facts.join(' · ')}</p>
               </div>
               {focus.status === 'done' && focus.picturePath ? (
-                <a className="pill" data-variant="secondary" href={focus.picturePath} download>
-                  <Download className="pill-icon" aria-hidden="true" />
-                  <span>Download</span>
-                </a>
+                <span className="row-actions">
+                  {focus.asset ? (
+                    <SendToReview
+                      key={focus.id}
+                      asset={focus.asset}
+                      title={focus.prompt ?? titleOf(work)}
+                      model={focus.modelId}
+                    />
+                  ) : null}
+                  <a className="pill" data-variant="secondary" href={focus.picturePath} download>
+                    <Download className="pill-icon" aria-hidden="true" />
+                    <span>Download</span>
+                  </a>
+                </span>
               ) : null}
             </div>
           ) : (

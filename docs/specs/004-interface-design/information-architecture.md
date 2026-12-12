@@ -61,6 +61,12 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - One item at a time, large and centred, with its title, maker (or agent) and model beneath.
 - Verdicts are three pills: Reject (`R`, asks for a reason), Skip (`→`), Accept (`A`); `U` undoes the last verdict.
 - The last verdict is announced in a status line with its Undo.
+- A queue is a project; an asset waits in it once (sending it again answers the waiting item); Reject needs a reason
+  its maker reads; the queue is chosen in the address (`/review?queue=`).
+- After an accept, the status line offers "Send to <app> · <destination>" for each approved app whose destination takes
+  the asset's kind (connected-apps.md, Destinations).
+- "Send to review" sits beside Download on Make's stage and in the Library's panel.
+- Projects read as names: the Playground (`__prototype__`) and Ad hoc (`adhoc`); any other by its id.
 
 ## Jobs, Machines, Models, Settings
 
