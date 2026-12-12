@@ -61,6 +61,8 @@
 - E-mails compare trimmed and lower-cased; an e-mail is trusted when Google verified it or a sign-in link to it was used.
 - A refusal sends the browser to `/sign-in?error=NOT_INVITED`, which says so and names no one.
 - A person needs a verified e-mail; an unverified one is refused the same way.
+- The owner may sign in with further addresses (`STUDIO_OWNER_SIGN_IN_EMAILS`, a secret, comma separated): a Google
+  account whose verified address is one of them signs in as the owner, linked to the owner's account, never a new member.
 
 ### Sign-in link by e-mail
 

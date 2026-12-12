@@ -18,6 +18,8 @@ export type StudioEnv = {
   readonly MODE?: string | undefined
   readonly STUDIO_ORIGIN?: string | undefined
   readonly STUDIO_OWNER_EMAIL?: string | undefined
+  /** The owner's further sign-in addresses, comma separated (a secret): a verified one signs in as the owner. */
+  readonly STUDIO_OWNER_SIGN_IN_EMAILS?: string | undefined
   readonly BETTER_AUTH_SECRET?: string | undefined
   readonly GOOGLE_CLIENT_ID?: string | undefined
   readonly GOOGLE_CLIENT_SECRET?: string | undefined
