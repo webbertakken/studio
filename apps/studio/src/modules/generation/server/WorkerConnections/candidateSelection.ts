@@ -1,0 +1,371 @@
+/**
+ * Pure helpers used by the `WorkerConnections` Durable Object to match
+ * queued jobs to connected workers (and vice-versa), then atomically
+ * commit the claim against D1.
+ *
+ * The DO is the only authoritative caller; the helpers stay pure so
+ * they can be exercised without the wrangler runtime.
+ */
+import { and, asc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm'
+import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
+import { graphicsJobs, type GraphicsJob as GraphicsJobRow } from '../../../../server/db/graphicsSchema'
+import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
+import { nowIso } from '../routes/timestamps'
+import { parseModelSourceJson } from './parseModelSource'
+
+/** Queued jobs a free worker looks through for one whose engine it runs (oldest first). */
+const OFFER_SCAN_LIMIT = 50
+
+/**
+ * Snapshot of a session held by the DO.  Carries only the bits needed
+ * to decide whether the worker can take a given job — the actual WS
+ * handle stays in the orchestrator's session map.
+ */
+export type ConnectedWorker = {
+  readonly workerId: string
+  readonly capabilities: WorkerCapabilities
+  readonly currentJobId: string | null
+  /** The studio holds this worker: it takes no new job (worker-pool.md, "Pausing a worker"). */
+  readonly paused: boolean
+  /** `Date.now()` at WS upgrade time: the tiebreaker among workers never offered a job. */
+  readonly connectedAt: number
+  /** `Date.now()` of the session's latest offer; unset until its first. Round robin goes by it. */
+  readonly lastOfferedAt?: number
+  /** Models the worker refused with `model_switched_off`, still held (worker-pool.md, "Outcomes"). */
+  readonly refusedModels?: readonly string[]
+}
+
+/** The fields of a queued job the matcher needs (no D1 row required). */
+export type QueuedJob = {
+  readonly jobId: string
+  readonly gameId: string
+  readonly model: string
+  readonly vramGbEstimate: number
+  /**
+   * Task kind — the claim filter uses this to find a capable worker.
+   * Defaults to `'image'` for legacy rows that pre-date the kind
+   * column.
+   */
+  readonly kind?: WorkerTaskKind
+  /** JSON-encoded `ModelSource` resolved from `modelRegistry.ts`. */
+  readonly modelSource?: string | null
+}
+
+function workerHandlesKind(
+  capabilities: WorkerCapabilities,
+  kind: WorkerTaskKind | undefined,
+): boolean {
+  // Legacy rows + workers without `taskKinds` declared all default to
+  // image.  Once the worker fleet has caught up the `?? ['image']`
+  // fallback can go.
+  const advertised = capabilities.taskKinds ?? ['image']
+  return advertised.includes(kind ?? 'image')
+}
+
+/**
+ * The engine a job's model source names, when it names one. A worker that declares
+ * `modelEngines` takes only jobs whose engine is among them (docs/specs/015-studio/worker-pool.md,
+ * "Dispatch"); one that does not declare them takes any, as before.
+ */
+function engineOf(modelSource: string | null | undefined): string | undefined {
+  return parseModelSourceJson(modelSource)?.engine
+}
+
+function workerRunsEngine(capabilities: WorkerCapabilities, engine: string | undefined): boolean {
+  return engine === undefined || capabilities.modelEngines?.includes(engine) !== false
+}
+
+/**
+ * Pick the worker that should receive an offer for `job`, or `null`
+ * if none of the connected workers fit.
+ *
+ * Rules:
+ *  - Must not be paused by the studio.
+ *  - Must be available for work (`isAvailableForWork`: `autoEnabled`, and idle at the
+ *    machine when it asks for `onlyWhenIdle`).
+ *  - Must be idle (no `currentJobId`).
+ *  - Must advertise the job's `kind` in `taskKinds`.
+ *  - Must have a `vramThresholdGb` at least as large as
+ *    `job.vramGbEstimate`.
+ *  - When several workers fit, they take turns: the one offered a job least
+ *    recently wins, a worker never offered one first, then the earliest
+ *    connection (docs/specs/015-studio/worker-pool.md#dispatch). One job at a
+ *    time therefore still spreads across every eligible worker.
+ *
+ * Model-name filtering is **not** part of selection any more — the
+ * studio attaches a `modelSource` (download URLs + engine + CLI
+ * args) to every offer, so the worker can fetch + serve any model
+ * for any task kind it advertises.
+ */
+/**
+ * Whether a worker takes work at all: `autoEnabled`, and, when it asks to be used only while its
+ * person is away (`onlyWhenIdle`, experimental), only while it reports `userPresence: 'idle'`.
+ * An unknown presence counts as in use (docs/specs/015-studio/worker-pool.md, "Worker settings").
+ */
+export function isAvailableForWork(capabilities: WorkerCapabilities): boolean {
+  if (!capabilities.autoEnabled) return false
+  if (capabilities.onlyWhenIdle === true && capabilities.userPresence !== 'idle') return false
+  return true
+}
+
+export type EligibilityDecision = {
+  readonly workerId: string
+  readonly eligible: boolean
+  readonly reason: string
+}
+
+/** Why each worker can or cannot take `job`, in order: logged with every dispatch. */
+export function explainEligibility(
+  workers: readonly ConnectedWorker[],
+  job: QueuedJob,
+): EligibilityDecision[] {
+  return workers.map((w) => ({ workerId: w.workerId, ...eligibilityOf(w, job) }))
+}
+
+function eligibilityOf(w: ConnectedWorker, job: QueuedJob): { eligible: boolean; reason: string } {
+  if (w.paused) return { eligible: false, reason: 'paused by the studio' }
+  if (!isAvailableForWork(w.capabilities))
+    return { eligible: false, reason: 'not available for work' }
+  if (w.currentJobId) return { eligible: false, reason: `busy with ${w.currentJobId}` }
+  if (w.capabilities.vramThresholdGb < job.vramGbEstimate) {
+    return {
+      eligible: false,
+      reason: `VRAM threshold ${w.capabilities.vramThresholdGb} GB under the job's ${job.vramGbEstimate} GB`,
+    }
+  }
+  if (!workerHandlesKind(w.capabilities, job.kind)) {
+    return { eligible: false, reason: `does not take ${job.kind ?? 'image'} jobs` }
+  }
+  const engine = engineOf(job.modelSource)
+  if (!workerRunsEngine(w.capabilities, engine)) {
+    return { eligible: false, reason: `cannot run ${engine} models` }
+  }
+  if (w.refusedModels?.includes(job.model)) {
+    return { eligible: false, reason: `refused model ${job.model} (model_switched_off)` }
+  }
+  return { eligible: true, reason: 'eligible' }
+}
+
+/** Least recently offered first (never offered before any), then the earliest connection. */
+const turnOrder = (first: ConnectedWorker, second: ConnectedWorker): number =>
+  (first.lastOfferedAt ?? 0) - (second.lastOfferedAt ?? 0) || first.connectedAt - second.connectedAt
+
+export function pickWorkerForJob(
+  workers: readonly ConnectedWorker[],
+  job: QueuedJob,
+): ConnectedWorker | null {
+  const eligible = workers.filter((w) => eligibilityOf(w, job).eligible)
+  return eligible.toSorted(turnOrder)[0] ?? null
+}
+
+/**
+ * Find the oldest queued job the given worker can take, or `null` if
+ * there is nothing for it to do.  Mirrors the SQL the old
+ * `POST /workers/:id/claim` route ran, minus the CAS — the caller is
+ * responsible for `claimJobForWorker` afterwards.
+ */
+/**
+ * Re-exports the drizzle-inferred row type so callers don't need to
+ * cross the schema boundary.
+ */
+export type QueuedJobRow = GraphicsJobRow
+
+export async function findQueuedJobForWorker(
+  database: GraphicsDatabase,
+  capabilities: WorkerCapabilities,
+  refusedModels: readonly string[] = [],
+): Promise<QueuedJobRow | null> {
+  if (!isAvailableForWork(capabilities)) return null
+  const kinds = capabilities.taskKinds ?? ['image']
+  if (kinds.length === 0) return null
+
+  const candidates = await database
+    .select()
+    .from(graphicsJobs)
+    .where(
+      and(
+        eq(graphicsJobs.status, 'queued'),
+        isNull(graphicsJobs.claimedBy),
+        lte(graphicsJobs.vramGbEstimate, capabilities.vramThresholdGb),
+        // SQLite `IN` with an empty array errors out; we already
+        // returned above when kinds is empty.
+        sqlInKinds(kinds),
+      ),
+    )
+    .orderBy(asc(graphicsJobs.updatedAt))
+    .limit(OFFER_SCAN_LIMIT)
+    .all()
+  return (
+    candidates.find(
+      (job) =>
+        workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
+        !refusedModels.includes(job.model ?? ''),
+    ) ?? null
+  )
+}
+
+function sqlInKinds(kinds: readonly WorkerTaskKind[]) {
+  return inArray(graphicsJobs.kind, [...kinds])
+}
+
+/**
+ * Atomically claim a job for a worker.  Returns `true` iff the UPDATE
+ * matched exactly one row — i.e. the job was still queued when the
+ * statement ran.  Returns `false` on a lost race so the caller knows
+ * to look for another candidate.
+ */
+export async function claimJobForWorker(
+  database: GraphicsDatabase,
+  args: { jobId: string; gameId: string; workerId: string },
+): Promise<boolean> {
+  const result = await database
+    .update(graphicsJobs)
+    .set({
+      status: 'claimed',
+      claimedBy: args.workerId,
+      claimedAt: nowIso(),
+      startedAt: nowIso(),
+      lastWorkerId: args.workerId,
+      updatedAt: nowIso(),
+    })
+    .where(
+      and(
+        eq(graphicsJobs.gameId, args.gameId),
+        eq(graphicsJobs.id, args.jobId),
+        eq(graphicsJobs.status, 'queued'),
+        isNull(graphicsJobs.claimedBy),
+      ),
+    )
+    .run()
+  return result.meta.changes === 1
+}
+
+/**
+ * Release a claim back to `queued` (so another worker can pick it up),
+ * or to `failed` if `previousAttempts + 1` reaches `maxAttempts`.
+ *
+ * Used when a connected worker drops mid-job, rejects an offer, or
+ * fails with `retryable=true`.
+ */
+export async function releaseClaim(
+  database: GraphicsDatabase,
+  args: {
+    jobId: string
+    gameId: string
+    workerId: string
+    previousAttempts: number
+    maxAttempts: number
+    reason: string
+  },
+): Promise<void> {
+  const nextAttempts = args.previousAttempts + 1
+  const goesBack = nextAttempts < args.maxAttempts
+
+  await database
+    .update(graphicsJobs)
+    .set({
+      status: goesBack ? 'queued' : 'failed',
+      attempts: nextAttempts,
+      lastError: args.reason,
+      claimedBy: null,
+      claimedAt: null,
+      startedAt: null,
+      updatedAt: nowIso(),
+    })
+    .where(and(eq(graphicsJobs.gameId, args.gameId), eq(graphicsJobs.id, args.jobId)))
+    .run()
+}
+
+/**
+ * Put every job `workerId` holds back on the queue without counting an attempt: losing its worker
+ * is not the job's fault. Used when the operator deletes a worker. Returns the released jobs so
+ * the caller can offer them to the remaining workers.
+ */
+export async function releaseClaimsHeldBy(
+  database: GraphicsDatabase,
+  workerId: string,
+): Promise<QueuedJob[]> {
+  const released = await database
+    .update(graphicsJobs)
+    .set({
+      status: 'queued',
+      claimedBy: null,
+      claimedAt: null,
+      startedAt: null,
+      updatedAt: nowIso(),
+    })
+    .where(
+      and(
+        eq(graphicsJobs.claimedBy, workerId),
+        inArray(graphicsJobs.status, ['claimed', 'running']),
+      ),
+    )
+    .returning({
+      jobId: graphicsJobs.id,
+      gameId: graphicsJobs.gameId,
+      model: graphicsJobs.model,
+      vramGbEstimate: graphicsJobs.vramGbEstimate,
+      modelSource: graphicsJobs.modelSource,
+    })
+  return released.map((job) => ({ ...job, model: job.model ?? '' }))
+}
+
+/** A claim this fresh may be an offer still on its way to the worker: never settled as stale. */
+export const STALE_CLAIM_GRACE_MS = 60_000
+
+/**
+ * A stale claim up to this old goes back on the queue; an older one fails. A day-old job is work
+ * nobody is waiting on any more, and reviving months-old jobs would spend the GPU on them.
+ */
+export const STALE_CLAIM_REQUEUE_MAX_AGE_MS = 24 * 3_600_000
+
+const STALE_CLAIM_ERROR =
+  'The job lost its worker (a studio restart dropped the connection) over a day ago; not re-run'
+
+/**
+ * Settle the claims D1 still pins on `workerId` once the worker says it holds no job: they lost
+ * their job, most often to a studio restart that dropped the socket without a close
+ * (worker-pool.md, "Stale claims"). A claim older than the grace and at most a day old goes back on
+ * the queue without counting an attempt; an older one, or one with no claim time, fails.
+ */
+export async function settleStaleClaimsHeldBy(
+  database: GraphicsDatabase,
+  workerId: string,
+  now: number,
+): Promise<{ requeued: QueuedJob[]; failed: string[] }> {
+  const graceCutoff = new Date(now - STALE_CLAIM_GRACE_MS).toISOString()
+  const requeueCutoff = new Date(now - STALE_CLAIM_REQUEUE_MAX_AGE_MS).toISOString()
+  const heldBy = and(
+    eq(graphicsJobs.claimedBy, workerId),
+    inArray(graphicsJobs.status, ['claimed', 'running']),
+  )
+  const unclaimed = { claimedBy: null, claimedAt: null, startedAt: null, updatedAt: nowIso() }
+  const requeued = await database
+    .update(graphicsJobs)
+    .set({ ...unclaimed, status: 'queued' })
+    .where(
+      and(
+        heldBy,
+        gte(graphicsJobs.claimedAt, requeueCutoff),
+        lt(graphicsJobs.claimedAt, graceCutoff),
+      ),
+    )
+    .returning({
+      jobId: graphicsJobs.id,
+      gameId: graphicsJobs.gameId,
+      model: graphicsJobs.model,
+      vramGbEstimate: graphicsJobs.vramGbEstimate,
+      modelSource: graphicsJobs.modelSource,
+    })
+  const failed = await database
+    .update(graphicsJobs)
+    .set({ ...unclaimed, status: 'failed', lastError: STALE_CLAIM_ERROR })
+    .where(
+      and(heldBy, or(isNull(graphicsJobs.claimedAt), lt(graphicsJobs.claimedAt, requeueCutoff))),
+    )
+    .returning({ jobId: graphicsJobs.id })
+  return {
+    requeued: requeued.map((job) => ({ ...job, model: job.model ?? '' })),
+    failed: failed.map((job) => job.jobId),
+  }
+}

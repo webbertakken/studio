@@ -1,0 +1,1329 @@
+/**
+ * Behaviour-level tests for the WorkerConnections orchestrator.
+ *
+ * Each test drives the orchestrator through one or two real message
+ * roundtrips with a fake `WebSocket` + fake `WorkerConnectionsRepository`
+ * + fake `DurableObjectState`.  We assert observable behaviour:
+ *
+ *   - frames written back to the socket
+ *   - close codes
+ *   - repository calls (incl. CAS outcomes)
+ *   - alarm scheduling
+ *
+ * The orchestrator's internal session map is exercised indirectly via
+ * the WS attachment serde and subsequent messages.
+ */
+
+import { installTelemetrySink, objectContaining, stringMatching } from '../../../../shared/kernel/testing'
+import { sha256Hex } from '../../../../shared/kernel'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { WorkerConnectionsOrchestrator } from './orchestrator'
+import {
+  acceptFrame,
+  capabilities,
+  completeJsonFrame,
+  currentJobOf,
+  failFrame,
+  helloFrame,
+  heartbeatFrame,
+  logBatchFrame,
+  makeFakeDoState,
+  makeFakeRepository,
+  makeFakeWs,
+  makeStubJob,
+  parseFrames,
+  readyForMoreFrame,
+  rejectFrame,
+} from './test/testHarness'
+
+const VALID_TOKEN = '0123456789abcdef'
+
+function makeOrchestrator(options?: { now?: () => number }) {
+  const state = makeFakeDoState()
+  const fakeRepository = makeFakeRepository()
+  const env = {} as never // not used by the orchestrator
+  const now = options?.now ?? (() => 1_000_000)
+  const orchestrator = new WorkerConnectionsOrchestrator({
+    state: state.state,
+    env,
+    repository: fakeRepository.repo,
+    clock: now,
+    staleHeartbeatMs: 30_000,
+    maxAttempts: 3,
+  })
+  return { orchestrator, state, fake: fakeRepository, now }
+}
+
+describe('hello + welcome', () => {
+  it('rejects a hello whose token does not match the stored hash', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: 'totally-different' })
+    const ws = makeFakeWs()
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame('wrong-token'))
+    const frames = parseFrames(ws.sent)
+    expect(frames[0]?.type).toBe('error')
+    expect(frames[0]?.code).toBe('auth_failed')
+    expect(ws.closes[0]?.code).toBe(4001)
+  })
+
+  it('rejects a hello when the worker row is missing from D1', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    fake.loadWorkerAuth.mockResolvedValue(null)
+    const ws = makeFakeWs()
+    await orchestrator.connect(ws.ws, 'w-ghost')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame('any'))
+    expect(ws.closes[0]?.code).toBe(4001)
+  })
+
+  it('accepts a hello with the right token, sends welcome and persists heartbeat', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    const ws = makeFakeWs()
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    const frames = parseFrames(ws.sent)
+    expect(frames[0]?.type).toBe('welcome')
+    expect(frames[0]?.workerId).toBe('w-1')
+    expect(fake.persistHeartbeat).toHaveBeenCalled()
+    // The store also persists an attachment so hibernation works.
+    expect(ws.getAttachment()?.authenticated).toBe(true)
+  })
+
+  // worker-pool.md#contribution: welcome carries the contribution, with the machine's rows tagged first.
+  it('welcomes a worker with its contribution, its machine tagged first', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    fake.tagContributions.mockResolvedValue(2)
+    fake.readContribution.mockResolvedValue({ total: { image: 7 }, since: '2026-05-01' })
+    const ws = makeFakeWs()
+    const machineId = '0123456789abcdef0123456789abcdef'
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(
+      ws.ws,
+      helloFrame(VALID_TOKEN, { ...capabilities(), machineId }),
+    )
+
+    expect(fake.tagContributions).toHaveBeenCalledWith('w-1', machineId)
+    expect(fake.readContribution).toHaveBeenCalledWith('w-1', machineId)
+    expect(parseFrames(ws.sent)[0]?.contribution).toEqual({
+      total: { image: 7 },
+      since: '2026-05-01',
+    })
+  })
+
+  it('welcomes a worker without a machine id by its own contribution, tagging nothing', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    const ws = makeFakeWs()
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    expect(fake.tagContributions).not.toHaveBeenCalled()
+    expect(fake.readContribution).toHaveBeenCalledWith('w-1', undefined)
+  })
+
+  it('welcomes a worker without a contribution when D1 cannot read it', async () => {
+    const sink = installTelemetrySink()
+    const { orchestrator, fake } = makeOrchestrator()
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    fake.readContribution.mockRejectedValue(new Error('D1 overloaded'))
+    const ws = makeFakeWs()
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    const welcome = parseFrames(ws.sent)[0]
+    expect(welcome?.type).toBe('welcome')
+    expect(welcome).not.toHaveProperty('contribution')
+    sink.expectTelemetry({ channel: 'degraded', scope: 'workerConnections' })
+    sink.uninstall()
+  })
+
+  // The socket closed under the offer (a worker gone mid-dispatch, a replaced connection): the claim
+  // goes straight back on the queue, logged as an expected blip, never an unhandled throw.
+  it('releases the claim of an offer the closed socket cannot carry', async () => {
+    const sink = installTelemetrySink()
+    const { orchestrator, fake } = makeOrchestrator()
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    const job = makeStubJob()
+    fake.findQueuedJobForWorker.mockResolvedValue(job)
+    fake.claimJobForWorker.mockResolvedValue(true)
+    const ws = makeFakeWs()
+    ws.ws.send = vi.fn((data: string | ArrayBuffer) => {
+      if (typeof data === 'string' && data.includes('"offer"'))
+        throw new TypeError("Can't call WebSocket send() after close().")
+      ws.sent.push(typeof data === 'string' ? data : '<binary>')
+    })
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await expect(
+      orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN)),
+    ).resolves.not.toThrow()
+
+    expect(fake.releaseClaim).toHaveBeenCalledWith(
+      objectContaining({ jobId: 'job-1', workerId: 'w-1' }),
+    )
+    expect(fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
+    sink.expectTelemetry({ channel: 'transient', scope: 'workerConnections' })
+    sink.uninstall()
+  })
+
+  it('sends an immediate offer after welcome when work is available', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    const job = makeStubJob()
+    fake.findQueuedJobForWorker.mockResolvedValue(job)
+    fake.claimJobForWorker.mockResolvedValue(true)
+    const ws = makeFakeWs()
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    const frames = parseFrames(ws.sent)
+    expect(frames.map((f) => f.type)).toEqual(['welcome', 'offer'])
+    const offer = frames[1] as { claim: { jobId: string } }
+    expect(offer.claim.jobId).toBe('job-1')
+    expect(fake.setWorkerCurrentJob).toHaveBeenCalledWith('w-1', 'job-1')
+  })
+
+  it('retries when the CAS race is lost (claim returns false)', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    fake.findQueuedJobForWorker
+      .mockResolvedValueOnce(makeStubJob({ id: 'lost' }))
+      .mockResolvedValueOnce(makeStubJob({ id: 'won' }))
+      .mockResolvedValue(null)
+    fake.claimJobForWorker.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const ws = makeFakeWs()
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    const frames = parseFrames(ws.sent)
+    expect(frames.find((f) => f.type === 'offer')).toBeTruthy()
+    const offer = frames.find((f) => f.type === 'offer') as { claim: { jobId: string } }
+    expect(offer.claim.jobId).toBe('won')
+  })
+
+  it('rejects a hello whose ws was never registered via connect()', async () => {
+    const { orchestrator } = makeOrchestrator()
+    const ws = makeFakeWs()
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame('any'))
+    expect(ws.closes[0]?.code).toBe(4002)
+  })
+
+  it('treats a second hello from the same workerId as a takeover and closes the old socket', async () => {
+    const { orchestrator, fake } = makeOrchestrator()
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+
+    const wsA = makeFakeWs()
+    await orchestrator.connect(wsA.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(wsA.ws, helloFrame(VALID_TOKEN))
+
+    const wsB = makeFakeWs()
+    await orchestrator.connect(wsB.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(wsB.ws, helloFrame(VALID_TOKEN))
+
+    expect(wsA.closes[0]?.code).toBe(4003)
+    expect(parseFrames(wsB.sent)[0]?.type).toBe('welcome')
+  })
+})
+
+describe('heartbeat', () => {
+  it('writes changed capabilities with the heartbeat time', async () => {
+    const { orchestrator, fake } = await connected()
+    await orchestrator.handleWebSocketMessage(
+      activeWs(),
+      heartbeatFrame(capabilities({ vramThresholdGb: 8 }), null),
+    )
+    expect(fake.persistHeartbeat).toHaveBeenLastCalledWith(
+      'w-1',
+      objectContaining({ vramThresholdGb: 8 }),
+      null,
+      1_000_000,
+    )
+  })
+
+  it('emits a heartbeatAck after every heartbeat', async () => {
+    const { orchestrator } = await connected()
+    const before = parseFrames(activeWsFake().sent).length
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame())
+    const last = parseFrames(activeWsFake().sent).slice(before)
+    expect(last.some((f) => f.type === 'heartbeatAck')).toBe(true)
+  })
+
+  it('rejects a heartbeat from an unauthenticated session', async () => {
+    const { orchestrator } = makeOrchestrator()
+    const ws = makeFakeWs()
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, heartbeatFrame())
+    expect(ws.closes[0]?.code).toBe(4002)
+  })
+
+  it('self-heals: offers a queued job when an idle worker heartbeats', async () => {
+    // Simulates a job that was queued while the worker was busy but never offered (missed notify /
+    // create-vs-complete race). The next idle heartbeat must pull it rather than stall forever.
+    const { orchestrator, fake } = await connected()
+    fake.findQueuedJobForWorker.mockResolvedValueOnce(makeStubJob({ id: 'late' }))
+    fake.claimJobForWorker.mockResolvedValueOnce(true)
+    const before = parseFrames(activeWsFake().sent).length
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), null))
+    const after = parseFrames(activeWsFake().sent).slice(before)
+    const offer = after.find((f) => f.type === 'offer') as { claim: { jobId: string } } | undefined
+    expect(offer?.claim.jobId).toBe('late')
+  })
+
+  it('does not self-heal when the worker reports it is busy', async () => {
+    const { orchestrator, fake } = await connected()
+    fake.findQueuedJobForWorker.mockResolvedValue(makeStubJob({ id: 'x' }))
+    fake.claimJobForWorker.mockResolvedValue(true)
+    const before = parseFrames(activeWsFake().sent).length
+    await orchestrator.handleWebSocketMessage(
+      activeWs(),
+      heartbeatFrame(capabilities(), 'busy-job'),
+    )
+    const offers = parseFrames(activeWsFake().sent)
+      .slice(before)
+      .filter((f) => f.type === 'offer')
+    expect(offers).toEqual([])
+  })
+})
+
+// worker-pool.md, "Stale claims": a studio restart drops sockets without a close, so the claims a
+// session held stay in D1. The worker's first idle heartbeat of a session settles them.
+describe('stale claims', () => {
+  it("settles the worker's stale claims on its first idle heartbeat, once per session", async () => {
+    const { orchestrator, fake } = await connected()
+
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), null))
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), null))
+
+    expect(fake.settleStaleClaims).toHaveBeenCalledTimes(1)
+    expect(fake.settleStaleClaims).toHaveBeenCalledWith('w-1', 1_000_000)
+  })
+
+  it('offers the worker a job its settle put back on the queue', async () => {
+    const { orchestrator, fake } = await connected()
+    fake.settleStaleClaims.mockResolvedValueOnce({
+      requeued: [
+        {
+          jobId: 'lost',
+          gameId: 'wordGames',
+          model: 'qwen3-32b',
+          vramGbEstimate: 0,
+          modelSource: null,
+        },
+      ],
+      failed: [],
+    })
+    fake.findQueuedJobForWorker.mockResolvedValueOnce(makeStubJob({ id: 'lost' }))
+    fake.claimJobForWorker.mockResolvedValueOnce(true)
+    const before = parseFrames(activeWsFake().sent).length
+
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), null))
+
+    const offer = parseFrames(activeWsFake().sent)
+      .slice(before)
+      .find((frame) => frame.type === 'offer') as { claim: { jobId: string } } | undefined
+    expect(offer?.claim.jobId).toBe('lost')
+  })
+
+  it('settles nothing while the worker reports a job', async () => {
+    const { orchestrator, fake } = await connected()
+
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), 'busy'))
+
+    expect(fake.settleStaleClaims).not.toHaveBeenCalled()
+  })
+
+  it('settles nothing while the session holds an offer', async () => {
+    const ctx = await offered()
+
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
+
+    expect(ctx.fake.settleStaleClaims).not.toHaveBeenCalled()
+  })
+
+  it('keeps going when the settle fails, and tries again on the next idle heartbeat', async () => {
+    const { orchestrator, fake } = await connected()
+    fake.settleStaleClaims.mockRejectedValueOnce(new Error('D1 busy'))
+
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), null))
+    await orchestrator.handleWebSocketMessage(activeWs(), heartbeatFrame(capabilities(), null))
+
+    expect(fake.settleStaleClaims).toHaveBeenCalledTimes(2)
+    expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'heartbeatAck')).toHaveLength(
+      2,
+    )
+  })
+})
+
+describe('accept / reject', () => {
+  it('records accept for the offered job (no-op visible side-effect, but no error)', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, acceptFrame(ctx.job.id))
+    expect(ctx.ws.closes.length).toBe(0)
+  })
+
+  it('rejects an `accept` for a different jobId as a protocol violation', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, acceptFrame('not-mine'))
+    expect(ctx.ws.closes[0]?.code).toBe(4002)
+  })
+
+  it('releases the claim and tries another candidate on reject', async () => {
+    const ctx = await offered()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValue(null)
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame(ctx.job.id, 'GPU now busy'),
+    )
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: ctx.job.id,
+        gameId: ctx.job.gameId,
+        workerId: 'w-1',
+        reason: 'GPU now busy',
+      }),
+    )
+    expect(ctx.fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
+  })
+
+  it('protocol violation when reject jobId does not match the offered job', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, rejectFrame('not-mine', 'huh'))
+    expect(ctx.ws.closes[0]?.code).toBe(4002)
+  })
+
+  it('requeues (no attempt) on a structured transient code regardless of wording', async () => {
+    // The worker now sends a structured `code` so the transient
+    // classification no longer depends on the exact reason wording.
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame(ctx.job.id, 'reworded free-text reason', 'paused'),
+    )
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
+      jobId: ctx.job.id,
+      gameId: ctx.job.gameId,
+    })
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+  })
+
+  it("requeues (no attempt) when the job does not fit next to the worker's loaded models", async () => {
+    // studio-worker docs/runtime/model-lifecycle.md: a transient job that does not fit is refused
+    // `insufficient_memory` and rejected, so another worker takes it without an attempt counted.
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame(
+        ctx.job.id,
+        'insufficient memory: needs 21.00 GiB, 16.39 GiB free (1.00 GiB kept in reserve)',
+        'insufficient_memory',
+      ),
+    )
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({ jobId: ctx.job.id, gameId: ctx.job.gameId })
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+  })
+
+  it('keeps an offer made while a reject was still being requeued', async () => {
+    // PCWebber, reconnecting on 0.4.23: an idle heartbeat began settling stale claims; meanwhile a
+    // Qwen3 32B job was offered and rejected `insufficient_memory`. The heartbeat then offered the
+    // next job, and the reject, finishing last, wrote back its stale session without it: the
+    // worker's accept was "unknown" and the session was closed.
+    const ctx = await connected()
+    const settle = Promise.withResolvers<void>()
+    ctx.fake.settleStaleClaims.mockReturnValueOnce(
+      settle.promise.then(() => ({ requeued: [], failed: [] })),
+    )
+    const requeue = Promise.withResolvers<void>()
+    ctx.fake.requeueJob.mockReturnValueOnce(requeue.promise)
+
+    const heartbeat = ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      heartbeatFrame(capabilities(), null),
+    )
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    ctx.fake.loadJobForOffer.mockResolvedValueOnce(makeStubJob({ id: 'big' }))
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'big',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    const reject = ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame('big', 'insufficient memory', 'insufficient_memory'),
+    )
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(makeStubJob({ id: 'image' }))
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    settle.resolve()
+    await heartbeat
+    requeue.resolve()
+    await reject
+
+    const offeredIds = () =>
+      (
+        parseFrames(ctx.ws.sent).filter((frame) => frame.type === 'offer') as {
+          claim: { jobId: string }
+        }[]
+      ).map((offer) => offer.claim.jobId)
+    // The heartbeat saw the slot still held by the job being rejected: no second offer raced it.
+    expect(offeredIds()).toEqual(['big'])
+    // The next idle heartbeat offers the next job, and the worker's accept of it stands.
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
+    expect(offeredIds()).toEqual(['big', 'image'])
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, acceptFrame('image'))
+    expect(ctx.ws.closes).toEqual([])
+  })
+
+  it('releases the claim on an unknown structured code', async () => {
+    // Forward-compat: a code this studio does not recognise must not
+    // silently become transient — fall through to the regex, and when
+    // that misses too, treat it as a normal (attempt-counting) reject.
+    const ctx = await offered()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame(ctx.job.id, 'cannot serve this', 'model_unsupported'),
+    )
+    expect(ctx.fake.requeueJob).not.toHaveBeenCalled()
+    expect(ctx.fake.releaseClaim).toHaveBeenCalled()
+  })
+
+  it('requeues (no attempt, no re-offer) on a transient busy reject', async () => {
+    // A worker that is busy with another job (e.g. across a DO restart) rejects extra offers. That
+    // must NOT count an attempt or spin into the next offer, or queued jobs fail when several are
+    // promoted against one busy worker.
+    const ctx = await offered()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValue(makeStubJob({ id: 'next' }))
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    const before = parseFrames(ctx.ws.sent).length
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame(ctx.job.id, 'worker already has an in-flight job'),
+    )
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
+      jobId: ctx.job.id,
+      gameId: ctx.job.gameId,
+    })
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+    // No follow-on offer (would spin against the still-busy worker).
+    const offers = parseFrames(ctx.ws.sent)
+      .slice(before)
+      .filter((f) => f.type === 'offer')
+    expect(offers).toEqual([])
+  })
+})
+
+describe('completeJson', () => {
+  it('marks the job done, sets currentJob=null, sends ack, offers next', async () => {
+    const ctx = await offered()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      completeJsonFrame(ctx.job.id, { ok: true }, 'final prompt'),
+    )
+    expect(ctx.fake.markJobDoneJson).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: ctx.job.id,
+        gameId: ctx.job.gameId,
+        resultJson: JSON.stringify({ ok: true }),
+        prompt: 'final prompt',
+      }),
+    )
+    expect(ctx.fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
+    const acks = parseFrames(ctx.ws.sent).filter((f) => f.type === 'completeAck')
+    expect(acks.length).toBe(1)
+    expect((acks[0] as { jobId: string }).jobId).toBe(ctx.job.id)
+  })
+
+  it('rejects a completeJson for a job not currently owned', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, completeJsonFrame('not-mine', {}))
+    expect(ctx.ws.closes[0]?.code).toBe(4002)
+  })
+
+  it('rejects a completeJson before any offer has been made', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), completeJsonFrame('whatever', {}))
+    expect(activeWsFake().closes[0]?.code).toBe(4002)
+  })
+})
+
+describe('fail', () => {
+  it('routes a retryable failure into failJob and notifies the next candidate (none)', async () => {
+    const ctx = await offered()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame(ctx.job.id, 'oom', true))
+    expect(ctx.fake.failJob).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: ctx.job.id,
+        gameId: ctx.job.gameId,
+        error: 'oom',
+        retryable: true,
+        previousAttempts: ctx.job.attempts,
+        maxAttempts: 3,
+      }),
+    )
+    const acks = parseFrames(ctx.ws.sent).filter((f) => f.type === 'failAck')
+    expect(acks.length).toBe(1)
+  })
+
+  it('rejects a fail for a different jobId as a protocol violation', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame('not-mine', 'e', false))
+    expect(ctx.ws.closes[0]?.code).toBe(4002)
+  })
+})
+
+describe('logBatch', () => {
+  it('forwards entries to the repository', async () => {
+    const ctx = await connected()
+    const entries = [
+      { ts: '2026-05-25T12:00:00Z', level: 'info' as const, category: 'engine', message: 'hi' },
+    ]
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), logBatchFrame(entries))
+    expect(ctx.fake.ingestLogs).toHaveBeenCalledWith('w-1', entries)
+  })
+
+  it('rejects a logBatch from an unauthenticated session', async () => {
+    const { orchestrator } = makeOrchestrator()
+    const ws = makeFakeWs()
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, logBatchFrame([]))
+    expect(ws.closes[0]?.code).toBe(4002)
+  })
+})
+
+describe('readyForMore', () => {
+  it('tries to dispatch a new offer (none available → no offer frame)', async () => {
+    const ctx = await connected()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    const before = parseFrames(activeWsFake().sent).length
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), readyForMoreFrame())
+    const after = parseFrames(activeWsFake().sent).slice(before)
+    expect(after.filter((f) => f.type === 'offer').length).toBe(0)
+  })
+
+  it('dispatches an offer when work is available', async () => {
+    const ctx = await connected()
+    const job = makeStubJob({ id: 'next' })
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(job)
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), readyForMoreFrame())
+    const offer = parseFrames(activeWsFake().sent).find((f) => f.type === 'offer') as {
+      claim: { jobId: string }
+    }
+    expect(offer.claim.jobId).toBe('next')
+  })
+})
+
+describe('protocol failures', () => {
+  it('emits protocol_violation on malformed JSON', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), '{not-json')
+    expect(activeWsFake().closes[0]?.code).toBe(4002)
+  })
+
+  it('emits protocol_violation on unknown type', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), JSON.stringify({ type: 'mystery' }))
+    expect(activeWsFake().closes[0]?.code).toBe(4002)
+  })
+
+  it('rejects a binary frame', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.handleWebSocketMessage(activeWs(), new ArrayBuffer(4))
+    expect(activeWsFake().closes[0]?.code).toBe(4002)
+    expect(ctx.ws.closes[0]?.code).toBe(4002)
+  })
+})
+
+describe('defaults', () => {
+  it('uses Date.now + default thresholds when no overrides given', () => {
+    const state = makeFakeDoState()
+    const fakeRepository = makeFakeRepository()
+    // Construct without clock / staleHeartbeatMs / maxAttempts.
+    const o = new WorkerConnectionsOrchestrator({
+      state: state.state,
+      env: {} as never,
+      repository: fakeRepository.repo,
+    })
+    expect(o).toBeDefined()
+  })
+})
+
+describe('handleWebSocketClose', () => {
+  it('removes the session and does not touch jobs when idle', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.handleWebSocketClose(activeWs(), 1000, 'bye', true)
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+  })
+
+  it('releases the claim (retryable) when a job was in flight', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketClose(ctx.ws.ws, 1006, 'gone', false)
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: ctx.job.id,
+        gameId: ctx.job.gameId,
+        workerId: 'w-1',
+        previousAttempts: ctx.job.attempts,
+      }),
+    )
+  })
+
+  it('ignores a close for an unknown ws (idempotent)', async () => {
+    const { orchestrator } = makeOrchestrator()
+    const ghost = makeFakeWs()
+    await orchestrator.handleWebSocketClose(ghost.ws, 1000, 'who?', true)
+  })
+
+  it('falls back to a default reason when close reason is empty', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketClose(ctx.ws.ws, 1006, '', false)
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(
+      objectContaining({ reason: 'worker disconnected' }),
+    )
+  })
+})
+
+describe('no-fallback policy on the offer', () => {
+  it('marks the job failed when the row has no task JSON', async () => {
+    const ctx = await connected()
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    // loadJobForOffer returns a row whose `task` column is NULL.
+    ctx.fake.loadJobForOffer.mockResolvedValueOnce({
+      ...makeStubJob({ id: 'j' }),
+      task: null,
+    })
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'j',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
+    expect(ctx.fake.failJob).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: 'j',
+        retryable: false,
+        error: stringMatching(/missing task/),
+      }),
+    )
+  })
+
+  it('marks the job failed when the row has no modelSource JSON', async () => {
+    const ctx = await connected()
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    ctx.fake.loadJobForOffer.mockResolvedValueOnce({
+      ...makeStubJob({ id: 'j' }),
+      modelSource: null,
+    })
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'j',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
+    expect(ctx.fake.failJob).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: 'j',
+        retryable: false,
+        error: stringMatching(/missing modelSource/),
+      }),
+    )
+  })
+
+  it('rolls the reservation back when the row vanishes between CAS and load', async () => {
+    const ctx = await connected()
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    ctx.fake.loadJobForOffer.mockResolvedValueOnce(null)
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'j',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
+    expect(ctx.fake.failJob).not.toHaveBeenCalled()
+  })
+})
+
+describe('completeJson default prompt', () => {
+  it('passes prompt=null when the worker omitted prompt', async () => {
+    const ctx = await offered()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      completeJsonFrame(ctx.job.id, { ok: true }),
+    )
+    expect(ctx.fake.markJobDoneJson).toHaveBeenCalledWith(objectContaining({ prompt: null }))
+  })
+})
+
+describe('handleAlarm', () => {
+  it('closes sessions whose lastHeartbeat is older than staleHeartbeatMs', async () => {
+    let now = 1_000_000
+    const { orchestrator, state, fake } = makeOrchestrator({ now: () => now })
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    const ws = makeFakeWs()
+    state.sockets.push(ws.ws)
+
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    now += 60_000 // 60s later → stale
+    await orchestrator.handleAlarm()
+    expect(ws.closes.length).toBe(1)
+  })
+
+  it('releases the job a stale session was holding', async () => {
+    let now = 1_000_000
+    const ctx = await offered({ now: () => now })
+
+    now += 60_000
+    await ctx.orchestrator.handleAlarm()
+    // The runtime reports the close after the sweep dropped the session; it must not be needed.
+    await ctx.orchestrator.handleWebSocketClose(ctx.ws.ws, 1011, 'heartbeat timeout', true)
+
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledTimes(1)
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(
+      objectContaining({ jobId: ctx.job.id, workerId: 'w-1', reason: 'heartbeat timeout' }),
+    )
+    expect(ctx.fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
+  })
+
+  it('keeps fresh sessions alive', async () => {
+    let now = 1_000_000
+    const { orchestrator, state, fake } = makeOrchestrator({ now: () => now })
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    const ws = makeFakeWs()
+    state.sockets.push(ws.ws)
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+
+    now += 5_000
+    await orchestrator.handleAlarm()
+    expect(ws.closes.length).toBe(0)
+  })
+
+  // worker-pool.md#liveness: the alarm is the sweep deadline of the sessions that remain.
+  it('sets the next deadline while a fresh session remains', async () => {
+    let now = 1_000_000
+    const { orchestrator, state, fake } = makeOrchestrator({ now: () => now })
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    fake.findQueuedJobForWorker.mockResolvedValue(null)
+    const ws = makeFakeWs()
+    state.sockets.push(ws.ws)
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+    state.spy.setAlarm.mockClear()
+
+    now += 5_000
+    await orchestrator.handleAlarm()
+
+    expect(state.spy.setAlarm).toHaveBeenCalledWith(1_000_000 + 30_000 + 1)
+  })
+})
+
+describe('notifyJobCompleted', () => {
+  it('offers the next job to the named worker if work is available', async () => {
+    const ctx = await connected()
+    const job = makeStubJob({ id: 'next' })
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(job)
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    await ctx.orchestrator.notifyJobCompleted('w-1')
+    const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
+    expect(offers.length).toBe(1)
+  })
+
+  it('no-ops when the worker is unknown', async () => {
+    const { orchestrator } = makeOrchestrator()
+    await orchestrator.notifyJobCompleted('ghost')
+    // No throw, no error frame — silent no-op.
+  })
+
+  it('no-ops when the worker is connected but not authenticated', async () => {
+    const { orchestrator } = makeOrchestrator()
+    const ws = makeFakeWs()
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.notifyJobCompleted('w-1')
+    expect(parseFrames(ws.sent).length).toBe(0)
+  })
+})
+
+describe('notifyJobCreated', () => {
+  it('picks an idle worker and offers them the job', async () => {
+    const ctx = await connected()
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'job-3',
+      gameId: 'g',
+      model: 'synthetic',
+      vramGbEstimate: 4,
+    })
+    const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
+    expect(offers.length).toBe(1)
+    const offer = offers[0] as { claim: { jobId: string } }
+    expect(offer.claim.jobId).toBe('job-3')
+  })
+
+  it('exits cleanly when no worker fits', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'job-3',
+      gameId: 'g',
+      model: 'flux',
+      vramGbEstimate: 999,
+    })
+    const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
+    expect(offers.length).toBe(0)
+  })
+
+  it('offers nothing to a paused worker', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.setWorkerPaused('w-1', true)
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'job-paused',
+      gameId: 'g',
+      model: 'synthetic',
+      vramGbEstimate: 4,
+    })
+    const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
+    expect(offers.length).toBe(0)
+    expect(ctx.fake.claimJobForWorker).not.toHaveBeenCalled()
+  })
+
+  it('offers the waiting job again when the worker is resumed', async () => {
+    const ctx = await connected()
+    await ctx.orchestrator.setWorkerPaused('w-1', true)
+    await ctx.orchestrator.setWorkerPaused('w-1', false)
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(
+      makeStubJob({ id: 'job-waiting', gameId: 'g' }),
+    )
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'job-waiting',
+      gameId: 'g',
+      model: 'synthetic',
+      vramGbEstimate: 4,
+    })
+    const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
+    expect(offers.length).toBe(1)
+  })
+
+  it('returns when no eligible workers are connected', async () => {
+    const { orchestrator } = makeOrchestrator()
+    await orchestrator.notifyJobCreated({
+      jobId: 'j',
+      gameId: 'g',
+      model: 'synthetic',
+      vramGbEstimate: 1,
+    })
+    // No throw, no frame written anywhere.
+  })
+
+  it('only offers one job per worker even when 3 notifyJobCreated calls land concurrently', async () => {
+    // Reproduces the race that fell out of the first dev-run smoke test:
+    // three /jobs/promote rows fire notifyJobCreated in rapid succession,
+    // all three see the same idle worker before any CAS yields, all three
+    // win their CAS (different rows!), and all three offer the same
+    // worker different jobs.  Reserving the in-memory slot before
+    // yielding fixes it.
+    const ctx = await connected()
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    await Promise.all([
+      ctx.orchestrator.notifyJobCreated({
+        jobId: 'job-a',
+        gameId: 'g',
+        model: 'synthetic',
+        vramGbEstimate: 4,
+      }),
+      ctx.orchestrator.notifyJobCreated({
+        jobId: 'job-b',
+        gameId: 'g',
+        model: 'synthetic',
+        vramGbEstimate: 4,
+      }),
+      ctx.orchestrator.notifyJobCreated({
+        jobId: 'job-c',
+        gameId: 'g',
+        model: 'synthetic',
+        vramGbEstimate: 4,
+      }),
+    ])
+    const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
+    expect(offers.length).toBe(1)
+  })
+
+  it('takes turns across idle workers when jobs arrive one at a time (#1458 timeline)', async () => {
+    let clock = 1_000_000
+    const ctx = makeOrchestrator({ now: () => clock })
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+    ctx.fake.findQueuedJobForWorker.mockResolvedValue(null)
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    const sockets = new Map<string, ReturnType<typeof makeFakeWs>>()
+    for (const id of ['w-1', 'w-2', 'w-3']) {
+      const ws = makeFakeWs()
+      sockets.set(id, ws)
+      await ctx.orchestrator.connect(ws.ws, id)
+      await ctx.orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+      clock += 10
+    }
+    const offeredTo = (jobId: string) =>
+      [...sockets].find(([, ws]) =>
+        parseFrames(ws.sent).some(
+          (frame) =>
+            frame.type === 'offer' &&
+            (frame as { claim?: { jobId?: string } }).claim?.jobId === jobId,
+        ),
+      )?.[0]
+
+    const order: Array<string | undefined> = []
+    for (const jobId of ['job-a', 'job-b', 'job-c', 'job-d']) {
+      clock += 1_000
+      await ctx.orchestrator.notifyJobCreated({
+        jobId,
+        gameId: 'g',
+        model: 'synthetic',
+        vramGbEstimate: 4,
+      })
+      const worker = offeredTo(jobId)
+      order.push(worker)
+      // The batch waits for each image before submitting the next.
+      await ctx.orchestrator.handleWebSocketMessage(sockets.get(worker!)!.ws, acceptFrame(jobId))
+      await ctx.orchestrator.handleWebSocketMessage(
+        sockets.get(worker!)!.ws,
+        completeJsonFrame(jobId, { ok: true }),
+      )
+    }
+
+    expect(order).toEqual(['w-1', 'w-2', 'w-3', 'w-1'])
+  })
+
+  it('falls through to the next worker when CAS loses the race', async () => {
+    // Two connected workers — the first one is offered but loses the CAS.
+    const ctx = await connected()
+    const wsB = makeFakeWs()
+    await ctx.orchestrator.connect(wsB.ws, 'w-2')
+    await ctx.orchestrator.handleWebSocketMessage(wsB.ws, helloFrame(VALID_TOKEN))
+
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'job-3',
+      gameId: 'g',
+      model: 'synthetic',
+      vramGbEstimate: 4,
+    })
+
+    // One of the two workers received an offer.
+    const offered =
+      parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer').length +
+      parseFrames(wsB.sent).filter((f) => f.type === 'offer').length
+    expect(offered).toBe(1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Setup helpers — connected() + offered() create commonly-used baselines.
+// ---------------------------------------------------------------------------
+
+let activeContext: Awaited<ReturnType<typeof connected>> | null = null
+
+beforeEach(() => {
+  activeContext = null
+})
+
+function activeWs(): WebSocket {
+  if (!activeContext) throw new Error('call connected()/offered() first')
+  return activeContext.ws.ws
+}
+
+function activeWsFake() {
+  if (!activeContext) throw new Error('call connected()/offered() first')
+  return activeContext.ws
+}
+
+/** A single worker, authenticated, no job in flight. */
+async function connected() {
+  const ctx = makeOrchestrator()
+  const tokenHash = await sha256Hex(VALID_TOKEN)
+  ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+  ctx.fake.findQueuedJobForWorker.mockResolvedValue(null)
+  const ws = makeFakeWs()
+  await ctx.orchestrator.connect(ws.ws, 'w-1')
+  await ctx.orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+  const value = { ...ctx, ws }
+  activeContext = value
+  return value
+}
+
+/** A single worker mid-offer. */
+async function offered(options: Parameters<typeof makeOrchestrator>[0] = {}) {
+  const ctx = makeOrchestrator(options)
+  const tokenHash = await sha256Hex(VALID_TOKEN)
+  ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+  const job = makeStubJob()
+  ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(job)
+  ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+  const ws = makeFakeWs()
+  await ctx.orchestrator.connect(ws.ws, 'w-1')
+  await ctx.orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+  await ctx.orchestrator.handleWebSocketMessage(ws.ws, acceptFrame(job.id))
+  const value = {
+    ...ctx,
+    ws,
+    job,
+    expectedCurrentJob: currentJobOf(job),
+  }
+  activeContext = value as unknown as Awaited<ReturnType<typeof connected>>
+  return value
+}
+
+describe('a slot the worker no longer holds', () => {
+  async function connectedAt(clock: { now: number }) {
+    const ctx = makeOrchestrator({ now: () => clock.now })
+    ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    ctx.fake.findQueuedJobForWorker.mockResolvedValue(null)
+    const ws = makeFakeWs()
+    await ctx.orchestrator.connect(ws.ws, 'w-1')
+    await ctx.orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+    activeContext = { ...ctx, ws }
+    return { ...ctx, ws }
+  }
+
+  const offerIds = (ws: ReturnType<typeof makeFakeWs>) =>
+    (
+      parseFrames(ws.sent).filter((frame) => frame.type === 'offer') as {
+        claim: { jobId: string }
+      }[]
+    ).map((offer) => offer.claim.jobId)
+
+  it('stays free when a heartbeat persisting its state races the reject that freed it', async () => {
+    // PCWebber, 22:26Z: an idle heartbeat captured the session while the 32B job was on offer, and
+    // wrote that copy back after its D1 write, over the reject that had freed the slot. Nothing was
+    // offered to the worker again.
+    const clock = { now: 1_000_000 }
+    const ctx = await connectedAt(clock)
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'big',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    const persisted = Promise.withResolvers<undefined>()
+    ctx.fake.persistHeartbeat.mockReturnValueOnce(persisted.promise)
+    const heartbeat = ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      heartbeatFrame(capabilities({ vramThresholdGb: 9 }), null),
+    )
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame('big', 'insufficient memory', 'insufficient_memory'),
+    )
+    persisted.resolve(undefined)
+    await heartbeat
+
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(makeStubJob({ id: 'next' }))
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    clock.now += 1_000
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
+    expect(offerIds(ctx.ws)).toEqual(['big', 'next'])
+  })
+
+  it('is released when the worker reports idle twice for an offer older than a minute', async () => {
+    const clock = { now: 1_000_000 }
+    const ctx = await connectedAt(clock)
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'lost',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    const idle = () =>
+      ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
+
+    // Within the minute an idle heartbeat may simply predate the offer: nothing is released.
+    clock.now += 30_000
+    await idle()
+    await idle()
+    expect(ctx.fake.requeueJob).not.toHaveBeenCalled()
+
+    // Past it, one idle heartbeat is not enough; the second releases the slot, with no attempt
+    // counted (the worker never ran it), and the next job is offered.
+    clock.now += 31_000
+    await idle()
+    expect(ctx.fake.requeueJob).not.toHaveBeenCalled()
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(makeStubJob({ id: 'next' }))
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    clock.now += 1_000
+    await idle()
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith(objectContaining({ jobId: 'lost' }))
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+    expect(offerIds(ctx.ws)).toEqual(['lost', 'next'])
+  })
+
+  it('is kept while the worker reports the job it holds', async () => {
+    const clock = { now: 1_000_000 }
+    const ctx = await connectedAt(clock)
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'long',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, acceptFrame('long'))
+    for (const _ of [1, 2, 3]) {
+      clock.now += 60_000
+      await ctx.orchestrator.handleWebSocketMessage(
+        ctx.ws.ws,
+        heartbeatFrame(capabilities(), 'long'),
+      )
+    }
+    expect(ctx.fake.requeueJob).not.toHaveBeenCalled()
+  })
+})
+
+// worker-pool.md, "Outcomes": `model_switched_off` requeues with no attempt, and the worker is
+// offered no job of that model until it announces anew, reconnects or the refusal ages out.
+describe('a model the worker has not switched on', () => {
+  const SOUND = 'stable-audio-3-small-sfx'
+  const soundCapabilities = (models: readonly string[] = ['synthetic']) =>
+    capabilities({
+      taskKinds: ['image', 'sound'],
+      modelEngines: ['synthetic', 'sa3-cpp'],
+      supportedModels: [...models],
+    })
+
+  async function refusedAt(clock: { now: number }) {
+    const ctx = makeOrchestrator({ now: () => clock.now })
+    ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    const job = makeStubJob({ id: 'sound-1', model: SOUND })
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(job).mockResolvedValue(null)
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    const ws = makeFakeWs()
+    await ctx.orchestrator.connect(ws.ws, 'w-1')
+    await ctx.orchestrator.handleWebSocketMessage(
+      ws.ws,
+      helloFrame(VALID_TOKEN, soundCapabilities()),
+    )
+    await ctx.orchestrator.handleWebSocketMessage(
+      ws.ws,
+      rejectFrame(job.id, `model ${SOUND} is switched off`, 'model_switched_off'),
+    )
+    activeContext = { ...ctx, ws }
+    return { ...ctx, ws, job }
+  }
+
+  const lastRefused = (ctx: Awaited<ReturnType<typeof refusedAt>>): unknown =>
+    ctx.fake.findQueuedJobForWorker.mock.lastCall?.[1] as unknown
+
+  it('requeues the job without counting an attempt', async () => {
+    const ctx = await refusedAt({ now: 1_000_000 })
+
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({ jobId: 'sound-1', gameId: ctx.job.gameId })
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+  })
+
+  it('offers that worker no job of the model on its next idle heartbeat', async () => {
+    const ctx = await refusedAt({ now: 1_000_000 })
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      heartbeatFrame(soundCapabilities(), null),
+    )
+
+    expect(lastRefused(ctx)).toEqual([SOUND])
+  })
+
+  it('does not dispatch a new job of the model to that worker', async () => {
+    const ctx = await refusedAt({ now: 1_000_000 })
+    ctx.fake.claimJobForWorker.mockClear()
+
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'sound-2',
+      gameId: 'g',
+      model: SOUND,
+      vramGbEstimate: 1,
+      kind: 'sound',
+    })
+
+    expect(ctx.fake.claimJobForWorker).not.toHaveBeenCalled()
+  })
+
+  it('forgets the refusal once the worker announces the model switched on', async () => {
+    const ctx = await refusedAt({ now: 1_000_000 })
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      heartbeatFrame(soundCapabilities(['synthetic', SOUND]), null),
+    )
+
+    expect(lastRefused(ctx)).toEqual([])
+  })
+
+  it('keeps the refusal through a heartbeat that announces nothing new', async () => {
+    const ctx = await refusedAt({ now: 1_000_000 })
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      heartbeatFrame({ ...soundCapabilities(), userPresence: 'idle' }, null),
+    )
+
+    expect(ctx.ws.getAttachment()?.refusedModels).toEqual({ [SOUND]: 1_000_000 })
+  })
+
+  it('forgets the refusal after ten minutes', async () => {
+    const clock = { now: 1_000_000 }
+    const ctx = await refusedAt(clock)
+    clock.now += 10 * 60_000
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      heartbeatFrame(soundCapabilities(), null),
+    )
+
+    expect(lastRefused(ctx)).toEqual([])
+  })
+
+  it('logs the refusal with its model', async () => {
+    const sink = installTelemetrySink()
+
+    await refusedAt({ now: 1_000_000 })
+
+    sink.expectTelemetry({
+      channel: 'trace',
+      scope: 'workerConnections',
+      message: 'worker refused a switched-off model',
+      fieldsContaining: { jobId: 'sound-1', model: SOUND },
+    })
+    sink.uninstall()
+  })
+})

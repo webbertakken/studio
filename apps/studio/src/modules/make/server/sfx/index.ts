@@ -1,0 +1,22 @@
+/**
+ * Studio SFX, mounted under `/sfx`: generation, storage and favourite routes behind the studio's
+ * auth, asset downloads before it.
+ */
+import { createSfxDatabase, type SfxDatabase } from '../../../../server/db/sfxClient'
+import { favouriteRoutes } from '../../../../shared/favourites'
+import { assetDownloadRoutes, storageRoutes } from '../../../../shared/storage'
+import { studioModule } from '../../../../server/shared/studioModule'
+import { generateRoutes, type SfxEnv } from './routes/generate'
+
+type SfxApp = { Bindings: SfxEnv; Variables: { database: SfxDatabase } }
+
+export default studioModule<SfxApp>({
+  mount: '/sfx',
+  provide: async (c, next) => {
+    c.set('database', createSfxDatabase(c.env.STUDIO_DB))
+    await next()
+  },
+  publicRoutes: (api) => api.route('/', assetDownloadRoutes),
+  routes: (api) =>
+    api.route('/', generateRoutes).route('/', favouriteRoutes).route('/', storageRoutes),
+})

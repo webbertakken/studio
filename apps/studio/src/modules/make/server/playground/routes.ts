@@ -1,0 +1,445 @@
+/**
+ * The Playground's routes (docs/specs/015-studio/playground.md): an account's thread of pictures,
+ * uploads, and runs of a role (generate, a whole-picture change), each settled on read once its run
+ * lands. Every model run goes through `runRole`, so a hosted run counts under its provider's cap.
+ */
+
+import { DrawInstruction, type FtdDrawInstruction } from '@game/find-the-differences-core'
+import { bodyFields, Codec, memberOf, PictureFormat, PictureSize, telemetry } from '../../../../shared/kernel'
+import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
+import { Hono, type Context } from 'hono'
+import { requireGameAccess } from '../../../../shared/auth/gameAccess'
+import { microUsdOf } from '../../../../shared/hosted/providers'
+import { jsonOrNull } from '../../../../shared/jsonText'
+import {
+  GENERATE_SIZES,
+  GenerateSizes,
+  type GenerateSize,
+} from '../../../../shared/roles/generateSizes'
+import { uploadAsset } from '../../../../shared/storage'
+import { retryTransientR2Op } from '../../../../shared/storage/retryTransientR2Op'
+import { JobSeed } from '../../../../shared/types/jobSeed'
+import type { ModelRole } from '../../../../shared/types/modelRoles'
+import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
+import { readRun, runRole, type RoleRunResult } from '../../../generation/server/roles/runRole'
+import { viewOf, type StoredPlaygroundImage } from './repository'
+import type { PlaygroundApp } from './types'
+
+const GAME = PROTOTYPE_PROJECT_ID
+/** The largest picture the Playground takes, as a studio upload. */
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+const PROMPT_MAX = 2000
+
+/** A stored picture's own size; null when it cannot be read (the recorded size then stands). */
+const sizeOf = async (
+  bucket: R2Bucket,
+  assetKey: string,
+): Promise<{ width: number; height: number } | null> => {
+  const object = await readLatestAsset(bucket, assetKey)
+  const size = object ? PictureSize.ofHeader(new Uint8Array(await object.arrayBuffer())) : null
+  if (!size) telemetry.degraded('studioPlayground', 'landed picture size unread', { assetKey })
+  return size ? { width: size.width, height: size.height } : null
+}
+
+const promptOf = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null
+  const text = value.trim()
+  return text === '' || text.length > PROMPT_MAX ? null : text
+}
+
+const modelOf = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+
+const EDIT_ROLES = ['change', 'remove'] as const
+
+type EditRequest = {
+  readonly prompt: string
+  readonly role: 'change' | 'remove'
+  readonly modelId: string | null
+  readonly shape: FtdDrawInstruction
+}
+
+const isUnit = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+
+/** An edit's JSON, or null when anything is missing or out of range. */
+const readEdit = (value: FormDataEntryValue | null): EditRequest | null => {
+  if (typeof value !== 'string') return null
+  const body = jsonOrNull(value, Codec.record(Codec.unknown))
+  if (body === null) return null
+  const prompt = promptOf(body.prompt)
+  const role = memberOf(EDIT_ROLES, body.role)
+  const decoded = DrawInstruction.decode(body.shape)
+  if (!prompt || role === null || !decoded.ok) return null
+  const shape = decoded.value
+  if (!['circle', 'rect', 'freehand'].includes(shape.kind)) return null
+  if (![shape.x, shape.y, shape.width, shape.height].every(isUnit)) return null
+  return { prompt, role, modelId: modelOf(body.modelId), shape }
+}
+
+/** What a removal removes: the prompt after its verb ("remove the red bicycle" names "the red bicycle"). */
+const objectOf = (prompt: string): string =>
+  prompt.replace(/^\s*(remove|delete)\b\s*/i, '').trim() || prompt
+
+/** A shape's bounding box, normalised and clamped to the picture. */
+const boxOf = (shape: FtdDrawInstruction) => ({
+  left: shape.x,
+  top: shape.y,
+  right: Math.min(1, shape.x + shape.width),
+  bottom: Math.min(1, shape.y + shape.height),
+})
+
+/** A generate request's size: `landscape` when absent, null for one it does not know. */
+const sizeOfRequest = (value: unknown): GenerateSize | null =>
+  value === undefined ? 'landscape' : GenerateSizes.of(value)
+
+/** Settle a pending picture whose run has landed or failed. */
+const settle = async (
+  c: Context<PlaygroundApp>,
+  image: StoredPlaygroundImage,
+): Promise<StoredPlaygroundImage> => {
+  if (image.status !== 'pending' || !image.runId || !image.route) return image
+  const state = await readRun(c.get('runRoleDeps'), { runId: image.runId, route: image.route })
+  if (state.status !== 'done' && state.status !== 'failed') return image
+  // An edit's run is the model's whole frame: it lands, and the page clips and composites it.
+  const landed = state.status === 'done' && image.origin === 'edit'
+  const assetKey = state.status === 'done' ? state.assetName : null
+  // A model makes the size it makes (Nano Banana answers 1200 × 896 to 1184 × 880): a finished
+  // picture records its own size, which the page draws an edit's mask at.
+  const size = assetKey && !landed ? await sizeOf(c.env.STUDIO_ASSETS, assetKey) : null
+  const outcome = {
+    status: landed ? ('landed' as const) : state.status,
+    error: state.error,
+    assetKey,
+  }
+  await c.get('playgroundRepository').settle(image.id, { ...outcome, size })
+  telemetry.trace('studioPlayground', 'picture settled', {
+    imageId: image.id,
+    status: outcome.status,
+    route: image.route,
+  })
+  return { ...image, ...outcome, ...size }
+}
+
+/** Record a run as a pending picture, or answer why it did not start. */
+const recordRun = async (
+  c: Context<PlaygroundApp>,
+  result: RoleRunResult,
+  image: Omit<
+    StoredPlaygroundImage,
+    | 'role'
+    | 'modelId'
+    | 'route'
+    | 'runId'
+    | 'status'
+    | 'error'
+    | 'assetKey'
+    | 'estimateMicroUsd'
+    | 'shape'
+  > & { readonly shape?: string | null },
+  role: ModelRole,
+) => {
+  if (!result.ok) {
+    telemetry.trace('studioPlayground', 'run refused', {
+      origin: image.origin,
+      reason: result.reason,
+    })
+    return c.json({ error: result.message, reason: result.reason }, 409)
+  }
+  const stored: StoredPlaygroundImage = {
+    ...image,
+    role,
+    modelId: result.run.plan.modelId,
+    route: result.run.route,
+    runId: result.run.runId,
+    status: 'pending',
+    error: null,
+    assetKey: null,
+    estimateMicroUsd: microUsdOf(result.run.plan.estimateUsd),
+    shape: image.shape ?? null,
+  }
+  await c.get('playgroundRepository').add(stored)
+  return c.json({ image: viewOf(stored) }, 202)
+}
+
+export const playgroundRoutes = new Hono<PlaygroundApp>()
+  .use(
+    '/images',
+    requireGameAccess(() => GAME),
+  )
+  .use(
+    '/images/*',
+    requireGameAccess(() => GAME),
+  )
+
+  // The account's thread, oldest first; pending pictures whose run landed are settled first.
+  .get('/images', async (c) => {
+    const stored = await c.get('playgroundRepository').list(c.get('uid'))
+    const images = await Promise.all(stored.map((image) => settle(c, image)))
+    return c.json({ images: images.map(viewOf) })
+  })
+
+  // Upload a picture (multipart: file).
+  .post('/images', async (c) => {
+    const form = await c.req.formData()
+    const file = form.get('file')
+    if (!(file instanceof File)) return c.json({ error: 'a picture file is required' }, 400)
+    if (file.size > MAX_UPLOAD_BYTES) return c.json({ error: 'the picture is over 8 MiB' }, 413)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const format = PictureFormat.sniff(bytes)
+    const dimensions = PictureSize.ofHeader(bytes)
+    if (!format || !dimensions)
+      return c.json({ error: 'the picture is not a readable PNG, JPEG or WebP' }, 422)
+    const id = c.get('newId')()
+    const extension = PictureFormat.extensionOf(format)
+    await uploadAsset(c.env.STUDIO_ASSETS, {
+      game: GAME,
+      type: 'playground',
+      name: id,
+      data: bytes.slice().buffer,
+      contentType: PictureFormat.contentTypeOf(format),
+      ext: extension,
+      createdBy: `studio:${c.get('uid')}`,
+    })
+    const stored: StoredPlaygroundImage = {
+      id,
+      uid: c.get('uid'),
+      parentId: null,
+      origin: 'upload',
+      prompt: null,
+      role: null,
+      modelId: null,
+      route: null,
+      runId: null,
+      status: 'done',
+      error: null,
+      assetKey: `${GAME}/playground/${id}`,
+      width: dimensions.width,
+      height: dimensions.height,
+      estimateMicroUsd: 0,
+      shape: null,
+      createdAt: c.get('now')(),
+    }
+    await c.get('playgroundRepository').add(stored)
+    telemetry.trace('studioPlayground', 'picture uploaded', { imageId: id, format })
+    return c.json({ image: viewOf(stored) }, 201)
+  })
+
+  // Generate a picture from a prompt (JSON: { prompt, modelId? }).
+  .post('/images/generate', async (c) => {
+    const { prompt: sentPrompt, modelId: sentModelId, size: sentSize } = await bodyFields(c.req)
+    const prompt = promptOf(sentPrompt)
+    if (!prompt) return c.json({ error: 'a prompt is required' }, 400)
+    const size = sizeOfRequest(sentSize)
+    if (size === null) return c.json({ error: `size is ${GenerateSizes.names()}` }, 400)
+    const id = c.get('newId')()
+    const result = await runRole(c.get('runRoleDeps'), {
+      role: 'generate',
+      size,
+      gameId: GAME,
+      modelId: modelOf(sentModelId),
+      runId: id,
+      requestedBy: c.get('actor').label,
+      prompt,
+      seed: JobSeed.fresh(),
+    })
+    return recordRun(
+      c,
+      result,
+      {
+        id,
+        uid: c.get('uid'),
+        parentId: null,
+        origin: 'generate',
+        prompt,
+        width: GENERATE_SIZES[size].width,
+        height: GENERATE_SIZES[size].height,
+        createdAt: c.get('now')(),
+      },
+      'generate',
+    )
+  })
+
+  // Iterate on a picture: a whole-picture change (JSON: { prompt, modelId? }).
+  .post('/images/:id/iterate', async (c) => {
+    const parent = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
+    if (!parent) return c.json({ error: 'not found' }, 404)
+    if (parent.status !== 'done' || !parent.assetKey)
+      return c.json({ error: 'the picture is not ready yet' }, 409)
+    const { prompt: sentPrompt, modelId: sentModelId } = await bodyFields(c.req)
+    const prompt = promptOf(sentPrompt)
+    if (!prompt) return c.json({ error: 'a prompt is required' }, 400)
+    const object = await readLatestAsset(c.env.STUDIO_ASSETS, parent.assetKey)
+    if (!object) return c.json({ error: 'the picture is missing from storage' }, 502)
+    const bytes = new Uint8Array(await object.arrayBuffer())
+    const dimensions = PictureSize.ofHeader(bytes)
+    const id = c.get('newId')()
+    const width = dimensions?.width ?? parent.width ?? 1024
+    const height = dimensions?.height ?? parent.height ?? 768
+    const result = await runRole(c.get('runRoleDeps'), {
+      role: 'change',
+      gameId: GAME,
+      modelId: modelOf(sentModelId),
+      runId: id,
+      requestedBy: c.get('actor').label,
+      instruction: prompt,
+      picture: {
+        bytes,
+        width,
+        height,
+        contentType: object.httpMetadata?.contentType ?? 'image/webp',
+      },
+      seed: JobSeed.fresh(),
+    })
+    return recordRun(
+      c,
+      result,
+      {
+        id,
+        uid: c.get('uid'),
+        parentId: parent.id,
+        origin: 'iterate',
+        prompt,
+        width,
+        height,
+        createdAt: c.get('now')(),
+      },
+      'change',
+    )
+  })
+
+  /**
+   * Edit a shape of a picture (multipart: `mask`, the shape's mask PNG, and `edit`, JSON
+   * `{ prompt, role, shape, modelId? }`): `change` changes it, `remove` removes what the prompt
+   * names after its verb. The run's frame lands, and the page composites it (`/composite`).
+   */
+  .post('/images/:id/edit', async (c) => {
+    const parent = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
+    if (!parent) return c.json({ error: 'not found' }, 404)
+    if (parent.status !== 'done' || !parent.assetKey)
+      return c.json({ error: 'the picture is not ready yet' }, 409)
+    const form = await c.req.formData()
+    const mask = form.get('mask')
+    const edit = readEdit(form.get('edit'))
+    if (!edit)
+      return c.json({ error: 'an edit needs a prompt, a role (change or remove) and a shape' }, 400)
+    if (!(mask instanceof File)) return c.json({ error: "an edit needs the shape's mask" }, 400)
+    const object = await readLatestAsset(c.env.STUDIO_ASSETS, parent.assetKey)
+    if (!object) return c.json({ error: 'the picture is missing from storage' }, 502)
+    const bytes = new Uint8Array(await object.arrayBuffer())
+    const dimensions = PictureSize.ofHeader(bytes)
+    const width = dimensions?.width ?? parent.width ?? 1024
+    const height = dimensions?.height ?? parent.height ?? 768
+    const id = c.get('newId')()
+    const result = await runRole(c.get('runRoleDeps'), {
+      role: edit.role,
+      gameId: GAME,
+      modelId: edit.modelId,
+      runId: id,
+      requestedBy: c.get('actor').label,
+      instruction: edit.role === 'remove' ? objectOf(edit.prompt) : edit.prompt,
+      picture: {
+        bytes,
+        width,
+        height,
+        contentType: object.httpMetadata?.contentType ?? 'image/webp',
+      },
+      mask: { bytes: new Uint8Array(await mask.arrayBuffer()) },
+      box: boxOf(edit.shape),
+      seed: JobSeed.fresh(),
+    })
+    return recordRun(
+      c,
+      result,
+      {
+        id,
+        uid: c.get('uid'),
+        parentId: parent.id,
+        origin: 'edit',
+        prompt: edit.prompt,
+        width,
+        height,
+        shape: JSON.stringify(edit.shape),
+        createdAt: c.get('now')(),
+      },
+      edit.role,
+    )
+  })
+
+  // Store an edit's composite (multipart: file); the picture is then done.
+  .post('/images/:id/composite', async (c) => {
+    const repository = c.get('playgroundRepository')
+    const image = await repository.get(c.get('uid'), c.req.param('id'))
+    if (!image) return c.json({ error: 'not found' }, 404)
+    if (image.status !== 'landed')
+      return c.json({ error: 'the edit is not waiting for its composite' }, 409)
+    const form = await c.req.formData()
+    const file = form.get('file')
+    if (!(file instanceof File)) return c.json({ error: 'the composite file is required' }, 400)
+    if (file.size > MAX_UPLOAD_BYTES) return c.json({ error: 'the composite is over 8 MiB' }, 413)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const format = PictureFormat.sniff(bytes)
+    if (!format) return c.json({ error: 'the composite is not a readable picture' }, 422)
+    const extension = PictureFormat.extensionOf(format)
+    await uploadAsset(c.env.STUDIO_ASSETS, {
+      game: GAME,
+      type: 'playground',
+      name: image.id,
+      data: bytes.slice().buffer,
+      contentType: PictureFormat.contentTypeOf(format),
+      ext: extension,
+      createdBy: `studio:${c.get('uid')}`,
+    })
+    if (!(await repository.composited(image.id, `${GAME}/playground/${image.id}`)))
+      return c.json({ error: 'the edit is not waiting for its composite' }, 409)
+    telemetry.trace('studioPlayground', 'edit composited', { imageId: image.id })
+    return c.json({
+      image: viewOf({ ...image, status: 'done', assetKey: `${GAME}/playground/${image.id}` }),
+    })
+  })
+
+  // A picture's file, for its owner.
+  .get('/images/:id/picture', async (c) => {
+    const image = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
+    if (!image?.assetKey) return c.json({ error: 'not found' }, 404)
+    const object = await readLatestAsset(c.env.STUDIO_ASSETS, image.assetKey)
+    if (!object) return c.json({ error: 'the picture is missing from storage' }, 404)
+    return new Response(object.body, {
+      headers: {
+        'Content-Type': object.httpMetadata?.contentType ?? 'image/webp',
+        'Cache-Control': 'private, max-age=31536000, immutable',
+      },
+    })
+  })
+
+/**
+ * A local run's input for the worker that runs it (no studio credentials): the run id is the
+ * capability, served only while its job is queued or running.
+ */
+export const runInputRoutes = new Hono<PlaygroundApp>().get(
+  '/run-input/:runId/:input',
+  async (c) => {
+    const { runId, input } = c.req.param()
+    if (input !== 'picture' && input !== 'mask') return c.notFound()
+    const job = await c.get('runRoleDeps').readLocalJob(runId)
+    if (!job || (job.status !== 'queued' && job.status !== 'claimed')) {
+      telemetry.trace('studioRoles', 'run input refused', {
+        runId,
+        input,
+        status: job?.status ?? null,
+      })
+      return c.notFound()
+    }
+    const key = `${job.gameId}/run-inputs/${runId}-${input}`
+    const object = await retryTransientR2Op(() => c.env.STUDIO_ASSETS.get(key), {
+      label: `get ${key}`,
+    })
+    if (!object) return c.notFound()
+    return new Response(object.body, {
+      headers: {
+        'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+        'Cache-Control': 'private, no-store',
+      },
+    })
+  },
+)

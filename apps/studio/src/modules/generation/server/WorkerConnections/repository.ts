@@ -1,0 +1,266 @@
+/**
+ * D1 facade used by the WorkerConnections orchestrator.
+ *
+ * Every D1 round-trip the orchestrator makes goes through this
+ * interface so the orchestrator stays single-responsibility and the
+ * tests can drive deterministic behaviour without spinning up a
+ * runtime.
+ */
+import { and, eq } from 'drizzle-orm'
+import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
+import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
+import type {
+  WorkerCapabilities,
+  WorkerContribution,
+  WorkerLogEntry,
+} from '../../../../shared'
+import { countCompletion, readContribution, tagContributions } from '../contribution'
+import { nowIso } from '../routes/timestamps'
+import { ingestLogs } from '../workerLogStore'
+import {
+  claimJobForWorker,
+  findQueuedJobForWorker,
+  releaseClaim,
+  settleStaleClaimsHeldBy,
+  type QueuedJob,
+  type QueuedJobRow,
+} from './candidateSelection'
+import { heartbeatColumns } from './liveness'
+
+const MAX_ATTEMPTS_DEFAULT = 3
+
+export type WorkerConnectionsRepository = {
+  loadWorkerAuth(workerId: string): Promise<{ authTokenHash: string; paused?: boolean } | null>
+
+  /** Write the worker row from a heartbeat taken at `heartbeatAt` (`Date.now()`). */
+  persistHeartbeat(
+    workerId: string,
+    capabilities: WorkerCapabilities,
+    currentJobId: string | null,
+    heartbeatAt: number,
+  ): Promise<void>
+
+  /** Write only the row's `lastHeartbeatAt` (a status change or the session's end). */
+  persistLastSeen(workerId: string, heartbeatAt: number): Promise<void>
+
+  setWorkerCurrentJob(workerId: string, jobId: string | null): Promise<void>
+
+  /** The oldest queued job the worker fits, skipping the models it refused (`model_switched_off`). */
+  findQueuedJobForWorker(
+    capabilities: WorkerCapabilities,
+    refusedModels: readonly string[],
+  ): Promise<QueuedJobRow | null>
+
+  claimJobForWorker(args: { jobId: string; gameId: string; workerId: string }): Promise<boolean>
+
+  releaseClaim(args: {
+    jobId: string
+    gameId: string
+    workerId: string
+    previousAttempts: number
+    maxAttempts: number
+    reason: string
+  }): Promise<void>
+
+  /**
+   * Settle the claims D1 still pins on a worker that says it holds no job (worker-pool.md, "Stale
+   * claims"): recent ones back on the queue, day-old ones failed.
+   */
+  settleStaleClaims(
+    workerId: string,
+    now: number,
+  ): Promise<{ requeued: QueuedJob[]; failed: string[] }>
+
+  /**
+   * Put a claimed job straight back on the queue WITHOUT counting an attempt. Used when a worker
+   * declines an offer for a transient reason (it is busy / paused), which is not the job's fault —
+   * counting it as a failure would exhaust `maxAttempts` and fail healthy jobs whenever several are
+   * queued against one busy worker (e.g. "generate all" with a slow model).
+   */
+  requeueJob(args: { jobId: string; gameId: string }): Promise<void>
+
+  /** Mark the job `done` and count it in `workerId`'s contribution, in one batch. */
+  markJobDoneJson(args: {
+    workerId: string
+    jobId: string
+    gameId: string
+    resultJson: string
+    prompt: string | null
+  }): Promise<void>
+
+  failJob(args: {
+    jobId: string
+    gameId: string
+    error: string
+    retryable: boolean
+    previousAttempts: number
+    maxAttempts: number
+  }): Promise<void>
+
+  /**
+   * Load the full set of fields the orchestrator needs to build a
+   * `JobClaimResponse` for an offer.  Returns `null` if the job row
+   * is gone (e.g. cancelled between CAS and offer).
+   *
+   * Workers are offered jobs strictly via this loader after the CAS
+   * succeeds; the orchestrator refuses to offer a row whose `task`
+   * or `modelSource` is `NULL` (it marks the job failed instead).
+   */
+  loadJobForOffer(jobId: string): Promise<{
+    id: string
+    gameId: string
+    model: string | null
+    vramGbEstimate: number
+    attempts: number
+    prompt: string | null
+    task: string | null
+    modelSource: string | null
+  } | null>
+
+  /** Tag the worker's untagged ledger rows with its machine id (worker-pool.md#contribution). */
+  tagContributions(workerId: string, machineId: string): Promise<number>
+
+  /** The worker's contribution, with every worker on its machine. */
+  readContribution(workerId: string, machineId: string | undefined): Promise<WorkerContribution>
+
+  ingestLogs(workerId: string, entries: readonly WorkerLogEntry[]): Promise<void>
+}
+
+export function createRepository(database: GraphicsDatabase): WorkerConnectionsRepository {
+  return {
+    async loadWorkerAuth(workerId) {
+      const row = await database
+        .select({ authTokenHash: studioWorkers.authTokenHash, paused: studioWorkers.paused })
+        .from(studioWorkers)
+        .where(eq(studioWorkers.id, workerId))
+        .get()
+      return row === undefined
+        ? null
+        : { authTokenHash: row.authTokenHash, paused: row.paused === 1 }
+    },
+
+    async persistHeartbeat(workerId, capabilities, currentJobId, heartbeatAt) {
+      await database
+        .update(studioWorkers)
+        .set({
+          ...heartbeatColumns(capabilities, currentJobId),
+          lastHeartbeatAt: new Date(heartbeatAt).toISOString(),
+        })
+        .where(eq(studioWorkers.id, workerId))
+        .run()
+    },
+
+    async persistLastSeen(workerId, heartbeatAt) {
+      await database
+        .update(studioWorkers)
+        .set({ lastHeartbeatAt: new Date(heartbeatAt).toISOString() })
+        .where(eq(studioWorkers.id, workerId))
+        .run()
+    },
+
+    async setWorkerCurrentJob(workerId, jobId) {
+      await database
+        .update(studioWorkers)
+        .set({ currentJobId: jobId ?? null })
+        .where(eq(studioWorkers.id, workerId))
+        .run()
+    },
+
+    findQueuedJobForWorker(capabilities, refusedModels) {
+      return findQueuedJobForWorker(database, capabilities, refusedModels)
+    },
+
+    claimJobForWorker(args) {
+      return claimJobForWorker(database, args)
+    },
+
+    settleStaleClaims(workerId, now) {
+      return settleStaleClaimsHeldBy(database, workerId, now)
+    },
+    releaseClaim(args) {
+      return releaseClaim(database, args)
+    },
+
+    async requeueJob({ jobId, gameId }) {
+      await database
+        .update(graphicsJobs)
+        .set({
+          status: 'queued',
+          claimedBy: null,
+          claimedAt: null,
+          startedAt: null,
+          updatedAt: nowIso(),
+        })
+        .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))
+        .run()
+    },
+
+    async markJobDoneJson({ workerId, jobId, gameId, resultJson, prompt }) {
+      const set: Record<string, unknown> = {
+        status: 'done',
+        generatedAt: new Date().toISOString(),
+        completedAt: nowIso(),
+        resultJson,
+        updatedAt: nowIso(),
+      }
+      if (prompt !== null) set.prompt = prompt
+      await database.batch([
+        countCompletion(database, { workerId, jobId, gameId }),
+        database
+          .update(graphicsJobs)
+          .set(set)
+          .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId))),
+      ])
+    },
+
+    async failJob({ jobId, gameId, error, retryable, previousAttempts, maxAttempts }) {
+      const nextAttempts = previousAttempts + 1
+      const goesBack = retryable && nextAttempts < maxAttempts
+      await database
+        .update(graphicsJobs)
+        .set({
+          status: goesBack ? 'queued' : 'failed',
+          attempts: nextAttempts,
+          lastError: error,
+          claimedBy: null,
+          claimedAt: null,
+          startedAt: null,
+          updatedAt: nowIso(),
+        })
+        .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))
+        .run()
+    },
+
+    async loadJobForOffer(jobId) {
+      const row = await database
+        .select({
+          id: graphicsJobs.id,
+          gameId: graphicsJobs.gameId,
+          model: graphicsJobs.model,
+          vramGbEstimate: graphicsJobs.vramGbEstimate,
+          attempts: graphicsJobs.attempts,
+          prompt: graphicsJobs.prompt,
+          task: graphicsJobs.task,
+          modelSource: graphicsJobs.modelSource,
+        })
+        .from(graphicsJobs)
+        .where(eq(graphicsJobs.id, jobId))
+        .get()
+      return row ?? null
+    },
+
+    async ingestLogs(workerId, entries) {
+      await ingestLogs(database, workerId, entries)
+    },
+
+    tagContributions(workerId, machineId) {
+      return tagContributions(database, workerId, machineId)
+    },
+
+    readContribution(workerId, machineId) {
+      return readContribution(database, workerId, machineId)
+    },
+  }
+}
+
+export { MAX_ATTEMPTS_DEFAULT }
