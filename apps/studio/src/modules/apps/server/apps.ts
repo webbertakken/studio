@@ -149,7 +149,8 @@ export const addApp = async (
   return { ok: true, value: viewOf(row) }
 }
 
-const SECRET_PURPOSE = 'app-delivery-secret'
+/** What an app's sealed delivery secret is sealed for. */
+export const SECRET_PURPOSE = 'app-delivery-secret'
 
 /** The bytes of a fresh delivery signing secret, as hex. */
 const newSecret = (): string =>

@@ -15,6 +15,13 @@
       "when": 1797053067980,
       "tag": "0004_connected_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797053910806,
+      "tag": "0005_asset_deliveries",
+      "breakpoints": true
     }
   ]
 }

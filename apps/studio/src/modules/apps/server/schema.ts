@@ -1,5 +1,5 @@
 // The connected apps (connected-apps.md, Registration): one row per app, its manifest as read.
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Scope } from '../../../shared/scopes'
 import type { AppManifest } from './manifest'
@@ -28,3 +28,36 @@ export const connectedApp = sqliteTable('connectedApp', {
   readAt: integer('readAt', { mode: 'timestamp_ms' }).notNull(),
   readErrors: text('readErrors', { mode: 'json' }).$type<ReadonlyArray<string>>(),
 })
+
+export const deliveryStatuses = ['pending', 'delivered', 'failed'] as const
+
+export type DeliveryStatus = (typeof deliveryStatuses)[number]
+
+/**
+ * One asset sent to one destination of a connected app (connected-apps.md, Destinations). Its id is
+ * the idempotency key the app sees on every attempt.
+ */
+export const assetDelivery = sqliteTable(
+  'assetDelivery',
+  {
+    id: text('id').primaryKey(),
+    appId: text('appId').notNull(),
+    destinationId: text('destinationId').notNull(),
+    /** The asset's folder, `<project>/<kind>/<name>`. */
+    asset: text('asset').notNull(),
+    status: text('status').$type<DeliveryStatus>().notNull(),
+    attempts: integer('attempts').notNull(),
+    nextAttemptAt: integer('nextAttemptAt', { mode: 'timestamp_ms' }),
+    /** The app's reason for the last failed attempt, as it answered (cut to 500 characters). */
+    lastError: text('lastError'),
+    sentBy: text('sentBy')
+      .notNull()
+      .references(() => user.id),
+    sentAt: integer('sentAt', { mode: 'timestamp_ms' }).notNull(),
+    deliveredAt: integer('deliveredAt', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    index('assetDelivery_asset_idx').on(table.asset),
+    index('assetDelivery_due_idx').on(table.status, table.nextAttemptAt),
+  ],
+)

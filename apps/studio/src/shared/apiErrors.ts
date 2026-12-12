@@ -2,6 +2,11 @@
 
 export const apiErrorCodes = [
   'already_member',
+  'asset_not_found',
+  'bad_asset',
+  'delivery_not_found',
+  'destination_not_found',
+  'kind_not_accepted',
   'app_exists',
   'app_not_found',
   'bad_origin',
