@@ -1,6 +1,15 @@
 // The navigation registry (information-architecture.md, Navigation). A module adds its entry when
 // it ships a screen; nothing links to a screen that does not exist (architecture.md, Modules).
-import { Cpu, House, ListChecks, type LucideIcon, Settings, SlidersHorizontal } from 'lucide-react'
+import {
+  Cpu,
+  House,
+  Images,
+  ListChecks,
+  type LucideIcon,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react'
 import type { AppView } from '../shared/apps'
 
 /** `more`: only in More on a phone, and linked from Settings on a desktop. */
@@ -18,6 +27,15 @@ export type NavEntry = {
 
 export const navigation: ReadonlyArray<NavEntry> = [
   { id: 'home', label: 'Home', to: '/', icon: House, place: 'primary', onPhoneBar: true },
+  { id: 'make', label: 'Make', to: '/make', icon: Sparkles, place: 'primary', onPhoneBar: true },
+  {
+    id: 'library',
+    label: 'Library',
+    to: '/library',
+    icon: Images,
+    place: 'primary',
+    onPhoneBar: true,
+  },
   { id: 'jobs', label: 'Jobs', to: '/jobs', icon: ListChecks, place: 'primary', onPhoneBar: false },
   {
     id: 'machines',

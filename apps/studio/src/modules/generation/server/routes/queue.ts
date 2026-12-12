@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { isPrivateAssetKey } from '../../../../server/storage/privateAssets'
 import type { GlobalJobView } from '../../../../shared'
+import { moduleApi } from '../../../../shared/apiPaths'
 /**
  * The generation queue's routes for people and agents (generation-queue.md): every job of the
  * team, one job, and enqueue, retry and cancel by id. Jobs come from runs and connected apps; a
@@ -53,6 +55,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         updatedAt: graphicsJobs.updatedAt,
         lastError: graphicsJobs.lastError,
         prompt: graphicsJobs.prompt,
+        resultExt: graphicsJobs.resultExt,
       })
       .from(graphicsJobs)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
@@ -75,6 +78,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       updatedAt: row.updatedAt,
       lastError: row.lastError,
       prompt: row.prompt,
+      resultPath: resultPathOf(row),
     }))
     return c.json({ jobs })
   })
@@ -219,3 +223,16 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .run()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
   })
+
+/** Where a finished job's file downloads from (its latest key), unless it is a private asset. */
+export const resultPathOf = (row: {
+  readonly gameId: string
+  readonly kind: string
+  readonly id: string
+  readonly status: string
+  readonly resultExt: string | null
+}): string | null => {
+  if (jobStatusOf(row.status) !== 'done' || row.resultExt === null) return null
+  const key = `${row.gameId}/${row.kind || 'creatures'}/${row.id}/latest.${row.resultExt}`
+  return isPrivateAssetKey(key) ? null : `${moduleApi('generation')}/assets/${key}`
+}

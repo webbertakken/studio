@@ -26,6 +26,10 @@ import { Jobs } from '../modules/generation/client/Jobs'
 import { Machines } from '../modules/generation/client/Machines'
 import { Models } from '../modules/generation/client/Models'
 import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
+import { Library } from '../modules/make/client/Library'
+import { Make } from '../modules/make/client/Make'
+import { loadThread, playgroundApi } from '../modules/make/client/playgroundApi'
+import { isRunning } from '../modules/make/client/thread'
 import { Agents, agentsApi, loadAgents } from '../modules/team/client/Agents'
 import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
@@ -35,6 +39,7 @@ import { ToastProvider, useToast } from '../shell/toasts'
 import { callApi } from './api'
 import { Profile } from './Profile'
 import { Home } from './screens/Home'
+import { loadHome } from './screens/homeData'
 import { Invite } from './screens/Invite'
 import { More } from './screens/More'
 import { NotFound } from './screens/NotFound'
@@ -42,7 +47,11 @@ import { SettingsNav } from './screens/SettingsNav'
 import { SignIn } from './screens/SignIn'
 import { Unreachable } from './screens/Unreachable'
 import { loadMe } from './session'
-import { useRefresh } from './useRefresh'
+import { useNow } from './time'
+import { REFRESH_INTERVAL_MS, useRefresh } from './useRefresh'
+
+/** Home and Make read again this often when nothing of the maker's is running. */
+const HOME_REFRESH_MS = 30_000
 
 const rootRoute = createRootRoute({
   beforeLoad: async () => ({ me: await loadMe() }),
@@ -107,8 +116,74 @@ const homeRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/',
   staticData: { title: 'Home', titleHidden: true },
+  loader: ({ context }) => loadHome(context.me.role === 'owner'),
   component: function HomeRoute() {
-    return <Home me={homeRoute.useRouteContext().me} />
+    const router = useRouter()
+    const data = homeRoute.useLoaderData()
+    useRefresh(isRunning(data.images) ? REFRESH_INTERVAL_MS : HOME_REFRESH_MS)
+    return (
+      <Home
+        me={homeRoute.useRouteContext().me}
+        {...data}
+        api={playgroundApi}
+        onStarted={() => router.invalidate()}
+        now={useNow()}
+      />
+    )
+  },
+})
+
+const makeRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/make',
+  staticData: { title: 'Make' },
+  validateSearch: z.object({ v: z.string().max(64).optional() }),
+  loader: async () => {
+    const [images, roles] = await Promise.all([loadThread(), loadModelRoles()])
+    return { images, defaults: roles.defaults }
+  },
+  component: function MakeRoute() {
+    const router = useRouter()
+    const navigate = useNavigate()
+    const { images, defaults } = makeRoute.useLoaderData()
+    useRefresh(isRunning(images) ? REFRESH_INTERVAL_MS : HOME_REFRESH_MS)
+    const pick = (imageId: string) => void navigate({ to: '/make', search: { v: imageId } })
+    return (
+      <Make
+        images={images}
+        chosenId={makeRoute.useSearch().v}
+        defaults={defaults}
+        api={playgroundApi}
+        onPick={pick}
+        onStarted={async (image) => {
+          await router.invalidate()
+          pick(image.id)
+        }}
+        now={useNow()}
+      />
+    )
+  },
+})
+
+const libraryRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/library',
+  staticData: { title: 'Library' },
+  validateSearch: z.object({ item: z.string().max(64).optional() }),
+  loader: async () => {
+    const [jobs, machines] = await Promise.all([loadJobs(), loadMachines(false)])
+    return { jobs, machines: machines.workers }
+  },
+  component: function LibraryRoute() {
+    const { jobs, machines } = libraryRoute.useLoaderData()
+    return (
+      <Library
+        jobs={jobs}
+        machines={machines}
+        selected={libraryRoute.useSearch().item}
+        now={useNow()}
+      />
+    )
   },
 })
 
@@ -304,6 +379,8 @@ const routeTree = rootRoute.addChildren([
   inviteRoute,
   studioRoute.addChildren([
     homeRoute,
+    makeRoute,
+    libraryRoute,
     moreRoute,
     settingsRoute,
     keysRoute,

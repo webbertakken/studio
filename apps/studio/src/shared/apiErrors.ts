@@ -19,6 +19,8 @@ export const apiErrorCodes = [
   'last_owner',
   'member_not_found',
   'not_found',
+  // A ported module's refusal without a stable code: its words are in `error`.
+  'refused',
   'not_invited',
   'not_configured',
   'scope_missing',

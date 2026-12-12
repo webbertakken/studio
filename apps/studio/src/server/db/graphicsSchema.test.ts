@@ -39,10 +39,10 @@ describe('studio-graphics schema', () => {
   })
 
   describe('column counts', () => {
-    it('defines 21 columns on graphicsJobs', () => {
-      // 19 original columns + `modelSource` + `profileKey`.
+    it('defines 22 columns on graphicsJobs', () => {
+      // 19 original columns + `modelSource` + `profileKey` + `resultExt`.
       const columns = getTableColumns(graphicsJobs)
-      expect(Object.keys(columns)).toHaveLength(21)
+      expect(Object.keys(columns)).toHaveLength(22)
     })
 
     it('defines 23 columns on studioWorkers', () => {

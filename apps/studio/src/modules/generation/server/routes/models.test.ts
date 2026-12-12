@@ -130,6 +130,7 @@ function makeDatabase(): DB {
       kind           TEXT NOT NULL DEFAULT 'image',
       task           TEXT,
       resultJson     TEXT,
+      resultExt      TEXT,
       modelSource    TEXT,
       profileKey     TEXT NOT NULL DEFAULT 'default',
       PRIMARY KEY (gameId, id)

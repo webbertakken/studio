@@ -25,6 +25,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   updatedAt: '2026-12-12T11:56:00Z',
   lastError: null,
   prompt: 'A misty harbour',
+  resultPath: null,
   ...overrides,
 })
 
