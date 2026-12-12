@@ -13,7 +13,6 @@ import { Hono } from 'hono'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import { formText } from '../../../../server/shared/formText'
 import { uploadAsset } from '../../../../server/storage'
-import { assetBucketOf, type AssetBuckets } from '../../../../server/storage/assetBucket'
 import { putLatestAsset, type LatestAssetInput } from '../../../../server/storage/putLatestAsset'
 import { UNVERSIONED_ASSET_GAMES, WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
 import { telemetry, describeDecodeFailure, Json } from '../../../../shared/kernel'
@@ -152,13 +151,12 @@ function assetPathOf(
  * versions (asset-storage.md, "Unversioned games").
  */
 async function storeResult(
-  buckets: AssetBuckets,
+  bucket: R2Bucket,
   gameId: string,
   input: LatestAssetInput & { readonly createdBy: string; readonly unversioned: boolean },
 ): Promise<number> {
   // A warm-up only loads the model on the worker; its picture is dropped (brainstorming.md, Speed).
   if (gameId === WARM_UP_GAME_ID) return 0
-  const bucket = assetBucketOf(buckets, gameId)
   const started = Date.now()
   const { unversioned, createdBy, ...latest } = input
   if (unversioned) await putLatestAsset(bucket, latest)
@@ -225,7 +223,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
       `${claim.gameId}/${claim.kind || 'creatures'}/${jobId}`
 
     const unversioned = UNVERSIONED_ASSET_GAMES.has(claim.gameId)
-    const storageMs = await storeResult(c.env, claim.gameId, {
+    const storageMs = await storeResult(c.env.STUDIO_ASSETS, claim.gameId, {
       ...assetPathOf(assetName, claim.gameId, jobId),
       data: buffer,
       contentType: storedContentType,

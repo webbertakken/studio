@@ -5,12 +5,24 @@ export type StudioEnv = {
   readonly STUDIO_ASSETS: R2Bucket
   readonly WORKER_CONNECTIONS: DurableObjectNamespace
   readonly ASSETS: Fetcher
+  /** Per-IP limit on worker registration and agent sign-in requests. */
+  readonly REGISTER_REQUEST_RATE_LIMIT?: RateLimit | undefined
+  /** Per-member limit on browser log uploads. */
+  readonly CLIENT_LOG_RATE_LIMIT?: RateLimit | undefined
   readonly MODE?: string | undefined
   readonly STUDIO_ORIGIN?: string | undefined
   readonly STUDIO_OWNER_EMAIL?: string | undefined
   readonly BETTER_AUTH_SECRET?: string | undefined
   readonly GOOGLE_CLIENT_ID?: string | undefined
   readonly GOOGLE_CLIENT_SECRET?: string | undefined
+  /** Hosted providers' keys (architecture.md, Hosted providers): absent means not configured. */
+  readonly BFL_API_KEY?: string | undefined
+  readonly REPLICATE_API_TOKEN?: string | undefined
+  readonly APIFRAME_API_KEY?: string | undefined
+  readonly ELEVENLABS_API_KEY?: string | undefined
+  /** Development only: the fake hosted providers' base URLs. */
+  readonly BFL_API_BASE?: string | undefined
+  readonly REPLICATE_API_BASE?: string | undefined
 }
 
 export const isDevelopment = (env: Pick<StudioEnv, 'MODE'>): boolean => env.MODE === 'development'

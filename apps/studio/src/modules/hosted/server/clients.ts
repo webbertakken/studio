@@ -4,20 +4,16 @@
  * addresses are honoured in development alone, so a deployed Worker reaches only the real APIs.
  */
 
+import type { StudioEnv } from '../../../server/env'
 import type { HostedProvider } from '../../../shared/hosted/providers'
 import { createBflClient } from './bflClient'
 import type { HostedProviderClient } from './port'
 import { createReplicateClient } from './replicateClient'
 
-export type HostedEnv = {
-  readonly MODE?: string
-  readonly BFL_API_KEY?: string
-  readonly REPLICATE_API_TOKEN?: string
-  /** Development only: a fake BFL (`yarn workspace @app/studio fake:hosted`). */
-  readonly BFL_API_BASE?: string
-  /** Development only: a fake Replicate. */
-  readonly REPLICATE_API_BASE?: string
-}
+export type HostedEnv = Pick<
+  StudioEnv,
+  'MODE' | 'BFL_API_KEY' | 'REPLICATE_API_TOKEN' | 'BFL_API_BASE' | 'REPLICATE_API_BASE'
+>
 
 const present = (value: string | undefined): value is string =>
   typeof value === 'string' && value.trim() !== ''

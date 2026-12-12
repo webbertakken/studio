@@ -9,8 +9,6 @@ export type GraphicsEnv = StudioAuthEnv & {
   ASSETS: Fetcher
   STUDIO_DB: D1Database
   STUDIO_ASSETS: R2Bucket
-  /** Brainstorming's pictures (asset-storage.md, Unversioned games). */
-  BRAINSTORM_PICTURES: R2Bucket
   /**
    * Durable Object namespace that owns every connected studio-worker
    * WebSocket session.  See `WorkerConnections/`.
