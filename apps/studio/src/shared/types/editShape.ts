@@ -1,7 +1,6 @@
 /**
  * A shape drawn on a picture for an edit by shape (scope.md, Make): the outline, and the change to make
- * inside it. The wire and stored shape equal minis' red-pen instruction, so stored playground edits read
- * the same after the move (DECISIONS.md, the studio split).
+ * inside it. Stored playground edits keep this shape.
  */
 import { Codec, type Decoder } from '../kernel'
 

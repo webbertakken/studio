@@ -1,10 +1,9 @@
 import { BRAINSTORM_GAME_ID } from '../../shared/brainstorm/limits'
 /**
  * Asset keys the public download routes never serve (docs/specs/015-studio/content-sets.md#private-and-public-assets).
- * Each studio game declares its content types' private-asset policies; a content set's sources would
- * give its answer away (FTD: the master and the clean variants show every difference, FAIRNESS §2),
- * so only the types a policy names public are served. The model benchmark's job pictures are FTD
- * removals: private as well. Editors read private sources through their game's authenticated route.
+ * Each project declares its content types' private-asset policies; a content set's sources would
+ * give its answer away (a puzzle's master shows its solution), so only the types a policy names
+ * public are served. The model benchmark's job pictures are edits of private sources: private as well. Editors read private sources through their game's authenticated route.
  */
 import { PrivateAssetPolicy } from '../../shared/kernel'
 import { BENCH_PRIVATE_ASSETS } from '../../shared/types/bench'

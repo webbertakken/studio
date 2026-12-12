@@ -1,8 +1,8 @@
 /**
- * The FTD model benchmark's shared language (docs/specs/015-studio/model-benchmark.md): cases,
+ * The model benchmark's shared language (docs/specs/015-studio/model-benchmark.md): cases,
  * models, results and decisions, their validation, and the pure rules the page and the runner both
  * apply (auto pass, which verdict counts, a model's summary). The worker, the studio page and the
- * `yarn ftd:bench` runner all import this one file, so the wire never drifts.
+ * benchmark runner all import this one file, so the wire never drifts.
  */
 
 import type { PrivateAssetPolicy } from '../kernel'
@@ -41,11 +41,11 @@ export const BENCH_VERSION = 'v1'
 
 /**
  * The game id of the benchmark's jobs on the shared studio worker queue (like `_verification`):
- * out of every FTD photo set, and its pictures private like the FTD sources.
+ * out of every project's content, and its pictures private like the sources it edits.
  */
 export const BENCH_JOB_GAME_ID = '_bench'
 
-/** The benchmark's job pictures are removals from private FTD masters: the whole prefix is private. */
+/** The benchmark's job pictures are edits of private sources: the whole prefix is private. */
 export const BENCH_PRIVATE_ASSETS: PrivateAssetPolicy = {
   keyPrefix: BENCH_JOB_GAME_ID,
   publicTypePrefixes: [],
@@ -185,7 +185,7 @@ export type BenchEditMetrics = {
   readonly textureTell: number | null
 }
 
-/** Generate: the base's fitness for Find the Differences against our floors. */
+/** Generate: the base's fitness as a picture to edit, against our floors. */
 export type BenchGenerateMetrics = {
   readonly kind: 'generate'
   readonly width: number
@@ -377,16 +377,3 @@ export const summariseModel = (
 /** The metrics kind a case's mode measures. */
 export const metricsKindOf = (mode: BenchMode): BenchMetrics['kind'] =>
   mode === 'generate' ? 'generate' : 'edit'
-
-/** R2 key of a case's original picture. */
-export const benchOriginalKey = (version: string, caseId: string): string =>
-  `findTheDifferences/bench/${version}/cases/${caseId}/original.webp`
-
-/** R2 key of a model's picture for a case: the raw output, or one of its composites. */
-export const benchResultKey = (
-  version: string,
-  caseId: string,
-  modelId: string,
-  variant: BenchVariant = 'raw',
-): string =>
-  `findTheDifferences/bench/${version}/results/${caseId}/${modelId}${variant === 'raw' ? '' : `.${variant}`}.webp`

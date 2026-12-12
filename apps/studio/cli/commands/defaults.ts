@@ -106,7 +106,7 @@ const defaultsSetCommand: Command = {
     if (choice === GLOBAL_WORD && project === null) {
       throw usage(
         'Only a project override can go back to the global default',
-        `yarn studio defaults set ${role} global --project findTheDifferences --reason "<why>"`,
+        `yarn studio defaults set ${role} global --project <project> --reason "<why>"`,
       )
     }
     const modelId = choice === GLOBAL_WORD ? null : choice

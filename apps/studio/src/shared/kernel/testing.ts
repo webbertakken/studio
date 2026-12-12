@@ -1,4 +1,4 @@
-// Test helpers ported from minis' fabric (plan 0293); tests only.
+// Test helpers for the kernel's identifiers; tests only.
 export * from './fabric/testing/identifiers'
 export * from './fabric/testing/matchers'
 export * from './fabric/testing/pictureHeaders'

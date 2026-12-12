@@ -88,7 +88,7 @@ export type VerdictPolicy = {
 }
 
 export type ContentType<TEditModel extends string = string> = {
-  /** The platform catalog id of the game, such as `findTheDifferences`. */
+  /** The platform catalog id of the game, such as `myGame`. */
   readonly gameId: GameId
   /** The content type's name within its game, camelCase, such as `photoSet`. */
   readonly contentType: string

@@ -12,7 +12,7 @@
  *  - video:  8-frame clip.
  *  - mesh:   the studio's 512 px icon, at the model's own budget.
  *  - svg:    the studio's 512 px icon drawn greedily, at the model's own budget.
- *  - model_convert: the Doodle Games guesser, gated on one drawing a word, without references.
+ *  - model_convert: the published drawing guesser, gated on one drawing a word, without references.
  *  - sound:  one second of "verification", seed 0, as WAV.
  */
 
@@ -32,8 +32,8 @@ type VerificationTask = {
 }
 
 /**
- * The conversion a `model_convert` model proves itself on: the published classifier Doodle Games
- * ships (docs/specs/015-studio/model-conversion.md), pinned to its commit, scored on one drawing a
+ * The conversion a `model_convert` model proves itself on: a published drawing classifier
+ * (docs/specs/015-studio/model-conversion.md), pinned to its commit, scored on one drawing a
  * word (345 range reads) so the check stays a few minutes of CPU.
  */
 const VERIFICATION_CONVERSION: WorkerModelConvertTaskPayload = {

@@ -1,10 +1,9 @@
 /**
- * Bridges a studio job (a Find the Differences removal, a role's local run, a chat turn) onto the
+ * Bridges a studio job (an edit by shape, a role's local run, a chat turn) onto the
  * shared graphics queue.
  *
  * The studio worker pipeline pulls jobs from the `graphicsJobs` table via the WorkerConnections
- * DO, so we insert a queued row there (mirroring `POST /jobs/create`) and nudge the DO. The
- * `ftdGenerationJobs` mapping (written by the route) lets the reconcile step attach the result.
+ * DO, so we insert a queued row there (mirroring `POST /jobs/create`) and nudge the DO.
  */
 
 import { eq, sql } from 'drizzle-orm'

@@ -213,7 +213,7 @@ const downloadCommand: Command = {
   summary: 'save a conversion, sha256 checked',
   flags: {
     out: 'the folder to write into (created when missing)',
-    prefix: 'the model version prefix, such as qd345 for the Doodle Games guesser',
+    prefix: 'the model version prefix, such as qd345 for a drawing guesser',
   },
   run: async (context) => {
     const gameId = operand(context, downloadCommand, 0, 'project id')

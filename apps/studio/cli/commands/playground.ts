@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
  * through the studio's `generate` role (a local model runs on the studio worker), and
  * `playground iterate` changes a whole picture through its `change` role; each waits for the
  * picture and saves it. Games use it for pictures that sit outside their content set (lesson and
- * catalogue art, the Minis' clay renders).
+ * catalogue art, mascot renders).
  */
 import { sleep } from '../../src/shared/kernel'
 import { GenerateSizes } from '../../src/shared/roles/generateSizes'

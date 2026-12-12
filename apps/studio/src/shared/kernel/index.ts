@@ -1,4 +1,4 @@
-// The small core ported from minis' fabric, domain and platform packages (plan 0293).
+// The small core: codecs, results, content sets and the catalog types every module shares.
 export * from './domain/contentSets/ContentProvenance'
 export * from './domain/contentSets/ContentSetStatus'
 export * from './domain/contentSets/ContentType'

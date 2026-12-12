@@ -23,7 +23,7 @@ export const EDIT_MODEL = 'qwen-image-edit'
 // Qwen instruction editor it never regenerates the whole frame and never hallucinates a replacement,
 // so it produces clean, drift-free difference pairs. Used for `remove` difference instructions.
 export const REMOVAL_MODEL = RemovalModel.lama
-// FLUX.2 klein 4B (Apache-2.0, FTD decision D13), seeded in 0041_seed_flux2_klein_removal.sql. A
+// FLUX.2 klein 4B (Apache-2.0), seeded in 0041_seed_flux2_klein_removal.sql. A
 // mask-free instruction edit: the worker regenerates the frame from the original with "remove the
 // <object>", the studio re-aligns and clips it to the drawn (shadow- and halo-extended) region. One
 // generate queues several seeded candidates (`RemovalModel.candidatesFor`); the author keeps one.

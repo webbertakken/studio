@@ -4,7 +4,7 @@ import type { LiveJoinSeat } from './LiveJoinSeat'
 /**
  * A game manifest is one flat value: the game's id, its identity and its fabric section
  * (docs/specs/029-fabric/fabric-package.md#game-manifest). The fabric types the two sections; a host
- * adds its own fields to the same value, as minis.gg adds its listing.
+ * adds its own fields to the same value, such as its listing.
  */
 export type GameManifest<Course extends CourseDeclaration = CourseDeclaration> = {
   readonly id: GameId
@@ -77,7 +77,7 @@ export type GameIdentity = {
 
 /**
  * What a room reads to run the game. Generic over its course type, so a host may add fields to each
- * course (minis.gg's listing adds a course's stage and scholar title).
+ * course (a listing may add a course's stage and title).
  */
 export type GameFabricSection<Course extends CourseDeclaration = CourseDeclaration> = {
   /** How many players the game seats, virtual players included. */

@@ -1,6 +1,6 @@
 /**
  * What a hosted model is told for one difference (docs/specs/015-studio/hosted-models.md,
- * "Requests"): the same words the model benchmark says (`scripts/ftd-bench/prompts.ts`), for a
+ * "Requests"): the same words the model benchmark says, for a
  * single box, so production gets what was measured. Pure.
  */
 
@@ -55,7 +55,7 @@ export const gridOf = (box: HostedBox): [number, number, number, number] => [
 ]
 
 /**
- * The FLUX 3 edit prompt: the lab's rules (`ftd-flux3/editPrompt.ts`) with one box row. A removal
+ * The FLUX 3 edit prompt: the lab's rules with one box row. A removal
  * names its source box and no target; a change keeps the object in its box.
  */
 export const boxRowsPrompt = (mode: BenchMode, instruction: string, box: HostedBox): string => {

@@ -8,7 +8,7 @@ import { moduleApi } from '../../../../shared/apiPaths'
 /**
  * The generation queue's routes for people and agents (generation-queue.md): every job of the
  * team, one job, and enqueue, retry and cancel by id. Jobs come from runs and connected apps; a
- * project's own job manifests (minis' Game of Elements) live in that project's app, not here.
+ * project's own job manifests live in that project's app, not here.
  *
  * The worker-facing upload lives in `queueWorkerRoutes.ts`.
  */
