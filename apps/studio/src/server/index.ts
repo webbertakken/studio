@@ -1,3 +1,4 @@
+import { rereadEveryApp } from '../modules/apps/server/apps'
 import { attemptDueDeliveries } from '../modules/apps/server/deliveries'
 import { hostedGatewayOf } from '../modules/hosted/server/index'
 import { reportMissingProviderKeys } from '../modules/hosted/server/providerKeys'
@@ -11,6 +12,9 @@ import type { StudioEnv } from './env'
 export { WorkerConnections } from '../modules/generation/server/WorkerConnections/WorkerConnections'
 
 const app = createApp()
+
+/** The hour (UTC) the daily manifest re-read runs in: a quiet hour for the team in Europe. */
+const MANIFEST_REREAD_HOUR_UTC = 3
 
 export default {
   fetch: (request, env, context) => app.fetch(request, env, context),
@@ -29,6 +33,12 @@ export default {
       })
       if (attempted > 0) telemetry.trace('apps', 'due deliveries attempted', { attempted })
     }
-    if (new Date(controller.scheduledTime).getUTCMinutes() < 5) reportMissingProviderKeys(env)
+    const at = new Date(controller.scheduledTime)
+    if (at.getUTCMinutes() < 5) reportMissingProviderKeys(env)
+    // Once a day, every connected app's manifest is read again (connected-apps.md, Registration).
+    if (at.getUTCHours() === MANIFEST_REREAD_HOUR_UTC && at.getUTCMinutes() < 5) {
+      const reread = await rereadEveryApp(database(env.STUDIO_DB), fetch, at)
+      telemetry.trace('apps', 'manifests re-read', reread)
+    }
   },
 } satisfies ExportedHandler<StudioEnv>

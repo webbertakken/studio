@@ -1,6 +1,7 @@
 // The navigation registry (information-architecture.md, Navigation). A module adds its entry when
 // it ships a screen; nothing links to a screen that does not exist (architecture.md, Modules).
 import { House, type LucideIcon, Settings } from 'lucide-react'
+import type { AppView } from '../shared/apps'
 
 export type NavPlace = 'primary' | 'foot'
 
@@ -40,3 +41,34 @@ export const moreEntries = (): ReadonlyArray<NavEntry> => {
   const onBar = new Set(phoneBarEntries().map((entry) => entry.id))
   return navigation.filter((entry) => !onBar.has(entry.id))
 }
+
+/** A connected app's menu group (connected-apps.md, In the shell): approved apps only, in order. */
+export type AppNavGroup = {
+  readonly appId: string
+  readonly name: string
+  readonly icon: string
+  readonly entries: ReadonlyArray<{
+    readonly entryId: string
+    readonly label: string
+    readonly section: string | undefined
+    readonly to: string
+  }>
+}
+
+export const appNavGroups = (apps: ReadonlyArray<AppView>): ReadonlyArray<AppNavGroup> =>
+  apps
+    .filter((app) => app.status === 'approved')
+    .map((app) => ({
+      appId: app.id,
+      name: app.name,
+      icon: app.icon,
+      entries: app.entries.map((entry) => ({
+        entryId: entry.id,
+        label: entry.label,
+        section: entry.section,
+        to: `/apps/${app.id}/${entry.id}`,
+      })),
+    }))
+
+/** Whether a studio path is inside a connected app, so More stays current on a phone. */
+export const isAppPath = (pathname: string): boolean => pathname.startsWith('/apps/')

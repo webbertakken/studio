@@ -34,6 +34,7 @@ export const auditActions = [
   'app.disabled',
   'app.enabled',
   'app.removed',
+  'app.secret_rotated',
   'delivery.sent',
   'delivery.attempted',
 ] as const

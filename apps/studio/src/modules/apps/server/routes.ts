@@ -17,6 +17,7 @@ import {
   listApps,
   removeApp,
   rereadApp,
+  rotateAppSecret,
   setAppEnabled,
 } from './apps'
 import {
@@ -164,6 +165,23 @@ export const appRoutes = new Hono<CallerContext>()
     )
     // The signing secret is shown this once; the studio keeps it sealed.
     return context.json(approved)
+  })
+  // A lost or leaked signing secret is replaced, shown once (connected-apps.md, Registration).
+  .post('/apps/:id/secret', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    return context.json(
+      settle(
+        await rotateAppSecret(
+          database(context.env.STUDIO_DB),
+          {
+            id: context.req.param('id'),
+            actorId: caller.userId,
+            rootSecret: authSecret(context.env),
+          },
+          new Date(),
+        ),
+      ),
+    )
   })
   .post('/apps/:id/reread', async (context) => {
     requireScope(context.get('caller'), 'team:write')

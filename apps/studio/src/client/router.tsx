@@ -4,15 +4,22 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  notFound,
   Outlet,
   redirect,
+  useNavigate,
   useRouter,
+  useRouterState,
 } from '@tanstack/react-router'
 import { z } from 'zod'
+import { AppFrame } from '../modules/apps/client/AppFrame'
+import { Apps } from '../modules/apps/client/Apps'
+import { appsApi, loadApps } from '../modules/apps/client/appsApi'
 import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
 import { inviteGreetingSchema } from '../shared/team'
 import { Shell } from '../shell/Shell'
+import { ToastProvider, useToast } from '../shell/toasts'
 import { callApi } from './api'
 import { Profile } from './Profile'
 import { Home } from './screens/Home'
@@ -66,12 +73,18 @@ const studioRoute = createRoute({
     if (!context.me) throw redirect({ to: '/sign-in', replace: location.pathname === '/' })
     return { me: context.me }
   },
+  // The apps the shell lists change rarely: read once, again after a change in Settings.
+  loader: async () => ({ apps: await loadApps() }),
+  staleTime: Infinity,
   component: function StudioLayout() {
     const { me } = studioRoute.useRouteContext()
+    const { apps } = studioRoute.useLoaderData()
     return (
-      <Shell profile={<Profile me={me} />}>
-        <Outlet />
-      </Shell>
+      <ToastProvider>
+        <Shell profile={<Profile me={me} />} apps={apps}>
+          <Outlet />
+        </Shell>
+      </ToastProvider>
     )
   },
 })
@@ -89,7 +102,9 @@ const moreRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/more',
   staticData: { title: 'More' },
-  component: More,
+  component: function MoreRoute() {
+    return <More apps={studioRoute.useLoaderData().apps} />
+  },
 })
 
 const settingsRoute = createRoute({
@@ -100,13 +115,56 @@ const settingsRoute = createRoute({
   component: function SettingsRoute() {
     const router = useRouter()
     const { members, invites } = settingsRoute.useLoaderData()
+    const { apps } = studioRoute.useLoaderData()
+    const { me } = settingsRoute.useRouteContext()
     return (
-      <Team
-        me={settingsRoute.useRouteContext().me}
-        members={members}
-        invites={invites}
-        api={teamApi}
-        onChanged={() => router.invalidate()}
+      <>
+        <Team
+          me={me}
+          members={members}
+          invites={invites}
+          api={teamApi}
+          onChanged={() => router.invalidate()}
+        />
+        <Apps me={me} apps={apps} api={appsApi} onChanged={() => router.invalidate()} />
+      </>
+    )
+  },
+})
+
+// A connected app's entry, full height in the shell (connected-apps.md, In the shell).
+const appRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/apps/$appId/$entryId/$',
+  staticData: { bleed: true },
+  loader: async ({ params, parentMatchPromise }) => {
+    const { loaderData } = await parentMatchPromise
+    const app = loaderData?.apps.find(
+      (candidate) => candidate.id === params.appId && candidate.status === 'approved',
+    )
+    const entry = app?.entries.find((candidate) => candidate.id === params.entryId)
+    if (!app || !entry) throw notFound()
+    return { app, entry, pageTitle: entry.label }
+  },
+  component: function AppRoute() {
+    const { app, entry } = appRoute.useLoaderData()
+    const { _splat: rest = '' } = appRoute.useParams()
+    const search = useRouterState({ select: (state) => state.location.searchStr })
+    const pathname = useRouterState({ select: (state) => state.location.pathname })
+    const navigate = useNavigate()
+    const notify = useToast()
+    return (
+      <AppFrame
+        key={app.id}
+        app={app}
+        entry={entry}
+        rest={rest}
+        search={search}
+        studioPath={pathname + search}
+        theme="dark"
+        handToken={appsApi.handToken}
+        onNavigate={(studioPath) => void navigate({ href: studioPath })}
+        onNotify={notify}
       />
     )
   },
@@ -115,7 +173,7 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   signInRoute,
   inviteRoute,
-  studioRoute.addChildren([homeRoute, moreRoute, settingsRoute]),
+  studioRoute.addChildren([homeRoute, moreRoute, settingsRoute, appRoute]),
 ])
 
 export const createStudioRouter = () => createRouter({ routeTree, defaultPreload: 'intent' })

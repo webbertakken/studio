@@ -2,10 +2,12 @@
 // out, and Sign out.
 import { Link } from '@tanstack/react-router'
 import { Pill } from '../../design/controls'
-import { moreEntries } from '../../shell/navigation'
+import type { AppView } from '../../shared/apps'
+import { appNavGroups, moreEntries } from '../../shell/navigation'
+import { AppGroup } from '../../shell/Shell'
 import { useSignOut } from '../Profile'
 
-export const More = () => {
+export const More = ({ apps }: { apps: ReadonlyArray<AppView> }) => {
   const leave = useSignOut()
   return (
     <>
@@ -22,6 +24,9 @@ export const More = () => {
           )
         })}
       </ul>
+      {appNavGroups(apps).map((group) => (
+        <AppGroup key={group.appId} group={group} compact />
+      ))}
       <Pill variant="quiet" onClick={() => void leave()}>
         Sign out
       </Pill>

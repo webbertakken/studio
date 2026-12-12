@@ -23,17 +23,22 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - The owner sees the scopes and destinations and approves them; the studio then issues the app a signing secret,
   shown once and kept sealed (AES-GCM under a key derived from the studio's secret).
 - An added app waits as `pending`, hidden from members; an approved one shows; a `disabled` one hides again.
-- The studio re-reads the manifest daily and on demand; a change of scopes needs the owner's approval again: new
+- The studio re-reads every manifest daily (the 03:00 UTC cron) and on demand; a change of scopes needs the owner's approval again: new
   scopes wait as `pendingScopes`, dropped ones are withdrawn at once.
 - A re-read that fails keeps the last good manifest and records why (`readErrors`).
 - The owner can disable or remove an app; its menu entries disappear and its tokens stop working at once.
+- Approving new scopes keeps the signing secret; the owner replaces a lost one with `POST /api/v1/apps/:id/secret`,
+  shown once, and the old one stops verifying at once.
 
 ## In the shell
 
 - Each entry appears in the navigation under the app's name, with its icon.
+- Only approved apps show; on desktop each is a group below a hairline in the rail, on phones a group in More.
+- An entry with a `section` is listed under that section label within its app.
 - An entry opens at `/apps/<appId>/<entryId>/<rest>` and renders the app in a full-height iframe.
 - The iframe is sandboxed: `allow-scripts allow-same-origin allow-forms allow-downloads allow-popups`.
 - The app must answer with `Content-Security-Policy: frame-ancestors <studio origin>`.
+- The page bar names the entry; the frame fills the rest of the page edge to edge.
 - Loading shows the shell's skeleton; an app that does not say `app:ready` within 10 s shows an error state with
   Retry and Open in new tab.
 
@@ -62,6 +67,13 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 | studio → app | `studio:navigate` | `{ path }`: back and forward in the studio                |
 | app → studio | `app:notify`      | `{ level, message }`: shown as a studio toast             |
 | studio → app | `studio:theme`    | `{ theme }` when the member changes it                    |
+
+- `expiresAt` is an ISO 8601 instant.
+- `app:navigate` paths start with one `/`; the studio shows them under the entry whose path holds them most closely
+  (`/apps/<appId>/<entryId>/<rest>`), or on the current entry when none does; its own back and forward are sent as
+  `studio:navigate` with the app path, and a move the app made itself is never sent back.
+- `app:notify` levels are `info`, `success`, `warning` and `error`; a toast names its level in words and its app.
+- An app that cannot be handed a session shows the error state with Retry, like one that is not ready.
 
 ## Destinations
 
