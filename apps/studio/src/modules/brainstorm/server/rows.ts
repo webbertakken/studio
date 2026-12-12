@@ -4,6 +4,7 @@
  * (`graphicsJobs`, the same id, game id `brainstorm`) by a join, and mapped by `pictureStateOf`.
  */
 
+import { moduleApi } from '../../../shared/apiPaths'
 import { BRAINSTORM_GAME_ID } from '../../../shared/brainstorm/limits'
 import type { PlayerUid } from '../../../shared/kernel'
 import type {
@@ -182,7 +183,8 @@ export const isoOf = (value: string): string => {
 }
 
 /** Where a done picture is served from. */
-const imagePathOf = (pictureId: string): string => `/brainstorm/api/pictures/${pictureId}/image`
+const imagePathOf = (pictureId: string): string =>
+  `${moduleApi('brainstorm')}/pictures/${pictureId}/image`
 
 /** The R2 key of a picture: one unversioned object (spec, Pictures). */
 export const pictureKeyOf = (pictureId: string): string =>

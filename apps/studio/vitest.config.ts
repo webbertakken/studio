@@ -16,7 +16,12 @@ export default defineConfig({
           environment: 'node',
           // The picture codecs' .wasm files go through wasmModulePlugin, not Node's loader.
           server: { deps: { inline: [/@jsquash/] } },
-          include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'build/**/*.test.ts'],
+          include: [
+            'src/**/*.test.ts',
+            'scripts/**/*.test.ts',
+            'build/**/*.test.ts',
+            'cli/**/*.test.ts',
+          ],
         },
       },
       {

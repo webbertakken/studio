@@ -1907,6 +1907,7 @@ __metadata:
     lucide-react: "npm:^1.80.0"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
+    tsx: "npm:^4.23.15"
     vite: "npm:^8.3.8"
     wrangler: "npm:^4.160.0"
     zod: "npm:^4.6.7"
@@ -4723,7 +4724,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tsx@npm:^4.21.0":
+"tsx@npm:^4.21.0, tsx@npm:^4.23.15":
   version: 4.23.15
   resolution: "tsx@npm:4.23.15"
   dependencies:

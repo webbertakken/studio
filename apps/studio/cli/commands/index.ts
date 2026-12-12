@@ -1,0 +1,25 @@
+import type { Command } from '../registry'
+import { authCommands } from './auth'
+import { brainstormCommands } from './brainstorm'
+import { defaultsCommands } from './defaults'
+import { modelCommands } from './model'
+import { musicPromptCommands } from './musicPrompts'
+import { playgroundCommands } from './playground'
+import { playgroundSvgCommands } from './playgroundSvg'
+import { sfxCommands } from './sfx'
+import { studioCommands } from './studio'
+import { workerCommands } from './workers'
+
+/** Every command, in the order help lists them. */
+export const COMMANDS: ReadonlyArray<Command> = [
+  ...authCommands,
+  ...studioCommands,
+  ...workerCommands,
+  ...defaultsCommands,
+  ...sfxCommands,
+  ...musicPromptCommands,
+  ...playgroundCommands,
+  ...playgroundSvgCommands,
+  ...brainstormCommands,
+  ...modelCommands,
+]

@@ -198,7 +198,7 @@ describe('BrainstormRepository', () => {
     expect(rootView.directions[0]?.ideas[0]?.picture?.state).toBe('superseded')
     expect(rootView.pictures.map((each) => [each.id, each.state, each.imagePath])).toEqual([
       ['p3', 'failed', null],
-      ['p1', 'done', '/brainstorm/api/pictures/p1/image'],
+      ['p1', 'done', '/api/v1/brainstorm/pictures/p1/image'],
       ['p2', 'running', null],
     ])
     expect(rootView.pictures.find((each) => each.id === 'p1')?.queuedAt).toBe(

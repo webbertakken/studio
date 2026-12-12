@@ -10,3 +10,6 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 - Before every commit: `yarn format:check`, `yarn lint`, `yarn typecheck`, `yarn test`.
 - `yarn e2e <spec>` verifies one change; the whole suite runs once before a release, never in CI or before a merge.
 - `yarn build && yarn scan:build` proves nothing local ships.
+- `yarn studio help`: the CLI for agents and people: `--studio <url>` or `STUDIO_URL` (default https://studio.takken.io);
+  `yarn studio auth login` stores its agent token in `~/.secrets/studio-agent-token`.
+- `yarn workspace @studio/app fake-worker`: a protocol-only worker proves registration, a job and its asset locally.
