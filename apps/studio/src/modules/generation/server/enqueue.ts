@@ -1,0 +1,146 @@
+/**
+ * Bridges a studio job (a Find the Differences removal, a role's local run, a chat turn) onto the
+ * shared graphics queue.
+ *
+ * The studio worker pipeline pulls jobs from the `graphicsJobs` table via the WorkerConnections
+ * DO, so we insert a queued row there (mirroring `POST /jobs/create`) and nudge the DO. The
+ * `ftdGenerationJobs` mapping (written by the route) lets the reconcile step attach the result.
+ */
+
+import { eq, sql } from 'drizzle-orm'
+import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
+import { graphicsJobs, studioModels } from '../../../server/db/graphicsSchema'
+import type { WorkerTaskPayload } from '../../../shared'
+import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../shared/types/languageModels'
+import { resolveModelSourceFromDatabase } from './resolveModelSource'
+import { notifyJobCreated } from './WorkerConnections/doClient'
+
+export type EnqueueInput = {
+  readonly jobId: string
+  /** The project the job belongs to (its picture lands under `<project>/image/<jobId>`). */
+  readonly gameId: string
+  readonly model: string
+  /** Optional override; when absent the model's registry VRAM estimate is used. */
+  readonly vramGbEstimate?: number
+  readonly prompt: string
+  readonly task: WorkerTaskPayload
+}
+
+type QueueEnv = { STUDIO_DB: D1Database; WORKER_CONNECTIONS: DurableObjectNamespace }
+
+/** Insert a queued job of its task's kind + notify the DO so a connected worker is offered it. */
+export async function enqueueGraphicsJob(env: QueueEnv, input: EnqueueInput): Promise<void> {
+  await enqueueGraphicsJobs(env, [input])
+}
+
+/**
+ * Insert queued jobs in one D1 batch, then notify the DO of each, so a set of pictures (a
+ * Brainstorming lens, docs/specs/015-studio/generation-queue.md) is queued together. Each model's
+ * source and VRAM estimate are resolved once.
+ */
+export async function enqueueGraphicsJobs(
+  env: QueueEnv,
+  inputs: ReadonlyArray<EnqueueInput>,
+): Promise<void> {
+  // Text-only language models are forbidden in the studio for now (models-and-profiles.md).
+  for (const input of inputs)
+    if (isTextOnlyLlmTask(input.task)) throw new TextLlmForbidden(`job ${input.jobId}`)
+  const [first, ...rest] = inputs
+  if (first === undefined) return
+  const database = createGraphicsDatabase(env.STUDIO_DB)
+  // Main's orchestrator ships the `modelSource` stored on the row (resolved from the D1 model
+  // registry at create time) and refuses any offer that lacks it, so resolve and store it here,
+  // exactly like `POST /jobs/create`.
+  const models = new Map<string, { modelSourceJson: string; vram: number }>()
+  for (const model of new Set(inputs.map((input) => input.model))) {
+    // VRAM gates which workers may claim the job: the caller's override, else the model's
+    // registry estimate, else 0 (claimable by any worker). Both reads go together.
+    const [modelSource, vramRow] = await Promise.all([
+      resolveModelSourceFromDatabase(database, model),
+      database
+        .select({ vram: studioModels.vramGbEstimate })
+        .from(studioModels)
+        .where(eq(studioModels.id, model))
+        .get(),
+    ])
+    if (!modelSource) {
+      throw new Error(
+        `model "${model}" is not in the studio registry (studioModels): cannot enqueue`,
+      )
+    }
+    models.set(model, { modelSourceJson: JSON.stringify(modelSource), vram: vramRow?.vram ?? 0 })
+  }
+  const rowOf = (input: EnqueueInput) => {
+    const model = models.get(input.model)
+    return {
+      gameId: input.gameId,
+      vramGbEstimate: input.vramGbEstimate ?? model?.vram ?? 0,
+      modelSource: model?.modelSourceJson ?? '',
+    }
+  }
+  const insertOf = (input: EnqueueInput) => {
+    const row = rowOf(input)
+    return database
+      .insert(graphicsJobs)
+      .values({
+        id: input.jobId,
+        gameId: row.gameId,
+        status: 'queued',
+        model: input.model,
+        vramGbEstimate: row.vramGbEstimate,
+        attempts: 0,
+        prompt: input.prompt,
+        kind: input.task.kind,
+        task: JSON.stringify(input.task),
+        modelSource: row.modelSource,
+      })
+      .onConflictDoUpdate({
+        target: [graphicsJobs.gameId, graphicsJobs.id],
+        set: {
+          status: sql`'queued'`,
+          model: sql`excluded.model`,
+          vramGbEstimate: sql`excluded.vramGbEstimate`,
+          attempts: sql`0`,
+          prompt: sql`excluded.prompt`,
+          kind: sql`excluded.kind`,
+          task: sql`excluded.task`,
+          modelSource: sql`excluded.modelSource`,
+          claimedBy: sql`NULL`,
+          claimedAt: sql`NULL`,
+          startedAt: sql`NULL`,
+          completedAt: sql`NULL`,
+          lastError: sql`NULL`,
+          updatedAt: sql`datetime('now')`,
+        },
+      })
+  }
+  await database.batch([insertOf(first), ...rest.map(insertOf)])
+
+  await Promise.all(
+    inputs.map((input) => {
+      const row = rowOf(input)
+      return notifyJobCreated(env.WORKER_CONNECTIONS, {
+        jobId: input.jobId,
+        gameId: row.gameId,
+        model: input.model,
+        vramGbEstimate: row.vramGbEstimate,
+      })
+    }),
+  )
+}
+
+type GraphicsJobState = { readonly status: string; readonly lastError: string | null }
+
+/** Read the current queue state of a graphics job (used by reconcile). */
+export async function readGraphicsJob(
+  env: { STUDIO_DB: D1Database },
+  jobId: string,
+): Promise<GraphicsJobState | null> {
+  const database = createGraphicsDatabase(env.STUDIO_DB)
+  const row = await database
+    .select({ status: graphicsJobs.status, lastError: graphicsJobs.lastError })
+    .from(graphicsJobs)
+    .where(eq(graphicsJobs.id, jobId))
+    .get()
+  return row ? { status: row.status, lastError: row.lastError ?? null } : null
+}

@@ -40,7 +40,9 @@ describe('the studio worker', () => {
 
   it('keeps the realtime socket for members', async () => {
     worker = await startStudioWorker()
-    const response = await worker.request('/api/v1/realtime', { headers: { upgrade: 'websocket' } })
+    const response = await worker.request('/api/v1/generation/realtime', {
+      headers: { upgrade: 'websocket' },
+    })
     expect(response.status).toBe(401)
   })
 })

@@ -11,10 +11,14 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply STUDIO_DB --local",
     "e2e": "playwright test",
-    "scan:build": "node scripts/scan-build.ts"
+    "scan:build": "node scripts/scan-build.ts",
+    "fake-worker": "node scripts/fake-worker.ts"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "^5.3.0",
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/png": "3.1.1",
+    "@jsquash/webp": "1.5.0",
     "@tanstack/react-router": "^1.170.0",
     "better-auth": "^1.7.14",
     "drizzle-orm": "^0.45.2",

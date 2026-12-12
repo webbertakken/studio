@@ -2,11 +2,16 @@
 // under /api/v1; the app's files are served by the assets binding before the Worker ever runs.
 import { Hono } from 'hono'
 import { developmentSignIn } from 'virtual:development-sign-in'
+import generationModule from '../modules/generation/server/index'
+import hostedModule from '../modules/hosted/server/settings/index'
+import musicModule from '../modules/make/server/music/index'
+import playgroundModule from '../modules/make/server/playground/index'
+import sfxModule from '../modules/make/server/sfx/index'
+import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
-import { WORKER_CONNECTIONS_NAME } from '../shared/realtime'
 import { telemetry } from '../shared/telemetry'
 import { AUTH_BASE_PATH, AuthNotConfigured, authServer } from './auth/authServer'
-import { type CallerContext, requireCaller, resolveCaller } from './caller'
+import { type CallerContext, resolveCaller } from './caller'
 import type { StudioEnv } from './env'
 import { ApiRefusal, answerRefusal } from './errors'
 
@@ -15,11 +20,6 @@ const publicApi = () => {
   if (developmentSignIn) api.route('/', developmentSignIn)
   api.use(resolveCaller)
   api.route('/', teamRoutes)
-  api.get('/realtime', (context) => {
-    requireCaller(context.get('caller'))
-    const connections = context.env.WORKER_CONNECTIONS
-    return connections.get(connections.idFromName(WORKER_CONNECTIONS_NAME)).fetch(context.req.raw)
-  })
   return api
 }
 
@@ -36,6 +36,14 @@ export const createApp = () => {
     }
   })
 
+  // Each module answers under /api/v1/<module> (and the generation module on the worker wire too);
+  // the team's routes and the session handoff under /api/v1 itself.
+  app.route('/', generationModule)
+  app.route('/', musicModule)
+  app.route('/', sfxModule)
+  app.route('/', playgroundModule)
+  app.route('/', hostedModule)
+  app.route('/', agentsModule)
   app.route('/api/v1', publicApi())
 
   app.all('/api/*', (context) =>
@@ -44,6 +52,16 @@ export const createApp = () => {
 
   app.onError((error, context) => {
     if (error instanceof ApiRefusal) return answerRefusal(context, error)
+    if (error instanceof AuthNotConfigured) {
+      telemetry.incident('auth', 'auth is not configured; every signed-in route answers 503', {
+        error,
+        path: context.req.path,
+      })
+      return answerRefusal(
+        context,
+        new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio'),
+      )
+    }
     telemetry.incident('http', 'unhandled error', {
       error,
       method: context.req.method,

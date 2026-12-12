@@ -1,0 +1,221 @@
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import type { GlobalJobView } from '../../../../shared'
+/**
+ * The generation queue's routes for people and agents (generation-queue.md): every job of the
+ * team, one job, and enqueue, retry and cancel by id. Jobs come from runs and connected apps; a
+ * project's own job manifests (minis' Game of Elements) live in that project's app, not here.
+ *
+ * The worker-facing upload lives in `queueWorkerRoutes.ts`.
+ */
+import { Codec, decodedBody } from '../../../../shared/kernel'
+import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
+import { decodeWorkerTaskPayload } from '../../../../shared/types/workerDecoders'
+import { jobStatusOf } from '../jobStatus'
+import { resolveModelSourceFromDatabase } from '../resolveModelSource'
+import type { GraphicsApp } from '../types'
+import { notifyJobCreated } from '../WorkerConnections/doClient'
+import { defer, extractPromptFromTask } from './queueTasks'
+import { nowIso } from './timestamps'
+
+/** The states a job may be cancelled or retried from. */
+const CANCELLABLE = ['pending', 'queued'] as const
+const RETRYABLE = ['failed', 'completed', 'pending'] as const
+
+export const queueRoutes = new Hono<GraphicsApp>()
+
+  .get('/jobs/all', async (c) => {
+    const conditions = []
+    const game = c.req.query('game')
+    const status = c.req.query('status')
+    const worker = c.req.query('worker')
+    const model = c.req.query('model')
+    if (game) conditions.push(eq(graphicsJobs.gameId, game))
+    if (status) conditions.push(eq(graphicsJobs.status, status))
+    if (worker) conditions.push(eq(graphicsJobs.claimedBy, worker))
+    if (model) conditions.push(eq(graphicsJobs.model, model))
+
+    const rows = await c
+      .get('database')
+      .select({
+        id: graphicsJobs.id,
+        gameId: graphicsJobs.gameId,
+        kind: graphicsJobs.kind,
+        model: graphicsJobs.model,
+        vramGbEstimate: graphicsJobs.vramGbEstimate,
+        status: graphicsJobs.status,
+        attempts: graphicsJobs.attempts,
+        claimedBy: graphicsJobs.claimedBy,
+        claimedAt: graphicsJobs.claimedAt,
+        startedAt: graphicsJobs.startedAt,
+        completedAt: graphicsJobs.completedAt,
+        updatedAt: graphicsJobs.updatedAt,
+        lastError: graphicsJobs.lastError,
+        prompt: graphicsJobs.prompt,
+      })
+      .from(graphicsJobs)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(graphicsJobs.updatedAt))
+      .limit(500)
+      .all()
+
+    const jobs: GlobalJobView[] = rows.map((row) => ({
+      id: row.id,
+      gameId: row.gameId,
+      kind: row.kind,
+      model: row.model,
+      vramGbEstimate: row.vramGbEstimate,
+      status: jobStatusOf(row.status),
+      attempts: row.attempts,
+      claimedBy: row.claimedBy,
+      claimedAt: row.claimedAt,
+      startedAt: row.startedAt,
+      completedAt: row.completedAt,
+      updatedAt: row.updatedAt,
+      lastError: row.lastError,
+      prompt: row.prompt,
+    }))
+    return c.json({ jobs })
+  })
+
+  .get('/jobs/:id', async (c) => {
+    const row = await c
+      .get('database')
+      .select()
+      .from(graphicsJobs)
+      .where(eq(graphicsJobs.id, c.req.param('id')))
+      .get()
+    if (!row) return c.json({ error: 'Job not found' }, 404)
+    return c.json({ ...row, status: jobStatusOf(row.status) })
+  })
+
+  .post('/jobs/create', async (c) => {
+    const decoded = await decodedBody(
+      c.req,
+      Codec.object({
+        id: Codec.optional(Codec.string),
+        gameId: Codec.optional(Codec.string),
+        assetName: Codec.optional(Codec.string),
+        model: Codec.string,
+        vramGbEstimate: Codec.optional(Codec.number),
+        task: decodeWorkerTaskPayload,
+      }),
+    )
+    if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
+    const body = decoded.value
+    if (body.model === '') return c.json({ error: 'model + task.kind are required' }, 400)
+    // Text-only language models are forbidden in the studio for now (models-and-profiles.md).
+    if (isTextOnlyLlmTask(body.task)) {
+      const refused = new TextLlmForbidden(body.id === undefined ? 'job' : `job ${body.id}`)
+      return c.json({ error: refused.code, reason: refused.message }, 400)
+    }
+    const gameId = body.gameId ?? 'adhoc'
+    const id = body.id ?? crypto.randomUUID()
+    const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
+    const vramGbEstimate = body.vramGbEstimate ?? 0
+    const database = c.get('database')
+    const prompt = extractPromptFromTask(body.task)
+
+    const modelSource = await resolveModelSourceFromDatabase(database, body.model)
+    if (!modelSource) {
+      return c.json({ error: `model "${body.model}" is not in the registry (or is disabled)` }, 400)
+    }
+    const modelSourceJson = JSON.stringify(modelSource)
+    await database
+      .insert(graphicsJobs)
+      .values({
+        id,
+        gameId,
+        status: 'queued',
+        model: body.model,
+        modelSource: modelSourceJson,
+        vramGbEstimate,
+        attempts: 0,
+        prompt,
+        kind: body.task.kind,
+        task: JSON.stringify(body.task),
+      })
+      .onConflictDoUpdate({
+        target: [graphicsJobs.gameId, graphicsJobs.id],
+        set: {
+          status: sql`'queued'`,
+          model: sql`excluded.model`,
+          modelSource: sql`excluded.modelSource`,
+          vramGbEstimate: sql`excluded.vramGbEstimate`,
+          attempts: sql`0`,
+          prompt: sql`excluded.prompt`,
+          kind: sql`excluded.kind`,
+          task: sql`excluded.task`,
+          claimedBy: sql`NULL`,
+          claimedAt: sql`NULL`,
+          startedAt: sql`NULL`,
+          completedAt: sql`NULL`,
+          lastError: sql`NULL`,
+          updatedAt: nowIso(),
+        },
+      })
+      .run()
+
+    defer(
+      c,
+      notifyJobCreated(c.env.WORKER_CONNECTIONS, {
+        jobId: id,
+        gameId,
+        model: body.model,
+        vramGbEstimate,
+        modelSource: modelSourceJson,
+      }),
+    )
+    return c.json({ id, gameId, kind: body.task.kind, assetName }, 201)
+  })
+
+  .post('/jobs/:id/retry', async (c) => {
+    const database = c.get('database')
+    const row = await database
+      .select()
+      .from(graphicsJobs)
+      .where(eq(graphicsJobs.id, c.req.param('id')))
+      .get()
+    if (!row) return c.json({ error: 'Job not found' }, 404)
+    if (!RETRYABLE.some((status) => status === row.status)) {
+      return c.json({ error: `A ${row.status} job cannot be retried` }, 409)
+    }
+    await database
+      .update(graphicsJobs)
+      .set({
+        status: 'queued',
+        attempts: 0,
+        lastError: null,
+        claimedBy: null,
+        claimedAt: null,
+        startedAt: null,
+        completedAt: null,
+        updatedAt: nowIso(),
+      })
+      .where(and(eq(graphicsJobs.gameId, row.gameId), eq(graphicsJobs.id, row.id)))
+      .run()
+    defer(
+      c,
+      notifyJobCreated(c.env.WORKER_CONNECTIONS, {
+        jobId: row.id,
+        gameId: row.gameId,
+        model: row.model ?? '',
+        vramGbEstimate: row.vramGbEstimate,
+        modelSource: row.modelSource,
+      }),
+    )
+    return c.json({ status: 'queued' })
+  })
+
+  .post('/jobs/:id/cancel', async (c) => {
+    const result = await c
+      .get('database')
+      .update(graphicsJobs)
+      .set({ status: 'failed', lastError: 'Cancelled by user', updatedAt: nowIso() })
+      .where(
+        and(eq(graphicsJobs.id, c.req.param('id')), inArray(graphicsJobs.status, [...CANCELLABLE])),
+      )
+      .run()
+    return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
+  })

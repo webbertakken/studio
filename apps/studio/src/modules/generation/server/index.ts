@@ -1,0 +1,45 @@
+import { StudioAuditLog } from '../../../server/audit/studioAuditLog'
+/**
+ * The generation module (architecture.md, Modules): the queue, the workers, the model registry and
+ * profiles. People and agents reach it under the public API; studio workers on the frozen wire paths.
+ */
+import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
+import { createStudioDatabase } from '../../../server/db/studioClient'
+import { studioModule } from '../../../server/shared/studioModule'
+import { assetDownloadRoutes, storageRoutes } from '../../../server/storage'
+import { clientLogRoutes } from './routes/clientLog'
+import { favouriteRoutes } from './routes/favourites'
+import { logsRoutes } from './routes/logs'
+import { modelConversionRoutes } from './routes/modelConversions'
+import { modelsRoutes } from './routes/models'
+import { profilesRoutes } from './routes/profiles'
+import { queueRoutes } from './routes/queue'
+import { queueWorkerRoutes } from './routes/queueWorkerRoutes'
+import { realtimeRoutes } from './routes/realtime'
+import { workerAdminRoutes, workerAgentRoutes } from './routes/workers'
+import type { GraphicsApp } from './types'
+
+export default studioModule<GraphicsApp>({
+  name: 'generation',
+  provide: async (c, next) => {
+    c.set('database', createGraphicsDatabase(c.env.STUDIO_DB))
+    c.set('auditLog', new StudioAuditLog(createStudioDatabase(c.env.STUDIO_DB)))
+    await next()
+  },
+  // Asset downloads; the worker pipeline (bootstrap or worker token, no operator session); the
+  // studio UI's realtime channel, which authenticates through the WS subprotocol because a browser
+  // cannot send a Bearer header on a WebSocket.
+  publicRoutes: (api) => api.route('/', assetDownloadRoutes).route('/', realtimeRoutes),
+  wireRoutes: (wire) => wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes),
+  routes: (api) =>
+    api
+      .route('/', logsRoutes)
+      .route('/', clientLogRoutes)
+      .route('/', modelsRoutes)
+      .route('/', profilesRoutes)
+      .route('/', queueRoutes)
+      .route('/', modelConversionRoutes)
+      .route('/', workerAdminRoutes)
+      .route('/', favouriteRoutes)
+      .route('/', storageRoutes),
+})
