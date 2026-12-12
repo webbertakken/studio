@@ -45,6 +45,8 @@ type OrchestratorOptions = {
   clock?: () => number
   staleHeartbeatMs?: number
   maxAttempts?: number
+  /** Where workers should connect (the studio's origin); announced in every welcome. */
+  canonicalUrl?: string
 }
 
 export class WorkerConnectionsOrchestrator {
@@ -53,6 +55,7 @@ export class WorkerConnectionsOrchestrator {
   private readonly clock: () => number
   private readonly staleHeartbeatMs: number
   private readonly maxAttempts: number
+  private readonly canonicalUrl: string | undefined
   private store: SessionStore | null = null
   private readonly sweepAlarm: SweepAlarm
   private readonly dispatch: JobDispatch
@@ -63,6 +66,7 @@ export class WorkerConnectionsOrchestrator {
     this.clock = options.clock ?? Date.now
     this.staleHeartbeatMs = options.staleHeartbeatMs ?? STALE_HEARTBEAT_MS_DEFAULT
     this.maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS_DEFAULT
+    this.canonicalUrl = options.canonicalUrl
     this.sweepAlarm = new SweepAlarm(this.state.storage)
     this.dispatch = new JobDispatch({
       state: this.state,
@@ -327,6 +331,7 @@ export class WorkerConnectionsOrchestrator {
       workerId: session.workerId,
       serverTime: new Date(now).toISOString(),
       ...(contribution === null ? {} : { contribution }),
+      ...(this.canonicalUrl === undefined ? {} : { canonicalUrl: this.canonicalUrl }),
     })
 
     await this.armSweep()

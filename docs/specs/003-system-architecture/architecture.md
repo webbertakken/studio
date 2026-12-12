@@ -75,6 +75,15 @@
   - then the oldest job of that requester.
 - Every dispatch logs its reasons (`studioDispatch`), as today.
 
+## Worker relocation
+
+- The worker wire (`/graphics/api/workers/...`) is frozen: a released studio-worker works against any studio.
+- Every `welcome` carries `canonicalUrl`, the studio's origin: where workers should connect.
+- A worker whose URL differs probes `GET <canonicalUrl>/graphics/api/workers/:id/probe` with its own token; only a
+  `200` naming its own id moves it. It keeps the old URL beside the new one.
+- A moved worker that cannot reach or is refused by the new URL before its first welcome there returns to the old URL.
+- A probe that fails leaves the worker where it is; it tries again on its next welcome.
+
 ## Hosted providers
 
 - Provider keys are Worker secrets, one per provider, shared by the team.

@@ -29,6 +29,7 @@ export class WorkerConnections extends DurableObject<GraphicsEnv> {
       state: ctx,
       env,
       repository: createRepository(database),
+      ...(env.STUDIO_ORIGIN === undefined ? {} : { canonicalUrl: env.STUDIO_ORIGIN }),
     })
     this.notifications = notificationRoutes(this.orchestrator)
 
