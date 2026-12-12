@@ -15,6 +15,18 @@ import { z } from 'zod'
 import { AppFrame } from '../modules/apps/client/AppFrame'
 import { Apps } from '../modules/apps/client/Apps'
 import { appsApi, loadApps } from '../modules/apps/client/appsApi'
+import {
+  generationApi,
+  loadJobs,
+  loadMachines,
+  loadModelRoles,
+  setRoleDefault,
+} from '../modules/generation/client/generationApi'
+import { Jobs } from '../modules/generation/client/Jobs'
+import { Machines } from '../modules/generation/client/Machines'
+import { Models } from '../modules/generation/client/Models'
+import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
+import { Agents, agentsApi, loadAgents } from '../modules/team/client/Agents'
 import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
 import { inviteGreetingSchema } from '../shared/team'
@@ -26,9 +38,11 @@ import { Home } from './screens/Home'
 import { Invite } from './screens/Invite'
 import { More } from './screens/More'
 import { NotFound } from './screens/NotFound'
+import { SettingsNav } from './screens/SettingsNav'
 import { SignIn } from './screens/SignIn'
 import { Unreachable } from './screens/Unreachable'
 import { loadMe } from './session'
+import { useRefresh } from './useRefresh'
 
 const rootRoute = createRootRoute({
   beforeLoad: async () => ({ me: await loadMe() }),
@@ -119,6 +133,7 @@ const settingsRoute = createRoute({
     const { me } = settingsRoute.useRouteContext()
     return (
       <>
+        <SettingsNav />
         <Team
           me={me}
           members={members}
@@ -127,6 +142,120 @@ const settingsRoute = createRoute({
           onChanged={() => router.invalidate()}
         />
         <Apps me={me} apps={apps} api={appsApi} onChanged={() => router.invalidate()} />
+      </>
+    )
+  },
+})
+
+const keysRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/settings/keys',
+  staticData: { title: 'Keys and caps' },
+  loader: loadProviders,
+  component: function KeysRoute() {
+    const router = useRouter()
+    const { month, providers } = keysRoute.useLoaderData()
+    return (
+      <>
+        <SettingsNav />
+        <KeysAndCaps
+          owner={keysRoute.useRouteContext().me.role === 'owner'}
+          month={month}
+          providers={providers}
+          setCap={setCap}
+          onChanged={() => router.invalidate()}
+        />
+      </>
+    )
+  },
+})
+
+// The CLI's sign-in links here with its code (cli/commands/auth.ts).
+const agentsRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/agents',
+  staticData: { title: 'Agents' },
+  validateSearch: z.object({ code: z.string().max(20).optional() }),
+  loader: loadAgents,
+  component: function AgentsRoute() {
+    const router = useRouter()
+    useRefresh()
+    const { logins, tokens } = agentsRoute.useLoaderData()
+    return (
+      <>
+        <SettingsNav />
+        <Agents
+          logins={logins}
+          tokens={tokens}
+          code={agentsRoute.useSearch().code}
+          api={agentsApi}
+          onChanged={() => router.invalidate()}
+        />
+      </>
+    )
+  },
+})
+
+const jobsRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/jobs',
+  staticData: { title: 'Jobs' },
+  loader: async () => {
+    const [jobs, machines] = await Promise.all([loadJobs(), loadMachines(false)])
+    return { jobs, machines: machines.workers }
+  },
+  component: function JobsRoute() {
+    const router = useRouter()
+    useRefresh()
+    const { jobs, machines } = jobsRoute.useLoaderData()
+    return (
+      <Jobs
+        jobs={jobs}
+        machines={machines}
+        api={generationApi}
+        onChanged={() => router.invalidate()}
+      />
+    )
+  },
+})
+
+const machinesRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/machines',
+  staticData: { title: 'Machines' },
+  loader: ({ context }) => loadMachines(context.me.role === 'owner'),
+  component: function MachinesRoute() {
+    const router = useRouter()
+    useRefresh()
+    const { workers, joins } = machinesRoute.useLoaderData()
+    return (
+      <Machines
+        owner={machinesRoute.useRouteContext().me.role === 'owner'}
+        machines={workers}
+        joins={joins}
+        api={generationApi}
+        onChanged={() => router.invalidate()}
+      />
+    )
+  },
+})
+
+const modelsRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/models',
+  staticData: { title: 'Models' },
+  loader: loadModelRoles,
+  component: function ModelsRoute() {
+    const router = useRouter()
+    return (
+      <>
+        <SettingsNav />
+        <Models
+          owner={modelsRoute.useRouteContext().me.role === 'owner'}
+          defaults={modelsRoute.useLoaderData().defaults}
+          setDefault={setRoleDefault}
+          onChanged={() => router.invalidate()}
+        />
       </>
     )
   },
@@ -173,7 +302,17 @@ const appRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   signInRoute,
   inviteRoute,
-  studioRoute.addChildren([homeRoute, moreRoute, settingsRoute, appRoute]),
+  studioRoute.addChildren([
+    homeRoute,
+    moreRoute,
+    settingsRoute,
+    keysRoute,
+    agentsRoute,
+    jobsRoute,
+    machinesRoute,
+    modelsRoute,
+    appRoute,
+  ]),
 ])
 
 export const createStudioRouter = () => createRouter({ routeTree, defaultPreload: 'intent' })
