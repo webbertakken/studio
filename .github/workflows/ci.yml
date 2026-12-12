@@ -58,7 +58,5 @@ jobs:
       - working-directory: apps/studio
         run: yarn wrangler d1 migrations apply STUDIO_DB --remote
       - working-directory: apps/studio
-        run: >-
-          yarn wrangler deploy --config dist/studio/wrangler.json
-          --var "STUDIO_ORIGIN:${{ vars.STUDIO_ORIGIN }}"
-          --var "STUDIO_OWNER_EMAIL:${{ vars.STUDIO_OWNER_EMAIL }}"
+        # The build leaves .wrangler/deploy/config.json, which points wrangler at its output.
+        run: yarn wrangler deploy
