@@ -9,3 +9,4 @@ Follow the references below only as needed; never upfront.
 - ./004-interface-design/README.md - when building or changing any screen, its colour or its layout
 - ./006-connected-apps/connected-apps.md - when touching app manifests, embedding, session handoff or destinations
 - ./007-team/team.md - when touching members, invites, roles, agents or machine ownership
+- ./008-brainstorm/brainstorming.md - when touching Brainstorm's words, pictures, limits or routes

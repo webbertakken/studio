@@ -5,6 +5,7 @@ import {
   House,
   Images,
   Inbox,
+  Lightbulb,
   ListChecks,
   type LucideIcon,
   Settings,
@@ -29,6 +30,14 @@ export type NavEntry = {
 export const navigation: ReadonlyArray<NavEntry> = [
   { id: 'home', label: 'Home', to: '/', icon: House, place: 'primary', onPhoneBar: true },
   { id: 'make', label: 'Make', to: '/make', icon: Sparkles, place: 'primary', onPhoneBar: true },
+  {
+    id: 'brainstorm',
+    label: 'Brainstorm',
+    to: '/brainstorm',
+    icon: Lightbulb,
+    place: 'primary',
+    onPhoneBar: false,
+  },
   {
     id: 'library',
     label: 'Library',
