@@ -26,6 +26,10 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Team now (running and waiting runs, and the wait for a new run) and Machines (one sentence each) follow below.
 - New from the team closes the page as picture tiles.
 - With no thread yet, the work area holds the composer alone with "Make your first picture" (default).
+- A work is a picture and every picture made from it; the composer continues from the last version that landed, and
+  "New picture" starts a new work from words; the Picture chip starts one from an upload.
+- Needs you reads, in order: my failed runs, machines asking to join (owner), agents waiting to sign in, providers at
+  90 % of their cap or more (default); review rows join when Review ships.
 
 ## Make
 
@@ -47,6 +51,9 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A waiting item carries a "Waiting" label on its tile in every state.
 - Selecting a tile opens a side panel: the picture, maker, model and machine, versions, where it was sent, the prompt,
   and Use as start, Send again, Download.
+- Library lists the team's finished runs with a readable file (local runs; a run stores its file's extension for this);
+  the panel shows the prompt, project, model, machine and when, with Download; a sound plays by a Play pill (default).
+  Mine, Favourites, Waiting for review, Sent to an app and the panel's versions and sends join with Review and Destinations.
 
 ## Review
 
@@ -97,4 +104,3 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 ## Before the modules
 
 - Until a module ships its screens, its navigation entry is absent (architecture: modules).
-- Until Make ships, Home says "Nothing made yet." with one action, Invite your team, for the owner (default).

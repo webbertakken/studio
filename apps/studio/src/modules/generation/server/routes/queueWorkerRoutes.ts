@@ -243,6 +243,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
         status: 'done',
         generatedAt,
         completedAt: nowIso(),
+        resultExt: claim.gameId === WARM_UP_GAME_ID ? null : extension,
         prompt,
         generationMeta: generationMeta ?? (meta ? JSON.stringify(meta) : null),
         updatedAt: nowIso(),

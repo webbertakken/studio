@@ -20,7 +20,7 @@ test('an invite takes a new member from the link to Home', async ({ page, browse
   await expect(guestPage.getByRole('heading', { level: 1 })).toHaveText(`owner invited ${email}`)
   await guestPage.getByRole('button', { name: 'Sign in' }).click()
   await expect(guestPage).toHaveURL(/\/$/)
-  await expect(guestPage.getByText('Nothing made yet.')).toBeVisible()
+  await expect(guestPage.getByRole('heading', { name: 'Make your first picture' })).toBeVisible()
   await expect(guestPage.getByRole('link', { name: 'Invite your team' })).toHaveCount(0)
   await guest.close()
 })

@@ -19,7 +19,8 @@ const send = async (path: string, init: RequestInit): Promise<Response | undefin
     return await fetch(`/api/v1${path}`, {
       ...init,
       credentials: 'same-origin',
-      headers: init.body ? { 'content-type': 'application/json' } : {},
+      // A string body is JSON; a form sets its own multipart type and boundary.
+      headers: typeof init.body === 'string' ? { 'content-type': 'application/json' } : {},
     })
   } catch (error) {
     telemetry.transient('http', 'request failed', { path, error })
@@ -30,6 +31,13 @@ const send = async (path: string, init: RequestInit): Promise<Response | undefin
 const refusal = async (response: Response, path: string): Promise<ApiResult<never>> => {
   const body: unknown = await response.json().catch(() => undefined)
   if (isApiErrorBody(body)) return { ok: false, status: response.status, error: body }
+  if (
+    typeof body === 'object' &&
+    body !== null &&
+    'error' in body &&
+    typeof body.error === 'string'
+  )
+    return { ok: false, status: response.status, error: { error: body.error, code: 'refused' } }
   telemetry.degraded('http', 'refusal without an error body', { path, status: response.status })
   return { ok: false, status: response.status, error: MALFORMED }
 }

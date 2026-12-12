@@ -84,7 +84,8 @@ type ComposerProps = {
   readonly meta: string
   readonly chips?: ReactNode
   readonly refusal?: ComposerRefusal | undefined
-  readonly onSubmit: (prompt: string) => void
+  /** Answers whether the prompt was taken; a taken prompt clears the field. */
+  readonly onSubmit: (prompt: string) => void | Promise<boolean>
 }
 
 export const Composer = ({
@@ -98,13 +99,18 @@ export const Composer = ({
   const promptId = useId()
   const refusalId = useId()
   const [prompt, setPrompt] = useState('')
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const [busy, setBusy] = useState(false)
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const trimmed = prompt.trim()
-    if (trimmed) onSubmit(trimmed)
+    if (!trimmed || busy) return
+    setBusy(true)
+    const taken = await onSubmit(trimmed)
+    setBusy(false)
+    if (taken === true) setPrompt('')
   }
   return (
-    <form className="composer" onSubmit={submit}>
+    <form className="composer" onSubmit={(event) => void submit(event)}>
       <label className="visually-hidden" htmlFor={promptId}>
         Prompt
       </label>
@@ -126,7 +132,7 @@ export const Composer = ({
       <div className="composer-bar">
         {chips}
         <span className="composer-go">
-          <Pill type="submit" variant="primary" meta={meta} disabled={prompt.trim() === ''}>
+          <Pill type="submit" variant="primary" meta={meta} disabled={prompt.trim() === '' || busy}>
             {action}
           </Pill>
         </span>

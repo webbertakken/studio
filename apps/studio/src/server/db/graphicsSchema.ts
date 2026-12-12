@@ -32,6 +32,8 @@ export const graphicsJobs = sqliteTable(
     task: text('task'),
     /** JSON result for non-binary task kinds (llm + audio_stt). */
     resultJson: text('resultJson'),
+    /** The extension of a finished job's file (webp, png, wav, svg), so a listing can name it. */
+    resultExt: text('resultExt'),
     /**
      * JSON-encoded `ModelSource` (download URLs + engine + CLI args).
      * Resolved at promote time from `studioModels` so the worker

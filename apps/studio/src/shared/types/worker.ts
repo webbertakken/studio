@@ -155,6 +155,8 @@ export type GlobalJobView = {
   readonly updatedAt: string | null
   readonly lastError: string | null
   readonly prompt: string | null
+  /** Where a finished job's file downloads from, when it has one anybody may read. */
+  readonly resultPath: string | null
 }
 
 // ---------------------------------------------------------------------------
