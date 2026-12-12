@@ -16,6 +16,10 @@ import { z } from 'zod'
 import { AppFrame } from '../modules/apps/client/AppFrame'
 import { Apps } from '../modules/apps/client/Apps'
 import { appsApi, loadApps } from '../modules/apps/client/appsApi'
+import { BrainstormCanvas, BrainstormList } from '../modules/brainstorm/client/Brainstorm'
+import { createBrainstormApi } from '../modules/brainstorm/client/brainstormApi'
+import { useWarmPictures } from '../modules/brainstorm/client/useWarmPictures'
+import { shownViewOf } from '../modules/brainstorm/client/views'
 import {
   generationApi,
   loadJobs,
@@ -165,6 +169,68 @@ const makeRoute = createRoute({
         onPick={(imageId) =>
           void navigate({ to: '/make', search: (previous) => ({ ...previous, v: imageId }) })
         }
+      />
+    )
+  },
+})
+
+const brainstormApi = createBrainstormApi()
+
+const brainstormsRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/brainstorm',
+  staticData: { title: 'Brainstorm' },
+  loader: () => brainstormApi.list(),
+  component: function BrainstormsRoute() {
+    const router = useRouter()
+    const navigate = useNavigate()
+    useWarmPictures(brainstormApi)
+    return (
+      <BrainstormList
+        brainstorms={brainstormsRoute.useLoaderData()}
+        api={brainstormApi}
+        onOpen={(brainstorm) =>
+          void navigate({
+            to: '/brainstorm/$brainstormId',
+            params: { brainstormId: brainstorm.id },
+          })
+        }
+        onRemoved={() => router.invalidate()}
+        now={useNow()}
+      />
+    )
+  },
+})
+
+const brainstormRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/brainstorm/$brainstormId',
+  staticData: { title: 'Brainstorm' },
+  validateSearch: z.object({
+    q: z.string().max(64).optional(),
+    view: z.string().max(16).optional(),
+  }),
+  loader: ({ params }) => brainstormApi.get(params.brainstormId),
+  component: function BrainstormRoute() {
+    const router = useRouter()
+    const navigate = useNavigate()
+    const detail = brainstormRoute.useLoaderData()
+    const search = brainstormRoute.useSearch()
+    useWarmPictures(brainstormApi)
+    return (
+      <BrainstormCanvas
+        detail={detail}
+        queryId={search.q ?? detail.focusQueryId}
+        view={shownViewOf(search.view)}
+        api={brainstormApi}
+        onMove={(move) =>
+          void navigate({
+            to: '/brainstorm/$brainstormId',
+            params: { brainstormId: detail.id },
+            search: (previous) => ({ ...previous, ...move }),
+          })
+        }
+        onDetailChanged={() => router.invalidate()}
       />
     )
   },
@@ -419,6 +485,8 @@ const routeTree = rootRoute.addChildren([
   studioRoute.addChildren([
     homeRoute,
     makeRoute,
+    brainstormsRoute,
+    brainstormRoute,
     libraryRoute,
     reviewRoute,
     moreRoute,

@@ -7,11 +7,12 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Navigation
 
-- Desktop has a slim rail with labels always visible: Home, Make, Library, Review (with its count), Jobs.
+- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Library, Review (with its count), Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
 - Phones have a top bar (page title, queue pill) and a bottom bar: Home, Make, Library, Review, More.
+- Brainstorm sits after Make in the rail and in More on phones (default).
 - More holds Jobs, Machines, Models, Settings and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
 - There is no project picker; a project is a filter and a destination, never the first question.
@@ -58,6 +59,27 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   a running song is asked for news every 5 s until it lands, and a landed song is kept in the studio at once
   (default).
 - 3D joins as a mode when a mesh model is registered; until then it is not listed (default).
+
+## Brainstorm
+
+- Brainstorm grows a question into directions, ideas and pictures; the behaviour follows
+  [brainstorming.md](../008-brainstorm/brainstorming.md)
+  (Words, Pictures, Speed, Limits), carried over with its routes (`/api/v1/brainstorm`) and tables.
+- `/brainstorm` lists the member's brainstorms, newest first, under a composer that starts a new one from a question.
+- `/brainstorm/<id>?q=<query>&view=list|gallery` shows one base query: the trail from the root, the view control
+  (Directions, Gallery), Pin, the picture style, and the base query as the page's title.
+- Directions (the List view) reads the canvas in order: the twelve solution pictures (wide, then deep, with Shuffle),
+  then each direction as a row (kind, title, query) that opens its three idea cards, then More directions.
+- The Map view is not carried over; Directions reads the same canvas in order and suits every width (default).
+- Choosing a direction makes it the base query; Back returns to the previous one.
+- The composer under the title asks a typed query under the base query and makes it the base query.
+- An idea card shows its picture, title and whole sentences, with Save and Explore (its title and first sentence as a
+  typed query under its direction).
+- Gallery shows the angles' takes side by side, with the angle count (16, 24, 32) as a segmented control.
+- A picture opens in a dialog with its direction and prompt, Save, Explore and Download.
+- Kept (a side column on desktop, a disclosure on phones) holds the pins and the saved pictures and ideas (default).
+- Each part says its own refusal in place with Retry; the others go on.
+- Arriving words are announced politely; pictures are read every 2 s while one is in flight.
 
 ## Library
 
