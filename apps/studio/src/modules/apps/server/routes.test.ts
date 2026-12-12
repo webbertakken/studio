@@ -142,3 +142,70 @@ describe('connected apps', () => {
     expect((await call('DELETE', '/apps/minis', owner)).status).toBe(404)
   })
 })
+
+describe('the session handoff', () => {
+  const approve = async () => {
+    served = manifest()
+    await call('POST', '/apps', owner, { origin: ORIGIN })
+    await call('POST', '/apps/minis/approve', owner)
+  }
+
+  const tokenFor = async (cookie: string) =>
+    (await call('POST', '/apps/minis/token', cookie)).json<{
+      token: string
+      scopes: string[]
+      member: { role: string }
+    }>()
+
+  const asApp = (token: string, path: string) =>
+    studio.request(`/api/v1${path}`, { headers: { authorization: `Bearer ${token}` } })
+
+  it('hands a member a token the app acts with, holding only its approved scopes', async () => {
+    await approve()
+    const handed = await tokenFor(member)
+    expect(handed.scopes).toEqual(['jobs:run', 'assets:read'])
+    expect(handed.member.role).toBe('member')
+    const me = await asApp(handed.token, '/me')
+    expect(me.status).toBe(200)
+    expect((await asApp(handed.token, '/members')).status).toBe(403)
+  })
+
+  it('never hands an app the owner role or team scopes, even for the owner', async () => {
+    const handed = await tokenFor(owner)
+    expect(handed.scopes).not.toContain('team:write')
+    const added = await studio.request('/api/v1/apps', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${handed.token}` },
+      body: JSON.stringify({ origin: ORIGIN }),
+    })
+    expect(added.status).toBe(403)
+  })
+
+  it('refuses to hand a token out for an app that is not approved', async () => {
+    expect((await call('POST', '/apps/nobody/token', member)).status).toBe(404)
+  })
+
+  it('stops a handed token the moment its app is disabled', async () => {
+    const { token } = await tokenFor(member)
+    await call('PATCH', '/apps/minis', owner, { enabled: false })
+    expect((await asApp(token, '/me')).status).toBe(401)
+    await call('PATCH', '/apps/minis', owner, { enabled: true })
+    expect((await asApp(token, '/me')).status).toBe(200)
+  })
+
+  it('refuses an app token handing on another app token', async () => {
+    const { token } = await tokenFor(member)
+    const response = await studio.request('/api/v1/apps/minis/token', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    })
+    expect(response.status).toBe(403)
+  })
+
+  it('publishes the key apps verify with', async () => {
+    const response = await studio.request('/.well-known/jwks.json')
+    expect(response.status).toBe(200)
+    const { keys } = await response.json<{ keys: { kid: string; crv: string }[] }>()
+    expect(keys[0]?.crv).toBe('Ed25519')
+  })
+})

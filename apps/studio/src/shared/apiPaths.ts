@@ -9,3 +9,6 @@ export const WORKER_WIRE_BASE = '/graphics/api'
 
 /** A module's API base, e.g. `moduleApi('playground')` is `/api/v1/playground`. */
 export const moduleApi = (module: string): string => `${API_V1}/${module}`
+
+/** The studio's public signing keys, for connected apps (connected-apps.md, Session handoff). */
+export const JWKS_PATH = '/.well-known/jwks.json'

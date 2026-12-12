@@ -45,6 +45,10 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
   15 minutes long.
 - The app asks for a fresh one with `app:token` before expiry; the studio answers with `studio:session`.
 - The app's backend verifies tokens against `https://<studio>/.well-known/jwks.json` and calls the public API with it.
+- The studio mints one with `POST /api/v1/apps/:id/token`, for a member's own session only: its scopes are those
+  approved for the app that the member holds too, never `team:write`; an app acts as a member, never as the owner.
+- The signing key is Ed25519, derived from the studio's secret, so nothing is stored and every isolate signs alike.
+- A token stops working the moment its app is disabled or removed, its scopes are withdrawn, or its member leaves.
 - Both sides check `event.origin` and `event.source` on every message; anything else is dropped and logged.
 
 ## Messages
