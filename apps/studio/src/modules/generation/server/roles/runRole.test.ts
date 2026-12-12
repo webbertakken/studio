@@ -131,8 +131,8 @@ describe('runRole', () => {
       objectContaining({
         model: 'lama-removal',
         task: objectContaining({
-          initImageUrl: 'https://studio.minis.gg/playground/api/run-input/run-2/picture',
-          maskUrl: 'https://studio.minis.gg/playground/api/run-input/run-2/mask',
+          initImageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/run-2/picture',
+          maskUrl: 'https://studio.minis.gg/api/v1/playground/run-input/run-2/mask',
         }),
       }),
     )

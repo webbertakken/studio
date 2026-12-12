@@ -11,7 +11,7 @@ import { generateRoutes, type SfxEnv } from './routes/generate'
 type SfxApp = { Bindings: SfxEnv; Variables: { database: SfxDatabase } }
 
 export default studioModule<SfxApp>({
-  mount: '/sfx',
+  name: 'sfx',
   provide: async (c, next) => {
     c.set('database', createSfxDatabase(c.env.STUDIO_DB))
     await next()

@@ -5,7 +5,8 @@
  */
 
 import { Codec, Tolerant, type Decoder, PlayerUid } from '../kernel'
-import { CONTENT_SET_STATUSES, decodePermissionRecords } from '../kernel'
+import { CONTENT_SET_STATUSES } from '../kernel'
+import { roles } from '../roles'
 import { STUDIO_ACTOR_KINDS } from './StudioActor'
 import {
   AGENT_LOGIN_STATUSES,
@@ -92,7 +93,7 @@ export const decodeAgentTokenView: Decoder<AgentTokenView> = Codec.object({
   revokedAt: nullableString,
 })
 
-/** `GET /access/api/me`: the caller as the studio sees it. */
+/** `GET /api/v1/agents/me`: the caller as the studio sees it. */
 export const decodeAccessMe: Decoder<AccessMe> = Codec.object({
   actor: Codec.object({
     kind: actorKind,
@@ -100,6 +101,6 @@ export const decodeAccessMe: Decoder<AccessMe> = Codec.object({
     label: Codec.string,
     tokenId: nullableString,
   }),
-  permissions: decodePermissionRecords,
+  role: Codec.oneOf(roles),
   token: Codec.nullable(decodeAgentTokenView),
 })

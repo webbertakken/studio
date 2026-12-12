@@ -16,7 +16,7 @@ type MusicApp = {
 }
 
 export default studioModule<MusicApp>({
-  mount: '/music',
+  name: 'music',
   provide: async (c, next) => {
     c.set('database', createMusicDatabase(c.env.STUDIO_DB))
     await next()

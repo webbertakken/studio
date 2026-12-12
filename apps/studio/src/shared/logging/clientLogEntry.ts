@@ -1,5 +1,5 @@
 /**
- * Browser log entries, as the studio client buffers them and `POST /graphics/api/client-log`
+ * Browser log entries, as the studio client buffers them and `POST /api/v1/generation/client-log`
  * receives them. Both ends sanitise with the same rules so no personal data leaves the browser or
  * reaches telemetry: paths lose their query string, free text loses e-mail addresses and tokens,
  * metadata keeps only primitive values, and headers and bodies are dropped.

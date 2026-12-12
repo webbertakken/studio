@@ -177,7 +177,7 @@ export const decodeConversionGameId = Codec.parsed(
 
 /** Where a conversion's ONNX file is served: the public asset route, at its latest version. */
 export const conversionAssetPath = (gameId: string, jobId: string): string =>
-  `/graphics/api/assets/${gameId}/model_convert/${jobId}/latest.${MODEL_CONVERSION_EXTENSION}`
+  `/api/v1/generation/assets/${gameId}/model_convert/${jobId}/latest.${MODEL_CONVERSION_EXTENSION}`
 
 const JOB_QUEUE_STATUSES = [
   'pending',

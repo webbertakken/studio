@@ -3,7 +3,8 @@
  * shared by the studio Worker, the dashboard and the CLI. Times are ISO strings.
  */
 
-import type { ContentStatusNote, Permission } from '../kernel'
+import type { ContentStatusNote } from '../kernel'
+import type { Role } from '../roles'
 import type { StudioActor, StudioActorKind } from './StudioActor'
 
 /** A content set's latest status change, kept on the set, with the studio's actor kinds. */
@@ -109,10 +110,10 @@ export type AgentTokenView = {
   readonly revokedAt: string | null
 }
 
-/** `GET /access/api/me`: the caller as the studio sees it. */
+/** `GET /api/v1/agents/me`: the caller as the studio sees it. */
 export type AccessMe = {
   readonly actor: StudioActor
-  readonly permissions: ReadonlyArray<Permission>
+  readonly role: Role
   readonly token: AgentTokenView | null
 }
 

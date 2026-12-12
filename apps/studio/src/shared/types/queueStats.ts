@@ -1,6 +1,6 @@
 import type { JobQueueStatus } from './worker'
 
-/** Job counts per queue status for one game, as served by `GET /graphics/api/stats`. */
+/** Job counts per queue status for one game, as served by `GET /api/v1/generation/stats`. */
 export type QueueStats = { readonly total: number } & Readonly<Record<JobQueueStatus, number>>
 
 /** Count jobs per queue status. */

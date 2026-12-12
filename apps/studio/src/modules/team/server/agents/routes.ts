@@ -18,7 +18,6 @@ import {
   type AccessMe,
 } from '../../../../shared/agentAccess'
 import { parseWholeNumber, telemetry } from '../../../../shared/kernel'
-import { Permission } from '../../../../shared/kernel'
 import type { AccessApp } from './types'
 
 /** The sign-in request a route's `:userCode` names, or the answer when there is none. */
@@ -60,7 +59,7 @@ export const accessRoutes = new Hono<AccessApp>()
     const row = actor.tokenId ? await c.get('tokens').get(actor.tokenId) : null
     const me: AccessMe = {
       actor,
-      permissions: c.get('permissions'),
+      role: c.get('role'),
       token: row ? await agentTokenView(row) : null,
     }
     return c.json(me)
@@ -82,12 +81,12 @@ export const accessRoutes = new Hono<AccessApp>()
   .post('/logins/by-code/:userCode/deny', requirePerson, decide('denied'))
 
   .get('/tokens', requirePerson, async (c) => {
-    const admin = Permission.isAdmin(c.get('permissions'))
-    const rows = await c.get('tokens').list(admin ? null : c.get('uid'))
+    const owner = c.get('role') === 'owner'
+    const rows = await c.get('tokens').list(owner ? null : c.get('uid'))
     return c.json({ tokens: await Promise.all(rows.map(agentTokenView)) })
   })
 
-  // A person revokes their own tokens (an admin, anyone's); an agent only the one it holds.
+  // A person revokes their own tokens (the owner, anyone's); an agent only the one it holds.
   .delete('/tokens/:id', async (c) => {
     const actor = c.get('actor')
     const id = c.req.param('id')
@@ -97,8 +96,7 @@ export const accessRoutes = new Hono<AccessApp>()
       row !== null &&
       (actor.kind === 'agent'
         ? actor.tokenId === id
-        : actor.kind === 'person' &&
-          (row.uid === actor.uid || Permission.isAdmin(c.get('permissions'))))
+        : actor.kind === 'person' && (row.uid === actor.uid || c.get('role') === 'owner'))
     if (!mayRevoke) {
       if (actor.kind !== 'person' && actor.tokenId !== id) return refusePersonOnly(c)
       return c.json({ error: 'No such agent token' }, 404)

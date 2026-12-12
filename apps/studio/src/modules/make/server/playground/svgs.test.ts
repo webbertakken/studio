@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminPermissions } from '../../../../server/auth/permissionFixtures'
 import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
 import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
+import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
@@ -60,11 +60,7 @@ const dependencies = (): PictureRunDependencies => ({
 
 const repository = () => new SvgRepository(migratedTestDatabase())
 
-const makeApp = (
-  svgRepository = repository(),
-  actor = WEBBER,
-  permissions = adminPermissions(),
-) => {
+const makeApp = (svgRepository = repository(), actor = WEBBER, role = 'owner' as Role) => {
   const svgDependencies = dependencies()
   const runRoleDependencies = {
     readLocalJob: async (jobId: string) => jobs.get(jobId) ?? null,
@@ -78,7 +74,7 @@ const makeApp = (
       c.set('newId', () => `svg-${(ids += 1)}`)
       c.set('uid', actor.uid)
       c.set('actor', actor)
-      c.set('permissions', permissions)
+      c.set('role', role)
       await next()
     })
     .route('/', runInputRoutes)
@@ -131,7 +127,7 @@ describe('SVG runs (playground.md, SVG)', () => {
         prompt: '',
         task: {
           kind: 'svg',
-          imageUrl: 'https://studio.minis.gg/playground/api/run-input/svg-1/picture',
+          imageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/svg-1/picture',
           temperature: 0,
           ext: 'svg',
         },
@@ -164,7 +160,7 @@ describe('SVG runs (playground.md, SVG)', () => {
     const one = await app.request('/svgs/svg-1', {}, env())
     expect(decodeValue(PlaygroundAnswer.svg, await one.json()).svg).toMatchObject({
       status: 'done',
-      drawingPath: '/playground/api/svgs/svg-1/drawing',
+      drawingPath: '/api/v1/playground/svgs/svg-1/drawing',
       settledAt: '2026-12-06T12:00:01.000Z',
     })
     const drawing = await app.request('/svgs/svg-1/drawing', {}, env())

@@ -1,7 +1,20 @@
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aPlayerUid } from '../../shared/kernel/testing'
 import type { BucketUsage } from './bucketUsage'
 import { assetDownloadRoutes, storageRoutes } from './storageRoutes'
+
+// Every request here comes from the signed-in owner; the access rules are studioAccess.test.ts's.
+vi.mock('../auth/studioAccess', () => ({
+  resolveStudioAccess: vi.fn(async () => ({
+    ok: true,
+    uid: aPlayerUid('ana'),
+    email: 'ana@studio.test',
+    displayName: 'Ana',
+    role: 'owner',
+    actor: { kind: 'person', uid: aPlayerUid('ana'), label: 'Ana', tokenId: null },
+  })),
+}))
 
 /**
  * Mock R2 bucket whose `list()` paginates: each call returns up to one "page" and signals
@@ -23,7 +36,6 @@ const makeApp = () => new Hono().route('/', storageRoutes)
 
 const developmentEnv = (bucket: ReturnType<typeof makePaginatedBucket>) => ({
   MODE: 'development',
-  BYPASS_AUTH: 'true',
   STUDIO_ASSETS: bucket,
   STUDIO_DB: {},
 })
@@ -152,7 +164,7 @@ describe('PUT /assets/:game/:type/:name/rollback', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: 1, ext: 'png' }),
       },
-      { MODE: 'development', BYPASS_AUTH: 'true', STUDIO_ASSETS: { get, put }, STUDIO_DB: {} },
+      { MODE: 'development', STUDIO_ASSETS: { get, put }, STUDIO_DB: {} },
     )
 
     expect(response.status).toBe(200)
@@ -195,7 +207,7 @@ describe('PUT /assets/:game/:type/:name/rollback', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: 1, ext: 'png' }),
       },
-      { MODE: 'development', BYPASS_AUTH: 'true', STUDIO_ASSETS: { get, put }, STUDIO_DB: {} },
+      { MODE: 'development', STUDIO_ASSETS: { get, put }, STUDIO_DB: {} },
     )
 
     expect(response.status).toBe(200)
@@ -216,7 +228,6 @@ describe('GET /assets/:game/:type/:name/versions', () => {
 
     const response = await app.request('/assets/goe/creatures/golem/versions', undefined, {
       MODE: 'development',
-      BYPASS_AUTH: 'true',
       STUDIO_ASSETS: { get },
       STUDIO_DB: {},
     })

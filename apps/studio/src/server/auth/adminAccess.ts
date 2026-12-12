@@ -1,6 +1,5 @@
 import { createMiddleware } from 'hono/factory'
 import { telemetry } from '../../shared/kernel'
-import { Permission } from '../../shared/kernel'
 import type { StudioAuthContext } from './types'
 
 type StudioAuthEnvironment = { Variables: StudioAuthContext['Variables'] }
@@ -11,13 +10,13 @@ type StudioAuthEnvironment = { Variables: StudioAuthContext['Variables'] }
  * game relies on.
  */
 export const requireStudioAdmin = createMiddleware<StudioAuthEnvironment>(async (c, next) => {
-  if (!Permission.isAdmin(c.get('permissions'))) {
-    telemetry.trace('studioAccess', 'Admin access denied', {
+  if (c.get('role') !== 'owner') {
+    telemetry.trace('studioAccess', 'owner-only route refused', {
       uid: c.get('uid'),
       method: c.req.method,
       path: c.req.path,
     })
-    return c.json({ error: 'Admin access required' }, 403)
+    return c.json({ error: 'Only the owner may do this', code: 'owner_only' }, 403)
   }
   await next()
   return undefined

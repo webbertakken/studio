@@ -1,6 +1,5 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { adminPermissions } from '../../../../server/auth/permissionFixtures'
 import { studioModels } from '../../../../server/db/graphicsSchema'
 /**
  * Contract + validation tests for the task-profile registry routes.
@@ -18,7 +17,7 @@ function makeApp(database: RegistryTestDatabase) {
   const app = new Hono<GraphicsApp>()
     .use('*', async (c, next) => {
       c.set('database', database as never)
-      c.set('permissions', adminPermissions())
+      c.set('role', 'owner')
       await next()
     })
     .route('/', profilesRoutes)

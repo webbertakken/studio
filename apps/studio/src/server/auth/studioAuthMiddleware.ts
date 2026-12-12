@@ -3,10 +3,8 @@ import { createMiddleware } from 'hono/factory'
 import { StudioActor } from '../../shared/agentAccess'
 import { StudioAuditLog } from '../audit/studioAuditLog'
 import { createStudioDatabase } from '../db/studioClient'
-import { resolveStudioAccess } from './resolveStudioAccess'
+import { resolveStudioAccess } from './studioAccess'
 import type { StudioAuthContext, StudioAuthEnv } from './types'
-
-const BEARER_PREFIX = 'Bearer '
 
 /** Methods that only read: an agent's request with any other method is audited. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -35,23 +33,13 @@ export const studioAuthMiddleware = createMiddleware<{
   Bindings: StudioAuthEnv
   Variables: StudioAuthContext['Variables']
 }>(async (c, next) => {
-  const authHeader = c.req.header('Authorization')
-  const token = authHeader?.startsWith(BEARER_PREFIX)
-    ? authHeader.slice(BEARER_PREFIX.length)
-    : undefined
-
-  const access = await resolveStudioAccess(c.env, token, 'http')
-  if (!access.ok) {
-    return c.json(
-      { error: access.error, ...(access.code ? { code: access.code } : {}) },
-      access.status,
-    )
-  }
+  const access = await resolveStudioAccess(c.env, c.req.raw)
+  if (!access.ok) return c.json({ error: access.error, code: access.code }, access.status)
 
   c.set('uid', access.uid)
   c.set('email', access.email)
   c.set('displayName', access.displayName)
-  c.set('permissions', access.permissions)
+  c.set('role', access.role)
   c.set('actor', access.actor)
 
   await next()

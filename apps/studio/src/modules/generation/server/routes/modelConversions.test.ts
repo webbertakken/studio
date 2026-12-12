@@ -1,14 +1,13 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminPermissions, creatorPermissions } from '../../../../server/auth/permissionFixtures'
 import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
-import type { Permission } from '../../../../shared/kernel'
 /**
  * The model conversion routes (docs/specs/015-studio/model-conversion.md): queue a `model_convert`
  * job for a game, and read its status and report.
  */
 import { aPlayerUid } from '../../../../shared/kernel/testing'
+import type { Role } from '../../../../shared/roles'
 import { ModelConversionAnswer } from '../../../../shared/types/modelConversion'
 import type { GraphicsApp } from '../types'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
@@ -32,11 +31,11 @@ const TASK = {
   referenceCount: 20,
 }
 
-function makeApp(database: RegistryTestDatabase, permissions: Permission[] = adminPermissions()) {
+function makeApp(database: RegistryTestDatabase, role: Role = 'owner') {
   return new Hono<GraphicsApp>()
     .use('*', async (c, next) => {
       c.set('database', database as never)
-      c.set('permissions', permissions)
+      c.set('role', role)
       c.set('uid', aPlayerUid('webber'))
       await next()
     })
@@ -116,7 +115,7 @@ describe('POST /model-conversions', () => {
   })
 
   it("lets the game's creator queue one", async () => {
-    const app = makeApp(makeStudioTestDatabase(), creatorPermissions('doodleGames'))
+    const app = makeApp(makeStudioTestDatabase(), 'member')
     const response = await queue(app, { gameId: 'doodleGames', task: TASK })
     expect(response.status).toBe(201)
   })
@@ -191,7 +190,7 @@ describe('GET /model-conversions/:id', () => {
     expect(answer.ok && answer.value.conversion).toMatchObject({
       status: 'done',
       completedAt: '2026-11-05T12:00:00.000Z',
-      assetPath: `/graphics/api/assets/doodleGames/model_convert/${id}/latest.onnx`,
+      assetPath: `/api/v1/generation/assets/doodleGames/model_convert/${id}/latest.onnx`,
       report,
     })
   })

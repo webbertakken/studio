@@ -1,6 +1,5 @@
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminPermissions } from '../../../../server/auth/permissionFixtures'
 import {
   installTelemetrySink,
   type TelemetrySinkHandle,
@@ -22,7 +21,7 @@ function makeApp() {
   return new Hono<GraphicsApp>()
     .use('*', async (c, next) => {
       c.set('uid', aPlayerUid('caller-uid'))
-      c.set('permissions', adminPermissions())
+      c.set('role', 'owner')
       await next()
     })
     .route('/', clientLogRoutes)

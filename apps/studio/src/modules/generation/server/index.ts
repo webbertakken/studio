@@ -20,7 +20,7 @@ import { workerAdminRoutes, workerAgentRoutes } from './routes/workers'
 import type { GraphicsApp } from './types'
 
 export default studioModule<GraphicsApp>({
-  mount: '/graphics',
+  name: 'generation',
   provide: async (c, next) => {
     c.set('database', createGraphicsDatabase(c.env.STUDIO_DB))
     c.set('auditLog', new StudioAuditLog(createStudioDatabase(c.env.STUDIO_DB)))
@@ -29,12 +29,8 @@ export default studioModule<GraphicsApp>({
   // Asset downloads; the worker pipeline (bootstrap or worker token, no operator session); the
   // studio UI's realtime channel, which authenticates through the WS subprotocol because a browser
   // cannot send a Bearer header on a WebSocket.
-  publicRoutes: (api) =>
-    api
-      .route('/', assetDownloadRoutes)
-      .route('/', workerAgentRoutes)
-      .route('/', queueWorkerRoutes)
-      .route('/', realtimeRoutes),
+  publicRoutes: (api) => api.route('/', assetDownloadRoutes).route('/', realtimeRoutes),
+  wireRoutes: (wire) => wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes),
   routes: (api) =>
     api
       .route('/', logsRoutes)

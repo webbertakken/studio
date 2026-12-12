@@ -10,6 +10,6 @@ export const authCheck = <E extends StudioAuthContext>(c: Context<E>) =>
   c.json({
     ok: true,
     uid: c.get('uid'),
-    permissions: c.get('permissions'),
-    ownerInPerson: StudioActor.isOwnerInPerson(c.get('actor')),
+    role: c.get('role'),
+    ownerInPerson: c.get('role') === 'owner' && StudioActor.isPerson(c.get('actor')),
   })

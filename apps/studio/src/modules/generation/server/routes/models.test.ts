@@ -9,7 +9,6 @@ import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminPermissions } from '../../../../server/auth/permissionFixtures'
 import { graphicsJobs, studioTaskProfiles } from '../../../../server/db/graphicsSchema'
 import { decodedBody } from '../../../../shared/kernel'
 import { aPlayerUid, stringMatching } from '../../../../shared/kernel/testing'
@@ -143,7 +142,7 @@ function makeApp(database: DB) {
   const app = new Hono<GraphicsApp>()
     .use('*', async (c, next) => {
       c.set('database', database as never)
-      c.set('permissions', adminPermissions())
+      c.set('role', 'owner')
       c.set('actor', {
         kind: 'agent',
         uid: aPlayerUid('webber'),

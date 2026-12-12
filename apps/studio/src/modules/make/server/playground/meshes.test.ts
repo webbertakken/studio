@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminPermissions } from '../../../../server/auth/permissionFixtures'
 import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
 import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
+import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
@@ -57,7 +57,7 @@ const dependencies = (): PictureRunDependencies => ({
   origin: 'https://studio.minis.gg',
 })
 
-const makeApp = (permissions = adminPermissions()) => {
+const makeApp = (role: Role = 'owner') => {
   const repository = new MeshRepository(migratedTestDatabase())
   const meshDependencies = dependencies()
   const runRoleDependencies = {
@@ -72,7 +72,7 @@ const makeApp = (permissions = adminPermissions()) => {
       c.set('newId', () => `mesh-${(ids += 1)}`)
       c.set('uid', WEBBER.uid)
       c.set('actor', WEBBER)
-      c.set('permissions', permissions)
+      c.set('role', role)
       await next()
     })
     .route('/', runInputRoutes)
@@ -124,7 +124,7 @@ describe('the 3D mode', () => {
       id: 'mesh-1',
       modelId: 'pixal3d',
       status: 'pending',
-      picturePath: '/playground/api/meshes/mesh-1/picture',
+      picturePath: '/api/v1/playground/meshes/mesh-1/picture',
       modelPath: null,
     })
     expect(queued).toHaveLength(1)
@@ -132,7 +132,7 @@ describe('the 3D mode', () => {
     expect(job).toMatchObject({ jobId: 'mesh-1', gameId: '__prototype__', model: 'pixal3d' })
     expect(job.task).toMatchObject({
       kind: 'mesh',
-      imageUrl: 'https://studio.minis.gg/playground/api/run-input/mesh-1/picture',
+      imageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/mesh-1/picture',
       ext: 'glb',
     })
     const input = await app.request('/run-input/mesh-1/picture', {}, env())
@@ -153,7 +153,7 @@ describe('the 3D mode', () => {
     const [done] = await runs(app)
     expect(done).toMatchObject({
       status: 'done',
-      modelPath: '/playground/api/meshes/mesh-1/model',
+      modelPath: '/api/v1/playground/meshes/mesh-1/model',
       settledAt: '2026-10-21T12:00:01.000Z',
     })
     const model = await app.request('/meshes/mesh-1/model', {}, env())

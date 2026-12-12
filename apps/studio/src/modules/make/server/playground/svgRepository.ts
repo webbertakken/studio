@@ -33,7 +33,7 @@ export const svgViewOf = (svg: StoredPlaygroundSvg): PlaygroundSvg => ({
   temperature: svg.temperature,
   status: svg.status,
   error: svg.error,
-  drawingPath: svg.assetKey ? `/playground/api/svgs/${svg.id}/drawing` : null,
+  drawingPath: svg.assetKey ? `/api/v1/playground/svgs/${svg.id}/drawing` : null,
   createdAt: svg.createdAt,
   settledAt: svg.settledAt,
 })

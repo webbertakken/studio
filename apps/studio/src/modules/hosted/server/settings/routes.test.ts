@@ -1,6 +1,5 @@
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { adminPermissions, creatorPermissions } from '../../../../server/auth/permissionFixtures'
 import { migratedDatabase } from '../../../../server/test/migratedDatabase'
 import {
   decodeHostedProviderAnswer,
@@ -9,6 +8,7 @@ import {
 import { requireDecodedBody } from '../../../../shared/kernel'
 import { installTelemetrySink, aGameId, aPlayerUid } from '../../../../shared/kernel/testing'
 import { decodeProviderKeysAnswer } from '../../../../shared/providers/providerKeys'
+import type { Role } from '../../../../shared/roles'
 import { HostedRepository } from '../repository'
 import { settingsRoutes } from './routes'
 import type { SettingsApp } from './types'
@@ -18,11 +18,14 @@ let repository: HostedRepository
 
 const NOW = '2026-10-07T09:00:00.000Z'
 
-const app = ({ permissions = adminPermissions(), configured = ['bfl'] } = {}) =>
+const app = ({
+  role = 'owner',
+  configured = ['bfl'],
+}: { role?: Role; configured?: string[] } = {}) =>
   new Hono<SettingsApp>()
     .use('/*', async (c, next) => {
       c.set('uid', aPlayerUid('webber'))
-      c.set('permissions', permissions)
+      c.set('role', role)
       c.set('hostedRepository', repository)
       c.set('configuredProviders', new Set(configured))
       c.set('now', () => NOW)
@@ -75,7 +78,7 @@ describe('GET /hosted/providers', () => {
       createdAt: '2026-09-30T08:00:00.000Z',
     })
 
-    const response = await app({ permissions: creatorPermissions() }).request('/hosted/providers')
+    const response = await app({ role: 'member' }).request('/hosted/providers')
 
     expect(response.status).toBe(200)
     const answer = await requireDecodedBody(response, decodeHostedProvidersAnswer, 'Providers')
@@ -111,7 +114,7 @@ describe('PUT /hosted/providers/:provider/cap', () => {
   })
 
   it('refuses a creator', async () => {
-    const response = await putCap('bfl', { capEur: 50 }, { permissions: creatorPermissions() })
+    const response = await putCap('bfl', { capEur: 50 }, { role: 'member' })
 
     expect(response.status).toBe(403)
     expect((await repository.cap('bfl'))?.capCents).toBe(1000)
@@ -134,7 +137,7 @@ describe('PUT /hosted/providers/:provider/cap', () => {
 
 describe('GET /providers/keys', () => {
   it('lists every provider key the studio uses and whether it is configured, never a value', async () => {
-    const response = await app({ permissions: creatorPermissions() }).request(
+    const response = await app({ role: 'member' }).request(
       '/providers/keys',
       {},
       { ELEVENLABS_API_KEY: '', BFL_API_KEY: 'secret-value' },

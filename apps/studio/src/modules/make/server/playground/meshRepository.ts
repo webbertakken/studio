@@ -31,8 +31,8 @@ export const meshViewOf = (mesh: StoredPlaygroundMesh): PlaygroundMesh => ({
   modelId: mesh.modelId,
   status: mesh.status,
   error: mesh.error,
-  picturePath: `/playground/api/meshes/${mesh.id}/picture`,
-  modelPath: mesh.assetKey ? `/playground/api/meshes/${mesh.id}/model` : null,
+  picturePath: `/api/v1/playground/meshes/${mesh.id}/picture`,
+  modelPath: mesh.assetKey ? `/api/v1/playground/meshes/${mesh.id}/model` : null,
   createdAt: mesh.createdAt,
   settledAt: mesh.settledAt,
 })

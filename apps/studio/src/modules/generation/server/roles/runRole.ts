@@ -98,7 +98,7 @@ export const runInputKey = (gameId: string, runId: string, input: RunInput): str
 
 /** The URL a worker fetches a local run's input from (served only while its job is in flight). */
 export const runInputUrl = (origin: string, runId: string, input: RunInput): string =>
-  `${origin.replace(/\/+$/, '')}/playground/api/run-input/${runId}/${input}`
+  `${origin.replace(/\/+$/, '')}/api/v1/playground/run-input/${runId}/${input}`
 
 /** Where a run's picture lands, whoever made it. */
 const runAssetName = (gameId: string, runId: string): string => `${gameId}/image/${runId}`

@@ -11,10 +11,15 @@ CREATE TABLE graphicsJobs (
   updatedAt TEXT NOT NULL DEFAULT (datetime('now')), prompt TEXT, generationMeta TEXT, queuedAt TEXT, assignedProxy TEXT, batchId TEXT, vramGbEstimate REAL NOT NULL DEFAULT 0, claimedBy TEXT, claimedAt TEXT, startedAt TEXT, completedAt TEXT, attempts INTEGER NOT NULL DEFAULT 0, lastWorkerId TEXT, kind TEXT NOT NULL DEFAULT 'image', task TEXT, resultJson TEXT, modelSource TEXT, profileKey TEXT NOT NULL DEFAULT 'default',
   PRIMARY KEY (gameId, id)
 );
+--> statement-breakpoint
 CREATE INDEX idx_graphicsJobs_status_gameId ON graphicsJobs (status, gameId);
+--> statement-breakpoint
 CREATE INDEX idx_graphicsJobs_claimedBy ON graphicsJobs (claimedBy);
+--> statement-breakpoint
 CREATE INDEX idx_graphicsJobs_kind ON graphicsJobs (kind);
+--> statement-breakpoint
 CREATE INDEX graphicsJobsById ON graphicsJobs (id);
+--> statement-breakpoint
 CREATE INDEX graphicsJobsByUpdatedAt ON graphicsJobs (updatedAt);
 
 CREATE TABLE studioAgentLogins (
@@ -29,6 +34,7 @@ CREATE TABLE studioAgentLogins (
   expiresAt TEXT NOT NULL,
   decidedAt TEXT
 );
+--> statement-breakpoint
 CREATE INDEX idx_studioAgentLogins_userCode ON studioAgentLogins (userCode);
 
 CREATE TABLE studioAgentTokens (
@@ -45,7 +51,9 @@ CREATE TABLE studioAgentTokens (
   revokedAt TEXT,
   revokedBy TEXT
 );
+--> statement-breakpoint
 CREATE INDEX idx_studioAgentTokens_uid ON studioAgentTokens (uid);
+--> statement-breakpoint
 CREATE INDEX idx_studioAgentTokens_previousRefreshHash ON studioAgentTokens (previousRefreshHash);
 
 CREATE TABLE studioAuditLog (
@@ -59,7 +67,9 @@ CREATE TABLE studioAuditLog (
   target TEXT NOT NULL,
   detail TEXT
 );
+--> statement-breakpoint
 CREATE INDEX idx_studioAuditLog_target_at ON studioAuditLog (target, at);
+--> statement-breakpoint
 CREATE INDEX idx_studioAuditLog_actorKind_at ON studioAuditLog (actorKind, at);
 
 CREATE TABLE studioFavourites (
@@ -92,7 +102,9 @@ CREATE TABLE studioHostedCalls (
   polledAt TEXT,
   settledAt TEXT
 );
+--> statement-breakpoint
 CREATE INDEX studioHostedCallsByMonth ON studioHostedCalls (provider, month);
+--> statement-breakpoint
 CREATE INDEX studioHostedCallsByStatus ON studioHostedCalls (status);
 
 CREATE TABLE studioHostedProviders (
@@ -136,7 +148,9 @@ CREATE TABLE studioModels (
   createdAt           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updatedAt           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 , addedBy TEXT);
+--> statement-breakpoint
 CREATE INDEX idx_studioModels_kind ON studioModels (kind);
+--> statement-breakpoint
 CREATE INDEX idx_studioModels_enabled ON studioModels (enabled);
 
 CREATE TABLE studioMusicJobs (
@@ -155,7 +169,9 @@ CREATE TABLE studioMusicJobs (
   updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
   createdBy TEXT NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX idx_music_jobs_game ON studioMusicJobs (game);
+--> statement-breakpoint
 CREATE INDEX idx_music_jobs_status ON studioMusicJobs (status);
 
 CREATE TABLE studioMusicPromptRevisions (
@@ -189,6 +205,7 @@ CREATE TABLE studioMusicPrompts (
   updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
   updatedBy TEXT NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX idx_music_prompts_track ON studioMusicPrompts (game, trackName);
 
 CREATE TABLE studioPlaygroundImages (
@@ -209,6 +226,7 @@ CREATE TABLE studioPlaygroundImages (
   estimateMicroUsd INTEGER NOT NULL DEFAULT 0,
   createdAt TEXT NOT NULL
 , shape TEXT);
+--> statement-breakpoint
 CREATE INDEX studioPlaygroundImagesUid ON studioPlaygroundImages (uid, createdAt);
 
 CREATE TABLE studioPlaygroundMeshes (
@@ -223,6 +241,7 @@ CREATE TABLE studioPlaygroundMeshes (
   createdAt TEXT NOT NULL,
   settledAt TEXT
 );
+--> statement-breakpoint
 CREATE INDEX studioPlaygroundMeshesUid ON studioPlaygroundMeshes (uid, createdAt);
 
 CREATE TABLE studioPlaygroundMessages (
@@ -237,6 +256,7 @@ CREATE TABLE studioPlaygroundMessages (
   error TEXT,
   createdAt TEXT NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX studioPlaygroundMessagesConversation ON studioPlaygroundMessages (uid, conversationId, createdAt);
 
 CREATE TABLE studioPlaygroundSvgs (
@@ -251,6 +271,7 @@ CREATE TABLE studioPlaygroundSvgs (
   createdAt TEXT NOT NULL,
   settledAt TEXT
 );
+--> statement-breakpoint
 CREATE INDEX studioPlaygroundSvgsUid ON studioPlaygroundSvgs (uid, createdAt);
 
 CREATE TABLE studioSfxJobs (
@@ -266,7 +287,9 @@ CREATE TABLE studioSfxJobs (
   updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
   createdBy TEXT NOT NULL
 , model TEXT, seed INTEGER, loop INTEGER);
+--> statement-breakpoint
 CREATE INDEX idx_sfx_jobs_game ON studioSfxJobs (game);
+--> statement-breakpoint
 CREATE INDEX idx_sfx_jobs_status ON studioSfxJobs (status);
 
 CREATE TABLE studioTaskProfiles (
@@ -282,6 +305,7 @@ CREATE TABLE studioTaskProfiles (
   createdAt          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updatedAt          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+--> statement-breakpoint
 CREATE INDEX idx_studioTaskProfiles_kind ON studioTaskProfiles (kind);
 
 CREATE TABLE studioWorkerContributions (
@@ -292,6 +316,7 @@ CREATE TABLE studioWorkerContributions (
   jobs INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (workerId, kind, day)
 );
+--> statement-breakpoint
 CREATE INDEX studioWorkerContributionsByMachine
   ON studioWorkerContributions (machineId);
 
@@ -311,7 +336,9 @@ CREATE TABLE studioWorkers (
   currentJobId TEXT,
   registeredAt TEXT NOT NULL DEFAULT (datetime('now'))
 , autoUpdate INTEGER, startMinimised INTEGER, userPresence TEXT, onlyWhenIdle INTEGER, paused INTEGER NOT NULL DEFAULT 0, pausedAt TEXT, pauseReason TEXT, pausedBy TEXT, machineId TEXT);
+--> statement-breakpoint
 CREATE INDEX idx_studioWorkers_machineName ON studioWorkers (machineName);
+--> statement-breakpoint
 CREATE INDEX studioWorkersByMachine ON studioWorkers (machineId);
 
 CREATE TABLE workerLogs (
@@ -323,7 +350,9 @@ CREATE TABLE workerLogs (
   category TEXT NOT NULL,
   message TEXT NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX idx_workerLogs_workerId_ts ON workerLogs (workerId, ts DESC);
+--> statement-breakpoint
 CREATE INDEX idx_workerLogs_jobId_ts ON workerLogs (jobId, ts DESC);
 
 CREATE TABLE workerRegistrationRequests (
@@ -348,8 +377,10 @@ CREATE TABLE workerRegistrationRequests (
   issuedWorkerId TEXT,
   issuedAuthTokenHash TEXT
 , machineId TEXT);
+--> statement-breakpoint
 CREATE INDEX idx_workerRegistrationRequests_installId
   ON workerRegistrationRequests (installId);
+--> statement-breakpoint
 CREATE INDEX idx_workerRegistrationRequests_status_requestedAt
   ON workerRegistrationRequests (status, requestedAt);
 

@@ -38,10 +38,10 @@ vi.mock('../../../../server/storage', async () => {
   }
 })
 
-import { adminPermissions } from '../../../../server/auth/permissionFixtures'
 import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
 import type { HostedCall } from '../../../../shared/hosted/calls'
+import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import { PlaygroundRepository } from './repository'
@@ -83,7 +83,7 @@ let ids: number
 let dependencies: RunRoleDependencies
 let calls: Map<string, HostedCall>
 
-const makeApp = (permissions = adminPermissions()) =>
+const makeApp = (role: Role = 'owner') =>
   new Hono<PlaygroundApp>()
     .use('/*', async (c, next) => {
       c.set('playgroundRepository', repository)
@@ -92,7 +92,7 @@ const makeApp = (permissions = adminPermissions()) =>
       c.set('newId', () => `img-${(ids += 1)}`)
       c.set('uid', WEBBER.uid)
       c.set('actor', WEBBER)
-      c.set('permissions', permissions)
+      c.set('role', role)
       await next()
     })
     .route('/', runInputRoutes)
@@ -167,9 +167,9 @@ describe('the Playground thread', () => {
       height: 600,
       estimateMicroUsd: 0,
     })
-    expect(image.picturePath).toBe(`/playground/api/images/${image.id}/picture`)
+    expect(image.picturePath).toBe(`/api/v1/playground/images/${image.id}/picture`)
     const served = await app.request(
-      (image.picturePath ?? '').replace('/playground/api', ''),
+      (image.picturePath ?? '').replace('/api/v1/playground', ''),
       {},
       env(),
     )
@@ -209,7 +209,7 @@ describe('the Playground thread', () => {
     expect(settled).toMatchObject({
       id: image.id,
       status: 'done',
-      picturePath: `/playground/api/images/${image.id}/picture`,
+      picturePath: `/api/v1/playground/images/${image.id}/picture`,
     })
   })
 
@@ -395,7 +395,7 @@ describe('Edit image', () => {
     const landed = (await thread(app)).find((each) => each.id === image.id)
     expect(landed).toMatchObject({
       status: 'landed',
-      picturePath: `/playground/api/images/${image.id}/picture`,
+      picturePath: `/api/v1/playground/images/${image.id}/picture`,
     })
 
     const form = new FormData()

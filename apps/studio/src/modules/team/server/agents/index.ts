@@ -13,7 +13,7 @@ import { accessRoutes } from './routes'
 import type { AccessApp } from './types'
 
 export default studioModule<AccessApp>({
-  mount: '/access',
+  name: 'agents',
   provide: async (c, next) => {
     const database = createStudioDatabase(c.env.STUDIO_DB)
     c.set('tokens', new AgentTokenStore(database))

@@ -5,16 +5,15 @@
 
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { adminPermissions } from '../../../../../server/auth/permissionFixtures'
 import { migratedTestDatabase } from '../../../../../server/test/testD1'
 import type { StudioActor } from '../../../../../shared/agentAccess'
-import type { Permission } from '../../../../../shared/kernel'
 import { aPlayerUid } from '../../../../../shared/kernel/testing'
 import type {
   MusicPrompt,
   MusicPromptRevision,
 } from '../../../../../shared/musicPrompts/musicPrompt'
 import { checkMusicPromptDraft } from '../../../../../shared/musicPrompts/musicPrompt'
+import type { Role } from '../../../../../shared/roles'
 import { MusicPromptRepository } from '../promptRepository'
 import { promptRoutes } from './prompts'
 
@@ -47,11 +46,11 @@ beforeEach(() => {
   env = { STUDIO_DB: migratedTestDatabase() }
 })
 
-const app = (permissions: Permission[] = adminPermissions(), actor: StudioActor = AGENT) =>
+const app = (role: Role = 'owner', actor: StudioActor = AGENT) =>
   new Hono()
     .use('*', async (c, next) => {
       c.set('uid' as never, actor.uid as never)
-      c.set('permissions' as never, permissions as never)
+      c.set('role' as never, role as never)
       c.set('actor' as never, actor as never)
       await next()
     })
@@ -61,9 +60,9 @@ const send = async (
   method: string,
   path: string,
   body?: unknown,
-  options: { permissions?: Permission[]; actor?: StudioActor } = {},
+  options: { role?: Role; actor?: StudioActor } = {},
 ) => {
-  const response = await app(options.permissions, options.actor).request(
+  const response = await app(options.role, options.actor).request(
     path,
     {
       method,

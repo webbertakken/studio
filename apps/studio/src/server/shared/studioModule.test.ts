@@ -1,77 +1,107 @@
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+// The one shape of a module's API (architecture.md, Modules; public-api.md, Shape).
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { aPlayerUid } from '../../shared/kernel/testing'
+import { resolveStudioAccess, type StudioAccess } from '../auth/studioAccess'
 import type { StudioAuthContext, StudioAuthEnv } from '../auth/types'
 import { studioModule } from './studioModule'
+
+vi.mock('../auth/studioAccess', () => ({ resolveStudioAccess: vi.fn() }))
+
+const mockAccess = vi.mocked(resolveStudioAccess)
 
 type TestApp = {
   Bindings: StudioAuthEnv
   Variables: StudioAuthContext['Variables'] & { greeting: string }
 }
 
-const signedOut: StudioAuthEnv = { STUDIO_DB: {} as D1Database }
-const bypassed: StudioAuthEnv = { ...signedOut, MODE: 'development', BYPASS_AUTH: 'true' }
+const env = {} as StudioAuthEnv
 
-const publicGroup = new Hono<TestApp>().get('/public/hello', (c) =>
-  c.json({ said: c.get('greeting') }),
-)
-const adminsOnlyGroup = new Hono<TestApp>()
-  .use('/*', async (c) => c.json({ error: 'admins only' }, 403))
-  .get('/review', (c) => c.json({ reviewed: true }))
+const MEMBER: StudioAccess = {
+  ok: true,
+  uid: aPlayerUid('ana'),
+  email: 'ana@studio.test',
+  displayName: 'Ana',
+  role: 'member',
+  actor: { kind: 'person', uid: aPlayerUid('ana'), label: 'Ana', tokenId: null },
+}
+
+const SIGNED_OUT: StudioAccess = {
+  ok: false,
+  status: 401,
+  error: 'Sign in first',
+  code: 'signed_out',
+}
 
 const testModule = studioModule<TestApp>({
-  mount: '/test',
+  name: 'test',
   provide: async (c, next) => {
     c.set('greeting', 'hello')
     await next()
   },
-  publicRoutes: (api) => api.route('/', publicGroup),
-  routes: (api) => api.route('/', adminsOnlyGroup),
+  publicRoutes: (api) => api.get('/public/hello', (c) => c.json({ said: c.get('greeting') })),
+  wireRoutes: (wire) => wire.get('/workers/hello', (c) => c.json({ said: c.get('greeting') })),
+  routes: (api) =>
+    api
+      .use('/owners/*', async (c) => c.json({ error: 'owners only' }, 403))
+      .get('/owners/review', (c) => c.json({ reviewed: true }))
+      .get('/mine', (c) => c.json({ uid: c.get('uid'), role: c.get('role') })),
 })
 
-const request = (path: string, env: StudioAuthEnv, init: RequestInit = {}) =>
-  testModule.request(path, init, env)
+const request = (path: string) => testModule.request(path, {}, env)
 
 describe('studioModule', () => {
-  it('answers an open health check under <mount>/api', async () => {
-    const response = await request('/test/api/health', signedOut)
+  afterEach(() => vi.clearAllMocks())
+
+  it('answers an open health check under /api/v1/<name>', async () => {
+    const response = await request('/api/v1/test/health')
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true })
+    expect(mockAccess).not.toHaveBeenCalled()
   })
 
   it('serves public groups before the auth, with the provided services', async () => {
-    const response = await request('/test/api/public/hello', signedOut)
+    const response = await request('/api/v1/test/public/hello')
 
-    expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ said: 'hello' })
+    expect(mockAccess).not.toHaveBeenCalled()
   })
 
-  it('refuses the authoring groups and the probe without a session', async () => {
-    expect((await request('/test/api/review', signedOut)).status).toBe(401)
-    expect((await request('/test/api/auth/check', signedOut)).status).toBe(401)
+  it('serves wire groups on the frozen worker path, outside the auth', async () => {
+    const response = await request('/graphics/api/workers/hello')
+
+    expect(await response.json()).toEqual({ said: 'hello' })
+    expect(mockAccess).not.toHaveBeenCalled()
   })
 
-  it("answers the AuthGate's probe before a group's own guard", async () => {
-    const probe = await request('/test/api/auth/check', bypassed)
+  it('refuses the guarded groups and the probe without a session', async () => {
+    mockAccess.mockResolvedValue(SIGNED_OUT)
 
-    expect(probe.status).toBe(200)
-    expect(await probe.json()).toMatchObject({ ok: true })
-    expect((await request('/test/api/review', bypassed)).status).toBe(403)
+    const mine = await request('/api/v1/test/mine')
+
+    expect(mine.status).toBe(401)
+    expect(await mine.json()).toEqual({ error: 'Sign in first', code: 'signed_out' })
+    expect((await request('/api/v1/test/auth/check')).status).toBe(401)
   })
 
-  it('answers CORS through the studio allowlist', async () => {
-    const allowed = await request('/test/api/health', signedOut, {
-      headers: { Origin: 'https://studio.minis.gg' },
+  it("puts the member's uid and role on the context", async () => {
+    mockAccess.mockResolvedValue(MEMBER)
+
+    expect(await (await request('/api/v1/test/mine')).json()).toEqual({
+      uid: 'ana',
+      role: 'member',
     })
-    const foreign = await request('/test/api/health', signedOut, {
-      headers: { Origin: 'https://evil.example' },
-    })
-
-    expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe('https://studio.minis.gg')
-    expect(foreign.headers.get('Access-Control-Allow-Origin')).toBe('https://minis.gg')
   })
 
-  it('answers nothing outside its mount', async () => {
-    expect((await request('/other/api/health', signedOut)).status).toBe(404)
+  it("answers the probe before a group's own guard", async () => {
+    mockAccess.mockResolvedValue(MEMBER)
+
+    expect((await request('/api/v1/test/auth/check')).status).toBe(200)
+    expect((await request('/api/v1/test/owners/review')).status).toBe(403)
+  })
+
+  it('answers nothing outside its paths', async () => {
+    expect((await request('/test/api/health')).status).toBe(404)
+    expect((await request('/graphics/api/health')).status).toBe(404)
   })
 })
