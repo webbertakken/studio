@@ -11,7 +11,6 @@ import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2O
 import { microUsdOf } from '../../../../shared/hosted/providers'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import { bodyFields, Codec, memberOf, PictureFormat, PictureSize } from '../../../../shared/kernel'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import {
   GENERATE_SIZES,
   GenerateSizes,
@@ -21,11 +20,12 @@ import { telemetry } from '../../../../shared/telemetry'
 import { EditShape } from '../../../../shared/types/editShape'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { ModelRole } from '../../../../shared/types/modelRoles'
+import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { readRun, runRole, type RoleRunResult } from '../../../generation/server/roles/runRole'
 import { viewOf, type StoredPlaygroundImage } from './repository'
 import type { PlaygroundApp } from './types'
 
-const GAME = PROTOTYPE_PROJECT_ID
+const GAME = PLAYGROUND_PROJECT_ID
 /** The largest picture the Playground takes, as a studio upload. */
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 const PROMPT_MAX = 2000

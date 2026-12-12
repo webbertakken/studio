@@ -9,15 +9,15 @@ import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
 import { messageOf, PictureFormat } from '../../../../shared/kernel'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
+import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { meshViewOf, type StoredPlaygroundMesh } from './meshRepository'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import type { PlaygroundApp } from './types'
 
-const GAME = PROTOTYPE_PROJECT_ID
+const GAME = PLAYGROUND_PROJECT_ID
 
 /** Where a run's GLB lands: the completion route's `<game>/<kind>/<jobId>`. */
 const meshAssetKey = (id: string): string => `${GAME}/mesh/${id}`

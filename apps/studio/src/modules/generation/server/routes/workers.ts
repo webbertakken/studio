@@ -243,7 +243,10 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     if (!worker) return c.json({ error: 'worker not found' }, 404)
     const actor = c.get('actor')
     const paused = body.paused
-    if (paused && Withdrawal.missingReason(actor, 'pause', reason.reason)) {
+    if (
+      paused &&
+      Withdrawal.missingReason({ actor, role: c.get('role') }, 'pause', reason.reason)
+    ) {
       telemetry.trace('workers', 'pause refused without a reason', {
         workerId: id,
         actorKind: actor.kind,

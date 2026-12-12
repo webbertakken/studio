@@ -5,6 +5,7 @@
  */
 
 import { ContentSetStatus } from '../kernel'
+import type { Role } from '../roles'
 import { StudioActor } from './StudioActor'
 
 export type Withdrawal =
@@ -28,10 +29,13 @@ export const Withdrawal = {
     return null
   },
 
-  /** True when `actor` makes `withdrawal` without the reason it owes. */
+  /** True when `actor`, holding `role`, makes `withdrawal` without the reason it owes. */
   missingReason: (
-    actor: StudioActor,
+    acting: { readonly actor: StudioActor; readonly role: Role },
     withdrawal: Withdrawal | null,
     reason: string | null,
-  ): boolean => withdrawal !== null && reason === null && !StudioActor.isOwnerInPerson(actor),
+  ): boolean =>
+    withdrawal !== null &&
+    reason === null &&
+    !StudioActor.isOwnerInPerson(acting.actor, acting.role),
 } as const

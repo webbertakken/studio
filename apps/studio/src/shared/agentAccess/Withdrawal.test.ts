@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerUid } from '../kernel'
-import { PLATFORM_OWNER_UID } from '../kernel'
 import { aPlayerUid } from '../kernel/testing'
 import type { StudioActor } from './StudioActor'
 import { Withdrawal } from './Withdrawal'
 
 const person = (uid: PlayerUid): StudioActor => ({ kind: 'person', uid, label: 'P', tokenId: null })
-const agent: StudioActor = { kind: 'agent', uid: PLATFORM_OWNER_UID, label: 'A', tokenId: 't' }
+const agent: StudioActor = { kind: 'agent', uid: aPlayerUid('owner'), label: 'A', tokenId: 't' }
+const asMember = (actor: StudioActor) => ({ actor, role: 'member' as const })
+const asOwner = (actor: StudioActor) => ({ actor, role: 'owner' as const })
 
 describe('Withdrawal.ofStatusChange', () => {
   it.each([
@@ -40,13 +41,15 @@ describe('Withdrawal.ofStatusChange', () => {
 
 describe('Withdrawal.missingReason', () => {
   it('asks every actor but the owner in person for a reason', () => {
-    expect(Withdrawal.missingReason(person(PLATFORM_OWNER_UID), 'retire', null)).toBe(false)
-    expect(Withdrawal.missingReason(person(aPlayerUid('u2')), 'retire', null)).toBe(true)
-    expect(Withdrawal.missingReason(agent, 'retire', null)).toBe(true)
-    expect(Withdrawal.missingReason(agent, 'retire', 'why')).toBe(false)
+    expect(Withdrawal.missingReason(asOwner(person(aPlayerUid('owner'))), 'retire', null)).toBe(
+      false,
+    )
+    expect(Withdrawal.missingReason(asMember(person(aPlayerUid('u2'))), 'retire', null)).toBe(true)
+    expect(Withdrawal.missingReason(asOwner(agent), 'retire', null)).toBe(true)
+    expect(Withdrawal.missingReason(asOwner(agent), 'retire', 'why')).toBe(false)
   })
 
   it('asks nothing when the change is no withdrawal', () => {
-    expect(Withdrawal.missingReason(agent, null, null)).toBe(false)
+    expect(Withdrawal.missingReason(asMember(agent), null, null)).toBe(false)
   })
 })

@@ -1,7 +1,6 @@
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as StorageModule from '../../../../server/storage'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import {
   pngHeader,
   anyInstanceOf,
@@ -11,6 +10,7 @@ import {
   aPlayerUid,
   decodeValue,
 } from '../../../../shared/kernel/testing'
+import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 
 vi.mock('../../../../server/storage', async () => {
   const actual = await vi.importActual<typeof StorageModule>('../../../../server/storage')
@@ -197,13 +197,13 @@ describe('the Playground thread', () => {
       status: 'pending',
     })
     expect(dependencies.enqueueLocal).toHaveBeenCalledWith(
-      objectContaining({ gameId: PROTOTYPE_PROJECT_ID }),
+      objectContaining({ gameId: PLAYGROUND_PROJECT_ID }),
     )
 
     vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
       status: 'done',
       lastError: null,
-      gameId: PROTOTYPE_PROJECT_ID,
+      gameId: PLAYGROUND_PROJECT_ID,
     })
     const [settled] = await thread(app)
     expect(settled).toMatchObject({
@@ -250,14 +250,14 @@ describe('the Playground thread', () => {
     )
     expect(image).toMatchObject({ width: 1184, height: 880 })
     // The model answered 1200 × 896 (Nano Banana does): the landed picture is the truth.
-    bucket.objects.set(`${PROTOTYPE_PROJECT_ID}/image/${image.id}/latest.png`, {
+    bucket.objects.set(`${PLAYGROUND_PROJECT_ID}/image/${image.id}/latest.png`, {
       bytes: new Uint8Array([...pngHeader(1200, 896), 1]),
       contentType: 'image/png',
     })
     vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
       status: 'done',
       lastError: null,
-      gameId: PROTOTYPE_PROJECT_ID,
+      gameId: PLAYGROUND_PROJECT_ID,
     })
 
     expect((await thread(app))[0]).toMatchObject({ status: 'done', width: 1200, height: 896 })
@@ -303,20 +303,20 @@ describe('the Playground thread', () => {
 describe('the run input route', () => {
   it('serves a local run its input only while its job is in flight', async () => {
     const app = makeApp()
-    bucket.objects.set(`${PROTOTYPE_PROJECT_ID}/run-inputs/run-9-picture`, {
+    bucket.objects.set(`${PLAYGROUND_PROJECT_ID}/run-inputs/run-9-picture`, {
       bytes: PICTURE,
       contentType: 'image/png',
     })
     vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
       status: 'claimed',
       lastError: null,
-      gameId: PROTOTYPE_PROJECT_ID,
+      gameId: PLAYGROUND_PROJECT_ID,
     })
     expect((await app.request('/run-input/run-9/picture', {}, env())).status).toBe(200)
     vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
       status: 'done',
       lastError: null,
-      gameId: PROTOTYPE_PROJECT_ID,
+      gameId: PLAYGROUND_PROJECT_ID,
     })
     expect((await app.request('/run-input/run-9/picture', {}, env())).status).toBe(404)
     expect((await app.request('/run-input/run-9/secret', {}, env())).status).toBe(404)

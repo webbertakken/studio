@@ -8,15 +8,15 @@
 import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { messageOf, PictureFormat } from '../../../../shared/kernel'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
+import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import { svgViewOf, type StoredPlaygroundSvg } from './svgRepository'
 import type { PlaygroundApp } from './types'
 
-const GAME = PROTOTYPE_PROJECT_ID
+const GAME = PLAYGROUND_PROJECT_ID
 
 /** How a drawing is answered: as SVG, but sandboxed, never sniffed, and saved rather than shown. */
 const DRAWING_HEADERS = {
