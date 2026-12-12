@@ -9,6 +9,7 @@ import { admit, judgeAdmission } from '../../modules/team/server/team'
 import { telemetry } from '../../shared/telemetry'
 import { database } from '../db/database'
 import { type StudioEnv, isDevelopment } from '../env'
+import { ownerProfileMapping } from './ownerSignInEmails'
 import { account, session, user, verification } from './schema'
 import { SIGN_IN_LINK_LIFETIME_S, sendSignInLink } from './signInLink'
 
@@ -88,7 +89,13 @@ export const authOptions = (env: StudioEnv) => {
     }),
     socialProviders:
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-        ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+        ? {
+            google: {
+              clientId: env.GOOGLE_CLIENT_ID,
+              clientSecret: env.GOOGLE_CLIENT_SECRET,
+              mapProfileToUser: ownerProfileMapping(env),
+            },
+          }
         : {},
     plugins: env.SIGN_IN_EMAIL
       ? [
