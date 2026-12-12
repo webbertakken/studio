@@ -1,7 +1,10 @@
 import { Hono, type Env, type MiddlewareHandler } from 'hono'
 import { moduleApi, WORKER_WIRE_BASE } from '../../shared/apiPaths'
+import type { Scope } from '../../shared/scopes'
 import { authCheck } from '../auth/authCheck'
 import { studioAuthMiddleware } from '../auth/studioAuthMiddleware'
+import type { StudioAuthContext } from '../auth/types'
+import { refuse } from '../errors'
 
 /** Mounts route groups on the module's API root, e.g. `(api) => api.route('/', publicRoutes)`. */
 type MountGroups<App extends Env> = (api: Hono<App>) => unknown
@@ -16,9 +19,29 @@ export type StudioModuleShape<App extends Env> = {
   readonly publicRoutes?: MountGroups<App>
   /** Groups on the frozen studio-worker wire, each checking the worker's own token. */
   readonly wireRoutes?: MountGroups<App>
-  /** The groups behind the studio's auth: a member's session or an agent token. */
+  /** The groups behind the studio's auth: a member's session, an agent token or an app token. */
   readonly routes: MountGroups<App>
+  /** The scopes an app token needs here (public-api.md, Shape): `read` for reads, `write` otherwise. */
+  readonly scopes: { readonly read: Scope; readonly write: Scope }
 }
+
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** Holds an app token to the module's scopes; members and agents hold every member scope. */
+const requireModuleScope =
+  (
+    scopes: StudioModuleShape<Env>['scopes'],
+  ): MiddlewareHandler<{
+    Variables: StudioAuthContext['Variables']
+  }> =>
+  async (c, next) => {
+    const granted = c.get('appScopes')
+    const needed = READ_METHODS.has(c.req.method) ? scopes.read : scopes.write
+    if (granted && !granted.includes(needed))
+      return refuse(403, 'scope_missing', `This needs ${needed}`, needed)
+    await next()
+    return undefined
+  }
 
 /**
  * The one shape of a studio module's API (architecture.md, Modules): the module's services, an
@@ -31,6 +54,7 @@ export function studioModule<App extends Env>(shape: StudioModuleShape<App>): Ho
   api.get('/health', (c) => c.json({ ok: true }))
   shape.publicRoutes?.(api)
   api.use('/*', studioAuthMiddleware)
+  api.use('/*', requireModuleScope(shape.scopes))
   api.get('/auth/check', authCheck)
   shape.routes(api)
   const module = new Hono<App>()

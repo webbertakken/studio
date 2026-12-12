@@ -28,6 +28,10 @@
 - The shell owns navigation, the realtime socket, the scroll, toasts and the bug report.
 - A module appears in the navigation only once it has a screen; nothing links to a screen that does not exist.
 
+- Each module names the scope an app token needs for its reads and for its writes: generation, music, sound,
+  Playground and Brainstorming `jobs:read` / `jobs:run`; hosted providers `models:read`; agent access `team:write`,
+  which no app is granted. A refused app token answers `403` with `scope_missing` and the scope.
+
 ## Repository layout
 
 - One repository, Yarn workspaces: `apps/studio` (the Worker and the app); later `packages/sdk` and the CLI.

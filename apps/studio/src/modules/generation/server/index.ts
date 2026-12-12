@@ -22,6 +22,7 @@ import type { GraphicsApp } from './types'
 
 export default studioModule<GraphicsApp>({
   name: 'generation',
+  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('database', createGraphicsDatabase(c.env.STUDIO_DB))
     c.set('auditLog', new StudioAuditLog(createStudioDatabase(c.env.STUDIO_DB)))
