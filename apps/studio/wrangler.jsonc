@@ -42,6 +42,16 @@
       "namespace_id": "3002",
       "simple": { "limit": 30, "period": 60 },
     },
+    // Sign-in links for one e-mail (architecture.md, Sign-in link by e-mail).
+    {
+      "name": "SIGN_IN_RATE_LIMIT",
+      "namespace_id": "3003",
+      "simple": { "limit": 3, "period": 60 },
+    },
+  ],
+  // Sign-in links, from the sending subdomain studio.takken.io (Cloudflare Email Service).
+  "send_email": [
+    { "name": "SIGN_IN_EMAIL", "allowed_sender_addresses": ["sign-in@studio.takken.io"] },
   ],
   // The hosted sweep every five minutes (src/server/index.ts).
   "triggers": { "crons": ["*/5 * * * *"] },
