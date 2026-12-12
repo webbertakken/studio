@@ -17,6 +17,7 @@ type MusicApp = {
 
 export default studioModule<MusicApp>({
   name: 'music',
+  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('database', createMusicDatabase(c.env.STUDIO_DB))
     await next()

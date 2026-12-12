@@ -18,6 +18,7 @@ import type { PlaygroundApp } from './types'
 
 export default studioModule<PlaygroundApp>({
   name: 'playground',
+  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     const origin = new URL(c.req.url).origin
     c.set('playgroundRepository', new PlaygroundRepository(retryableD1(c.env.STUDIO_DB)))

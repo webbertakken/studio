@@ -41,6 +41,7 @@ export const studioAuthMiddleware = createMiddleware<{
   c.set('displayName', access.displayName)
   c.set('role', access.role)
   c.set('actor', access.actor)
+  c.set('appScopes', access.appScopes ?? null)
 
   await next()
 

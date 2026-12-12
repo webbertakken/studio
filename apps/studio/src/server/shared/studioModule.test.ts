@@ -34,6 +34,7 @@ const SIGNED_OUT: StudioAccess = {
 
 const testModule = studioModule<TestApp>({
   name: 'test',
+  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('greeting', 'hello')
     await next()

@@ -12,6 +12,7 @@ import type { SettingsApp } from './types'
 
 export default studioModule<SettingsApp>({
   name: 'hosted',
+  scopes: { read: 'models:read', write: 'models:read' },
   provide: async (c, next) => {
     c.set('hostedRepository', hostedRepositoryOf(c.env))
     c.set('configuredProviders', new Set(Object.keys(hostedClientsOf(c.env))))
