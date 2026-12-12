@@ -53,6 +53,12 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - The studio mints one with `POST /api/v1/apps/:id/token`, for a member's own session only: its scopes are those
   approved for the app that the member holds too, never `team:write`; an app acts as a member, never as the owner.
 - The signing key is Ed25519, derived from the studio's secret, so nothing is stored and every isolate signs alike.
+- An app's backend gets a token of its own for work no member asks for in the moment (a queue it keeps, a read in
+  the background) with `POST /api/v1/apps/:id/server-token`: its body signed like a delivery (`studio-signature`
+  under the app's signing secret), its time within 5 minutes of the studio's.
+- That token acts for the studio's owner with the member role and the app's approved scopes, 15 minutes long like a
+  handed one; the backend asks again before it expires, and nothing else needs storing on either side.
+- An unknown or unapproved app, or a wrong, stale or missing signature, is refused alike: `401 app_signature_invalid`.
 - A token stops working the moment its app is disabled or removed, its scopes are withdrawn, or its member leaves.
 - Both sides check `event.origin` and `event.source` on every message; anything else is dropped and logged.
 

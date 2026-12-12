@@ -1,11 +1,13 @@
 // The connected apps' records (connected-apps.md, Registration): add by origin, approve, disable,
 // remove, re-read; every change in the team's audit log.
 import { eq } from 'drizzle-orm'
-import { seal } from '../../../server/crypto/seal'
+import { user } from '../../../server/auth/schema'
+import { open, seal } from '../../../server/crypto/seal'
 import type { Database } from '../../../server/db/database'
 import type { Scope } from '../../../shared/scopes'
 import { telemetry } from '../../../shared/telemetry'
 import { recordAudit } from '../../team/server/team'
+import { signatureHolds } from './appSignature'
 import { type AppManifest, isAppOrigin, MANIFEST_PATH, parseManifest } from './manifest'
 import { type AppStatus, connectedApp } from './schema'
 
@@ -201,6 +203,50 @@ export const approveApp = async (
   )
   telemetry.trace('apps', 'app approved', { appId: row.id, scopes: approved.approvedScopes })
   return { ok: true, value: { app: viewOf(approved), secret } }
+}
+
+/** Who an app's backend acts for, and within which scopes (connected-apps.md, Session handoff). */
+export type ServerTokenSubject = {
+  readonly memberId: string
+  readonly memberName: string
+  readonly approvedScopes: ReadonlyArray<Scope>
+}
+
+/**
+ * The subject of a server token: for an approved app whose signature over the ask holds, the studio's
+ * owner, whose work the app's backend does. Null for anything else, so nothing tells an unknown app
+ * from a wrong signature.
+ */
+export const serverTokenSubject = async (
+  db: Database,
+  input: {
+    readonly id: string
+    readonly rootSecret: string
+    readonly signature: string
+    readonly body: string
+  },
+  now: Date,
+): Promise<ServerTokenSubject | null> => {
+  const row = await rowOf(db, input.id)
+  if (row?.status !== 'approved' || row.sealedSecret === null) {
+    telemetry.trace('apps', 'server token refused', { appId: input.id, reason: 'app not approved' })
+    return null
+  }
+  const secret = await open(input.rootSecret, SECRET_PURPOSE, row.sealedSecret)
+  if (!(await signatureHolds(secret, input.signature, input.body, now))) {
+    telemetry.trace('apps', 'server token refused', { appId: row.id, reason: 'signature' })
+    return null
+  }
+  const owner = await db
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(eq(user.role, 'owner'))
+    .get()
+  if (!owner) {
+    telemetry.incident('apps', 'server token refused: the studio has no owner', { appId: row.id })
+    return null
+  }
+  return { memberId: owner.id, memberName: owner.name, approvedScopes: row.approvedScopes }
 }
 
 /** A new signing secret for an approved app, shown once; the old one stops verifying at once. */

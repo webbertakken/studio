@@ -7,6 +7,7 @@ import {
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
 import { rereadEveryApp } from './apps'
+import { SIGNATURE_TOLERANCE_MS, signatureOf } from './appSignature'
 import { MANIFEST_PATH } from './manifest'
 
 const ORIGIN = 'https://studio-app.minis.gg'
@@ -227,6 +228,55 @@ describe('the session handoff', () => {
       headers: { authorization: `Bearer ${token}` },
     })
     expect(response.status).toBe(403)
+  })
+
+  const serverToken = async (body: string, signature: string) =>
+    studio.request('/api/v1/apps/minis/server-token', {
+      method: 'POST',
+      headers: { 'studio-signature': signature },
+      body,
+    })
+
+  const freshSecret = async () =>
+    (await (await call('POST', '/apps/minis/secret', owner)).json<{ secret: string }>()).secret
+
+  it("hands an app's own backend a token for the owner's work, as a member", async () => {
+    await approve()
+    const secret = await freshSecret()
+    const response = await serverToken('{}', await signatureOf(secret, '{}', new Date()))
+    expect(response.status).toBe(200)
+    const handed = await response.json<{
+      token: string
+      scopes: string[]
+      member: { role: string }
+    }>()
+    expect(handed.scopes).toEqual(['jobs:run', 'assets:read'])
+    expect(handed.member.role).toBe('member')
+    expect((await asApp(handed.token, '/me')).status).toBe(200)
+    expect((await asApp(handed.token, '/members')).status).toBe(403)
+  })
+
+  it('refuses a server token for a wrong, stale or missing signature', async () => {
+    const secret = await freshSecret()
+    const stale = new Date(Date.now() - SIGNATURE_TOLERANCE_MS - 60_000)
+    const refusals = [
+      await serverToken('{}', await signatureOf('not-the-secret', '{}', new Date())),
+      await serverToken('{}', await signatureOf(secret, '{}', stale)),
+      await serverToken('{"more":1}', await signatureOf(secret, '{}', new Date())),
+      await serverToken('{}', ''),
+    ]
+    for (const refused of refusals) {
+      expect(refused.status).toBe(401)
+      expect((await refused.json<{ code: string }>()).code).toBe('app_signature_invalid')
+    }
+  })
+
+  it('refuses a server token to a disabled app', async () => {
+    const secret = await freshSecret()
+    await call('PATCH', '/apps/minis', owner, { enabled: false })
+    const refused = await serverToken('{}', await signatureOf(secret, '{}', new Date()))
+    await call('PATCH', '/apps/minis', owner, { enabled: true })
+    expect(refused.status).toBe(401)
   })
 
   it('publishes the key apps verify with', async () => {

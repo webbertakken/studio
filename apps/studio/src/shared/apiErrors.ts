@@ -9,6 +9,7 @@ export const apiErrorCodes = [
   'kind_not_accepted',
   'app_exists',
   'app_not_found',
+  'app_signature_invalid',
   'not_approved',
   'bad_origin',
   'bad_request',
