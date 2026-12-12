@@ -388,19 +388,26 @@ export type WorkerModelFile = {
   readonly sha256?: string
 }
 
-/** The torch engine's pipelines, one per mesh or svg model (studio-worker `docs/engines/torch.md`). */
-export const TORCH_PIPELINES = ['pixal3d', 'trellis2', 'hunyuan3d', 'unlimited_svg'] as const
+/** The torch engine's pipelines, one per mesh, svg or image model (studio-worker `docs/engines/torch.md`). */
+export const TORCH_PIPELINES = [
+  'pixal3d',
+  'trellis2',
+  'hunyuan3d',
+  'unlimited_svg',
+  'ideogram46',
+] as const
 export type TorchPipeline = (typeof TORCH_PIPELINES)[number]
 
 export const isTorchPipeline = (value: unknown): value is TorchPipeline =>
   isOneOf(TORCH_PIPELINES, value)
 
 /** The kind each torch pipeline makes: a model of another kind on it is refused (models-and-profiles.md). */
-export const TORCH_PIPELINE_KINDS: Readonly<Record<TorchPipeline, 'mesh' | 'svg'>> = {
+export const TORCH_PIPELINE_KINDS: Readonly<Record<TorchPipeline, 'mesh' | 'svg' | 'image'>> = {
   pixal3d: 'mesh',
   trellis2: 'mesh',
   hunyuan3d: 'mesh',
   unlimited_svg: 'svg',
+  ideogram46: 'image',
 }
 
 /** Default CLI args the worker hands to its inference engine. */
@@ -429,7 +436,7 @@ export type WorkerModelCliDefaults = {
   readonly contextSize?: number
   /** Chat-template variables for every request, such as `{ enable_thinking: false }` (llama-cpp). */
   readonly chatTemplateKwargs?: Readonly<Record<string, unknown>>
-  /** A torch model's pipeline (`pixal3d`, `trellis2`, `hunyuan3d`, `unlimited_svg`); required for `torch`. */
+  /** A torch model's pipeline (`TORCH_PIPELINES`); required for `torch`. */
   readonly pipeline?: TorchPipeline
   /** A torch pipeline's resolution (Pixal3D and TRELLIS.2: the cascade's 512, 1024 or 1536). */
   readonly resolution?: number

@@ -143,6 +143,30 @@ describe('resolveModelSourceFromDatabase', () => {
     expect(source!.cliDefaults.chatTemplateKwargs).toBeUndefined()
   })
 
+  it("passes an image model's torch pipeline through", async () => {
+    const database = makeRegistryDatabase()
+    const cliDefaults = {
+      cfgScale: 1,
+      steps: 12,
+      width: 1024,
+      height: 1024,
+      pipeline: 'ideogram46',
+      maxVramGib: 12.5,
+    }
+    await seed(database, {
+      id: 'ideogram-4.6-dev',
+      kind: 'image',
+      engine: 'torch',
+      filesJson: '[]',
+      cliDefaultsJson: JSON.stringify(cliDefaults),
+    })
+    const source = await resolveModelSourceFromDatabase(
+      database as GraphicsDatabase,
+      'ideogram-4.6-dev',
+    )
+    expect(source).toEqual({ engine: 'torch', files: [], cliDefaults })
+  })
+
   it("passes a mesh model's pipeline and GLB shape through, dropping what is malformed", async () => {
     const database = makeRegistryDatabase()
     await seed(database, {

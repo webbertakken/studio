@@ -488,6 +488,53 @@ describe('an svg model on the torch engine', () => {
   })
 })
 
+/** The registry row `ideogram-4.6-dev` (models-and-profiles.md, "Torch image model"). */
+const VALID_TORCH_IMAGE_MODEL = {
+  id: 'ideogram-4.6-dev',
+  displayName: 'Ideogram 4.6 dev',
+  kind: 'image',
+  engine: 'torch',
+  vramGbEstimate: 13,
+  files: [],
+  cliDefaults: {
+    cfgScale: 1,
+    steps: 12,
+    width: 1024,
+    height: 1024,
+    pipeline: 'ideogram46',
+    maxVramGib: 12.5,
+  },
+  supportedFields: ['prompt', 'refImage', 'seed', 'widthHeight', 'ext'],
+  exposedFields: ['prompt', 'refImage', 'seed', 'widthHeight', 'ext'],
+} as const
+
+describe('an image model on the torch engine', () => {
+  it('passes the static check with its pipeline and a covered budget', async () => {
+    const view = await createdView(makeApp(makeDatabase()), VALID_TORCH_IMAGE_MODEL)
+    expect(view.staticCheck).toMatchObject({ ok: true })
+  })
+
+  it('fails the static check on a pipeline that makes another kind', async () => {
+    const app = makeApp(makeDatabase())
+    const onAMeshPipeline = await createdView(app, {
+      ...VALID_TORCH_IMAGE_MODEL,
+      id: 'image-on-pixal3d',
+      cliDefaults: { ...VALID_TORCH_IMAGE_MODEL.cliDefaults, pipeline: 'pixal3d' },
+    })
+    expect(onAMeshPipeline.staticCheck.error).toContain(
+      'cliDefaults.pipeline pixal3d makes mesh models, not image',
+    )
+    const meshOnIdeogram = await createdView(app, {
+      ...VALID_MESH_MODEL,
+      id: 'mesh-on-ideogram46',
+      cliDefaults: { ...VALID_MESH_MODEL.cliDefaults, pipeline: 'ideogram46' },
+    })
+    expect(meshOnIdeogram.staticCheck.error).toContain(
+      'cliDefaults.pipeline ideogram46 makes image models, not mesh',
+    )
+  })
+})
+
 /** The registry row `tf2onnx` (model-conversion.md, "The job"). */
 const VALID_CONVERT_MODEL = {
   id: 'tf2onnx',

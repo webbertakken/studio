@@ -187,7 +187,7 @@ const OFFLOAD_WITHOUT_MMAP_WARNING =
   'cliDefaults.offloadToCpu without mmap: sd-cli pins a copy of every weight in RAM for the whole job; add "mmap": true to cliDefaults'
 
 /**
- * A torch (mesh or svg) model's CLI defaults (models-and-profiles.md, "Verification"): a known pipeline that
+ * A torch (mesh, svg or image) model's CLI defaults (models-and-profiles.md, "Verification"): a known pipeline that
  * makes the model's kind, a positive budget the VRAM estimate covers, and no files (its pipeline fetches its
  * own weights).
  */
