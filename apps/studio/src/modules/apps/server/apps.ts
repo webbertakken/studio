@@ -76,6 +76,7 @@ export type AppRefusal =
   | { readonly code: 'invalid_manifest'; readonly errors: ReadonlyArray<string> }
   | { readonly code: 'app_exists'; readonly message: string }
   | { readonly code: 'app_not_found'; readonly message: string }
+  | { readonly code: 'not_approved'; readonly message: string }
 
 export type AppOutcome<Value> =
   | { readonly ok: true; readonly value: Value }
@@ -166,15 +167,17 @@ export const approveApp = async (
   db: Database,
   input: { readonly id: string; readonly actorId: string; readonly rootSecret: string },
   now: Date,
-): Promise<AppOutcome<{ readonly app: AppView; readonly secret: string }>> => {
+): Promise<AppOutcome<{ readonly app: AppView; readonly secret: string | null }>> => {
   const row = await rowOf(db, input.id)
   if (!row) return notFound(input.id)
-  const secret = newSecret()
+  // An app approved before keeps its signing secret: approving new scopes never breaks its deliveries.
+  const secret = row.sealedSecret === null ? newSecret() : null
   const approved = {
     ...row,
     status: 'approved' as const,
     approvedScopes: row.manifest.scopes,
-    sealedSecret: await seal(input.rootSecret, SECRET_PURPOSE, secret),
+    sealedSecret:
+      secret === null ? row.sealedSecret : await seal(input.rootSecret, SECRET_PURPOSE, secret),
     approvedAt: now,
   }
   await db
@@ -198,6 +201,33 @@ export const approveApp = async (
   )
   telemetry.trace('apps', 'app approved', { appId: row.id, scopes: approved.approvedScopes })
   return { ok: true, value: { app: viewOf(approved), secret } }
+}
+
+/** A new signing secret for an approved app, shown once; the old one stops verifying at once. */
+export const rotateAppSecret = async (
+  db: Database,
+  input: { readonly id: string; readonly actorId: string; readonly rootSecret: string },
+  now: Date,
+): Promise<AppOutcome<{ readonly secret: string }>> => {
+  const row = await rowOf(db, input.id)
+  if (!row) return notFound(input.id)
+  if (row.sealedSecret === null)
+    return {
+      ok: false,
+      refusal: { code: 'not_approved', message: `${row.id} has no secret until it is approved` },
+    }
+  const secret = newSecret()
+  await db
+    .update(connectedApp)
+    .set({ sealedSecret: await seal(input.rootSecret, SECRET_PURPOSE, secret) })
+    .where(eq(connectedApp.id, row.id))
+  await recordAudit(
+    db,
+    { action: 'app.secret_rotated', actorId: input.actorId, subjectId: row.id, detail: {} },
+    now,
+  )
+  telemetry.trace('apps', 'app secret rotated', { appId: row.id })
+  return { ok: true, value: { secret } }
 }
 
 /** Disable an approved app (its entries disappear) or enable it again. */
@@ -290,4 +320,19 @@ export const rereadApp = async (
       errors: next.readErrors,
     })
   return { ok: true, value: viewOf(next) }
+}
+
+/** The daily re-read (connected-apps.md, Registration): every app's manifest, one after another. */
+export const rereadEveryApp = async (
+  db: Database,
+  fetcher: typeof fetch,
+  now: Date,
+): Promise<{ readonly read: number; readonly failed: number }> => {
+  const rows = await db.select({ id: connectedApp.id }).from(connectedApp).all()
+  let failed = 0
+  for (const row of rows) {
+    const outcome = await rereadApp(db, { id: row.id, fetcher }, now)
+    if (!outcome.ok || outcome.value.readErrors) failed += 1
+  }
+  return { read: rows.length, failed }
 }

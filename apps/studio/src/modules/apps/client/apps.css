@@ -1,0 +1,202 @@
+/* Connected apps (connected-apps.md): their groups in the rail, the full-height frame with its
+   loading and down states, and their rows in Settings. */
+
+.app-group {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--room-hairline);
+}
+
+.app-group-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xs) var(--space-hair);
+  color: var(--room-text-quiet);
+}
+
+.app-group-section {
+  padding: var(--space-sm) var(--space-xs) 2px;
+}
+
+.app-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 5px;
+}
+
+.page[data-bleed] {
+  display: flex;
+  padding: 0;
+}
+
+.app-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: calc(100vh - 80px);
+  border-top: 1px solid var(--room-hairline);
+}
+
+.app-frame-view {
+  flex: 1;
+  width: 100%;
+  min-height: inherit;
+  border: 0;
+  background: var(--room-ground);
+}
+
+.app-frame[data-state='loading'] .app-frame-view {
+  opacity: 0;
+}
+
+.app-frame-skeleton {
+  position: absolute;
+  inset: var(--space-lg) var(--space-page);
+  border-radius: var(--rounded-surface);
+  background: linear-gradient(
+      100deg,
+      var(--fill-quiet) 30%,
+      var(--fill-hover) 50%,
+      var(--fill-quiet) 70%
+    )
+    0 0 / 300% 100%;
+  animation: app-frame-shimmer 1.6s linear infinite;
+}
+
+@keyframes app-frame-shimmer {
+  to {
+    background-position: -300% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-frame-skeleton {
+    animation: none;
+  }
+}
+
+.app-frame-down {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  max-width: 560px;
+  padding: var(--space-page);
+}
+
+.apps {
+  max-width: 820px;
+  margin-top: var(--space-section);
+}
+
+.app-row {
+  flex-wrap: wrap;
+}
+
+.app-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.app-details {
+  width: 100%;
+}
+
+.app-details > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.app-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-hair) var(--space-md);
+  margin: var(--space-sm) 0;
+  overflow-wrap: anywhere;
+}
+
+.app-facts dt {
+  color: var(--room-text-quiet);
+}
+
+.app-facts dd {
+  margin: 0;
+}
+
+.app-secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.app-secret-value {
+  overflow-wrap: anywhere;
+  color: var(--room-text);
+}
+
+.toasts-list {
+  display: contents;
+  list-style: none;
+}
+
+.toasts {
+  position: fixed;
+  right: var(--space-lg);
+  bottom: var(--space-lg);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: min(380px, calc(100vw - 2 * var(--space-md)));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--room-surface-raised);
+}
+
+.toast-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toast-dismiss {
+  display: grid;
+  place-items: center;
+  min-width: max(28px, var(--target-min));
+  min-height: max(28px, var(--target-min));
+  border: 0;
+  border-radius: var(--rounded-pill);
+  background: none;
+  color: var(--room-text-quiet);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .app-frame {
+    min-height: calc(100dvh - 56px - 64px);
+    border-top: 0;
+  }
+  .app-frame-skeleton {
+    inset: var(--space-md);
+  }
+  .app-frame-down {
+    padding: var(--space-lg) var(--space-md);
+  }
+  .toasts {
+    right: var(--space-md);
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}

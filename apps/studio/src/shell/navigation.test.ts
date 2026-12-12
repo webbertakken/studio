@@ -2,6 +2,8 @@
 // bottom bar keeps at most four entries and More holds the rest.
 import { describe, expect, it } from 'vitest'
 import {
+  appNavGroups,
+  isAppPath,
   moreEntries,
   navigation,
   PHONE_BAR_ENTRIES_MAX,
@@ -27,5 +29,42 @@ describe('navigation', () => {
   it('gives every entry a unique id and path', () => {
     expect(new Set(navigation.map((entry) => entry.id)).size).toBe(navigation.length)
     expect(new Set(navigation.map((entry) => entry.to)).size).toBe(navigation.length)
+  })
+})
+
+describe('appNavGroups', () => {
+  const app = (id: string, status: 'pending' | 'approved' | 'disabled') => ({
+    id,
+    name: id.toUpperCase(),
+    origin: `https://${id}.test`,
+    icon: `https://${id}.test/icon.svg`,
+    status,
+    entries: [
+      { id: 'ftd', label: 'Differences', path: '/ftd' },
+      { id: 'settings', label: 'Game settings', path: '/settings', section: 'Setup' },
+    ],
+    destinations: [],
+    approvedScopes: [],
+    pendingScopes: [],
+    readAt: '2026-12-12T00:00:00.000Z',
+    readErrors: null,
+  })
+
+  it('shows approved apps only, each entry at its studio path (connected-apps.md, In the shell)', () => {
+    const groups = appNavGroups([
+      app('minis', 'approved'),
+      app('waits', 'pending'),
+      app('off', 'disabled'),
+    ])
+    expect(groups.map((group) => group.appId)).toEqual(['minis'])
+    expect(groups[0]?.entries).toEqual([
+      { entryId: 'ftd', label: 'Differences', section: undefined, to: '/apps/minis/ftd' },
+      { entryId: 'settings', label: 'Game settings', section: 'Setup', to: '/apps/minis/settings' },
+    ])
+  })
+
+  it('knows an app path from a studio one', () => {
+    expect(isAppPath('/apps/minis/ftd/3')).toBe(true)
+    expect(isAppPath('/settings/apps')).toBe(false)
   })
 })

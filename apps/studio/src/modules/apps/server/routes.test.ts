@@ -1,10 +1,12 @@
 // Rules: connected-apps.md (Manifest, Registration); public-api.md (Shape).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { database } from '../../../server/db/database'
 import {
   OWNER_EMAIL,
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
+import { rereadEveryApp } from './apps'
 import { MANIFEST_PATH } from './manifest'
 
 const ORIGIN = 'https://studio-app.minis.gg'
@@ -122,6 +124,31 @@ describe('connected apps', () => {
       pendingScopes: ['review:write'],
       readErrors: null,
     })
+  })
+
+  it('approves new scopes without rotating the signing secret', async () => {
+    served = manifest({ scopes: ['jobs:run', 'assets:read', 'review:write'] })
+    await call('POST', '/apps/minis/reread', owner)
+    const approved = await call('POST', '/apps/minis/approve', owner)
+    expect(await approved.json()).toMatchObject({
+      app: { approvedScopes: ['jobs:run', 'assets:read', 'review:write'], pendingScopes: [] },
+      secret: null,
+    })
+  })
+
+  it('replaces a lost signing secret, shown once, for the owner only', async () => {
+    expect((await call('POST', '/apps/minis/secret', member)).status).toBe(403)
+    const rotated = await call('POST', '/apps/minis/secret', owner)
+    expect((await rotated.json<{ secret: string }>()).secret).toMatch(/^[0-9a-f]{64}$/)
+    expect((await call('POST', '/apps/nobody/secret', owner)).status).toBe(404)
+  })
+
+  it('re-reads every app once a day, counting the reads that failed', async () => {
+    served = manifest({ entries: [] })
+    const db = database(studio.env.STUDIO_DB)
+    expect(await rereadEveryApp(db, fetch, new Date())).toEqual({ read: 1, failed: 1 })
+    served = manifest()
+    expect(await rereadEveryApp(db, fetch, new Date())).toEqual({ read: 1, failed: 0 })
   })
 
   it('keeps the last good manifest when a re-read fails, and says why', async () => {

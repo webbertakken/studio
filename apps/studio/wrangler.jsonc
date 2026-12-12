@@ -4,7 +4,8 @@
   "name": "takken-studio",
   "main": "./src/server/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  // fetch_redirect_error: manifest reads and deliveries refuse redirects (apps.ts, deliveries.ts).
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "workers_dev": false,
   // The studio's own host; Cloudflare keeps its DNS record and certificate.
   "routes": [{ "pattern": "studio.takken.io", "custom_domain": true }],
