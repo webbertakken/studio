@@ -1,0 +1,143 @@
+# Generation queue
+
+The generation queue is the studio's single list of model-inference work: every image, LLM, speech,
+sound or video job waiting for, running on, or finished by a local studio worker. It lives in the D1 table
+`graphicsJobs`, so the queue survives Worker restarts and one table answers "what is the studio
+doing" across every game and tool.
+
+## Jobs
+
+A job row is keyed by `(gameId, id)` and carries:
+
+| Field                                                               | Meaning                                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `status`                                                            | `JobQueueStatus`, below                                             |
+| `kind`                                                              | `WorkerTaskKind`, one of `WORKER_TASK_KINDS`: `image` up to `sound` |
+| `model`                                                             | A `studioModels.id`                                                 |
+| `modelSource`                                                       | JSON `ModelSource` (files, engine, CLI defaults) for the worker     |
+| `task`                                                              | JSON task payload the worker runs                                   |
+| `profileKey`                                                        | Key into per-game settings; `default` when the job sets none        |
+| `vramGbEstimate`                                                    | VRAM the job needs; workers with a lower threshold never get it     |
+| `attempts`, `lastError`, `lastWorkerId`                             | Failure bookkeeping                                                 |
+| `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                |
+| `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results            |
+
+Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
+`apps/studio/src/shared/types/worker.ts`.
+
+## States
+
+`JobQueueStatus` is `pending | queued | claimed | done | failed`.
+
+| Status    | Meaning                                                    |
+| --------- | ---------------------------------------------------------- |
+| `pending` | Waiting for an operator; workers never see it              |
+| `queued`  | Visible to workers, unclaimed                              |
+| `claimed` | Reserved by one worker and generating (`startedAt` is set) |
+| `done`    | Output stored (R2 asset or `resultJson`)                   |
+| `failed`  | Out of attempts, cancelled, or unrunnable                  |
+
+| From                | Trigger                                                                                              | To        |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | --------- |
+| (manifest job)      | `POST /jobs/promote`                                                                                 | `queued`  |
+| (none)              | `POST /jobs/create`                                                                                  | `queued`  |
+| any                 | `POST /regenerate`                                                                                   | `pending` |
+| any                 | `POST /jobs/:id/retry` (attempts reset to 0)                                                         | `queued`  |
+| `pending`, `queued` | `POST /jobs/:id/cancel` (`lastError: Cancelled by user`)                                             | `failed`  |
+| `queued`            | The Durable Object's CAS claim for a worker                                                          | `claimed` |
+| `claimed`           | Multipart `/complete` or a `completeJson` frame                                                      | `done`    |
+| `claimed`           | Retryable `fail`, permanent reject, or socket drop, attempts remain                                  | `queued`  |
+| `claimed`           | The same with `attempts` reaching 3, or a non-retryable `fail`                                       | `failed`  |
+| `claimed`           | Transient reject (`busy`, `paused`, `insufficient_memory`, `model_switched_off`); no attempt counted | `queued`  |
+| `queued`            | Offer attempted without `model`, `task` or `modelSource`                                             | `failed`  |
+
+Claiming, offering and failure handling are specified in [worker-pool.md](./worker-pool.md).
+
+## Ways in
+
+All routes are under `/graphics/api` behind the studio auth (`routes/queue.ts`).
+
+- **Manifest jobs.** A game's `generateJobs()` defines the full set of assets it needs. The Worker
+  keeps a per-isolate cache per game (`getJobStore`) hydrated from D1 on first use; rows not yet in
+  D1 are implicit `pending` jobs. `POST /jobs/promote` takes `jobIds`, composes each prompt with the
+  manifest's `promptComposer` (or a `promptOverride`), resolves the model, builds the task and
+  persists the row as `queued`. `game` defaults to `game-of-elements`.
+- **Ad-hoc jobs.** `POST /jobs/create` accepts `model` plus a structured `task` of any kind and
+  queues it directly (`gameId` defaults to `adhoc`). An unknown or disabled model answers `400`.
+- **Retry and regenerate.** Retry re-bakes the task with the current per-game settings before
+  queuing, so operators see their latest overrides. Regenerate returns jobs to `pending` for a new
+  promote. Retry, cancel and regenerate look jobs up in a game's manifest job store (`game` defaults
+  to `game-of-elements`), so they answer `404` or skip for ad-hoc, verification and differences
+  jobs.
+- **Verification jobs.** `POST /models/:id/verify-run` queues a minimal job under
+  `gameId = '_verification'` (`VERIFICATION_GAME_ID`); its completion stamps the model's
+  `liveCheckJson`. See [models-and-profiles.md](./models-and-profiles.md).
+- **Connected apps** queue through the public API: `POST /api/v1/generation/jobs/create` with the job's id, its
+  project, model and task, and a `deliverTo` naming the app's destination for its file; a role run is
+  `POST /api/v1/generation/runs` ([connected apps](../006-connected-apps/connected-apps.md)). A job's inputs that
+  are private to the app are fetched by the worker from the app's own URLs, the unguessable job id as the
+  capability.
+- **Brainstorming's pictures** ([brainstorming](../008-brainstorm/brainstorming.md#pictures)) are image jobs under
+  the game id `brainstorm`, each job's id the picture's id. A lens's six pictures, or an idea set's
+  three, are queued together by `enqueueGraphicsJobs` (one D1 batch, then one `notifyJobCreated`
+  each); `enqueueGraphicsJob` is that function with one job, so both take one path. When the
+  operator moves to another base query, that operator's `brainstorm` jobs still `queued` for other
+  queries are set aside: `failed` with `lastError = 'Superseded'`, so the workers serve what is on
+  screen; **Make picture** queues one again with a fresh seed.
+- **Model conversions.** `POST /model-conversions` queues one validated `model_convert` job for a
+  game, model `tf2onnx`, and `GET /model-conversions/:id?game=` reads its status, its report and
+  its file's asset path ([model conversion](./model-conversion.md)).
+
+Every route that queues work pings the Durable Object (`notifyJobCreated`) after persisting, via
+`executionCtx.waitUntil`, so a free worker is offered the job within milliseconds.
+
+## Task composition
+
+For manifest jobs, `buildResolvedImageTask` (`imageTaskResolver.ts`) starts from the manifest's
+per-job defaults (`imageTaskBuilder.buildImageTask`) and, when a `studioGameSettings` row exists for
+`(gameId, profileKey)`, layers model defaults, then profile settings, then per-game overrides on
+top, and may switch the model to the binding's. `initImageAsset` resolves to the public
+`latest.<ext>` URL of a sibling asset, which becomes `task.initImageUrl` for image-to-image. The
+composed `task` and its `modelSource` are stored on the row, so an offer never recomputes them.
+
+## Completion
+
+- **Binary results** (image, audio, video, a mesh's GLB, an SVG run's drawing, a conversion's ONNX file) arrive at
+  `POST /workers/:id/jobs/:jobId/complete` as multipart. The route checks ownership, extension and
+  size (see [studio-access.md](../007-team/team.md)), uploads through `uploadAsset` to the manifest's
+  `assetName` (or `<gameId>/<kind>/<jobId>` for ad-hoc jobs; a game in `UNVERSIONED_ASSET_GAMES`,
+  `brainstorm`, is written with one R2 put to its `latest` key, `putLatestAsset`, with no versions), a
+  warm-up job (game id `_warmup`, [brainstorming](../008-brainstorm/brainstorming.md#speed)) stores nothing, stores the form's `generationMeta`
+  (refused past 1 MiB with `413`; a conversion's must be its report naming the file, else `422`)
+  or else the PNG's generation metadata,
+  marks the job `done` and clears the worker's `currentJobId` in one D1 batch, and calls
+  `notifyJobCompleted` so the same worker is offered the next job. Its `queue:complete` log carries
+  how long the completion took (`durationMs`) and how long its storage took (`storageMs`).
+  The same split reaches the Worker's logs as the trace `studioQueue` "job completed": `claimMs`,
+  `formMs`, `storageMs`, `batchMs` and `totalMs`, with the job, worker, game and byte count.
+- **JSON results** (LLM, speech-to-text) arrive as a `completeJson` frame on the worker socket and
+  land in `resultJson`.
+
+## Reading the queue
+
+- `GET /jobs` lists one game's manifest jobs merged with their D1 state (filterable),
+  `GET /jobs/:id` and `GET /jobs/:id/prompt` show one, `GET /stats` counts by status
+  (`countQueueStats`), and `GET /activity` returns `generating` and `recent` (up to 50) for the
+  per-game activity strip; the global sections show the same across games from `GET /jobs/all` (the
+  global activity strip).
+- `GET /jobs/all` reads `graphicsJobs` raw across every game, so ad-hoc, verification and
+  differences jobs are visible in the global Jobs section.
+
+## Decisions
+
+- **One queue for every kind and every game.** Graphics, differences, verification and ad-hoc work
+  share `graphicsJobs` and the same worker pipeline, so a new tool reuses dispatch, retries and
+  observability instead of building its own.
+- **D1 is the queue's single source of truth.** In-memory job stores are caches rebuilt from D1, and
+  the realtime channel only says "refetch", so no state can diverge between isolates.
+- **Tasks are composed at enqueue time.** Baking `task` and `modelSource` onto the row makes an
+  offer a cheap read and makes the worker see exactly what the operator configured at that moment.
+- **Game tools reconcile by pulling.** A game module maps its own records to queue jobs and checks
+  their status when it is read, so the shared completion route never learns about any one game.
+- **Binary results stay on HTTP.** Multipart upload streams straight into R2, which does not fit
+  WebSocket frames; everything else a worker says travels on its socket.

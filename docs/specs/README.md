@@ -10,3 +10,9 @@ Follow the references below only as needed; never upfront.
 - ./006-connected-apps/connected-apps.md - when touching app manifests, embedding, session handoff or destinations
 - ./007-team/team.md - when touching members, invites, roles, agents or machine ownership
 - ./008-brainstorm/brainstorming.md - when touching Brainstorm's words, pictures, limits or routes
+- ./009-generation/generation-queue.md - when queueing, retrying, cancelling or completing jobs, or adding a job kind
+- ./009-generation/worker-pool.md - when touching workers, the `WorkerConnections` Durable Object, the wire or dispatch
+- ./009-generation/models-and-profiles.md - when touching the model registry, task profiles or model verification
+- ./009-generation/model-conversion.md - when touching `model_convert` jobs and their accuracy gate
+- ./009-generation/hosted-models.md - when touching hosted providers, their routes, calls, costs or monthly caps
+- ./009-generation/playground.md - when touching Make's Playground, its modes, iterations or the run-a-role service
