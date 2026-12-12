@@ -11,7 +11,8 @@ export const STUDIO_DEV_PORT = 5400
 export default defineConfig({
   plugins: [
     developmentSignInPlugin(),
-    cloudflare(),
+    // No remote bindings locally: Workers AI stays unbound, so Brainstorming writes its fixed words.
+    cloudflare({ remoteBindings: false }),
     react(),
     roomTokensPlugin(),
     noLocalSecretsPlugin(),

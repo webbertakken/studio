@@ -15,6 +15,8 @@
   "d1_databases": [
     { "binding": "STUDIO_DB", "database_name": "studio", "migrations_dir": "migrations" },
   ],
+  // Workers AI writes Brainstorming's words in production; development and tests run without remote bindings.
+  "ai": { "binding": "AI", "remote": true },
   "r2_buckets": [{ "binding": "STUDIO_ASSETS", "bucket_name": "studio-assets" }],
   "durable_objects": {
     "bindings": [{ "name": "WORKER_CONNECTIONS", "class_name": "WorkerConnections" }],
