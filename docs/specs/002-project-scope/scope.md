@@ -34,5 +34,10 @@
 ## Migration from minis studio
 
 - The generic modules move from `minigames/apps/studio` and keep their data.
+- The data moves row for row (`apps/studio/scripts/split-from-minis.ts`): the queue, workers, registry, roles,
+  hosted calls, Brainstorming, Playground, favourites, agent tokens and the last 7 days of worker logs. The game
+  tools' tables, music, sound effects, music prompts and the audit log stay in minis.
+- A dry run loads a local copy with every migration and checks each moved row is there and no foreign key breaks;
+  the run against production checks the same, and a minis uid moves as the member id `--member old=new` names.
 - FTD editor, Glimpse pictures, doodle drawings, logic puzzles and game settings become the minis connected app.
 - `studio.minis.gg` becomes the minis app's address or redirects (decided at cutover).
