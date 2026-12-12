@@ -13,6 +13,8 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 - `yarn studio help`: the CLI for agents and people: `--studio <url>` or `STUDIO_URL` (default https://studio.takken.io);
   `yarn studio auth login` stores its agent token in `~/.secrets/studio-agent-token`.
 - `yarn workspace @studio/app fake-worker`: a protocol-only worker proves registration, a job and its asset locally.
+- `e2e/connected-app.spec.ts` proves a locally attached app (its frame, server token, delivery); it runs with
+  `E2E_BASE_URL=http://localhost:5400`, `STUDIO_E2E_APP_ORIGIN` and `STUDIO_E2E_APP_SECRET`, else it skips.
 
 ## Deploy
 
