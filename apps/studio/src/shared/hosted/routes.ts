@@ -66,6 +66,7 @@ export const PRODUCTION_ROUTES: Readonly<Record<string, ProductionRoute>> = {
   'qwen-image-edit-2509': local('qwen-image-edit', EDIT),
   'qwen-image-edit-2511': local('qwen-image-edit-2511', DIFFERENCES),
   'qwen-image-edit-2511-lightning': local('qwen-image-edit-2511-lightning', EDIT),
+  'ideogram-4.6-dev': local('ideogram-4.6-dev', EDIT),
   'z-image-turbo': local('z-image-turbo-q4_k_m.gguf', GENERATE),
   'qwen-image-2512': local('qwen-image-2512', GENERATE),
   'flux-3': bfl('flux-3-image', 'boxRows', ALL),

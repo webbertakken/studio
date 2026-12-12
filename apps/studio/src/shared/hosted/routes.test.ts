@@ -17,6 +17,14 @@ describe('production routes', () => {
     })
   })
 
+  it('changes pictures locally with Ideogram 4.6 dev, the mode it won', () => {
+    expect(productionRouteOf('ideogram-4.6-dev')).toEqual({
+      kind: 'local',
+      registryModelId: 'ideogram-4.6-dev',
+      modes: ['edit'],
+    })
+  })
+
   it('maps the local winners to their registry models', () => {
     expect(productionRouteOf('lama')).toEqual({
       kind: 'local',
