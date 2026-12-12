@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { sqliteTable, text, real, index, integer } from 'drizzle-orm/sqlite-core'
 
 // Re-export shared studio tables
-export { studioFavourites } from '../../shared/db/schema'
+export { studioFavourites } from './studioSchema'
 
 export const studioSfxJobs = sqliteTable(
   'studioSfxJobs',

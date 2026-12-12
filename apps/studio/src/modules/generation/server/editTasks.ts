@@ -6,9 +6,9 @@
  * runs a mask-guided image-to-image (inpainting) model to realise the changes.
  */
 
-import { RemovalModel } from '../../../shared/types/removalModel'
 import type { WorkerTaskPayload } from '../../../shared'
 import { JobSeed } from '../../../shared/types/jobSeed'
+import { RemovalModel } from '../../../shared/types/removalModel'
 
 /**
  * Recommended local models. Each id MUST be a seeded `studioModels` row (see the graphics
@@ -184,4 +184,3 @@ export const buildRemovalTaskFor = (
         width: input.width,
         height: input.height,
       })
-

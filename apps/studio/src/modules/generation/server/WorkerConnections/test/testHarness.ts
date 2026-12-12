@@ -11,11 +11,7 @@
  * up as a test file.
  */
 import { vi } from 'vitest'
-import type {
-  WorkerCapabilities,
-  WorkerContribution,
-  WorkerLogEntry,
-} from '../../../../../shared'
+import type { WorkerCapabilities, WorkerContribution, WorkerLogEntry } from '../../../../../shared'
 import type { WorkerConnectionsRepository } from '../repository'
 import type { CurrentJob, SessionAttachment } from '../sessionStore'
 

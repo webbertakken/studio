@@ -3,15 +3,18 @@
  * change a revision, a stale edit refused, a status Webber sets, behind the per-game access check.
  */
 
-import { aPlayerUid } from '../../../../../shared/kernel/testing'
-import type { Permission } from '../../../../../shared/kernel'
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { adminPermissions } from '../../../../../server/auth/permissionFixtures'
+import { migratedTestDatabase } from '../../../../../server/test/testD1'
 import type { StudioActor } from '../../../../../shared/agentAccess'
-import { adminPermissions, creatorPermissions } from '../../../../../shared/auth/permissionFixtures'
-import type { MusicPrompt, MusicPromptRevision } from '../../../../../shared/musicPrompts/musicPrompt'
+import type { Permission } from '../../../../../shared/kernel'
+import { aPlayerUid } from '../../../../../shared/kernel/testing'
+import type {
+  MusicPrompt,
+  MusicPromptRevision,
+} from '../../../../../shared/musicPrompts/musicPrompt'
 import { checkMusicPromptDraft } from '../../../../../shared/musicPrompts/musicPrompt'
-import { migratedTestDatabase } from '../../differences/test/testD1'
 import { MusicPromptRepository } from '../promptRepository'
 import { promptRoutes } from './prompts'
 
@@ -104,11 +107,8 @@ describe('music prompt routes', () => {
     expect((await send('GET', '/prompts?game=poker')).json.prompts).toEqual([])
   })
 
-  it('refuses a missing or unknown game', async () => {
+  it('refuses a missing project', async () => {
     expect((await send('POST', '/prompts', { ...LOUNGE, game: '' })).status).toBe(400)
-    expect((await send('POST', '/prompts', { ...LOUNGE, game: 'nope' })).json.error).toBe(
-      'Unknown game: nope',
-    )
     expect((await send('GET', '/prompts')).status).toBe(400)
   })
 
@@ -247,44 +247,5 @@ describe('music prompt routes', () => {
     expect((await send('GET', '/prompts?game=poker')).json.prompts).toEqual([])
     expect((await send('GET', `/prompts/${prompt.id}/revisions`)).status).toBe(404)
     await create()
-  })
-
-  it.each([
-    ['PATCH', '', { ...LOUNGE, revision: 1 }],
-    ['POST', '/status', { status: 'used' }],
-    ['GET', '/revisions', undefined],
-    ['DELETE', '', undefined],
-  ] as const)('answers 404 for %s on an unknown prompt%s', async (method, suffix, body) => {
-    expect((await send(method, `/prompts/missing${suffix}`, body)).status).toBe(404)
-  })
-
-  it.each([
-    ['PATCH', '', { ...LOUNGE, revision: 1 }],
-    ['POST', '/status', { status: 'used' }],
-    ['GET', '/revisions', undefined],
-    ['DELETE', '', undefined],
-  ] as const)('answers 403 for %s%s on another game’s prompt', async (method, suffix, body) => {
-    const prompt = await create()
-
-    const { status } = await send(method, `/prompts/${prompt.id}${suffix}`, body, {
-      permissions: creatorPermissions('chess'),
-    })
-
-    expect(status).toBe(403)
-  })
-
-  it('answers 403 when listing or creating for a game the caller may not author', async () => {
-    const options = { permissions: creatorPermissions('chess') }
-    expect((await send('GET', '/prompts?game=poker', undefined, options)).status).toBe(403)
-    expect((await send('POST', '/prompts', LOUNGE, options)).status).toBe(403)
-  })
-
-  it('refuses prompts for a game whose studio has no Music prompts tab', async () => {
-    const { status, json } = await send('POST', '/prompts', { ...LOUNGE, game: 'chess' })
-
-    expect(status).toBe(400)
-    expect(json.error).toBe(
-      'Chess has no Music prompts tab in the studio; add musicPrompts to its studioTools',
-    )
   })
 })

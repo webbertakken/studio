@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 
-const migrations = fileURLToPath(new URL('../../../migrations/', import.meta.url))
+const migrations = fileURLToPath(new URL('../../../migrations/', import.meta.url).href)
 
 export type MigratedDatabase = {
   readonly d1: Pick<D1Database, 'prepare'>

@@ -2,6 +2,7 @@
  * Storage of model roles (migration 0048): the global default per role and the per-game overrides.
  */
 
+import type { D1Like } from '../../../../server/db/d1Like'
 import {
   perModelRole,
   parseModelRole,
@@ -9,7 +10,6 @@ import {
   type ModelRoleDefaults,
   type ModelRoleOverride,
 } from '../../../../shared/types/modelRoles'
-import type { D1Like } from '../../../../server/db/d1Like'
 
 type DefaultRow = { role: string; modelId: string }
 type DefaultRecordRow = { role: string; modelId: string; updatedAt: string; updatedBy: string }

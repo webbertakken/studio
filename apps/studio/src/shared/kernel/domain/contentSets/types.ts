@@ -4,7 +4,7 @@
  * are shared; what the content is (the payload) belongs to its game's content type.
  */
 
-import type { PlayerUid } from '../..'
+import type { PlayerUid } from '../../fabric/player/PlayerUid'
 import type { ContentProvenance } from './ContentProvenance'
 
 /**

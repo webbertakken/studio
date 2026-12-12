@@ -1,5 +1,5 @@
-import { telemetry } from '../../../../shared/kernel'
 import type { JobClaimResponse } from '../../../../shared'
+import { telemetry } from '../../../../shared/kernel'
 import {
   explainEligibility,
   pickWorkerForJob,

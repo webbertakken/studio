@@ -8,15 +8,16 @@
  *                                                the WorkerConnections DO.
  */
 
-import { telemetry, describeDecodeFailure, Json } from '../../../../shared/kernel'
-import { sha256Hex, Text } from '../../../../shared/kernel'
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
+import { formText } from '../../../../server/shared/formText'
+import { uploadAsset } from '../../../../server/storage'
+import { assetBucketOf, type AssetBuckets } from '../../../../server/storage/assetBucket'
+import { putLatestAsset, type LatestAssetInput } from '../../../../server/storage/putLatestAsset'
 import { UNVERSIONED_ASSET_GAMES, WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
-import { assetBucketOf, type AssetBuckets } from '../../../../shared/storage/assetBucket'
-import { uploadAsset } from '../../../../shared/storage'
-import { putLatestAsset, type LatestAssetInput } from '../../../../shared/storage/putLatestAsset'
+import { telemetry, describeDecodeFailure, Json } from '../../../../shared/kernel'
+import { sha256Hex, Text } from '../../../../shared/kernel'
 import {
   ConversionReportCheck,
   decodeConversionReport,
@@ -24,7 +25,6 @@ import {
   ModelConversionLimits,
 } from '../../../../shared/types/modelConversion'
 import { SVG_EXTENSION, SvgDrawing } from '../../../../shared/types/svgDrawing'
-import { formText } from '../../../../server/shared/formText'
 import { countCompletion } from '../contribution'
 import { workerLog } from '../logging'
 import { extractGenerationMeta } from '../pngMetadata'
@@ -202,10 +202,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     // The worker's multipart form includes the actual extension since
     // different kinds produce different file types (webp / wav / gif).
     const formExtension = formText(form, 'ext')
-    const extension = (
-      Text.nonEmpty(formExtension) ??
-      'webp'
-    ).toLowerCase()
+    const extension = (Text.nonEmpty(formExtension) ?? 'webp').toLowerCase()
 
     // Reject anything outside the media allowlist (blocks html/js, and svg but from an svg job).
     const storedContentType = uploadContentTypeOf(extension, claim.kind)
@@ -273,7 +270,6 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
         sampleAssetKey: assetName,
       })
     }
-
 
     telemetry.trace('studioQueue', 'job completed', {
       jobId,

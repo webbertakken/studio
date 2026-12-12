@@ -1,6 +1,6 @@
-import { anyInstanceOf, objectContaining } from '../../../../shared/kernel/testing'
 import { describe, expect, it, vi } from 'vitest'
 import type { HostedCall } from '../../../../shared/hosted/calls'
+import { anyInstanceOf, objectContaining } from '../../../../shared/kernel/testing'
 import {
   readRun,
   removalInstruction,

@@ -1,12 +1,12 @@
-import { aPlayerUid } from '../../../../shared/kernel/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { verifyStudioWsAccess } from '../../../../shared/auth/verifyStudioWsAccess'
+import { verifyStudioWsAccess } from '../../../../server/auth/verifyStudioWsAccess'
 import { StudioRealtimeWsAuth } from '../../../../shared'
+import { aPlayerUid } from '../../../../shared/kernel/testing'
 import type { GraphicsEnv } from '../types'
 import { forwardClientConnect } from '../WorkerConnections/doClient'
 import { realtimeRoutes } from './realtime'
 
-vi.mock('../../../../shared/auth/verifyStudioWsAccess', () => ({ verifyStudioWsAccess: vi.fn() }))
+vi.mock('../../../../server/auth/verifyStudioWsAccess', () => ({ verifyStudioWsAccess: vi.fn() }))
 vi.mock('../WorkerConnections/doClient', () => ({ forwardClientConnect: vi.fn() }))
 
 const mockAccess = vi.mocked(verifyStudioWsAccess)

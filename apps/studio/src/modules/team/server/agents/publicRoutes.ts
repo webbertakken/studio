@@ -3,8 +3,8 @@
  * start a sign-in request, poll it, refresh a token pair. Each is rate-limited; none needs a session.
  */
 
-import { bodyFields, telemetry } from '../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
+import { agentLoginStatus } from '../../../../server/auth/agentTokens'
 import {
   AGENT_DEFAULT_LABEL,
   AGENT_LABEL_MAX,
@@ -12,7 +12,7 @@ import {
   StudioActor,
   type AgentLoginStart,
 } from '../../../../shared/agentAccess'
-import { agentLoginStatus } from '../../../../shared/auth/agentTokens'
+import { bodyFields, telemetry } from '../../../../shared/kernel'
 import type { AccessPublicApp } from './types'
 
 const LABEL_PATTERN = new RegExp(`^[\\w .@:-]{1,${AGENT_LABEL_MAX}}$`)

@@ -1,7 +1,7 @@
-import type { PlayerUid } from '../kernel'
-import { aPlayerUid } from '../kernel/testing'
-import { PLATFORM_OWNER_UID } from '../kernel'
 import { describe, expect, it } from 'vitest'
+import type { PlayerUid } from '../kernel'
+import { PLATFORM_OWNER_UID } from '../kernel'
+import { aPlayerUid } from '../kernel/testing'
 import type { StudioActor } from './StudioActor'
 import { Withdrawal } from './Withdrawal'
 

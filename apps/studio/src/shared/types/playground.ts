@@ -3,8 +3,8 @@
  * account. Shared by the Worker routes and the studio page.
  */
 
-import { EditShape } from './editShape'
 import { Codec, type Decoder } from '../kernel'
+import { EditShape } from './editShape'
 import { MODEL_ROLES, type ModelRole } from './modelRoles'
 
 export type PlaygroundOrigin = 'upload' | 'generate' | 'iterate' | 'edit'

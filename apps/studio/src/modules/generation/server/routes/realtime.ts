@@ -1,3 +1,4 @@
+import { Hono } from 'hono'
 /**
  * Studio UI realtime channel.
  *
@@ -13,12 +14,8 @@
  * Mounted before the auth middleware (alongside the worker routes)
  * because that middleware expects a Bearer header this upgrade can't set.
  */
-import { Hono } from 'hono'
-import {
-  REALTIME_WS_PROTOCOL,
-  StudioRealtimeWsAuth,
-  verifyStudioWsAccess,
-} from '../../../../shared'
+import { verifyStudioWsAccess } from '../../../../server/auth'
+import { REALTIME_WS_PROTOCOL, StudioRealtimeWsAuth } from '../../../../shared'
 import type { GraphicsApp } from '../types'
 import { forwardClientConnect } from '../WorkerConnections/doClient'
 

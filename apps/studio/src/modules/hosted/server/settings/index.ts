@@ -4,9 +4,9 @@
  * operator auth (`studioAuthMiddleware`).
  */
 
+import { hostedRepositoryOf } from '..'
 import { studioModule } from '../../../../server/shared/studioModule'
 import { hostedClientsOf } from '../clients'
-import { hostedRepositoryOf } from '..'
 import { settingsRoutes } from './routes'
 import type { SettingsApp } from './types'
 

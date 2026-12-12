@@ -1,7 +1,7 @@
 import { Hono, type Env, type MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
-import { authCheck } from '../../shared/auth/authCheck'
-import { studioAuthMiddleware } from '../../shared/auth/studioAuthMiddleware'
+import { authCheck } from '../auth/authCheck'
+import { studioAuthMiddleware } from '../auth/studioAuthMiddleware'
 import { studioCorsOrigin } from './corsOrigin'
 
 /** Mounts route groups on the module's API root, e.g. `(api) => api.route('/', publicRoutes)`. */
@@ -34,5 +34,7 @@ export function studioModule<App extends Env>(shape: StudioModuleShape<App>): Ho
   api.use('/*', studioAuthMiddleware)
   api.get('/auth/check', authCheck)
   shape.routes(api)
-  return new Hono<App>().route(`${shape.mount}/api`, api)
+  const module = new Hono<App>()
+  module.route(`${shape.mount}/api`, api)
+  return module
 }

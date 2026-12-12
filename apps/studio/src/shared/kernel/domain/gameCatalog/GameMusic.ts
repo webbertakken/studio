@@ -1,5 +1,7 @@
-import { Codec } from '../..'
-import type { Decoder, GameId, GameMusicDeclaration } from '../..'
+import { Codec } from '../../fabric/codec/combinators'
+import type { Decoder } from '../../fabric/codec/Decoder'
+import type { GameId } from '../../fabric/gameCatalog/GameId'
+import type { GameMusicDeclaration } from '../../fabric/gameCatalog/GameManifestSections'
 
 /**
  * Every game has music (docs/specs/014-audio/music-and-notifications.md#game-music): the tracks

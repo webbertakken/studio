@@ -6,8 +6,11 @@
  * first, then a testing set's stars discard or promote it (`automaticStatus`).
  */
 
-import { clamp, mean, roundToPlaces, isWholeNumber } from '../..'
-import type { PlayerUid } from '../..'
+import { mean } from '../../fabric/patterns/averages'
+import { clamp } from '../../fabric/patterns/clamp'
+import { roundToPlaces } from '../../fabric/patterns/roundToPlaces'
+import { isWholeNumber } from '../../fabric/patterns/wholeNumber'
+import type { PlayerUid } from '../../fabric/player/PlayerUid'
 import {
   FAMILY_FRIENDLY_FLAG,
   FlagPolicy,

@@ -6,22 +6,23 @@
  * POST /jobs/:id/regenerate: the job's next take with its model, as the asset's next version
  */
 
-import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
-import { Text } from '../../../../../shared/kernel'
 import { eq, desc } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
-import { foundRow } from '../../../../../server/shared/foundRow'
+import type { StudioAuthContext } from '../../../../../server/auth'
+import type { StudioAuthEnv } from '../../../../../server/auth'
 import type { SfxDatabase } from '../../../../../server/db/sfxClient'
 import { studioSfxJobs, type StudioSfxJob } from '../../../../../server/db/sfxSchema'
-import { uploadAsset } from '../../../../../shared'
-import type { StudioAuthEnv, StudioAuthContext } from '../../../../../shared'
+import { foundRow } from '../../../../../server/shared/foundRow'
+import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
+import { uploadAsset } from '../../../../../server/storage'
+import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
+import { Text } from '../../../../../shared/kernel'
 import {
   randomSoundSeed,
   SoundLimits,
   soundSecondsRefusal,
   SOUND_MODEL_ID,
 } from '../../../../../shared/types/sound'
-import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { generateSoundEffect } from '../providers/elevenlabs'
 import {

@@ -4,8 +4,9 @@
  * operator presented, as itself (`Authorization: Bearer <GAME_SYNC_TOKEN>`), and the API answers who
  * it is. Shared by the API, which answers, and the studio, which asks.
  */
-import { Codec, PlayerUid } from '../..'
-import type { Decoder } from '../..'
+import { Codec } from '../../fabric/codec/combinators'
+import type { Decoder } from '../../fabric/codec/Decoder'
+import { PlayerUid } from '../../fabric/player/PlayerUid'
 
 /** `POST` here with `{ token }`. */
 export const STUDIO_SESSION_PATH = '/api/auth/studio-session'

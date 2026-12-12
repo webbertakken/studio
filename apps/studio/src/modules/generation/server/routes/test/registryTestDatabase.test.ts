@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { makeStudioTestD1 } from './registryTestDatabase'
 
-const MIGRATIONS = fileURLToPath(new URL('../../../../../../migrations', import.meta.url))
+const MIGRATIONS = fileURLToPath(new URL('../../../../../../migrations', import.meta.url).href)
 
 const SCHEMA =
   "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name"

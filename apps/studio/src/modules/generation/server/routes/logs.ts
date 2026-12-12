@@ -1,6 +1,6 @@
 /** The studio Worker's in-memory log buffer, for the dashboard's log viewer: admins only. */
 import { Hono } from 'hono'
-import { requireStudioAdmin } from '../../../../shared/auth/adminAccess'
+import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
 import { clearWorkerLogs, getWorkerLogs } from '../logging'
 import type { GraphicsApp } from '../types'
 

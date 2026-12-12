@@ -4,7 +4,7 @@
  * Worker-only (the codec imports compiled `.wasm`); tests build the gateway from its parts.
  */
 
-import { retryableD1 } from '../../../shared/db/withD1Retry'
+import { retryableD1 } from '../../../server/db/withD1Retry'
 import { decodePicture } from '../../../server/shared/codecs/imageDecode'
 import { encodeWebpPicture } from '../../../server/shared/codecs/imageEncode'
 import { hostedClientsOf, type HostedEnv } from './clients'

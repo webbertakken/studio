@@ -1,4 +1,4 @@
-import { chunksOf } from '../..'
+import { chunksOf } from '../../domain/patterns/chunks'
 
 /** D1 refuses a statement that binds more parameters than this (Cloudflare's D1 limits). */
 export const D1_MAX_BOUND_PARAMETERS = 100

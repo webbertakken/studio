@@ -4,7 +4,7 @@
  */
 import { twoDigits } from '../clock/ClockText'
 import { DAY_MS } from '../clock/TimeUnits'
-import { Locale } from '../text/Locale'
+import type { Locale } from '../text/Locale'
 
 /** Midnight UTC that opens `date`, as a `Date`. */
 const midnightOf = (date: string): Date => new Date(`${date}T00:00:00.000Z`)

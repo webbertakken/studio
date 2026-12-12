@@ -1,10 +1,10 @@
+import { Hono } from 'hono'
 /**
  * `POST /client-log`: studio browsers ship their log entries (errors and generation steps) here so
  * they reach the Worker's telemetry. Rate-limited per operator, size-capped, validated and
  * sanitised with the same rules the browser applies (`shared/logging/clientLogEntry.ts`).
  */
 import { telemetry, parsedBody } from '../../../../shared/kernel'
-import { Hono } from 'hono'
 import { parseClientLogBatch } from '../../../../shared/logging/clientLogEntry'
 import type { GraphicsApp } from '../types'
 

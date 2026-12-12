@@ -5,8 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 // The Worker bundle imports precompiled `.wasm` modules; under Node the same codec files are
 // compiled here, so the real jsquash encoder and decoder run.
 const require = createRequire(import.meta.url)
+// Node's WebAssembly compiles; the Worker types only describe precompiled modules.
+const nodeWebAssembly = WebAssembly as unknown as {
+  compile: (bytes: Uint8Array) => Promise<WebAssembly.Module>
+}
 const compiled = (specifier: string) =>
-  WebAssembly.compile(readFileSync(require.resolve(specifier)))
+  nodeWebAssembly.compile(readFileSync(require.resolve(specifier)))
 
 vi.mock('@jsquash/webp/codec/enc/webp_enc_simd.wasm', async () => ({
   default: await compiled('@jsquash/webp/codec/enc/webp_enc_simd.wasm'),
@@ -68,6 +72,6 @@ describe('encodeWebpPicture', () => {
   it('is deterministic: the same pixels encode to the same bytes', async () => {
     const first = await encodeWebpPicture(halves())
     const second = await encodeWebpPicture(halves())
-    expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true)
+    expect(first).toEqual(second)
   })
 })

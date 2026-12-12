@@ -6,7 +6,6 @@
  * refusal and failure is logged with the scope `ftdHosted`.
  */
 
-import { telemetry } from '../../../shared/kernel'
 import { trimError, type HostedCall, type HostedRefusal } from '../../../shared/hosted/calls'
 import { listedPriceMicroUsd } from '../../../shared/hosted/prices'
 import {
@@ -23,6 +22,7 @@ import {
   type HostedRequestInput,
 } from '../../../shared/hosted/requests'
 import { hostedRouteOf, type HostedRoute } from '../../../shared/hosted/routes'
+import { telemetry } from '../../../shared/kernel'
 import type { BenchMode } from '../../../shared/types/bench'
 import type { HostedPictures, HostedProviderClient } from './port'
 import type { HostedRepository, NewHostedCall } from './repository'
@@ -75,9 +75,11 @@ export type HostedGateway = {
 
 const euros = (microUsd: number): string => `€${eurOfMicroUsd(microUsd).toFixed(2)}`
 
+/** A stand-in for a picture: proves the route can make the request before paying. */
+const stand = (present: Uint8Array | null) => (present ? 'picture' : null)
+
 /** Build the body with stand-in pictures: proves the route can make the request before paying. */
 const checkRequest = (route: HostedRoute, input: HostedSubmitInput): void => {
-  const stand = (present: Uint8Array | null) => (present ? 'picture' : null)
   if (route.provider === 'bfl') {
     bflBody(route, input.request, {
       image: stand(input.pictures.image),

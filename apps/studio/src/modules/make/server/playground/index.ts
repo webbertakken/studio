@@ -4,7 +4,7 @@
  * run's inputs to the worker running it, before the studio's auth (a worker has no studio login).
  */
 
-import { retryableD1 } from '../../../../shared/db/withD1Retry'
+import { retryableD1 } from '../../../../server/db/withD1Retry'
 import { studioModule } from '../../../../server/shared/studioModule'
 import { runRoleDependenciesOf } from '../../../generation/server/roles/dependencies'
 import { meshRoutes } from './meshes'

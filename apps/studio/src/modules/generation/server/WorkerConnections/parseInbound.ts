@@ -1,3 +1,5 @@
+import type { WorkerCapabilities, WorkerInbound, WorkerLogEntry } from '../../../../shared'
+import { WORKER_REJECT_CODES } from '../../../../shared'
 /**
  * Strict parser for the inbound (worker → server) WebSocket frames.
  *
@@ -9,8 +11,6 @@
  * `protocol_violation` error without inspecting exception types.
  */
 import { isPlainObject, memberOf } from '../../../../shared/kernel'
-import type { WorkerCapabilities, WorkerInbound, WorkerLogEntry } from '../../../../shared'
-import { WORKER_REJECT_CODES } from '../../../../shared'
 import { MachineId } from '../../../../shared/workers/machineId'
 
 export type ParseFailure = {

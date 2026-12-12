@@ -1,10 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "node",
-      "@cloudflare/workers-types"
-    ]
+    "types": ["node", "@cloudflare/workers-types"]
   },
   "include": [
     "vite.config.ts",
@@ -18,9 +15,9 @@
     "src/server/auth/development.d.ts",
     "src/types",
     "src/shared/**/*.test.ts",
-    "src/**/test/**",
+    "src/**/test/*.ts",
     "src/shared/kernel/testing.ts",
-    "src/shared/kernel/fabric/testing/**",
+    "src/shared/kernel/fabric/testing/*.ts",
     "src/shared/kernel/fabric/telemetry/testSink.ts"
   ]
 }

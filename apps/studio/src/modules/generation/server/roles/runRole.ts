@@ -6,10 +6,10 @@
  * `readRun` reads the run's state the same way for both.
  */
 
-import { messageOf, telemetry } from '../../../../shared/kernel'
 import type { HostedCall } from '../../../../shared/hosted/calls'
 import type { HostedBox } from '../../../../shared/hosted/prompts'
 import { productionRouteOf } from '../../../../shared/hosted/routes'
+import { messageOf, telemetry } from '../../../../shared/kernel'
 import { GENERATE_SIZES, type GenerateSize } from '../../../../shared/roles/generateSizes'
 import { planRun, type RunPlan } from '../../../../shared/roles/planRun'
 import type {
@@ -18,8 +18,8 @@ import type {
   ModelRoleOverride,
 } from '../../../../shared/types/modelRoles'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
-import { buildRemovalTaskFor, composeInpaintPrompt } from '../editTasks'
 import type { HostedGateway } from '../../../hosted/server/gateway'
+import { buildRemovalTaskFor, composeInpaintPrompt } from '../editTasks'
 
 /** What a run is given; which fields a role needs is its own (a prompt, or a picture and words). */
 export type RoleRunInput = {

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import type { StudioAuthContext, StudioAuthEnv } from '../../shared/auth/types'
+import type { StudioAuthContext, StudioAuthEnv } from '../auth/types'
 import { studioModule } from './studioModule'
 
 type TestApp = {

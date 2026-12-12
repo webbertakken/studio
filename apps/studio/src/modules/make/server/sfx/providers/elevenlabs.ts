@@ -15,8 +15,11 @@
  * for the policy rationale.
  */
 
+import {
+  ProviderApiError,
+  classifyHttpStatusAsTransient,
+} from '../../../../../server/shared/ProviderApiError'
 import { messageOf } from '../../../../../shared/kernel'
-import { ProviderApiError, classifyHttpStatusAsTransient } from '../../../../../server/shared/ProviderApiError'
 
 const ELEVENLABS_API_URL = 'https://api.elevenlabs.io/v1/sound-generation'
 const ELEVENLABS_PROVIDER = 'elevenlabs'

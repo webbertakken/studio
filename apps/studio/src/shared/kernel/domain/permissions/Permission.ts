@@ -1,5 +1,8 @@
-import { Codec, Tolerant, PlayerUid } from '../..'
-import type { Decoder, GameId } from '../..'
+import { Codec } from '../../fabric/codec/combinators'
+import type { Decoder } from '../../fabric/codec/Decoder'
+import { Tolerant } from '../../fabric/codec/tolerant'
+import type { GameId } from '../../fabric/gameCatalog/GameId'
+import { PlayerUid } from '../../fabric/player/PlayerUid'
 import { GameStage } from '../gameCatalog/GameStage'
 import {
   OFF_BOARD_ROLES,

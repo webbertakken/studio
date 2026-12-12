@@ -6,15 +6,16 @@
  * POST /jobs/:id/save — fetch audio from Suno, upload to R2
  */
 
-import { Codec, decodedBody, messageOf } from '../../../../../shared/kernel'
 import { desc, eq } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
-import { foundRow } from '../../../../../server/shared/foundRow'
+import type { StudioAuthContext } from '../../../../../server/auth'
+import type { StudioAuthEnv } from '../../../../../server/auth'
 import type { MusicDatabase } from '../../../../../server/db/musicClient'
 import { studioMusicJobs } from '../../../../../server/db/musicSchema'
-import { uploadAsset } from '../../../../../shared'
-import type { StudioAuthEnv, StudioAuthContext } from '../../../../../shared'
+import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
+import { uploadAsset } from '../../../../../server/storage'
+import { Codec, decodedBody, messageOf } from '../../../../../shared/kernel'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { submitGeneration, pollStatus } from '../providers/suno'
 

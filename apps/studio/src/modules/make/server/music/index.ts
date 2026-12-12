@@ -2,11 +2,11 @@
  * Studio Music, mounted under `/music`: generation, prompt, storage and favourite routes behind
  * the studio's auth, asset downloads before it.
  */
+import type { StudioAuthContext } from '../../../../server/auth'
 import { createMusicDatabase, type MusicDatabase } from '../../../../server/db/musicClient'
-import { favouriteRoutes } from '../../../../shared/favourites'
-import type { StudioAuthContext } from '../../../../shared'
-import { assetDownloadRoutes, storageRoutes } from '../../../../shared/storage'
+import { favouriteRoutes } from '../../../../server/favourites'
 import { studioModule } from '../../../../server/shared/studioModule'
+import { assetDownloadRoutes, storageRoutes } from '../../../../server/storage'
 import { generateRoutes, type MusicEnv } from './routes/generate'
 import { promptRoutes } from './routes/prompts'
 

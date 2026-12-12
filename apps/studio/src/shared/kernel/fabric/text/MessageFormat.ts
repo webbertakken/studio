@@ -1,5 +1,5 @@
 import { unreachable } from '../patterns/unreachable'
-import { Locale } from './Locale'
+import type { Locale } from './Locale'
 import { NumberText } from './NumberText'
 import { PluralCategory } from './PluralCategory'
 

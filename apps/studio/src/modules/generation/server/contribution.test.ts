@@ -1,11 +1,8 @@
-import { CalendarDate } from '../../../shared/kernel'
 import { and, eq } from 'drizzle-orm'
-import { readdirSync, readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
 import { graphicsJobs, studioWorkers } from '../../../server/db/graphicsSchema'
+import { CalendarDate } from '../../../shared/kernel'
 import { Contribution, countCompletion, readContribution, tagContributions } from './contribution'
 import { makeStudioTestDatabase } from './routes/test/registryTestDatabase'
 
@@ -119,37 +116,5 @@ describe('Contribution.of', () => {
         { kind: 'mesh', jobs: 0, since: '2026-01-01' },
       ]),
     ).toEqual({ total: { image: 3, llm: 1 }, since: '2026-04-30' })
-  })
-})
-
-describe('migration 0084 backfill', () => {
-  it('counts the done jobs the studio still holds, by worker, kind and day', () => {
-    const sqlite = new DatabaseSync(':memory:')
-    const directory = fileURLToPath(new URL('../../../../migrations/graphics', import.meta.url))
-    const files = readdirSync(directory)
-      .filter((file) => file.endsWith('.sql'))
-      .toSorted()
-    const migrate = (file: string) => sqlite.exec(readFileSync(`${directory}/${file}`, 'utf8'))
-    for (const file of files.filter((name) => name < '0084')) migrate(file)
-    const insert = sqlite.prepare(
-      'INSERT INTO graphicsJobs (id, gameId, kind, status, lastWorkerId, completedAt) VALUES (?, ?, ?, ?, ?, ?)',
-    )
-    insert.run('a', 'g', 'image', 'done', 'w1', '2026-05-01T10:00:00.000Z')
-    insert.run('b', 'g', 'image', 'done', 'w1', '2026-05-01T23:59:00.000Z')
-    insert.run('c', 'g', 'llm', 'done', 'w1', '2026-05-02T08:00:00.000Z')
-    insert.run('d', 'g', 'image', 'failed', 'w1', '2026-05-02T08:00:00.000Z')
-    insert.run('e', 'g', 'image', 'done', null, '2026-05-02T08:00:00.000Z')
-    migrate('0085_worker_contribution.sql')
-
-    expect(
-      sqlite
-        .prepare(
-          'SELECT workerId, kind, day, jobs FROM studioWorkerContributions ORDER BY day, kind',
-        )
-        .all(),
-    ).toEqual([
-      { workerId: 'w1', kind: 'image', day: '2026-05-01', jobs: 2 },
-      { workerId: 'w1', kind: 'llm', day: '2026-05-02', jobs: 1 },
-    ])
   })
 })

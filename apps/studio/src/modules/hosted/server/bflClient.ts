@@ -5,8 +5,8 @@
  * requests, and is sent only to BFL's own hosts.
  */
 
-import { isPlainObject, base64Of, bodyFields, Codec, decodedBody } from '../../../shared/kernel'
 import { bflBody } from '../../../shared/hosted/requests'
+import { isPlainObject, base64Of, bodyFields, Codec, decodedBody } from '../../../shared/kernel'
 import {
   downloadPicture,
   HOSTED_MAX_PICTURE_BYTES,

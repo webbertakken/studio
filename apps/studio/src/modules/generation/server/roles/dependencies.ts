@@ -7,11 +7,11 @@
 import { eq } from 'drizzle-orm'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
-import { retryableD1 } from '../../../../shared/db/withD1Retry'
+import { retryableD1 } from '../../../../server/db/withD1Retry'
+import { hostedGatewayOf } from '../../../hosted/server'
+import type { HostedEnv } from '../../../hosted/server/clients'
 import { enqueueGraphicsJob } from '../enqueue'
 import { ModelRoleRepository } from './modelRoleRepository'
-import type { HostedEnv } from '../../../hosted/server/clients'
-import { hostedGatewayOf } from '../../../hosted/server'
 import type { RunRoleDependencies } from './runRole'
 
 export type RunRoleEnv = HostedEnv & {

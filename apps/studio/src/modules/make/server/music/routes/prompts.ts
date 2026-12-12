@@ -10,10 +10,10 @@
  * DELETE /prompts/:id             delete it with its revisions
  */
 
-import { Codec, decodedBody, telemetry } from '../../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
+import type { StudioAuthContext } from '../../../../../server/auth'
 import { foundRow, type FoundRow } from '../../../../../server/shared/foundRow'
-import type { StudioAuthContext } from '../../../../../shared'
+import { Codec, decodedBody, telemetry } from '../../../../../shared/kernel'
 import {
   MUSIC_PROMPT_STATUSES,
   checkMusicPromptDraft,

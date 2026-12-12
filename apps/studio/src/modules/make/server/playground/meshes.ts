@@ -5,12 +5,12 @@
  * `__prototype__/mesh/<runId>`) or failed.
  */
 
+import { Hono, type Context } from 'hono'
+import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
+import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
 import { messageOf, PictureFormat, telemetry } from '../../../../shared/kernel'
 import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
-import { Hono, type Context } from 'hono'
-import { retryTransientR2Op } from '../../../../shared/storage/retryTransientR2Op'
 import { JobSeed } from '../../../../shared/types/jobSeed'
-import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { meshViewOf, type StoredPlaygroundMesh } from './meshRepository'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
@@ -46,12 +46,8 @@ const modelOf = (value: File | string | null): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 
 export const meshRoutes = new Hono<PlaygroundApp>()
-  .use(
-    '/meshes',
-  )
-  .use(
-    '/meshes/*',
-  )
+  .use('/meshes')
+  .use('/meshes/*')
 
   .get('/meshes/models', async (c) => c.json({ models: await c.get('meshDependencies').models() }))
 

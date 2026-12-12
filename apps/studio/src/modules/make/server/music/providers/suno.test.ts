@@ -1,6 +1,6 @@
-import { objectContaining } from '../../../../../shared/kernel/testing'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ProviderApiError } from '../../../../../server/shared/ProviderApiError'
+import { objectContaining } from '../../../../../shared/kernel/testing'
 import { submitGeneration, pollStatus } from './suno'
 
 /** What the provider reads of a `fetch` answer; each test fakes only the parts its path reads. */

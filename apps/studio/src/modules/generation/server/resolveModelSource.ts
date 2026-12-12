@@ -1,3 +1,12 @@
+import { and, eq } from 'drizzle-orm'
+import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
+import { studioModels } from '../../../server/db/graphicsSchema'
+import {
+  isTorchPipeline,
+  type WorkerModelCliDefaults,
+  type WorkerModelFile,
+  type WorkerModelSource,
+} from '../../../shared'
 /**
  * D1-backed lookup that replaces the hardcoded `modelRegistry.ts`.
  *
@@ -12,15 +21,6 @@
  * D1-backed UI flows share one well-tested helper.
  */
 import { isPlainObject, telemetry, isWholeNumber } from '../../../shared/kernel'
-import { and, eq } from 'drizzle-orm'
-import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
-import { studioModels } from '../../../server/db/graphicsSchema'
-import {
-  isTorchPipeline,
-  type WorkerModelCliDefaults,
-  type WorkerModelFile,
-  type WorkerModelSource,
-} from '../../../shared'
 import { isModelEngine } from '../../../shared/registry/views'
 import { storedList, storedRecord } from '../../../shared/storedJson'
 import { decodeWorkerModelFile } from '../../../shared/workerModelFile'

@@ -8,7 +8,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import type { D1Like } from '../db/d1Like'
 
-const migrations = fileURLToPath(new URL('../../../migrations/', import.meta.url))
+const migrations = fileURLToPath(new URL('../../../migrations/', import.meta.url).href)
 
 /** The slice of D1 the repositories use: statements and batches. */
 export type TestDatabase = D1Like & Pick<D1Database, 'batch'>

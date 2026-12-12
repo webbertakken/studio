@@ -3,7 +3,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { createGraphicsDatabase } from './graphicsClient'
 import {
   graphicsJobs,
-  studioGameSettings,
   studioModels,
   studioTaskProfiles,
   studioWorkerContributions,
@@ -36,10 +35,6 @@ describe('studio-graphics schema', () => {
 
     it('exposes studioTaskProfiles with correct table name', () => {
       expect(getTableName(studioTaskProfiles)).toBe('studioTaskProfiles')
-    })
-
-    it('exposes studioGameSettings with correct table name', () => {
-      expect(getTableName(studioGameSettings)).toBe('studioGameSettings')
     })
   })
 
@@ -75,11 +70,6 @@ describe('studio-graphics schema', () => {
     it('defines 11 columns on studioTaskProfiles', () => {
       const columns = getTableColumns(studioTaskProfiles)
       expect(Object.keys(columns)).toHaveLength(11)
-    })
-
-    it('defines 7 columns on studioGameSettings', () => {
-      const columns = getTableColumns(studioGameSettings)
-      expect(Object.keys(columns)).toHaveLength(7)
     })
   })
 })

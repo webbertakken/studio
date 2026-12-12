@@ -1,3 +1,4 @@
+import type { WorkerCapabilities } from '../../../../shared'
 /**
  * In-memory session state owned by the `WorkerConnections` Durable
  * Object plus the serde glue for persisting the same state into the
@@ -9,7 +10,6 @@
  * orchestrator.
  */
 import { isPlainObject } from '../../../../shared/kernel'
-import type { WorkerCapabilities } from '../../../../shared'
 import type { LiveStatus, PersistedHeartbeat } from './liveness'
 import { ModelRefusals } from './modelRefusals'
 

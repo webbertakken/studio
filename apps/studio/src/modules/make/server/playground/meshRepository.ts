@@ -4,9 +4,9 @@
  * both served through the Playground's own authenticated routes.
  */
 
+import type { D1Like } from '../../../../server/db/d1Like'
 import type { PlayerUid } from '../../../../shared/kernel'
 import type { PlaygroundMesh } from '../../../../shared/types/playground'
-import type { D1Like } from '../../../../server/db/d1Like'
 
 export type StoredPlaygroundMesh = {
   readonly id: string

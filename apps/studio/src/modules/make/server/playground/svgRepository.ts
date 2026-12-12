@@ -4,9 +4,9 @@
  * through the Playground's own authenticated, sandboxed route (playground.md, "SVG").
  */
 
+import type { D1Like } from '../../../../server/db/d1Like'
 import type { PlayerUid } from '../../../../shared/kernel'
 import type { PlaygroundSvg } from '../../../../shared/types/playground'
-import type { D1Like } from '../../../../server/db/d1Like'
 
 export type StoredPlaygroundSvg = {
   readonly id: string

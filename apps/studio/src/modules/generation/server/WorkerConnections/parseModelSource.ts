@@ -5,12 +5,8 @@
  * DO never crashes mid-offer over a stray legacy row.
  */
 
+import type { WorkerModelCliDefaults, WorkerModelFile, WorkerModelSource } from '../../../../shared'
 import { isUnknownArray, isPlainObject } from '../../../../shared/kernel'
-import type {
-  WorkerModelCliDefaults,
-  WorkerModelFile,
-  WorkerModelSource,
-} from '../../../../shared'
 import { isModelEngine } from '../../../../shared/registry/views'
 import { isWorkerModelFileRole } from '../../../../shared/workerModelFile'
 

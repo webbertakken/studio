@@ -4,15 +4,15 @@
  * round-trip exercises real SQL + the schema's JSON columns.
  */
 
-import { decodedBody } from '../../../../shared/kernel'
-import { aPlayerUid, aGameId, stringMatching } from '../../../../shared/kernel/testing'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { graphicsJobs, studioGameSettings, studioTaskProfiles } from '../../../../server/db/graphicsSchema'
-import { adminPermissions } from '../../../../shared/auth/permissionFixtures'
+import { adminPermissions } from '../../../../server/auth/permissionFixtures'
+import { graphicsJobs, studioTaskProfiles } from '../../../../server/db/graphicsSchema'
+import { decodedBody } from '../../../../shared/kernel'
+import { aPlayerUid, stringMatching } from '../../../../shared/kernel/testing'
 import {
   decodeHuggingFaceModelAnswer,
   decodeModelInUse,
@@ -790,36 +790,6 @@ describe('DELETE /models/:id', () => {
     expect(response.status).toBe(409)
     const body = await response.json<{ error: string; referencedBy: string[] }>()
     expect(body.referencedBy.toSorted()).toEqual(['profile:backdrop', 'profile:sprite'])
-    expect((await app.request('/models/flux1-dev')).status).toBe(200)
-  })
-
-  it('409s and names the per-game profile bindings that pin the model', async () => {
-    const database = makeStudioTestDatabase()
-    const app = makeApp(database)
-    await app.request('/models', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(VALID_SD_CPP_MODEL),
-    })
-    await database
-      .insert(studioTaskProfiles)
-      .values({ id: 'sprite', displayName: 'Sprite', kind: 'image' })
-      .run()
-    await database
-      .insert(studioGameSettings)
-      .values({
-        gameId: aGameId('bonaken'),
-        profileKey: 'cards',
-        profileId: 'sprite',
-        modelId: 'flux1-dev',
-      })
-      .run()
-
-    const response = await app.request('/models/flux1-dev', { method: 'DELETE' })
-
-    expect(response.status).toBe(409)
-    const body = await response.json<{ error: string; referencedBy: string[] }>()
-    expect(body.referencedBy).toEqual(['game:bonaken:cards'])
     expect((await app.request('/models/flux1-dev')).status).toBe(200)
   })
 

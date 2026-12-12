@@ -3,9 +3,9 @@
  * auth, asset downloads before it.
  */
 import { createSfxDatabase, type SfxDatabase } from '../../../../server/db/sfxClient'
-import { favouriteRoutes } from '../../../../shared/favourites'
-import { assetDownloadRoutes, storageRoutes } from '../../../../shared/storage'
+import { favouriteRoutes } from '../../../../server/favourites'
 import { studioModule } from '../../../../server/shared/studioModule'
+import { assetDownloadRoutes, storageRoutes } from '../../../../server/storage'
 import { generateRoutes, type SfxEnv } from './routes/generate'
 
 type SfxApp = { Bindings: SfxEnv; Variables: { database: SfxDatabase } }

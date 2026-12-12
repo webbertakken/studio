@@ -1,3 +1,7 @@
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import type { GlobalJobView } from '../../../../shared'
 /**
  * The generation queue's routes for people and agents (generation-queue.md): every job of the
  * team, one job, and enqueue, retry and cancel by id. Jobs come from runs and connected apps; a
@@ -6,10 +10,6 @@
  * The worker-facing upload lives in `queueWorkerRoutes.ts`.
  */
 import { Codec, decodedBody } from '../../../../shared/kernel'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
-import { Hono } from 'hono'
-import { graphicsJobs } from '../../../../server/db/graphicsSchema'
-import type { GlobalJobView } from '../../../../shared'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
 import { decodeWorkerTaskPayload } from '../../../../shared/types/workerDecoders'
 import { jobStatusOf } from '../jobStatus'
@@ -60,26 +60,24 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .limit(500)
       .all()
 
-    const jobs: GlobalJobView[] = rows
-      .map((row) => ({
-        id: row.id,
-        gameId: row.gameId,
-        kind: row.kind,
-        model: row.model,
-        vramGbEstimate: row.vramGbEstimate,
-        status: jobStatusOf(row.status),
-        attempts: row.attempts,
-        claimedBy: row.claimedBy,
-        claimedAt: row.claimedAt,
-        startedAt: row.startedAt,
-        completedAt: row.completedAt,
-        updatedAt: row.updatedAt,
-        lastError: row.lastError,
-        prompt: row.prompt,
-      }))
+    const jobs: GlobalJobView[] = rows.map((row) => ({
+      id: row.id,
+      gameId: row.gameId,
+      kind: row.kind,
+      model: row.model,
+      vramGbEstimate: row.vramGbEstimate,
+      status: jobStatusOf(row.status),
+      attempts: row.attempts,
+      claimedBy: row.claimedBy,
+      claimedAt: row.claimedAt,
+      startedAt: row.startedAt,
+      completedAt: row.completedAt,
+      updatedAt: row.updatedAt,
+      lastError: row.lastError,
+      prompt: row.prompt,
+    }))
     return c.json({ jobs })
   })
-
 
   .get('/jobs/:id', async (c) => {
     const row = await c
@@ -172,7 +170,6 @@ export const queueRoutes = new Hono<GraphicsApp>()
     return c.json({ id, gameId, kind: body.task.kind, assetName }, 201)
   })
 
-
   .post('/jobs/:id/retry', async (c) => {
     const database = c.get('database')
     const row = await database
@@ -216,7 +213,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .get('database')
       .update(graphicsJobs)
       .set({ status: 'failed', lastError: 'Cancelled by user', updatedAt: nowIso() })
-      .where(and(eq(graphicsJobs.id, c.req.param('id')), inArray(graphicsJobs.status, [...CANCELLABLE])))
+      .where(
+        and(eq(graphicsJobs.id, c.req.param('id')), inArray(graphicsJobs.status, [...CANCELLABLE])),
+      )
       .run()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
   })

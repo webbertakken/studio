@@ -5,8 +5,8 @@
  * `yarn ftd:bench` runner all import this one file, so the wire never drifts.
  */
 
+import type { PrivateAssetPolicy } from '../kernel'
 import { sumBy } from '../kernel'
-import { PrivateAssetPolicy } from '../kernel'
 
 export const BENCH_MODES = ['removal', 'edit', 'generate'] as const
 export type BenchMode = (typeof BENCH_MODES)[number]
@@ -30,12 +30,7 @@ type BenchRoute = (typeof BENCH_ROUTES)[number]
 export const BENCH_USAGES = ['production', 'research-only'] as const
 type BenchUsage = (typeof BENCH_USAGES)[number]
 
-export const BENCH_AVAILABILITIES = [
-  'ready',
-  'needs-key',
-  'needs-setup',
-  'unavailable',
-] as const
+export const BENCH_AVAILABILITIES = ['ready', 'needs-key', 'needs-setup', 'unavailable'] as const
 export type BenchAvailability = (typeof BENCH_AVAILABILITIES)[number]
 
 export const BENCH_VERDICTS = ['pass', 'fail'] as const

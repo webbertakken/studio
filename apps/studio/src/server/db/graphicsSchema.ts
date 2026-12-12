@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import { sqliteTable, text, integer, real, primaryKey } from 'drizzle-orm/sqlite-core'
 
 // Re-export shared studio tables
-export { studioFavourites } from '../../shared/db/schema'
+export { studioFavourites } from './studioSchema'
 
 /** Generation jobs: the queue workers pull from. */
 export const graphicsJobs = sqliteTable(
@@ -125,25 +125,6 @@ export const studioTaskProfiles = sqliteTable('studioTaskProfiles', {
  * model + per-game capability overrides.  StudioGame declares the
  * code-level defaults; this row overlays the operator's edits.
  */
-export const studioGameSettings = sqliteTable(
-  'studioGameSettings',
-  {
-    gameId: text('gameId').notNull(),
-    profileKey: text('profileKey').notNull(),
-    profileId: text('profileId').notNull(),
-    /** Null → use the profile's `defaultModelId`. */
-    modelId: text('modelId'),
-    /** JSON object: per-game override values keyed by capability slug. */
-    overridesJson: text('overridesJson').notNull().default('{}'),
-    createdAt: text('createdAt')
-      .notNull()
-      .default(sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`),
-    updatedAt: text('updatedAt')
-      .notNull()
-      .default(sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`),
-  },
-  (table) => [primaryKey({ columns: [table.gameId, table.profileKey] })],
-)
 
 /** Registered local workers. */
 export const studioWorkers = sqliteTable('studioWorkers', {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import type { uploadAsset } from '../../../server/storage'
 import type { HostedCall } from '../../../shared/hosted/calls'
-import type { uploadAsset } from '../../../shared/storage'
 import { createHostedResultStore, HOSTED_RESULT_WEBP_QUALITY, splitAssetName } from './resultStore'
 
 const call = { provider: 'bfl', assetName: 'findTheDifferences/image/job-1' } as HostedCall

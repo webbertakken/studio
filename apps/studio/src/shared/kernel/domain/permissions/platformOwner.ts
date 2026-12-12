@@ -1,4 +1,4 @@
-import type { PlayerUid } from '../..'
+import type { PlayerUid } from '../../fabric/player/PlayerUid'
 import { PLATFORM_OWNER_UID } from './constants'
 
 /**

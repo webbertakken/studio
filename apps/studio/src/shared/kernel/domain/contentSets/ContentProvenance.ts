@@ -6,7 +6,8 @@
  * `ProvenancePolicy` names the models that may edit its content and the words its line uses.
  */
 
-import { isPlainObject, isOneOf } from '../..'
+import { isPlainObject } from '../../fabric/codec/Decoder'
+import { isOneOf } from '../../fabric/patterns/isOneOf'
 import { CreditLine, type CreditLineKey, type CreditLineSlots, type CreditPart } from './CreditLine'
 
 /** A credit as a published piece carries it: the English line beside its keys (#5422). */

@@ -1,11 +1,11 @@
+import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
+import { workerLogs } from '../../../server/db/graphicsSchema'
+import type { WorkerLogEntry } from '../../../shared'
 /**
  * Persist worker-streamed log entries to D1 and mirror them into the
  * in-memory LogBuffer so they appear in the existing LogViewer UI.
  */
 import { D1Statement } from '../../../shared/kernel'
-import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
-import { workerLogs } from '../../../server/db/graphicsSchema'
-import type { WorkerLogEntry } from '../../../shared'
 import { workerLog } from './logging'
 
 const MAX_BATCH = 200

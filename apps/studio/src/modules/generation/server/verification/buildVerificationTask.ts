@@ -16,8 +16,8 @@
  *  - sound:  one second of "verification", seed 0, as WAV.
  */
 
-import { unreachable } from '../../../../shared/kernel'
 import type { WorkerTaskKind, WorkerTaskPayload } from '../../../../shared'
+import { unreachable } from '../../../../shared/kernel'
 import {
   MODEL_CONVERSION_EXTENSION,
   type WorkerModelConvertTaskPayload,

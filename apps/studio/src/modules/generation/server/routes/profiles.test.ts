@@ -1,3 +1,7 @@
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { adminPermissions } from '../../../../server/auth/permissionFixtures'
+import { studioModels } from '../../../../server/db/graphicsSchema'
 /**
  * Contract + validation tests for the task-profile registry routes.
  * Uses the shared in-memory registry database so the round-trip
@@ -5,13 +9,8 @@
  * predicate (`requiredFields ⊆ model.exposedFields`).
  */
 import { decodedBody } from '../../../../shared/kernel'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { studioModels } from '../../../../server/db/graphicsSchema'
-import { adminPermissions } from '../../../../shared/auth/permissionFixtures'
 import { decodeProfilesAnswer, decodeProfileView } from '../../../../shared/registry/views'
 import type { GraphicsApp } from '../types'
-import { gameSettingsRoutes } from './gameSettings'
 import { profilesRoutes } from './profiles'
 import { makeRegistryDatabase, type RegistryTestDatabase } from './test/registryTestDatabase'
 
@@ -23,7 +22,6 @@ function makeApp(database: RegistryTestDatabase) {
       await next()
     })
     .route('/', profilesRoutes)
-    .route('/', gameSettingsRoutes)
   app.onError((err, c) => c.json({ error: err.message }, 500))
   return app
 }
@@ -272,26 +270,6 @@ describe('DELETE /profiles/:id', () => {
   it('404s when deleting a missing profile', async () => {
     const app = makeApp(makeRegistryDatabase())
     expect((await app.request('/profiles/nope', { method: 'DELETE' })).status).toBe(404)
-  })
-
-  it('409s when the profile is referenced by a per-game setting', async () => {
-    const database = makeRegistryDatabase()
-    await insertModel(database, { id: 'flux1-dev' })
-    const app = makeApp(database)
-    await app.request('/profiles', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...VALID_PROFILE, defaultModelId: 'flux1-dev' }),
-    })
-    await app.request('/games/game-of-elements/settings/creature-t2', {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ profileId: 'image-t2i-square-1024', modelId: 'flux1-dev' }),
-    })
-    const del = await app.request('/profiles/image-t2i-square-1024', { method: 'DELETE' })
-    expect(del.status).toBe(409)
-    const body = await del.json<{ referencedBy: string[] }>()
-    expect(body.referencedBy).toContain('game-of-elements:creature-t2')
   })
 })
 

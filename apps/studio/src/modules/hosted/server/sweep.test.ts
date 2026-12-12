@@ -1,5 +1,5 @@
-import { installTelemetrySink } from '../../../shared/kernel/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installTelemetrySink } from '../../../shared/kernel/testing'
 import type { HostedGateway } from './gateway'
 import { runHostedSweep } from './sweep'
 

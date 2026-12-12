@@ -1,4 +1,5 @@
-import type { StudioAuthContext, StudioAuthEnv } from '../../../../shared'
+import type { StudioAuthEnv } from '../../../../server/auth'
+import type { StudioAuthContext } from '../../../../server/auth'
 import type { HostedEnv } from '../clients'
 import type { HostedRepository } from '../repository'
 

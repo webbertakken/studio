@@ -1,6 +1,6 @@
-import { unreachable } from '../../../../shared/kernel'
 import type { Context } from 'hono'
 import type { WorkerTaskPayload } from '../../../../shared'
+import { unreachable } from '../../../../shared/kernel'
 
 /**
  * Fire-and-forget DO RPC.  Uses `executionCtx.waitUntil` in production
@@ -17,10 +17,7 @@ export function defer<T>(c: Context, promise: Promise<T>): void {
   }
 }
 
-
-export function extractPromptFromTask(
-  task: WorkerTaskPayload,
-): string {
+export function extractPromptFromTask(task: WorkerTaskPayload): string {
   switch (task.kind) {
     case 'image':
       return task.prompt
@@ -45,4 +42,3 @@ export function extractPromptFromTask(
       return unreachable(task)
   }
 }
-

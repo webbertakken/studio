@@ -1,5 +1,5 @@
-import { installTelemetrySink, type TelemetrySinkHandle } from '../../../../shared/kernel/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installTelemetrySink, type TelemetrySinkHandle } from '../../../../shared/kernel/testing'
 import { notificationRoutes, type NotifiedOrchestrator } from './notificationRoutes'
 
 const orchestrator = () => ({

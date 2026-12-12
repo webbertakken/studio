@@ -1,4 +1,4 @@
-import { sleep } from '../..'
+import { sleep } from '../../fabric/patterns/sleep'
 
 /**
  * The wait before a retry, doubling each time: `baseMs · 2^retry`, capped at `maxMs`. A `full`

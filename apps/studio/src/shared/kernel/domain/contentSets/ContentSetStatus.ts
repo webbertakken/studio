@@ -4,7 +4,7 @@
  * content type's verdict policy (`Verdict.automaticStatus`).
  */
 
-import { isOneOf } from '../..'
+import { isOneOf } from '../../fabric/patterns/isOneOf'
 import { FlagPolicy, type FlagRule, type VerdictPolicy } from './ContentType'
 import type {
   ContentActorRole,

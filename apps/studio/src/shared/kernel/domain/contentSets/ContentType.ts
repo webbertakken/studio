@@ -4,8 +4,9 @@
  * provenance words, supply level and private assets; the content itself is the game's payload.
  */
 
-import { isOneOf, isWholeNumber } from '../..'
-import type { GameId } from '../..'
+import type { GameId } from '../../fabric/gameCatalog/GameId'
+import { isOneOf } from '../../fabric/patterns/isOneOf'
+import { isWholeNumber } from '../../fabric/patterns/wholeNumber'
 import { BASE_SOURCES, type ProvenancePolicy } from './ContentProvenance'
 import type { PrivateAssetPolicy } from './PrivateAssetPolicy'
 import type { ContentSetStatus } from './types'

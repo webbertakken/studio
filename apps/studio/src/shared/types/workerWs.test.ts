@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 /**
  * Wire-contract round-trip tests for the WebSocket worker channel.
  *
@@ -6,7 +7,6 @@
  * `type` discriminant must narrow the union after parsing.
  */
 import { Json } from '../kernel'
-import { describe, expect, it } from 'vitest'
 import type { JobClaimResponse, WorkerCapabilities, WorkerLogEntry } from './worker'
 import {
   closeCodeForError,
@@ -203,8 +203,8 @@ describe('WorkerInbound', () => {
           expect(v.type).toBe('readyForMore')
           break
         default: {
-          const _exhaustive: never = v
-          throw new Error(`unhandled inbound: ${JSON.stringify(_exhaustive)}`)
+          const exhaustive: never = v
+          throw new Error(`unhandled inbound: ${JSON.stringify(exhaustive)}`)
         }
       }
     }
@@ -296,8 +296,8 @@ describe('WorkerOutbound', () => {
           expect(v.message).toBeTypeOf('string')
           break
         default: {
-          const _exhaustive: never = v
-          throw new Error(`unhandled outbound: ${JSON.stringify(_exhaustive)}`)
+          const exhaustive: never = v
+          throw new Error(`unhandled outbound: ${JSON.stringify(exhaustive)}`)
         }
       }
     }

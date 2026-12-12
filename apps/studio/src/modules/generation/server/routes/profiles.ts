@@ -11,12 +11,10 @@
  * Mounted under the studio auth in `../index.ts`.
  */
 
-import { Codec, decodedBody, type Decoded, memberOf } from '../../../../shared/kernel'
-import { Text } from '../../../../shared/kernel'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { studioGameSettings, studioModels, studioTaskProfiles } from '../../../../server/db/graphicsSchema'
-import { requireStudioAdmin } from '../../../../shared/auth/adminAccess'
+import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
+import { studioModels, studioTaskProfiles } from '../../../../server/db/graphicsSchema'
 import {
   capabilitiesForKind,
   isSubset,
@@ -24,6 +22,8 @@ import {
   WORKER_TASK_KINDS,
   type WorkerTaskKind,
 } from '../../../../shared'
+import { Codec, decodedBody, type Decoded, memberOf } from '../../../../shared/kernel'
+import { Text } from '../../../../shared/kernel'
 import type { ProfilesAnswer, ProfileView } from '../../../../shared/registry/views'
 import { storedRecord, storedStrings } from '../../../../shared/storedJson'
 import type { GraphicsApp } from '../types'
@@ -296,20 +296,6 @@ export const profilesRoutes = new Hono<GraphicsApp>()
   .delete('/profiles/:id', requireStudioAdmin, async (c) => {
     const id = c.req.param('id')
     const database = c.get('database')
-    const references = await database
-      .select({ gameId: studioGameSettings.gameId, profileKey: studioGameSettings.profileKey })
-      .from(studioGameSettings)
-      .where(eq(studioGameSettings.profileId, id))
-      .all()
-    if (references.length > 0) {
-      return c.json(
-        {
-          error: 'profile is referenced by one or more per-game settings',
-          referencedBy: references.map((r) => `${r.gameId}:${r.profileKey}`),
-        },
-        409,
-      )
-    }
     const result = await database
       .delete(studioTaskProfiles)
       .where(eq(studioTaskProfiles.id, id))

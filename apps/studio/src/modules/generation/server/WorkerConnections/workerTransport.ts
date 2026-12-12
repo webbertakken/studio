@@ -1,5 +1,5 @@
-import { telemetry } from '../../../../shared/kernel'
 import type { StudioRealtimeEvent, WorkerOutbound } from '../../../../shared'
+import { telemetry } from '../../../../shared/kernel'
 
 /** The tag of browser UI sockets: they only ever receive `StudioRealtimeEvent` frames. */
 export const CLIENT_WS_TAG = 'client'

@@ -4,22 +4,29 @@
  * lands. Every model run goes through `runRole`, so a hosted run counts under its provider's cap.
  */
 
-import { EditShape } from '../../../../shared/types/editShape'
-import { bodyFields, Codec, memberOf, PictureFormat, PictureSize, telemetry } from '../../../../shared/kernel'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
+import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
+import { uploadAsset } from '../../../../server/storage'
+import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
 import { microUsdOf } from '../../../../shared/hosted/providers'
 import { jsonOrNull } from '../../../../shared/jsonText'
+import {
+  bodyFields,
+  Codec,
+  memberOf,
+  PictureFormat,
+  PictureSize,
+  telemetry,
+} from '../../../../shared/kernel'
+import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import {
   GENERATE_SIZES,
   GenerateSizes,
   type GenerateSize,
 } from '../../../../shared/roles/generateSizes'
-import { uploadAsset } from '../../../../shared/storage'
-import { retryTransientR2Op } from '../../../../shared/storage/retryTransientR2Op'
+import { EditShape } from '../../../../shared/types/editShape'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { ModelRole } from '../../../../shared/types/modelRoles'
-import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { readRun, runRole, type RoleRunResult } from '../../../generation/server/roles/runRole'
 import { viewOf, type StoredPlaygroundImage } from './repository'
 import type { PlaygroundApp } from './types'
@@ -162,12 +169,8 @@ const recordRun = async (
 }
 
 export const playgroundRoutes = new Hono<PlaygroundApp>()
-  .use(
-    '/images',
-  )
-  .use(
-    '/images/*',
-  )
+  .use('/images')
+  .use('/images/*')
 
   // The account's thread, oldest first; pending pictures whose run landed are settled first.
   .get('/images', async (c) => {

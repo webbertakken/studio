@@ -1,3 +1,4 @@
+import { replicateInput } from '../../../shared/hosted/requests'
 /**
  * The Replicate client (api.replicate.com): official models only, which bill per output picture.
  * The base picture is uploaded through the Files API, the prediction created on the model's own
@@ -5,7 +6,6 @@
  * The token is sent only to Replicate's API host.
  */
 import { bodyFields, isPlainObject, PictureFormat } from '../../../shared/kernel'
-import { replicateInput } from '../../../shared/hosted/requests'
 import {
   downloadPicture,
   HOSTED_MAX_PICTURE_BYTES,

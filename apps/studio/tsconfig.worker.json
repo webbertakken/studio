@@ -1,22 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "@cloudflare/workers-types",
-      "vite/client"
-    ]
+    "types": ["@cloudflare/workers-types", "vite/client"]
   },
-  "include": [
-    "src/server",
-    "src/modules/*/server",
-    "src/shared",
-    "src/types"
-  ],
+  "include": ["src/server", "src/modules/*/server", "src/shared", "src/types"],
   "exclude": [
     "**/*.test.ts",
-    "src/**/test/**",
+    "src/**/test/*.ts",
     "src/shared/kernel/testing.ts",
-    "src/shared/kernel/fabric/testing/**",
+    "src/shared/kernel/fabric/testing/*.ts",
     "src/shared/kernel/fabric/telemetry/testSink.ts"
   ]
 }

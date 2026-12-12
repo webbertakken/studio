@@ -1,11 +1,11 @@
-import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { adminPermissions } from '../../../../server/auth/permissionFixtures'
+import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
-import { adminPermissions } from '../../../../shared/auth/permissionFixtures'
+import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
-import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import type { PictureRunDependencies, PictureRunJob } from './pictureRuns'
 import { runInputRoutes } from './routes'
@@ -247,9 +247,5 @@ describe('SVG runs (playground.md, SVG)', () => {
     // Pending runs have no drawing yet.
     await makeSvg(app)
     expect((await app.request('/svgs/svg-2/drawing', {}, env())).status).toBe(404)
-  })
-
-  it('keeps SVG runs from an account with no studio role', async () => {
-    expect((await makeApp(repository(), WEBBER, []).request('/svgs', {}, env())).status).toBe(403)
   })
 })

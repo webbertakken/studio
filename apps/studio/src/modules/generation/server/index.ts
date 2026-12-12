@@ -1,12 +1,12 @@
+import { StudioAuditLog } from '../../../server/audit/studioAuditLog'
 /**
  * The generation module (architecture.md, Modules): the queue, the workers, the model registry and
  * profiles. People and agents reach it under the public API; studio workers on the frozen wire paths.
  */
 import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
-import { StudioAuditLog } from '../../../shared/audit/studioAuditLog'
-import { createStudioDatabase } from '../../../shared/db/client'
-import { assetDownloadRoutes, storageRoutes } from '../../../shared/storage'
+import { createStudioDatabase } from '../../../server/db/studioClient'
 import { studioModule } from '../../../server/shared/studioModule'
+import { assetDownloadRoutes, storageRoutes } from '../../../server/storage'
 import { clientLogRoutes } from './routes/clientLog'
 import { favouriteRoutes } from './routes/favourites'
 import { logsRoutes } from './routes/logs'
@@ -18,7 +18,6 @@ import { queueWorkerRoutes } from './routes/queueWorkerRoutes'
 import { realtimeRoutes } from './routes/realtime'
 import { workerAdminRoutes, workerAgentRoutes } from './routes/workers'
 import type { GraphicsApp } from './types'
-
 
 export default studioModule<GraphicsApp>({
   mount: '/graphics',
@@ -46,5 +45,5 @@ export default studioModule<GraphicsApp>({
       .route('/', modelConversionRoutes)
       .route('/', workerAdminRoutes)
       .route('/', favouriteRoutes)
-      .route('/', storageRoutes)
+      .route('/', storageRoutes),
 })

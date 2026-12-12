@@ -1,3 +1,7 @@
+import {
+  ProviderApiError,
+  classifyHttpStatusAsTransient,
+} from '../../../../../server/shared/ProviderApiError'
 /**
  * apiframe.ai client for Suno music generation.
  * Uses raw fetch (no SDK) — CF Worker compatible.
@@ -13,8 +17,13 @@
  * auth/validation, malformed request, quota exhaustion). See
  * `apps/studio/src/worker/shared/ProviderApiError.ts` for the policy.
  */
-import { Codec, decodedBody, type Decoder, isPlainObject, messageOf } from '../../../../../shared/kernel'
-import { ProviderApiError, classifyHttpStatusAsTransient } from '../../../../../server/shared/ProviderApiError'
+import {
+  Codec,
+  decodedBody,
+  type Decoder,
+  isPlainObject,
+  messageOf,
+} from '../../../../../shared/kernel'
 
 const APIFRAME_BASE_URL = 'https://api.apiframe.pro'
 const SUNO_PROVIDER = 'suno'

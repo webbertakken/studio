@@ -11,12 +11,12 @@
  *   on every authenticated request afterwards.
  */
 
-import { telemetry, hexOf, randomHex } from '../../../shared/kernel'
-import { sha256Hex, Text } from '../../../shared/kernel'
 import { eq } from 'drizzle-orm'
 import type { Context, MiddlewareHandler } from 'hono'
 import { studioWorkers, workerRegistrationRequests } from '../../../server/db/graphicsSchema'
-import { isTransientD1Error } from '../../../shared/db/withD1Retry'
+import { isTransientD1Error } from '../../../server/db/withD1Retry'
+import { telemetry, hexOf, randomHex } from '../../../shared/kernel'
+import { sha256Hex, Text } from '../../../shared/kernel'
 import type { RegistrationPollApp, WorkerApp } from './types'
 
 /** A worker token's random bytes: 256 bits. */

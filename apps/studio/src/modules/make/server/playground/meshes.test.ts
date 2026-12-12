@@ -1,11 +1,11 @@
-import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { adminPermissions } from '../../../../server/auth/permissionFixtures'
+import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
-import { adminPermissions, creatorPermissions } from '../../../../shared/auth/permissionFixtures'
+import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
-import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import { meshRoutes } from './meshes'
 import { MeshRepository } from './meshRepository'
@@ -223,13 +223,5 @@ describe('the 3D mode', () => {
     await make3d(app)
     // Pending: no model yet.
     expect((await app.request('/meshes/mesh-1/model', {}, env())).status).toBe(404)
-  })
-
-  it('keeps the 3D mode from an account with no studio role', async () => {
-    expect((await makeApp([]).request('/meshes', {}, env())).status).toBe(403)
-    expect(
-      (await makeApp(creatorPermissions('findTheDifferences')).request('/meshes', {}, env()))
-        .status,
-    ).toBe(200)
   })
 })

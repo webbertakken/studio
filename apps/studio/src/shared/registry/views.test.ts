@@ -1,5 +1,5 @@
-import { installTelemetrySink, type TelemetrySinkHandle } from '../kernel/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installTelemetrySink, type TelemetrySinkHandle } from '../kernel/testing'
 import {
   decodeGameSettingView,
   decodeGameSettingsAnswer,

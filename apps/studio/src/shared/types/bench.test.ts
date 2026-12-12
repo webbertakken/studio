@@ -33,9 +33,7 @@ const editMetrics = (overrides: Partial<BenchEditMetrics> = {}): BenchEditMetric
   ...overrides,
 })
 
-const generateMetrics = (
-  overrides: Partial<BenchGenerateMetrics> = {},
-): BenchGenerateMetrics => ({
+const generateMetrics = (overrides: Partial<BenchGenerateMetrics> = {}): BenchGenerateMetrics => ({
   kind: 'generate',
   width: 1184,
   height: 880,

@@ -4,9 +4,9 @@
  * else sits behind the studio auth middleware.
  */
 
-import { StudioAuditLog } from '../../../../shared/audit/studioAuditLog'
-import { AgentLoginStore, AgentTokenStore } from '../../../../shared/auth/agentTokens'
-import { createStudioDatabase } from '../../../../shared/db/client'
+import { StudioAuditLog } from '../../../../server/audit/studioAuditLog'
+import { AgentLoginStore, AgentTokenStore } from '../../../../server/auth/agentTokens'
+import { createStudioDatabase } from '../../../../server/db/studioClient'
 import { studioModule } from '../../../../server/shared/studioModule'
 import { accessPublicRoutes } from './publicRoutes'
 import { accessRoutes } from './routes'

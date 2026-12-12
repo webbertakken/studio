@@ -19,17 +19,15 @@
  * the job completes.
  */
 
-import { Codec, decodedBody, isPlainObject, isUnknownArray, isOneOf, memberOf } from '../../../../shared/kernel'
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import {
   graphicsJobs,
-  studioGameSettings,
   studioModels,
   studioTaskProfiles,
 } from '../../../../server/db/graphicsSchema'
-import { requireStudioAdmin } from '../../../../shared/auth/adminAccess'
 import {
   isTorchPipeline,
   TORCH_PIPELINE_KINDS,
@@ -37,6 +35,14 @@ import {
   WORKER_TASK_KINDS,
   type WorkerTaskKind,
 } from '../../../../shared'
+import {
+  Codec,
+  decodedBody,
+  isPlainObject,
+  isUnknownArray,
+  isOneOf,
+  memberOf,
+} from '../../../../shared/kernel'
 import {
   isModelEngine,
   MODEL_ENGINES,
@@ -456,22 +462,12 @@ export const modelsRoutes = new Hono<GraphicsApp>()
   .delete('/models/:id', requireStudioAdmin, async (c) => {
     const id = c.req.param('id')
     const database = c.get('database')
-    const [profiles, gameBindings] = await Promise.all([
-      database
-        .select({ id: studioTaskProfiles.id })
-        .from(studioTaskProfiles)
-        .where(eq(studioTaskProfiles.defaultModelId, id))
-        .all(),
-      database
-        .select({ gameId: studioGameSettings.gameId, profileKey: studioGameSettings.profileKey })
-        .from(studioGameSettings)
-        .where(eq(studioGameSettings.modelId, id))
-        .all(),
-    ])
-    const referencedBy = [
-      ...profiles.map((profile) => `profile:${profile.id}`),
-      ...gameBindings.map((binding) => `game:${binding.gameId}:${binding.profileKey}`),
-    ]
+    const profiles = await database
+      .select({ id: studioTaskProfiles.id })
+      .from(studioTaskProfiles)
+      .where(eq(studioTaskProfiles.defaultModelId, id))
+      .all()
+    const referencedBy = profiles.map((profile) => `profile:${profile.id}`)
     if (referencedBy.length > 0) {
       return c.json(
         { error: 'model is bound by one or more profiles', referencedBy } satisfies ModelInUse,

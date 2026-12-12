@@ -4,7 +4,7 @@
  * Worker, the browser and Node.
  */
 
-import { hexOf } from '../..'
+import { hexOf } from '../../fabric/bytes/hex'
 
 const utf8 = new TextEncoder()
 

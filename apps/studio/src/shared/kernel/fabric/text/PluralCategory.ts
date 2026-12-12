@@ -1,4 +1,4 @@
-import { Locale } from './Locale'
+import type { Locale } from './Locale'
 
 /** The forms of a counted word: `one` and `other` always, the other categories where the locale has them. */
 export type PluralForms = Readonly<Partial<Record<Intl.LDMLPluralRule, string>>> & {

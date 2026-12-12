@@ -1,5 +1,5 @@
-import { aPlayerUid } from '../kernel/testing'
 import { describe, expect, it } from 'vitest'
+import { aPlayerUid } from '../kernel/testing'
 import { newSecret, uidHash } from './secrets'
 
 describe('newSecret', () => {

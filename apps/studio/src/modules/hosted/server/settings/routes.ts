@@ -4,9 +4,8 @@
  * every change is logged with who, before and after.
  */
 
-import { telemetry, bodyFields } from '../../../../shared/kernel'
 import { Hono } from 'hono'
-import { requireStudioAdmin } from '../../../../shared/auth/adminAccess'
+import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
 import {
   HOSTED_PROVIDER_LABELS,
   HOSTED_PROVIDERS,
@@ -22,7 +21,11 @@ import {
   type HostedProviderView,
   type HostedProvidersAnswer,
 } from '../../../../shared/hosted/views'
-import { providerKeyStatus, type ProviderKeysAnswer } from '../../../../shared/providers/providerKeys'
+import { telemetry, bodyFields } from '../../../../shared/kernel'
+import {
+  providerKeyStatus,
+  type ProviderKeysAnswer,
+} from '../../../../shared/providers/providerKeys'
 import type { HostedRepository } from '../repository'
 import type { SettingsApp } from './types'
 

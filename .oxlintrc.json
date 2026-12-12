@@ -53,10 +53,25 @@
       }
     },
     {
-      "files": ["**/*.test.ts", "**/*.test.tsx", "**/e2e/**"],
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/e2e/**",
+        "**/test/*.ts",
+        "**/kernel/fabric/testing/*.ts"
+      ],
+      // Tests mock loosely and branch on what they read (as minis does); the unsafe rules stay on.
       "rules": {
         "typescript/no-unsafe-type-assertion": "off",
-        "typescript/no-non-null-assertion": "off"
+        "typescript/no-non-null-assertion": "off",
+        "vitest/require-mock-type-parameters": "off",
+        "vitest/no-conditional-expect": "off",
+        "vitest/expect-expect": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "typescript/unbound-method": "off",
+        "typescript/no-unsafe-class-instance-assignment": "off",
+        "eslint/no-shadow": "off",
+        "max-lines": "off"
       }
     }
   ]

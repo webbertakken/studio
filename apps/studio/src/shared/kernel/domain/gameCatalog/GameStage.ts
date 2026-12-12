@@ -1,4 +1,5 @@
-import { CalendarDate, isOneOf } from '../..'
+import { CalendarDate } from '../../fabric/calendar/CalendarDate'
+import { isOneOf } from '../../fabric/patterns/isOneOf'
 
 /**
  * A game's stage (docs/specs/008-game-platform/game-release-status.md): alpha for admins and alpha

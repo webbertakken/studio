@@ -8,7 +8,10 @@
  */
 import { and, asc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
-import { graphicsJobs, type GraphicsJob as GraphicsJobRow } from '../../../../server/db/graphicsSchema'
+import {
+  graphicsJobs,
+  type GraphicsJob as GraphicsJobRow,
+} from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
 import { nowIso } from '../routes/timestamps'
 import { parseModelSourceJson } from './parseModelSource'

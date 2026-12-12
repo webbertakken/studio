@@ -1,3 +1,6 @@
+import { Hono } from 'hono'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
 /**
  * D1-availability behaviour for the worker-token / registration-secret
  * middlewares. A transient D1 outage on this auth path must surface as a
@@ -5,9 +8,6 @@
  * exhausted. Permanent errors stay loud (500).
  */
 import { installTelemetrySink, type TelemetrySinkHandle } from '../../../shared/kernel/testing'
-import { Hono } from 'hono'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
 import type { WorkerApp } from './types'
 import { deriveWorkerAuthToken, requireRegistrationSecret, requireWorkerToken } from './workerAuth'
 

@@ -1,3 +1,13 @@
+import { Hono } from 'hono'
+import { createStudioDatabase } from '../../../../server/db/studioClient'
+import {
+  addFavourite,
+  bulkFavouriteBody,
+  favouriteBody,
+  removeFavourite,
+  getUserFavourites,
+  getBulkFavouriteState,
+} from '../../../../server/favourites'
 /**
  * Favourite routes.
  * POST /api/favourites — add a favourite
@@ -6,16 +16,6 @@
  * POST /api/favourites/bulk — get favourite state for multiple asset paths
  */
 import { decodedBody } from '../../../../shared/kernel'
-import { Hono } from 'hono'
-import { createStudioDatabase } from '../../../../shared/db/client'
-import {
-  addFavourite,
-  bulkFavouriteBody,
-  favouriteBody,
-  removeFavourite,
-  getUserFavourites,
-  getBulkFavouriteState,
-} from '../../../../shared/favourites'
 import type { GraphicsApp } from '../types'
 
 export const favouriteRoutes = new Hono<GraphicsApp>()

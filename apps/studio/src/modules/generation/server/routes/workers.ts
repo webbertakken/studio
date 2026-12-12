@@ -18,12 +18,10 @@
  * the studio auth, mounted in `index.ts`.
  */
 
-import { bodyFields, decodedBody, telemetry, memberOf, WholeSeconds } from '../../../../shared/kernel'
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
+import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
 import { studioWorkers, workerRegistrationRequests } from '../../../../server/db/graphicsSchema'
-import { Reason, Withdrawal } from '../../../../shared/agentAccess'
-import { requireStudioAdmin } from '../../../../shared/auth/adminAccess'
 import {
   PENDING_WORKER_STATUSES,
   type AutoRegisterRequestResponse,
@@ -32,6 +30,14 @@ import {
   type WorkerCapabilities,
   type WorkerView,
 } from '../../../../shared'
+import { Reason, Withdrawal } from '../../../../shared/agentAccess'
+import {
+  bodyFields,
+  decodedBody,
+  telemetry,
+  memberOf,
+  WholeSeconds,
+} from '../../../../shared/kernel'
 import { storedStrings } from '../../../../shared/storedJson'
 import { decodeAutoRegisterRequest } from '../../../../shared/types/workerDecoders'
 import type { GraphicsApp, WorkerApp } from '../types'

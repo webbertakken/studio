@@ -1,14 +1,14 @@
-import { requireDecodedBody } from '../../../../shared/kernel'
-import { installTelemetrySink, aGameId, aPlayerUid } from '../../../../shared/kernel/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { adminPermissions, creatorPermissions } from '../../../../shared/auth/permissionFixtures'
+import { adminPermissions, creatorPermissions } from '../../../../server/auth/permissionFixtures'
+import { migratedDatabase } from '../../../../server/test/migratedDatabase'
 import {
   decodeHostedProviderAnswer,
   decodeHostedProvidersAnswer,
 } from '../../../../shared/hosted/views'
+import { requireDecodedBody } from '../../../../shared/kernel'
+import { installTelemetrySink, aGameId, aPlayerUid } from '../../../../shared/kernel/testing'
 import { decodeProviderKeysAnswer } from '../../../../shared/providers/providerKeys'
-import { migratedDatabase } from '../../../../server/test/migratedDatabase'
 import { HostedRepository } from '../repository'
 import { settingsRoutes } from './routes'
 import type { SettingsApp } from './types'

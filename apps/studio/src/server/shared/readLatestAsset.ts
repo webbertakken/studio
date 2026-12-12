@@ -2,7 +2,7 @@
  * The stored file of an asset key (`<game>/<type>/<name>`), whatever its extension: a worker run's
  * picture lands as `<assetKey>/latest.<ext>`.
  */
-import { retryTransientR2Op } from '../../shared/storage/retryTransientR2Op'
+import { retryTransientR2Op } from '../storage/retryTransientR2Op'
 
 export const readLatestAsset = async (
   bucket: R2Bucket,

@@ -1,6 +1,6 @@
-import { aPlayerUid } from '../kernel/testing'
-import { PLATFORM_OWNER_UID } from '../kernel'
 import { describe, expect, it } from 'vitest'
+import { PLATFORM_OWNER_UID } from '../kernel'
+import { aPlayerUid } from '../kernel/testing'
 import { uidHash } from './secrets'
 import { StudioActor } from './StudioActor'
 

@@ -4,9 +4,9 @@
  * asset the caller named, exactly where a local worker's result lands.
  */
 
-import type { HostedCall } from '../../../shared/hosted/calls'
-import { uploadAsset } from '../../../shared/storage'
 import type { DecodedPicture } from '../../../server/shared/codecs/decodedPicture'
+import { uploadAsset } from '../../../server/storage'
+import type { HostedCall } from '../../../shared/hosted/calls'
 
 /** Above the served photos' 85: a hosted patch is composited again before it is served. */
 export const HOSTED_RESULT_WEBP_QUALITY = 92

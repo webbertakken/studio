@@ -1,7 +1,7 @@
-import { installTelemetrySink, objectContaining } from '../../../shared/kernel/testing'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { HostedCall } from '../../../shared/hosted/calls'
 import { migratedDatabase } from '../../../server/test/migratedDatabase'
+import type { HostedCall } from '../../../shared/hosted/calls'
+import { installTelemetrySink, objectContaining } from '../../../shared/kernel/testing'
 import {
   createHostedGateway,
   HOSTED_CALL_TIMEOUT_MS,

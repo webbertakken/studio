@@ -1,7 +1,7 @@
-import { twoDigits, indices } from '../../../shared/kernel'
 import { describe, expect, it } from 'vitest'
 import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
 import { workerLogs } from '../../../server/db/graphicsSchema'
+import { twoDigits, indices } from '../../../shared/kernel'
 import type { WorkerLogEntry } from '../../../shared/types/worker'
 import { makeStudioTestD1 } from './routes/test/registryTestDatabase'
 import { ingestLogs } from './workerLogStore'

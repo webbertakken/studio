@@ -1,4 +1,5 @@
-import { Result, PlayerUid } from '../..'
+import { Result } from '../../fabric/patterns/Result'
+import { PlayerUid } from '../../fabric/player/PlayerUid'
 import type { PermissionRole } from './types'
 
 /** All valid permission roles */

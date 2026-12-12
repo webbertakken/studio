@@ -1,6 +1,6 @@
-import { Codec } from './kernel'
 import { describe, expect, it } from 'vitest'
 import { jsonOrNull, requireJson } from './jsonText'
+import { Codec } from './kernel'
 
 const point = Codec.object({ x: Codec.number })
 

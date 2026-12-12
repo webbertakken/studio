@@ -6,7 +6,11 @@
  * and reads the same in every locale.
  */
 
-import { Codec, Locale, MessageFormat, isOneOf, isPlainObject } from '../..'
+import { Codec } from '../../fabric/codec/combinators'
+import { isPlainObject } from '../../fabric/codec/Decoder'
+import { isOneOf } from '../../fabric/patterns/isOneOf'
+import { Locale } from '../../fabric/text/Locale'
+import { MessageFormat } from '../../fabric/text/MessageFormat'
 
 /** Every credit line's words in English: the source catalogue of the `credits.line.*` and `credits.source.*` keys. */
 export const CREDIT_LINE_EN_GB = {

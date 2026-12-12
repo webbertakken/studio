@@ -1,9 +1,9 @@
+import { Hono } from 'hono'
 /**
  * The studio Worker's notifications to the `WorkerConnections` Durable Object, as a route table:
  * one row per D1-side event the orchestrator acts on, and the live workers it reports.
  */
 import { decodedBody, telemetry, type Decoder } from '../../../../shared/kernel'
-import { Hono } from 'hono'
 import { DoMessage } from './doMessages'
 import type { WorkerConnectionsOrchestrator } from './orchestrator'
 
@@ -38,6 +38,7 @@ async function notified<T>(
 /** The notification routes over one orchestrator; any other request is not found. */
 export function notificationRoutes(orchestrator: NotifiedOrchestrator): Hono {
   const routes = new Hono()
+  routes
     .post('/notify-job-created', (context) =>
       notified(context.req.raw, DoMessage.jobCreated, (job) => orchestrator.notifyJobCreated(job)),
     )

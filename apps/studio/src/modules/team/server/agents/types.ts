@@ -1,6 +1,7 @@
-import type { StudioAuditLog } from '../../../../shared/audit/studioAuditLog'
-import type { AgentLoginStore, AgentTokenStore } from '../../../../shared/auth/agentTokens'
-import type { StudioAuthContext, StudioAuthEnv } from '../../../../shared'
+import type { StudioAuditLog } from '../../../../server/audit/studioAuditLog'
+import type { StudioAuthEnv } from '../../../../server/auth'
+import type { StudioAuthContext } from '../../../../server/auth'
+import type { AgentLoginStore, AgentTokenStore } from '../../../../server/auth/agentTokens'
 
 /** Environment bindings for the access module. */
 export type AccessEnv = StudioAuthEnv & {

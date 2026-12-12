@@ -1,6 +1,6 @@
-import { anyNumber } from '../kernel/testing'
 import { describe, expect, it } from 'vitest'
 import { FLUX_3_PRICE_CHANGE } from '../hosted/prices'
+import { anyNumber } from '../kernel/testing'
 import { planRun, roleOfPrompt } from './planRun'
 
 const defaults = {

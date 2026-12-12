@@ -1,5 +1,5 @@
-import { Codec } from './kernel'
 import { describe, expect, it } from 'vitest'
+import { Codec } from './kernel'
 import { parseStored, storedArray, storedList, storedRecord, storedStrings } from './storedJson'
 
 describe('storedJson', () => {

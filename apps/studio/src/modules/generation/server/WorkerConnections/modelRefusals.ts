@@ -1,3 +1,4 @@
+import type { WorkerCapabilities } from '../../../../shared'
 /**
  * The models a connected worker refused with `model_switched_off` (docs/specs/015-studio/
  * worker-pool.md, "Outcomes"): its operator has not switched them on. Neither dispatch path offers
@@ -5,7 +6,6 @@
  * refusal ages out, so the job waits for another worker instead of returning on every heartbeat.
  */
 import { isPlainObject } from '../../../../shared/kernel'
-import type { WorkerCapabilities } from '../../../../shared'
 
 /**
  * How long a refusal holds without a change in what the worker announces. Provenance: a switch

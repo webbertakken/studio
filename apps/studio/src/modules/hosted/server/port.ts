@@ -4,11 +4,11 @@
  * no test can reach a real provider.
  */
 
-import { requireOk } from '../../../shared/kernel'
 import type { HostedCall } from '../../../shared/hosted/calls'
 import type { HostedProvider } from '../../../shared/hosted/providers'
 import type { HostedRequestInput } from '../../../shared/hosted/requests'
 import type { HostedRoute } from '../../../shared/hosted/routes'
+import { requireOk } from '../../../shared/kernel'
 
 export type HostedPictures = {
   /** The base picture's bytes (removal and edit). */

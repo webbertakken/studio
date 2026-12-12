@@ -4,17 +4,21 @@
  * Approving, denying and listing stay with people.
  */
 
-import { parseWholeNumber, telemetry } from '../../../../shared/kernel'
-import { Permission } from '../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
+import {
+  agentLoginStatus,
+  agentLoginView,
+  agentTokenView,
+} from '../../../../server/auth/agentTokens'
+import { refusePersonOnly, requirePerson } from '../../../../server/auth/requirePerson'
 import {
   STUDIO_AUDIT_PAGE_MAX,
   uidHash,
   UserCode,
   type AccessMe,
 } from '../../../../shared/agentAccess'
-import { agentLoginStatus, agentLoginView, agentTokenView } from '../../../../shared/auth/agentTokens'
-import { refusePersonOnly, requirePerson } from '../../../../shared/auth/requirePerson'
+import { parseWholeNumber, telemetry } from '../../../../shared/kernel'
+import { Permission } from '../../../../shared/kernel'
 import type { AccessApp } from './types'
 
 /** The sign-in request a route's `:userCode` names, or the answer when there is none. */

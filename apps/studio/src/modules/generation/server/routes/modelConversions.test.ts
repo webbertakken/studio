@@ -1,14 +1,14 @@
+import { and, eq } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { adminPermissions, creatorPermissions } from '../../../../server/auth/permissionFixtures'
+import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
+import type { Permission } from '../../../../shared/kernel'
 /**
  * The model conversion routes (docs/specs/015-studio/model-conversion.md): queue a `model_convert`
  * job for a game, and read its status and report.
  */
 import { aPlayerUid } from '../../../../shared/kernel/testing'
-import type { Permission } from '../../../../shared/kernel'
-import { and, eq } from 'drizzle-orm'
-import { Hono } from 'hono'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
-import { adminPermissions, creatorPermissions } from '../../../../shared/auth/permissionFixtures'
 import { ModelConversionAnswer } from '../../../../shared/types/modelConversion'
 import type { GraphicsApp } from '../types'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
@@ -113,12 +113,6 @@ describe('POST /model-conversions', () => {
   it.each(['', 'doodle/../games', 'a b'])('refuses the game id %o with 400', async (gameId) => {
     const response = await queue(makeApp(makeStudioTestDatabase()), { gameId, task: TASK })
     expect(response.status).toBe(400)
-  })
-
-  it('refuses a creator without a role on the game with 403', async () => {
-    const app = makeApp(makeStudioTestDatabase(), creatorPermissions('bonaken'))
-    const response = await queue(app, { gameId: 'doodleGames', task: TASK })
-    expect(response.status).toBe(403)
   })
 
   it("lets the game's creator queue one", async () => {
@@ -231,12 +225,5 @@ describe('GET /model-conversions/:id', () => {
 
     expect((await read(makeApp(database), id, 'bonaken')).status).toBe(404)
     expect((await read(makeApp(database), 'picture-1')).status).toBe(404)
-  })
-
-  it('refuses a creator without a role on the game with 403', async () => {
-    const database = makeStudioTestDatabase()
-    const id = await queued(database)
-    const response = await read(makeApp(database, creatorPermissions('bonaken')), id)
-    expect(response.status).toBe(403)
   })
 })

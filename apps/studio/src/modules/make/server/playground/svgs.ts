@@ -5,11 +5,11 @@
  * Its drawing is answered to its owner only, sandboxed and as a download.
  */
 
+import { Hono, type Context } from 'hono'
+import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { messageOf, PictureFormat, telemetry } from '../../../../shared/kernel'
 import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
-import { Hono, type Context } from 'hono'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
-import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import { svgViewOf, type StoredPlaygroundSvg } from './svgRepository'
@@ -71,12 +71,8 @@ const chosenModel = async (
 }
 
 export const svgRoutes = new Hono<PlaygroundApp>()
-  .use(
-    '/svgs',
-  )
-  .use(
-    '/svgs/*',
-  )
+  .use('/svgs')
+  .use('/svgs/*')
 
   // The account's runs, newest first; pending runs whose job ended are settled first.
   .get('/svgs', async (c) => {

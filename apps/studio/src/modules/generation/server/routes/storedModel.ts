@@ -1,17 +1,17 @@
+import type { studioModels } from '../../../../server/db/graphicsSchema'
 /**
  * A registry model as the models routes take it in and read it back (docs/specs/015-studio/
  * models-and-profiles.md): the body a save carries, and a `studioModels` row with its JSON columns
  * read through decoders, so neither is ever a shape its types do not hold.
  */
 import { Codec, telemetry, type Decoder } from '../../../../shared/kernel'
-import type { studioModels } from '../../../../server/db/graphicsSchema'
+import type { ModelEngine } from '../../../../shared/registry/views'
 import {
   decodeModelView,
   MODEL_ENGINES,
   type ModelStaticCheck,
   type ModelView,
 } from '../../../../shared/registry/views'
-import type { ModelEngine } from '../../../../shared/registry/views'
 import { parseStored } from '../../../../shared/storedJson'
 import {
   WORKER_TASK_KINDS,

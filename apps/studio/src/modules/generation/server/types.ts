@@ -1,7 +1,8 @@
+import type { StudioAuditLog } from '../../../server/audit/studioAuditLog'
+import type { StudioAuthContext } from '../../../server/auth'
+import type { StudioAuthEnv } from '../../../server/auth'
 import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
 import type { WorkerRegistrationRequest } from '../../../server/db/graphicsSchema'
-import type { StudioAuditLog } from '../../../shared/audit/studioAuditLog'
-import type { StudioAuthEnv, StudioAuthContext } from '../../../shared'
 
 /** Environment bindings for the studio-graphics worker. */
 export type GraphicsEnv = StudioAuthEnv & {

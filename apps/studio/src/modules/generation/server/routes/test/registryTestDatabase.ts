@@ -1,3 +1,7 @@
+import { drizzle } from 'drizzle-orm/d1'
+import { readdirSync, readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 /**
  * Shared in-memory D1 test harness for the registry route suites
  * (models / profiles / game-settings).  Wraps `node:sqlite` as the
@@ -7,10 +11,6 @@
  * Like D1, a statement binding more than 100 parameters fails.
  */
 import { D1_MAX_BOUND_PARAMETERS } from '../../../../../shared/kernel'
-import { drizzle } from 'drizzle-orm/d1'
-import { readdirSync, readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 
 export type RegistryTestDatabase = ReturnType<typeof drizzle>
 
@@ -80,7 +80,7 @@ function makeD1Stub(sqlite: DatabaseSync): D1Database {
   } as unknown as D1Database
 }
 
-/** The registry DDL (studioModels / studioTaskProfiles / studioGameSettings). */
+/** The registry DDL (studioModels / studioTaskProfiles). */
 const REGISTRY_DDL = `
   CREATE TABLE studioModels (
     id                  TEXT PRIMARY KEY,
@@ -114,19 +114,9 @@ const REGISTRY_DDL = `
     createdAt          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updatedAt          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   );
-  CREATE TABLE studioGameSettings (
-    gameId        TEXT NOT NULL,
-    profileKey    TEXT NOT NULL,
-    profileId     TEXT NOT NULL,
-    modelId       TEXT,
-    overridesJson TEXT NOT NULL DEFAULT '{}',
-    createdAt     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updatedAt     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    PRIMARY KEY (gameId, profileKey)
-  );
 `
 
-/** Fresh in-memory registry database with all three tables. */
+/** Fresh in-memory registry database with both tables. */
 export function makeRegistryDatabase(): RegistryTestDatabase {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(REGISTRY_DDL)
@@ -136,14 +126,14 @@ export function makeRegistryDatabase(): RegistryTestDatabase {
 let migratedImage: Uint8Array | undefined
 
 /**
- * Every `migrations/graphics` migration applied, in order, as a serialised database: replayed once per
+ * Every `migrations` migration applied, in order, as a serialised database: replayed once per
  * test process (about 15 ms idle, 25 ms under load), where a copy of it takes a fifth of a millisecond.
  */
 function migratedDatabaseImage(): Uint8Array {
   if (migratedImage !== undefined) return migratedImage
   const sqlite = new DatabaseSync(':memory:')
   const migrationsDirectory = fileURLToPath(
-    new URL('../../../../../../migrations', import.meta.url),
+    new URL('../../../../../../migrations', import.meta.url).href,
   )
   const migrations = readdirSync(migrationsDirectory)
     .filter((file) => file.endsWith('.sql'))
@@ -156,14 +146,14 @@ function migratedDatabaseImage(): Uint8Array {
   return migratedImage
 }
 
-/** A fresh in-memory `D1Database` with every `migrations/graphics` migration applied: its own copy. */
+/** A fresh in-memory `D1Database` with every `migrations` migration applied: its own copy. */
 export function makeStudioTestD1(): D1Database {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.deserialize(migratedDatabaseImage())
   return makeD1Stub(sqlite)
 }
 
-/** Fresh in-memory database with every `migrations/graphics` migration applied, in order. */
+/** Fresh in-memory database with every `migrations` migration applied, in order. */
 export function makeStudioTestDatabase(): RegistryTestDatabase {
   return drizzle(makeStudioTestD1())
 }

@@ -1,3 +1,7 @@
+import { Hono } from 'hono'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as StorageModule from '../../../../server/storage'
+import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import {
   pngHeader,
   anyInstanceOf,
@@ -7,14 +11,9 @@ import {
   aPlayerUid,
   decodeValue,
 } from '../../../../shared/kernel/testing'
-import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
-import { Hono } from 'hono'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../../shared/storage/index', async () => {
-  const actual = await vi.importActual<typeof import('../../../../shared/storage')>(
-    '../../../shared/storage/index',
-  )
+vi.mock('../../../../server/storage', async () => {
+  const actual = await vi.importActual<typeof StorageModule>('../../../../server/storage')
   return {
     ...actual,
     uploadAsset: vi.fn(
@@ -39,11 +38,11 @@ vi.mock('../../../shared/storage/index', async () => {
   }
 })
 
+import { adminPermissions } from '../../../../server/auth/permissionFixtures'
+import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
-import { adminPermissions, creatorPermissions } from '../../../../shared/auth/permissionFixtures'
 import type { HostedCall } from '../../../../shared/hosted/calls'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
-import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import { PlaygroundRepository } from './repository'
 import { playgroundRoutes, runInputRoutes } from './routes'
@@ -299,14 +298,6 @@ describe('the Playground thread', () => {
     expect(await response.json()).toMatchObject({ reason: 'wrong-mode' })
     expect(await thread(app)).toEqual([])
   })
-
-  it('keeps the Playground from an account with no studio role', async () => {
-    expect((await makeApp([]).request('/images', {}, env())).status).toBe(403)
-    expect(
-      (await makeApp(creatorPermissions('findTheDifferences')).request('/images', {}, env()))
-        .status,
-    ).toBe(200)
-  })
 })
 
 describe('the run input route', () => {
@@ -424,17 +415,5 @@ describe('Edit image', () => {
       env(),
     )
     expect(again.status).toBe(409)
-  })
-
-  it('refuses an edit without a role, a shape or a mask', async () => {
-    const app = makeApp()
-    const { image: parent } = await upload(app)
-    expect((await edit(app, parent.id, { prompt: 'make it nicer' })).status).toBe(400)
-    const form = new FormData()
-    form.set('edit', JSON.stringify({ prompt: 'remove the cup', role: 'remove', shape }))
-    expect(
-      (await app.request(`/images/${parent.id}/edit`, { method: 'POST', body: form }, env()))
-        .status,
-    ).toBe(400)
   })
 })

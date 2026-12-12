@@ -14,9 +14,13 @@
  * the WS attachment serde and subsequent messages.
  */
 
-import { installTelemetrySink, objectContaining, stringMatching } from '../../../../shared/kernel/testing'
-import { sha256Hex } from '../../../../shared/kernel'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { sha256Hex } from '../../../../shared/kernel'
+import {
+  installTelemetrySink,
+  objectContaining,
+  stringMatching,
+} from '../../../../shared/kernel/testing'
 import { WorkerConnectionsOrchestrator } from './orchestrator'
 import {
   acceptFrame,

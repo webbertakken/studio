@@ -1,7 +1,11 @@
-import { installTelemetrySink, type TelemetrySinkHandle, aPlayerUid } from '../../../../shared/kernel/testing'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminPermissions } from '../../../../shared/auth/permissionFixtures'
+import { adminPermissions } from '../../../../server/auth/permissionFixtures'
+import {
+  installTelemetrySink,
+  type TelemetrySinkHandle,
+  aPlayerUid,
+} from '../../../../shared/kernel/testing'
 import type { LogEntry } from '../../../../shared/logging'
 import type { GraphicsApp } from '../types'
 import { CLIENT_LOG_MAX_BODY_BYTES, clientLogRoutes } from './clientLog'
