@@ -33,7 +33,7 @@ export const checkDeliverTo = async (
   return { ok: true }
 }
 
-/** Remember where a job's file goes; queuing the job again keeps the first target. */
+/** Remember where a job's file goes; queuing the job again delivers its next file again, to its latest target. */
 export const rememberDeliverTo = async (
   db: Database,
   target: {
@@ -55,7 +55,17 @@ export const rememberDeliverTo = async (
       deliveryId: null,
       createdAt: now,
     })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: jobDeliveryTarget.jobId,
+      set: {
+        appId: target.deliverTo.app,
+        destinationId: target.deliverTo.destination,
+        asset: target.asset,
+        requestedBy: target.requestedBy,
+        deliveryId: null,
+        createdAt: now,
+      },
+    })
   telemetry.trace('apps', 'job delivery remembered', {
     jobId: target.jobId,
     appId: target.deliverTo.app,

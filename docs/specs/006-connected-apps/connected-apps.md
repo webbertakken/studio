@@ -92,3 +92,5 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
   the destination is checked (an approved app, a destination taking the file's kind) or refused `400 bad_deliver_to`.
 - A job's or run's delivery starts, once, the first time its state is read as done (`GET /generation/jobs/:id`,
   `GET /generation/runs/:id`), sent by the member who queued it; a refused start (no file yet) starts on a later read.
+- Queuing a job again with `deliverTo` delivers its next file again, to the latest target; the target is remembered
+  once the job reads as queued, so a read in between never sends the old file.

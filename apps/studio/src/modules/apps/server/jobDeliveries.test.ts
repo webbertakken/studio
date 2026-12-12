@@ -115,6 +115,27 @@ describe('job deliveries', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(received).toHaveLength(1)
   })
+
+  it('delivers a job queued again once more, when it is done again', async () => {
+    const job = {
+      id: 'job-again',
+      projectId: 'gameOfElements',
+      model: 'z-image-turbo-q4_k_m.gguf',
+      task,
+      deliverTo: { app: 'minis', destination: 'game-assets' },
+    }
+    await createJob(job)
+    await finish('job-again', 'gameOfElements/image/job-again')
+    await studio.request('/api/v1/generation/jobs/job-again', { cookie: owner })
+    await vi.waitFor(() => expect(received).toHaveLength(1))
+    expect((await createJob(job)).status).toBe(201)
+    await studio.request('/api/v1/generation/jobs/job-again', { cookie: owner })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(received).toHaveLength(1)
+    await finish('job-again', 'gameOfElements/image/job-again')
+    await studio.request('/api/v1/generation/jobs/job-again', { cookie: owner })
+    await vi.waitFor(() => expect(received).toHaveLength(2))
+  })
 })
 
 describe('runs', () => {
