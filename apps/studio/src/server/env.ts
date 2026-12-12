@@ -7,6 +7,10 @@ export type StudioEnv = {
   readonly ASSETS: Fetcher
   /** Per-IP limit on worker registration and agent sign-in requests. */
   readonly REGISTER_REQUEST_RATE_LIMIT?: RateLimit | undefined
+  /** Cloudflare Email Service, sender sign-in@studio.takken.io: sign-in links; absent, none are offered. */
+  readonly SIGN_IN_EMAIL?: SendEmail | undefined
+  /** Per-e-mail limit on sign-in links. */
+  readonly SIGN_IN_RATE_LIMIT?: RateLimit | undefined
   /** Per-member limit on browser log uploads. */
   readonly CLIENT_LOG_RATE_LIMIT?: RateLimit | undefined
   /** Workers AI: Brainstorming's words; absent in development and tests, where the words are fixed. */

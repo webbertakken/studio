@@ -36,6 +36,8 @@ export type TelemetryScope =
   | 'roles'
   | 'room'
   | 'sfx'
+  | 'signIn'
+  | 'signInLink'
   | 'team'
   | 'workerAuth'
   | 'workerConnections'

@@ -1,7 +1,8 @@
-// better-auth on D1 with Google sign-in (architecture.md, Auth). Admission runs in the database
-// hooks, so no path into a session skips it: Google's callback and the development sign-in alike.
+// better-auth on D1 with Google and a sign-in link by e-mail (architecture.md, Auth). Admission runs in the database
+// hooks, so no path into a session skips it: Google's callback, the link and the development sign-in alike.
 import { APIError, type BetterAuthOptions, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { magicLink } from 'better-auth/plugins/magic-link'
 import { eq } from 'drizzle-orm'
 import { type Admission } from '../../modules/team/server/admission'
 import { admit, judgeAdmission } from '../../modules/team/server/team'
@@ -9,6 +10,7 @@ import { telemetry } from '../../shared/telemetry'
 import { database } from '../db/database'
 import { type StudioEnv, isDevelopment } from '../env'
 import { account, session, user, verification } from './schema'
+import { SIGN_IN_LINK_LIFETIME_S, sendSignInLink } from './signInLink'
 
 /** Where better-auth answers; outside the public API, which it is not part of. */
 export const AUTH_BASE_PATH = '/api/auth'
@@ -88,6 +90,16 @@ export const authOptions = (env: StudioEnv) => {
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
         ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
         : {},
+    plugins: env.SIGN_IN_EMAIL
+      ? [
+          magicLink({
+            expiresIn: SIGN_IN_LINK_LIFETIME_S,
+            storeToken: 'hashed',
+            rateLimit: { window: 60, max: 3 },
+            sendMagicLink: ({ email, url }) => sendSignInLink(env, db, { email, url }, new Date()),
+          }),
+        ]
+      : [],
     user: { additionalFields: { role: { type: 'string', required: false, input: false } } },
     advanced: { ipAddress: { disableIpTracking: true } },
     telemetry: { enabled: false },

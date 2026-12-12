@@ -13,6 +13,7 @@ import { reviewRoutes } from '../modules/review/server/routes'
 import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
 import { JWKS_PATH } from '../shared/apiPaths'
+import type { SignInMethods } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
 import { publicJwks } from './auth/appTokens'
 import { AUTH_BASE_PATH, AuthNotConfigured, authSecret, authServer } from './auth/authServer'
@@ -48,6 +49,14 @@ export const createApp = () => {
     context.json(await publicJwks(authSecret(context.env)), 200, {
       'cache-control': 'public, max-age=300',
     }),
+  )
+
+  // Which ways in this studio offers (information-architecture.md, Sign in); public, it names no one.
+  app.get('/api/v1/sign-in/methods', (context) =>
+    context.json({
+      google: Boolean(context.env.GOOGLE_CLIENT_ID && context.env.GOOGLE_CLIENT_SECRET),
+      email: Boolean(context.env.SIGN_IN_EMAIL),
+    } satisfies SignInMethods),
   )
 
   // Each module answers under /api/v1/<module> (and the generation module on the worker wire too);

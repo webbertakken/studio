@@ -130,10 +130,13 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Sign in
 
-- Signed out, every page shows sign-in in the neutral room: the wordmark, one sentence, a "Continue with Google" pill.
+- Signed out, every page shows sign-in in the neutral room: the wordmark, one sentence, a "Continue with Google" pill
+  when Google is configured, and an e-mail field with "Email me a link" when mail is.
+- Asking for a link says "If this address may sign in, a link is on its way. It works for 10 minutes." whatever the
+  address; a link that expired or was used says so and offers the field again (default).
 - A refusal reads "This Google account is not invited to this studio. Ask the owner for an invite." with
   "Use another account" (default).
-- An invite link greets with "<inviter> invited <e-mail>" and the Google pill; a used, revoked or expired invite says
+- An invite link greets with "<inviter> invited <e-mail>", the Google pill and "Email me a link" for that e-mail; a used, revoked or expired invite says
   which, and to ask the owner for a new one.
 - Under `vite dev` a quiet second form, "Sign in for development", takes an e-mail; it never exists in a build.
 

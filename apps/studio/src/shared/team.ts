@@ -53,3 +53,7 @@ export type Page<Item> = { readonly items: ReadonlyArray<Item>; readonly nextCur
 
 /** An invite holds for seven days (team.md, Members). */
 export const INVITE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The ways in a studio offers (information-architecture.md, Sign in). */
+export const signInMethodsSchema = z.object({ google: z.boolean(), email: z.boolean() })
+export type SignInMethods = z.infer<typeof signInMethodsSchema>

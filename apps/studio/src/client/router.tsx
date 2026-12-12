@@ -54,7 +54,7 @@ import { NotFound } from './screens/NotFound'
 import { SettingsNav } from './screens/SettingsNav'
 import { SignIn } from './screens/SignIn'
 import { Unreachable } from './screens/Unreachable'
-import { loadMe } from './session'
+import { loadMe, loadSignInMethods } from './session'
 import { useNow } from './time'
 import { REFRESH_INTERVAL_MS, useRefresh } from './useRefresh'
 
@@ -75,8 +75,9 @@ const signInRoute = createRoute({
   beforeLoad: ({ context }) => {
     if (context.me) throw redirect({ to: '/' })
   },
+  loader: loadSignInMethods,
   component: function SignInRoute() {
-    return <SignIn error={signInRoute.useSearch().error} />
+    return <SignIn error={signInRoute.useSearch().error} methods={signInRoute.useLoaderData()} />
   },
 })
 
@@ -84,16 +85,17 @@ const inviteRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/invite/$token',
   loader: async ({ params }) => {
-    const result = await callApi(
-      `/invites/by-token/${encodeURIComponent(params.token)}`,
-      inviteGreetingSchema,
-    )
-    if (result.ok) return result.value
-    if (result.status === 404) return undefined
+    const [result, methods] = await Promise.all([
+      callApi(`/invites/by-token/${encodeURIComponent(params.token)}`, inviteGreetingSchema),
+      loadSignInMethods(),
+    ])
+    if (result.ok) return { greeting: result.value, methods }
+    if (result.status === 404) return { greeting: undefined, methods }
     throw new Error(result.error.error)
   },
   component: function InviteRoute() {
-    return <Invite greeting={inviteRoute.useLoaderData()} />
+    const { greeting, methods } = inviteRoute.useLoaderData()
+    return <Invite greeting={greeting} methods={methods} />
   },
 })
 

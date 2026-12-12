@@ -45,7 +45,7 @@
 
 ## Auth
 
-- better-auth on D1 with Google sign-in; a session cookie on the studio origin.
+- better-auth on D1 with two ways in: Google, and a sign-in link by e-mail; a session cookie on the studio origin.
 - Only invited e-mail addresses may sign in; any other is refused with a page that says so.
 - Roles: `owner` (team, keys, caps, apps, model defaults) and `member` (everything else).
 - Agents sign in through the CLI by a device code a member approves; agent tokens are scoped and revocable.
@@ -58,9 +58,24 @@
 - An open invite for the person's e-mail admits them with the invite's role and is used up.
 - With no owner yet, only the e-mail in `STUDIO_OWNER_EMAIL` is admitted, as the owner (default).
 - Without `STUDIO_OWNER_EMAIL` and with no owner, every sign-in is refused and an incident is logged.
-- E-mails compare trimmed and lower-cased; Google's verified e-mail is the only one trusted.
+- E-mails compare trimmed and lower-cased; an e-mail is trusted when Google verified it or a sign-in link to it was used.
 - A refusal sends the browser to `/sign-in?error=NOT_INVITED`, which says so and names no one.
 - A person needs a verified e-mail; an unverified one is refused the same way.
+
+### Sign-in link by e-mail
+
+- `POST /api/auth/sign-in/magic-link` with `{ email }` mails a one-time link to that address, 10 minutes long;
+  `GET /api/v1/sign-in/methods` answers `{ google, email }`, the ways in this studio offers.
+- A link is mailed only to an e-mail admission would let in (an owner to be, a member, an open invite); for any
+  other the answer is the same and nothing is sent, so the form tells no one who is invited.
+- Opening the link verifies the e-mail and signs the person in through admission, as Google does.
+- The studio mails from `sign-in@studio.takken.io` through Cloudflare Email Service (the `SIGN_IN_EMAIL` binding);
+  without the binding the form is not offered and the route does not exist (`404`).
+- Asking for links is limited to 3 a minute from an address and 3 a minute for an e-mail (`SIGN_IN_RATE_LIMIT`)
+  (default).
+- The mail never logs the address; a refusal by Email Service is logged with its code.
+- Whoever holds the account's Cloudflare credentials can write a link into D1 instead of mailing it
+  (`scripts/operator-sign-in.ts`); it is opened through admission like a mailed one and written only to a file.
 
 ### Sign in for development
 
@@ -102,6 +117,7 @@
 ## Environment
 
 - Bindings: `STUDIO_DB` (D1), `STUDIO_ASSETS` (R2), `WORKER_CONNECTIONS` (the Durable Object), `ASSETS` (the app).
+- Bindings: `SIGN_IN_EMAIL` (send e-mail, sender `sign-in@studio.takken.io`), `SIGN_IN_RATE_LIMIT`.
 - Variables: `STUDIO_ORIGIN`, `STUDIO_OWNER_EMAIL`; secrets: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`.
 - Without `BETTER_AUTH_SECRET` outside development, every authenticated route answers `503` and logs an incident.
