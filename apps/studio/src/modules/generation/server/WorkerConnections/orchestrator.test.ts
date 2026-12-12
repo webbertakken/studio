@@ -39,7 +39,7 @@ import {
 
 const VALID_TOKEN = '0123456789abcdef'
 
-function makeOrchestrator(options?: { now?: () => number }) {
+function makeOrchestrator(options?: { now?: () => number; canonicalUrl?: string }) {
   const state = makeFakeDoState()
   const fakeRepository = makeFakeRepository()
   const env = {} as never // not used by the orchestrator
@@ -51,6 +51,7 @@ function makeOrchestrator(options?: { now?: () => number }) {
     clock: now,
     staleHeartbeatMs: 30_000,
     maxAttempts: 3,
+    ...(options?.canonicalUrl === undefined ? {} : { canonicalUrl: options.canonicalUrl }),
   })
   return { orchestrator, state, fake: fakeRepository, now }
 }
@@ -93,6 +94,27 @@ describe('hello + welcome', () => {
     expect(fake.persistHeartbeat).toHaveBeenCalled()
     // The store also persists an attachment so hibernation works.
     expect(ws.getAttachment()?.authenticated).toBe(true)
+  })
+
+  // DECISIONS.md, the split: the studio announces where workers should connect.
+  it('announces its canonical URL in the welcome, and nothing without one', async () => {
+    const tokenHash = await sha256Hex(VALID_TOKEN)
+    const welcomeOf = async (canonicalUrl?: string) => {
+      const { orchestrator, fake } = makeOrchestrator(
+        canonicalUrl === undefined ? {} : { canonicalUrl },
+      )
+      fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: tokenHash })
+      fake.findQueuedJobForWorker.mockResolvedValue(null)
+      const ws = makeFakeWs()
+      await orchestrator.connect(ws.ws, 'w-1')
+      await orchestrator.handleWebSocketMessage(ws.ws, helloFrame(VALID_TOKEN))
+      return parseFrames(ws.sent)[0]
+    }
+    expect(await welcomeOf('https://studio.takken.io')).toMatchObject({
+      type: 'welcome',
+      canonicalUrl: 'https://studio.takken.io',
+    })
+    expect(await welcomeOf()).not.toHaveProperty('canonicalUrl')
   })
 
   // worker-pool.md#contribution: welcome carries the contribution, with the machine's rows tagged first.

@@ -6,6 +6,7 @@
  *    pending row in `workerRegistrationRequests`)
  *  - `GET  /workers/register-requests/:id` (registration-secret bearer;
  *    polled until the operator approves or rejects)
+ *  - `GET  /workers/:id/probe` (worker auth token; proves a new host knows it)
  *  - `GET  /workers/:id/connect` (worker auth token, upgrades to WS)
  *  - `POST /workers/:id/jobs/:jobId/complete` (multipart image / audio /
  *    video bytes; lives in `queue.ts`)
@@ -491,6 +492,13 @@ export const workerAgentRoutes = new Hono<WorkerApp>()
       reason: row.rejectionReason ?? '',
     }
     return c.json(body)
+  })
+
+  // GET /workers/:id/probe: a worker proves its token here before it moves to this studio
+  // (DECISIONS.md, the split: relocation by announcement, probe and fallback).
+  .get('/workers/:id/probe', requireWorkerToken, (c) => {
+    telemetry.trace('workers', 'worker probed this studio', { workerId: c.get('workerId') })
+    return c.json({ workerId: c.get('workerId') })
   })
 
   // GET /workers/:id/connect — worker token, hands off to the DO singleton.

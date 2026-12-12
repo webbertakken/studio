@@ -135,6 +135,11 @@ type WorkerWelcomeFrame = {
   readonly serverTime: string
   /** Absent when the studio could not read it (worker-pool.md#contribution). */
   readonly contribution?: WorkerContribution
+  /**
+   * Where this studio wants workers to connect; a worker that reaches it with its own token there
+   * moves to it, and falls back to the old URL if it cannot (DECISIONS.md, the split).
+   */
+  readonly canonicalUrl?: string
 }
 
 /**
