@@ -7,15 +7,11 @@
  */
 import { PrivateAssetPolicy } from '../kernel'
 import { BRAINSTORM_GAME_ID } from '../brainstorm/limits'
-import { gameRegistry } from '../games/index'
-import { FTD_BENCH_PRIVATE_ASSETS } from '../types/ftdBench'
+import { BENCH_PRIVATE_ASSETS } from '../types/bench'
 
 /** The policies whose keys an editor reads through its game's `/source/*` route. */
 const SOURCE_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
-  ...gameRegistry.flatMap((game) =>
-    (game.contentTypes ?? []).flatMap((type) => (type.privateAssets ? [type.privateAssets] : [])),
-  ),
-  FTD_BENCH_PRIVATE_ASSETS,
+  BENCH_PRIVATE_ASSETS,
 ]
 
 /**

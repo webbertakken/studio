@@ -23,7 +23,7 @@ import {
   type HostedRequestInput,
 } from '../../../shared/hosted/requests'
 import { hostedRouteOf, type HostedRoute } from '../../../shared/hosted/routes'
-import type { FtdBenchMode } from '../../../shared/types/ftdBench'
+import type { BenchMode } from '../../../shared/types/bench'
 import type { HostedPictures, HostedProviderClient } from './port'
 import type { HostedRepository, NewHostedCall } from './repository'
 import type { HostedResultStore } from './resultStore'
@@ -41,7 +41,7 @@ export type HostedSubmitInput = {
   /** The call's id: the caller's job id, so its result and its call share a name. */
   readonly id: string
   readonly modelId: string
-  readonly mode: FtdBenchMode
+  readonly mode: BenchMode
   readonly gameId: string
   readonly requestedBy: string
   /** `{game}/{type}/{name}` the finished picture is stored under. */

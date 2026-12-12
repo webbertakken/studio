@@ -14,7 +14,6 @@ import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import { UNVERSIONED_ASSET_GAMES, WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
-import { findGame } from '../../../../shared'
 import { assetBucketOf, type AssetBuckets } from '../../../../shared/storage/assetBucket'
 import { uploadAsset } from '../../../../shared/storage'
 import { putLatestAsset, type LatestAssetInput } from '../../../../shared/storage/putLatestAsset'
@@ -33,7 +32,7 @@ import type { WorkerApp } from '../types'
 import { VERIFICATION_GAME_ID, writeLiveCheckResult } from '../verification/liveCheck'
 import { requireWorkerToken } from '../workerAuth'
 import { notifyJobCompleted } from '../WorkerConnections/doClient'
-import { defer, invalidateJobStore } from './queueJobStore'
+import { defer } from './queueTasks'
 import { nowIso } from './timestamps'
 
 /**
@@ -200,14 +199,11 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     const file = form.get('image')
     if (!(file instanceof File)) return c.json({ error: 'image file is required' }, 400)
 
-    const game = findGame(claim.gameId)
-    const jobManifest = game?.assets.graphics?.generateJobs().find((j) => j.id === jobId)
     // The worker's multipart form includes the actual extension since
     // different kinds produce different file types (webp / wav / gif).
     const formExtension = formText(form, 'ext')
     const extension = (
       Text.nonEmpty(formExtension) ??
-      Text.nonEmpty(jobManifest?.ext) ??
       'webp'
     ).toLowerCase()
 
@@ -228,8 +224,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     const refusal = await resultRefusal(claim.kind, extension, generationMeta, buffer)
     if (refusal !== null) return refuse(refusal.status, refusal.error)
     const assetName =
-      jobManifest?.assetName ??
-      // Default for adhoc multi-modal jobs: group by `kind`.
+      // A job is filed by its project and kind.
       `${claim.gameId}/${claim.kind || 'creatures'}/${jobId}`
 
     const unversioned = UNVERSIONED_ASSET_GAMES.has(claim.gameId)
@@ -279,7 +274,6 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
       })
     }
 
-    invalidateJobStore(claim.gameId)
 
     telemetry.trace('studioQueue', 'job completed', {
       jobId,

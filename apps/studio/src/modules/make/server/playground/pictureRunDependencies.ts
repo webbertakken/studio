@@ -7,7 +7,7 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
-import { enqueueGraphicsJob } from '../differences/enqueue'
+import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
 import type { PictureRunDependencies } from './pictureRuns'
 
 type PictureRunEnv = {

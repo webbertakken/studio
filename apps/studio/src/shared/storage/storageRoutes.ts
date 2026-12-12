@@ -13,7 +13,6 @@
 import { Codec, decodedBody } from '../kernel'
 import { Hono } from 'hono'
 import { requireStudioAdmin } from '../auth/adminAccess'
-import { forbidUnlessGameAccess } from '../auth/gameAccess'
 import { studioAuthMiddleware } from '../auth/studioAuthMiddleware'
 import type { StudioAuthEnv, StudioAuthContext } from '../auth/types'
 import { getAssetMeta } from './assetMeta'
@@ -120,8 +119,6 @@ export const storageRoutes = new Hono<{ Bindings: StorageEnv } & StudioAuthConte
     ) {
       return c.json({ error: 'Missing required fields: file, game, type, name, ext' }, 400)
     }
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
 
     const data = await file.arrayBuffer()
     const uid = c.get('uid')
@@ -163,8 +160,6 @@ export const storageRoutes = new Hono<{ Bindings: StorageEnv } & StudioAuthConte
 
   .get('/assets/:game/:type/:name/versions', async (c) => {
     const { game, type, name } = c.req.param()
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
     const meta = await listVersions(c.env.STUDIO_ASSETS, game, type, name)
 
     if (!meta) {
@@ -176,8 +171,6 @@ export const storageRoutes = new Hono<{ Bindings: StorageEnv } & StudioAuthConte
 
   .put('/assets/:game/:type/:name/rollback', async (c) => {
     const { game, type, name } = c.req.param()
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
     const decoded = await decodedBody(c.req, rollbackBody)
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
     const body = decoded.value

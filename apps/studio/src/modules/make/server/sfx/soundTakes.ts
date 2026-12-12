@@ -14,7 +14,7 @@ import { getAssetMeta } from '../../../../shared/storage/assetMeta'
 import { buildVersionedKey } from '../../../../shared/storage/assetPath'
 import { storedRecord } from '../../../../shared/storedJson'
 import { SOUND_EXTENSION, type WorkerSoundTaskPayload } from '../../../../shared/types/sound'
-import { enqueueGraphicsJob } from '../differences/enqueue'
+import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
 
 /** The queue's folder for a sound job's takes: its kind (generation-queue.md, "Completion"). */
 const SOUND_ASSET_TYPE = 'sound'

@@ -4,11 +4,10 @@
  * lands. Every model run goes through `runRole`, so a hosted run counts under its provider's cap.
  */
 
-import { DrawInstruction, type FtdDrawInstruction } from '@game/find-the-differences-core'
+import { EditShape } from '../../../../shared/types/editShape'
 import { bodyFields, Codec, memberOf, PictureFormat, PictureSize, telemetry } from '../../../../shared/kernel'
 import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
-import { requireGameAccess } from '../../../../shared/auth/gameAccess'
 import { microUsdOf } from '../../../../shared/hosted/providers'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import {
@@ -56,20 +55,20 @@ type EditRequest = {
   readonly prompt: string
   readonly role: 'change' | 'remove'
   readonly modelId: string | null
-  readonly shape: FtdDrawInstruction
+  readonly shape: EditShape
 }
 
 const isUnit = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
 
 /** An edit's JSON, or null when anything is missing or out of range. */
-const readEdit = (value: FormDataEntryValue | null): EditRequest | null => {
+const readEdit = (value: File | string | null): EditRequest | null => {
   if (typeof value !== 'string') return null
   const body = jsonOrNull(value, Codec.record(Codec.unknown))
   if (body === null) return null
   const prompt = promptOf(body.prompt)
   const role = memberOf(EDIT_ROLES, body.role)
-  const decoded = DrawInstruction.decode(body.shape)
+  const decoded = EditShape.decode(body.shape)
   if (!prompt || role === null || !decoded.ok) return null
   const shape = decoded.value
   if (!['circle', 'rect', 'freehand'].includes(shape.kind)) return null
@@ -82,7 +81,7 @@ const objectOf = (prompt: string): string =>
   prompt.replace(/^\s*(remove|delete)\b\s*/i, '').trim() || prompt
 
 /** A shape's bounding box, normalised and clamped to the picture. */
-const boxOf = (shape: FtdDrawInstruction) => ({
+const boxOf = (shape: EditShape) => ({
   left: shape.x,
   top: shape.y,
   right: Math.min(1, shape.x + shape.width),
@@ -165,11 +164,9 @@ const recordRun = async (
 export const playgroundRoutes = new Hono<PlaygroundApp>()
   .use(
     '/images',
-    requireGameAccess(() => GAME),
   )
   .use(
     '/images/*',
-    requireGameAccess(() => GAME),
   )
 
   // The account's thread, oldest first; pending pictures whose run landed are settled first.

@@ -11,7 +11,6 @@ import { Codec, decodedBody, telemetry, Json } from '../../../../shared/kernel'
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
-import { forbidUnlessGameAccess } from '../../../../shared/auth/gameAccess'
 import {
   conversionAssetPath,
   decodeConversionGameId,
@@ -23,7 +22,7 @@ import { jobStatusOf } from '../jobStatus'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
-import { defer, extractPromptFromTask, invalidateJobStore } from './queueJobStore'
+import { defer, extractPromptFromTask } from './queueTasks'
 
 const KIND = 'model_convert'
 
@@ -45,8 +44,6 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
     )
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
     const { gameId, task } = decoded.value
-    const denied = forbidUnlessGameAccess(c, gameId)
-    if (denied) return denied
 
     const database = c.get('database')
     const modelSource = await resolveModelSourceFromDatabase(database, MODEL_CONVERSION_MODEL_ID)
@@ -86,7 +83,6 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
       file: task.file,
       uid: c.get('uid'),
     })
-    invalidateJobStore(gameId)
     defer(
       c,
       notifyJobCreated(c.env.WORKER_CONNECTIONS, {
@@ -102,8 +98,6 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
 
   .get('/model-conversions/:id', async (c) => {
     const gameId = c.req.query('game') ?? ''
-    const denied = forbidUnlessGameAccess(c, gameId)
-    if (denied) return denied
     const id = c.req.param('id')
 
     const row = await c

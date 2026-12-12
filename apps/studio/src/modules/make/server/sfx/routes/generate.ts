@@ -10,9 +10,9 @@ import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shar
 import { Text } from '../../../../../shared/kernel'
 import { eq, desc } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
+import { foundRow } from '../../../../../server/shared/foundRow'
 import type { SfxDatabase } from '../../../../../server/db/sfxClient'
 import { studioSfxJobs, type StudioSfxJob } from '../../../../../server/db/sfxSchema'
-import { authorableRow, forbidUnlessGameAccess } from '../../../../../shared/auth/gameAccess'
 import { uploadAsset } from '../../../../../shared'
 import type { StudioAuthEnv, StudioAuthContext } from '../../../../../shared'
 import {
@@ -44,9 +44,9 @@ export type SfxEnv = StudioAuthEnv & {
 type SfxApp = { Bindings: SfxEnv; Variables: { database: SfxDatabase } } & StudioAuthContext
 type SfxContext = Context<SfxApp>
 
-/** The job `:id` names, when the caller may author its game; else the answer to send. */
+/** The job `:id` names, or the answer to send. */
 const jobOf = async (c: SfxContext) =>
-  authorableRow(
+  foundRow(
     c,
     await c
       .get('database')
@@ -292,8 +292,6 @@ export const generateRoutes = new Hono<SfxApp>()
     if (!game?.trim()) {
       return c.json({ error: 'Game is required' }, 400)
     }
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
 
     const job = { id: crypto.randomUUID(), game, prompt }
     return model === undefined
@@ -307,8 +305,6 @@ export const generateRoutes = new Hono<SfxApp>()
     if (!game) {
       return c.json({ error: 'game query parameter is required' }, 400)
     }
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
 
     const database = c.get('database')
     const rows = await database

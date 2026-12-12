@@ -6,7 +6,7 @@
 
 import type { PlayerUid } from '../../../../shared/kernel'
 import type { PlaygroundSvg } from '../../../../shared/types/playground'
-import type { BenchDatabase } from '../differences/benchRepository'
+import type { D1Like } from '../../../../server/db/d1Like'
 
 export type StoredPlaygroundSvg = {
   readonly id: string
@@ -39,9 +39,9 @@ export const svgViewOf = (svg: StoredPlaygroundSvg): PlaygroundSvg => ({
 })
 
 export class SvgRepository {
-  private readonly database: BenchDatabase
+  private readonly database: D1Like
 
-  constructor(database: BenchDatabase) {
+  constructor(database: D1Like) {
     this.database = database
   }
 

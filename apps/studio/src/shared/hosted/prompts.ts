@@ -4,7 +4,7 @@
  * single box, so production gets what was measured. Pure.
  */
 
-import type { FtdBenchMode } from '../types/ftdBench'
+import type { BenchMode } from '../types/bench'
 
 /** A normalised box: edges as shares of the picture, 0 to 1. */
 export type HostedBox = {
@@ -58,7 +58,7 @@ export const gridOf = (box: HostedBox): [number, number, number, number] => [
  * The FLUX 3 edit prompt: the lab's rules (`ftd-flux3/editPrompt.ts`) with one box row. A removal
  * names its source box and no target; a change keeps the object in its box.
  */
-export const boxRowsPrompt = (mode: FtdBenchMode, instruction: string, box: HostedBox): string => {
+export const boxRowsPrompt = (mode: BenchMode, instruction: string, box: HostedBox): string => {
   const grid = gridOf(box)
   const desc = withoutTrailingStop(instruction)
   const rows = [
@@ -93,7 +93,7 @@ const revealedSurface = (instruction: string): string =>
 const FILL_STYLE = 'Same style, lighting, perspective and scale as the surrounding picture'
 
 /** What the masked area shows afterwards, for a masked inpainter. */
-export const fillPrompt = (mode: FtdBenchMode, instruction: string): string => {
+export const fillPrompt = (mode: BenchMode, instruction: string): string => {
   const part =
     mode === 'removal'
       ? `${revealedSurface(instruction)}, continued plainly with nothing standing on it`

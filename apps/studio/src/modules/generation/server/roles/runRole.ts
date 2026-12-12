@@ -18,7 +18,7 @@ import type {
   ModelRoleOverride,
 } from '../../../../shared/types/modelRoles'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
-import { buildRemovalTaskFor, composeInpaintPrompt } from '../differences/generationTask'
+import { buildRemovalTaskFor, composeInpaintPrompt } from '../editTasks'
 import type { HostedGateway } from '../../../hosted/server/gateway'
 
 /** What a run is given; which fields a role needs is its own (a prompt, or a picture and words). */

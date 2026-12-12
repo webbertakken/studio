@@ -5,7 +5,17 @@ export * from './domain/contentSets/ContentType'
 export * from './domain/contentSets/CreditLine'
 export * from './domain/contentSets/PrivateAssetPolicy'
 export * from './domain/contentSets/Verdict'
-export * from './domain/contentSets/types'
+export type {
+  ContentActorRole,
+  ContentSet,
+  ContentStatusNote,
+  DifficultyBand,
+  ServableStatus,
+  VerdictChoice,
+  VerdictDifficulty,
+  VerdictQuality,
+  VerdictSummary,
+} from './domain/contentSets/types'
 export * from './domain/gameCatalog/GameMusic'
 export * from './domain/gameCatalog/GameStage'
 export * from './domain/hash/sha256'
@@ -57,3 +67,4 @@ export * from './fabric/text/MessageFormat'
 export * from './fabric/text/NumberText'
 export * from './fabric/text/PluralCategory'
 export * from './platform/cloudflare/D1Statement'
+export * from './fabric/patterns/sums'

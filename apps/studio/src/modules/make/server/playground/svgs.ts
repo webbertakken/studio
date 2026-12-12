@@ -8,7 +8,6 @@
 import { messageOf, PictureFormat, telemetry } from '../../../../shared/kernel'
 import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
-import { requireGameAccess } from '../../../../shared/auth/gameAccess'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
@@ -51,7 +50,7 @@ const settled = async (
   return { ...svg, ...outcome, settledAt }
 }
 
-const textOf = (value: FormDataEntryValue | null): string | null =>
+const textOf = (value: File | string | null): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 
 /** The run's model: the named one if enabled, else the first enabled one; why not, otherwise. */
@@ -74,11 +73,9 @@ const chosenModel = async (
 export const svgRoutes = new Hono<PlaygroundApp>()
   .use(
     '/svgs',
-    requireGameAccess(() => GAME),
   )
   .use(
     '/svgs/*',
-    requireGameAccess(() => GAME),
   )
 
   // The account's runs, newest first; pending runs whose job ended are settled first.

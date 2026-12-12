@@ -143,7 +143,7 @@ function migratedDatabaseImage(): Uint8Array {
   if (migratedImage !== undefined) return migratedImage
   const sqlite = new DatabaseSync(':memory:')
   const migrationsDirectory = fileURLToPath(
-    new URL('../../../../../../migrations/graphics', import.meta.url),
+    new URL('../../../../../../migrations', import.meta.url),
   )
   const migrations = readdirSync(migrationsDirectory)
     .filter((file) => file.endsWith('.sql'))

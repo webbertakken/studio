@@ -4,7 +4,7 @@
  * page reads these as they are stored.
  */
 
-import type { FtdBenchMode } from '../types/ftdBench'
+import type { BenchMode } from '../types/bench'
 import type { HostedProvider } from './providers'
 
 export const HOSTED_CALL_STATUSES = ['refused', 'submitted', 'succeeded', 'failed'] as const
@@ -28,7 +28,7 @@ export type HostedCall = {
   readonly provider: HostedProvider
   readonly modelId: string
   readonly endpoint: string
-  readonly mode: FtdBenchMode
+  readonly mode: BenchMode
   readonly gameId: string
   readonly requestedBy: string
   /** `{game}/{type}/{name}` the picture is stored under. */

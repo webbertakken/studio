@@ -6,7 +6,7 @@
 
 import type { PlayerUid } from '../../../../shared/kernel'
 import type { PlaygroundMesh } from '../../../../shared/types/playground'
-import type { BenchDatabase } from '../differences/benchRepository'
+import type { D1Like } from '../../../../server/db/d1Like'
 
 export type StoredPlaygroundMesh = {
   readonly id: string
@@ -38,9 +38,9 @@ export const meshViewOf = (mesh: StoredPlaygroundMesh): PlaygroundMesh => ({
 })
 
 export class MeshRepository {
-  private readonly database: BenchDatabase
+  private readonly database: D1Like
 
-  constructor(database: BenchDatabase) {
+  constructor(database: D1Like) {
     this.database = database
   }
 

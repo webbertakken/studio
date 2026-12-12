@@ -8,7 +8,7 @@
 import { listedPriceUsd } from '../hosted/prices'
 import type { HostedProvider } from '../hosted/providers'
 import { notRunnableMessage, productionRouteOf } from '../hosted/routes'
-import type { FtdBenchMode } from '../types/ftdBench'
+import type { BenchMode } from '../types/bench'
 import {
   modeOfRole,
   resolveModelRole,
@@ -28,7 +28,7 @@ export type RunRequest = {
 
 export type RunPlan = {
   readonly role: ModelRole
-  readonly mode: FtdBenchMode
+  readonly mode: BenchMode
   readonly modelId: string
   readonly source: 'chosen' | 'override' | 'global'
   readonly route: 'local' | 'hosted'
@@ -44,7 +44,7 @@ export type PlanResult =
   | { readonly ok: true; readonly plan: RunPlan }
   | { readonly ok: false; readonly reason: PlanRefusal; readonly message: string }
 
-const VERB: Readonly<Record<FtdBenchMode, string>> = {
+const VERB: Readonly<Record<BenchMode, string>> = {
   removal: 'remove',
   edit: 'change',
   generate: 'generate',

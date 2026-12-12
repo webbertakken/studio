@@ -5,7 +5,10 @@
  * Only names and a configured flag ever leave this module, never a value.
  */
 import { Codec, Tolerant, type Decoder } from '../kernel'
-import { STUDIO_TOOL_IDS, type StudioToolId } from '../games/types'
+
+/** The studio tools a provider key alone powers. */
+export const STUDIO_TOOL_IDS = ['music', 'sfx'] as const
+export type StudioToolId = (typeof STUDIO_TOOL_IDS)[number]
 
 // `tool`: the studio tool the key alone powers, off (hidden) while the key is missing.
 const PROVIDER_KEYS = [

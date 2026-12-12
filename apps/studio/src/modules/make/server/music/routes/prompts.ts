@@ -12,12 +12,7 @@
 
 import { Codec, decodedBody, telemetry } from '../../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
-import {
-  authorableRow,
-  forbidUnlessGameAccess,
-  type AuthorableRow,
-} from '../../../../../shared/auth/gameAccess'
-import { findGame } from '../../../../shared/games/index'
+import { foundRow, type FoundRow } from '../../../../../server/shared/foundRow'
 import type { StudioAuthContext } from '../../../../../shared'
 import {
   MUSIC_PROMPT_STATUSES,
@@ -44,9 +39,9 @@ const repositoryOf = (c: PromptContext) => new MusicPromptRepository(c.env.STUDI
 const trackTaken = (c: PromptContext, game: string, trackName: string) =>
   c.json({ error: `${game} already has the track ${trackName}` }, 409)
 
-/** The prompt `:id` names, when the caller may author its game; else the answer to send. */
-const promptOf = async (c: PromptContext): Promise<AuthorableRow<MusicPrompt>> =>
-  authorableRow(c, await repositoryOf(c).get(c.req.param('id') ?? ''), 'No such music prompt')
+/** The prompt `:id` names, or the answer to send. */
+const promptOf = async (c: PromptContext): Promise<FoundRow<MusicPrompt>> =>
+  foundRow(c, await repositoryOf(c).get(c.req.param('id') ?? ''), 'No such music prompt')
 
 type DraftBody = { readonly [field in keyof typeof draftFields]?: string }
 
@@ -64,8 +59,6 @@ export const promptRoutes = new Hono<PromptEnv>()
   .get('/prompts', async (c) => {
     const game = c.req.query('game')?.trim()
     if (!game) return c.json({ error: 'game is required' }, 400)
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
     return c.json({ prompts: await repositoryOf(c).list(game) })
   })
 
@@ -77,19 +70,6 @@ export const promptRoutes = new Hono<PromptEnv>()
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
     const game = decoded.value.game?.trim() ?? ''
     if (game === '') return c.json({ error: 'game is required' }, 400)
-    const studioGame = findGame(game)
-    if (!studioGame) return c.json({ error: `Unknown game: ${game}` }, 400)
-    // A prompt is stored only where a page shows it.
-    if (!studioGame.studioTools?.includes('musicPrompts')) {
-      return c.json(
-        {
-          error: `${studioGame.name} has no Music prompts tab in the studio; add musicPrompts to its studioTools`,
-        },
-        400,
-      )
-    }
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
     const draft = checkedDraft(decoded.value)
     if (!draft.ok) return c.json({ error: draft.reason }, 400)
 

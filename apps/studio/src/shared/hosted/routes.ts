@@ -6,7 +6,7 @@
  * is not a route.
  */
 
-import type { FtdBenchMode } from '../types/ftdBench'
+import type { BenchMode } from '../types/bench'
 import type { HostedProvider } from './providers'
 
 /** How a hosted route is asked: the benchmark's request kinds. */
@@ -16,7 +16,7 @@ export type LocalRoute = {
   readonly kind: 'local'
   /** The `studioModels` id the studio workers run. */
   readonly registryModelId: string
-  readonly modes: ReadonlyArray<FtdBenchMode>
+  readonly modes: ReadonlyArray<BenchMode>
 }
 
 export type HostedRoute = {
@@ -25,25 +25,25 @@ export type HostedRoute = {
   /** A BFL path under `/v1`, or a Replicate official model `owner/name`. */
   readonly endpoint: string
   readonly shape: HostedRequestShape
-  readonly modes: ReadonlyArray<FtdBenchMode>
+  readonly modes: ReadonlyArray<BenchMode>
 }
 
 export type ProductionRoute = LocalRoute | HostedRoute
 
-const REMOVAL: FtdBenchMode[] = ['removal']
-const EDIT: FtdBenchMode[] = ['edit']
-const GENERATE: FtdBenchMode[] = ['generate']
-const DIFFERENCES: FtdBenchMode[] = ['removal', 'edit']
-const ALL: FtdBenchMode[] = ['removal', 'edit', 'generate']
-const REMOVAL_AND_GENERATE: FtdBenchMode[] = ['removal', 'generate']
+const REMOVAL: BenchMode[] = ['removal']
+const EDIT: BenchMode[] = ['edit']
+const GENERATE: BenchMode[] = ['generate']
+const DIFFERENCES: BenchMode[] = ['removal', 'edit']
+const ALL: BenchMode[] = ['removal', 'edit', 'generate']
+const REMOVAL_AND_GENERATE: BenchMode[] = ['removal', 'generate']
 
-const local = (registryModelId: string, modes: FtdBenchMode[]): LocalRoute => ({
+const local = (registryModelId: string, modes: BenchMode[]): LocalRoute => ({
   kind: 'local',
   registryModelId,
   modes,
 })
 
-const bfl = (endpoint: string, shape: HostedRequestShape, modes: FtdBenchMode[]): HostedRoute => ({
+const bfl = (endpoint: string, shape: HostedRequestShape, modes: BenchMode[]): HostedRoute => ({
   kind: 'hosted',
   provider: 'bfl',
   endpoint,
@@ -51,7 +51,7 @@ const bfl = (endpoint: string, shape: HostedRequestShape, modes: FtdBenchMode[])
   modes,
 })
 
-const replicate = (model: string, modes: FtdBenchMode[]): HostedRoute => ({
+const replicate = (model: string, modes: BenchMode[]): HostedRoute => ({
   kind: 'hosted',
   provider: 'replicate',
   endpoint: model,
@@ -87,7 +87,7 @@ export const notRunnableMessage = (modelId: string): string =>
   `${modelId} isn't registered to run in the studio yet`
 
 /** Whether the studio can run a model in a mode: a local or hosted route that takes it. */
-export const runnableIn = (modelId: string, mode: FtdBenchMode): boolean =>
+export const runnableIn = (modelId: string, mode: BenchMode): boolean =>
   productionRouteOf(modelId)?.modes.includes(mode) ?? false
 
 /** The route of a bench model, or null when the studio cannot run it in production. */
@@ -95,7 +95,7 @@ export const productionRouteOf = (modelId: string): ProductionRoute | null =>
   Object.hasOwn(PRODUCTION_ROUTES, modelId) ? (PRODUCTION_ROUTES[modelId] ?? null) : null
 
 /** The hosted route of a bench model for a mode, or null. */
-export const hostedRouteOf = (modelId: string, mode: FtdBenchMode): HostedRoute | null => {
+export const hostedRouteOf = (modelId: string, mode: BenchMode): HostedRoute | null => {
   const route = productionRouteOf(modelId)
   return route?.kind === 'hosted' && route.modes.includes(mode) ? route : null
 }

@@ -61,7 +61,7 @@ export type UploadedPicture =
 
 /** The picture in a run's `file` field: present, at most 8 MiB, a readable PNG, JPEG or WebP. */
 export const uploadedPicture = async (
-  file: FormDataEntryValue | null,
+  file: File | string | null,
 ): Promise<UploadedPicture> => {
   if (!(file instanceof File))
     return { ok: false, status: 400, error: 'a picture file is required' }

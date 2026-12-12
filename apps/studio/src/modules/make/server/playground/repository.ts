@@ -3,12 +3,12 @@
  * picture's asset key and its run; the page reads `PlaygroundImage`, with the picture's served path.
  */
 
-import { DrawInstruction } from '@game/find-the-differences-core'
+import { EditShape } from '../../../../shared/types/editShape'
 import type { PlayerUid } from '../../../../shared/kernel'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import type { ModelRole } from '../../../../shared/types/modelRoles'
 import type { PlaygroundImage, PlaygroundOrigin } from '../../../../shared/types/playground'
-import type { BenchDatabase } from '../differences/benchRepository'
+import type { D1Like } from '../../../../server/db/d1Like'
 
 export type StoredPlaygroundImage = {
   readonly id: string
@@ -27,7 +27,7 @@ export type StoredPlaygroundImage = {
   readonly width: number | null
   readonly height: number | null
   readonly estimateMicroUsd: number
-  /** An edit's shape, as JSON (`FtdDrawInstruction`); null for anything else. */
+  /** An edit's shape, as JSON (`EditShape`); null for anything else. */
   readonly shape: string | null
   readonly createdAt: string
 }
@@ -50,14 +50,14 @@ export const viewOf = (image: StoredPlaygroundImage): PlaygroundImage => ({
   width: image.width,
   height: image.height,
   estimateMicroUsd: image.estimateMicroUsd,
-  shape: jsonOrNull(image.shape, DrawInstruction.decode),
+  shape: jsonOrNull(image.shape, EditShape.decode),
   createdAt: image.createdAt,
 })
 
 export class PlaygroundRepository {
-  private readonly database: BenchDatabase
+  private readonly database: D1Like
 
-  constructor(database: BenchDatabase) {
+  constructor(database: D1Like) {
     this.database = database
   }
 

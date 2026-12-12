@@ -8,7 +8,6 @@
 import { messageOf, PictureFormat, telemetry } from '../../../../shared/kernel'
 import { PROTOTYPE_PROJECT_ID } from '../../../../shared/kernel'
 import { Hono, type Context } from 'hono'
-import { requireGameAccess } from '../../../../shared/auth/gameAccess'
 import { retryTransientR2Op } from '../../../../shared/storage/retryTransientR2Op'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
@@ -43,17 +42,15 @@ const settled = async (
   return { ...mesh, ...outcome, settledAt }
 }
 
-const modelOf = (value: FormDataEntryValue | null): string | null =>
+const modelOf = (value: File | string | null): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 
 export const meshRoutes = new Hono<PlaygroundApp>()
   .use(
     '/meshes',
-    requireGameAccess(() => GAME),
   )
   .use(
     '/meshes/*',
-    requireGameAccess(() => GAME),
   )
 
   .get('/meshes/models', async (c) => c.json({ models: await c.get('meshDependencies').models() }))

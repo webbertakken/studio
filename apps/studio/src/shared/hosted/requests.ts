@@ -6,12 +6,12 @@
  */
 
 import { unreachable } from '../kernel'
-import type { FtdBenchMode } from '../types/ftdBench'
+import type { BenchMode } from '../types/bench'
 import { boxRowsPrompt, fillPrompt, instructionPrompt, type HostedBox } from './prompts'
 import type { HostedRoute } from './routes'
 
 export type HostedRequestInput = {
-  readonly mode: FtdBenchMode
+  readonly mode: BenchMode
   /** The selection's bounding box (removal and edit). */
   readonly box: HostedBox | null
   /** What to do in the box: "remove the <object>" or the change instruction. */
@@ -36,7 +36,7 @@ const need = <T>(value: T | null, what: string, route: HostedRoute): T => {
   return value
 }
 
-const takes = (route: HostedRoute, mode: FtdBenchMode): void => {
+const takes = (route: HostedRoute, mode: BenchMode): void => {
   if (!route.modes.includes(mode)) {
     throw new HostedRequestError(`${route.endpoint} does not take ${mode}`)
   }

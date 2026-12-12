@@ -5,7 +5,7 @@
  * the day it is sent; the provider settles the cost. This table is the one place a price changes.
  */
 
-import type { FtdBenchMode } from '../types/ftdBench'
+import type { BenchMode } from '../types/bench'
 import { microUsdOf } from './providers'
 
 type DatedPrice = {
@@ -15,13 +15,13 @@ type DatedPrice = {
 }
 
 type RoutePrice = {
-  readonly modes: ReadonlyArray<FtdBenchMode>
+  readonly modes: ReadonlyArray<BenchMode>
   /** Oldest first. */
   readonly prices: ReadonlyArray<DatedPrice>
 }
 
-const ALL: FtdBenchMode[] = ['removal', 'edit', 'generate']
-const DIFFERENCES: FtdBenchMode[] = ['removal', 'edit']
+const ALL: BenchMode[] = ['removal', 'edit', 'generate']
+const DIFFERENCES: BenchMode[] = ['removal', 'edit']
 
 /** FLUX 3 Image's launch price ends on 8 October 2026 at 15:00 UTC. */
 export const FLUX_3_PRICE_CHANGE = '2026-10-08T15:00:00.000Z'
@@ -39,7 +39,7 @@ const HOSTED_PRICES: Readonly<Record<string, ReadonlyArray<RoutePrice>>> = {
 }
 
 /** The listed price of one call, in dollars, at a moment; throws for an unpriced route and mode. */
-export const listedPriceUsd = (modelId: string, mode: FtdBenchMode, at: string): number => {
+export const listedPriceUsd = (modelId: string, mode: BenchMode, at: string): number => {
   const rows = Object.hasOwn(HOSTED_PRICES, modelId) ? (HOSTED_PRICES[modelId] ?? []) : []
   const row = rows.find((candidate) => candidate.modes.includes(mode))
   const moment = Date.parse(at)
@@ -51,5 +51,5 @@ export const listedPriceUsd = (modelId: string, mode: FtdBenchMode, at: string):
 }
 
 /** The listed price in whole micro-dollars. */
-export const listedPriceMicroUsd = (modelId: string, mode: FtdBenchMode, at: string): number =>
+export const listedPriceMicroUsd = (modelId: string, mode: BenchMode, at: string): number =>
   microUsdOf(listedPriceUsd(modelId, mode, at))

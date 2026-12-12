@@ -9,9 +9,9 @@
 import { Codec, decodedBody, messageOf } from '../../../../../shared/kernel'
 import { desc, eq } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
+import { foundRow } from '../../../../../server/shared/foundRow'
 import type { MusicDatabase } from '../../../../../server/db/musicClient'
 import { studioMusicJobs } from '../../../../../server/db/musicSchema'
-import { authorableRow, forbidUnlessGameAccess } from '../../../../../shared/auth/gameAccess'
 import { uploadAsset } from '../../../../../shared'
 import type { StudioAuthEnv, StudioAuthContext } from '../../../../../shared'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
@@ -30,9 +30,9 @@ type MusicRouteEnv = {
   Variables: { database: MusicDatabase }
 } & StudioAuthContext
 
-/** The job `:id` names, when the caller may author its game; else the answer to send. */
+/** The job `:id` names, or the answer to send. */
 const jobOf = async (c: Context<MusicRouteEnv>) =>
-  authorableRow(
+  foundRow(
     c,
     await c
       .get('database')
@@ -68,8 +68,6 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (!body.game?.trim()) {
       return c.json({ error: 'Game is required' }, 400)
     }
-    const denied = forbidUnlessGameAccess(c, body.game)
-    if (denied) return denied
 
     if (body.duration !== undefined && body.duration < 30) {
       return c.json({ error: 'Duration must be at least 30 seconds' }, 400)
@@ -127,8 +125,6 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (!game) {
       return c.json({ error: 'game query parameter is required' }, 400)
     }
-    const denied = forbidUnlessGameAccess(c, game)
-    if (denied) return denied
 
     const database = c.get('database')
     const jobs = await database

@@ -4,7 +4,7 @@
  */
 
 import { Codec, Tolerant, type Decoder } from '../kernel'
-import { FTD_BENCH_MODES } from '../types/ftdBench'
+import { BENCH_MODES } from '../types/bench'
 import { HOSTED_CALL_STATUSES, HOSTED_FAILURES, HOSTED_REFUSALS, type HostedCall } from './calls'
 import { HOSTED_PROVIDERS, type HostedProvider } from './providers'
 
@@ -47,7 +47,7 @@ export type HostedProvidersAnswer = {
 const decodeHostedCallView: Decoder<HostedCallView> = Codec.object({
   id: Codec.string,
   modelId: Codec.string,
-  mode: Codec.growable(FTD_BENCH_MODES),
+  mode: Codec.growable(BENCH_MODES),
   status: Codec.growable(HOSTED_CALL_STATUSES),
   reason: Tolerant.fallback(
     Codec.nullable(Codec.growable([...HOSTED_REFUSALS, ...HOSTED_FAILURES])),

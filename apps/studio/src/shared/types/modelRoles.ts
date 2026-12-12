@@ -4,23 +4,23 @@
  * by one rule. Shared by the worker routes, the studio pages and the `yarn studio` CLI.
  */
 import { Codec, isPlainObject, type Decoder, memberOf } from '../kernel'
-import type { FtdBenchMode, FtdBenchModel } from './ftdBench'
-import { isBenchId } from './ftdBenchParsers'
+import type { BenchMode, BenchModel } from './bench'
+import { isBenchId } from './benchParsers'
 
 export const MODEL_ROLES = ['remove', 'change', 'generate'] as const
 export type ModelRole = (typeof MODEL_ROLES)[number]
 
-const MODE_OF_ROLE: Readonly<Record<ModelRole, FtdBenchMode>> = {
+const MODE_OF_ROLE: Readonly<Record<ModelRole, BenchMode>> = {
   remove: 'removal',
   change: 'edit',
   generate: 'generate',
 }
 
 /** The bench mode a role is chosen from. */
-export const modeOfRole = (role: ModelRole): FtdBenchMode => MODE_OF_ROLE[role]
+export const modeOfRole = (role: ModelRole): BenchMode => MODE_OF_ROLE[role]
 
 /** The role a bench mode chooses for: removal → remove, edit → change, generate → generate. */
-export const roleOfBenchMode = (mode: FtdBenchMode): ModelRole =>
+export const roleOfBenchMode = (mode: BenchMode): ModelRole =>
   MODEL_ROLES.find((role) => MODE_OF_ROLE[role] === mode) ?? 'remove'
 
 /** The global default of each role; null when none is chosen. */
@@ -58,7 +58,7 @@ export type Eligibility =
   | { readonly ok: false; readonly code: EligibilityRefusal; readonly message: string }
 
 /** Whether a bench model may be a role's default or override: production use, and the role's mode. */
-export const eligibilityFor = (role: ModelRole, model: FtdBenchModel | undefined): Eligibility => {
+export const eligibilityFor = (role: ModelRole, model: BenchModel | undefined): Eligibility => {
   if (model === undefined) {
     return { ok: false, code: 'unknownModel', message: 'No such model in the benchmark' }
   }

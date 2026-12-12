@@ -51,7 +51,6 @@ import {
 } from '../WorkerConnections/doClient'
 import { workerLiveStatus, type LiveWorker } from '../WorkerConnections/liveness'
 import { WorkerRegistrationStore, type RegistrationRefusal } from '../workerRegistrations'
-import { invalidateJobStore } from './queueJobStore'
 import { normaliseTimestamp, nowIso } from './timestamps'
 
 /**
@@ -290,7 +289,6 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     // The session is gone, so it can claim nothing more: requeue whatever it held and offer it on.
     const released = await releaseClaimsHeldBy(database, id)
     for (const job of released) {
-      invalidateJobStore(job.gameId)
       await notifyJobCreated(c.env.WORKER_CONNECTIONS, job)
     }
     return c.json({ ok: true, releasedJobIds: released.map((job) => job.jobId) })

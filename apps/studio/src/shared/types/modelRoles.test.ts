@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FtdBenchModel } from './ftdBench'
+import type { BenchModel } from './bench'
 import {
   eligibilityFor,
   modeOfRole,
@@ -10,7 +10,7 @@ import {
   type ModelRoleOverride,
 } from './modelRoles'
 
-const model = (id: string, over: Partial<FtdBenchModel> = {}): FtdBenchModel => ({
+const model = (id: string, over: Partial<BenchModel> = {}): BenchModel => ({
   id,
   label: id,
   provider: 'Test',

@@ -3,7 +3,7 @@
  * account. Shared by the Worker routes and the studio page.
  */
 
-import { DrawInstruction, type FtdDrawInstruction } from '@game/find-the-differences-core'
+import { EditShape } from './editShape'
 import { Codec, type Decoder } from '../kernel'
 import { MODEL_ROLES, type ModelRole } from './modelRoles'
 
@@ -32,7 +32,7 @@ export type PlaygroundImage = {
   /** The listed price of its run, in micro-dollars; 0 for a local run or an upload. */
   readonly estimateMicroUsd: number
   /** The shape an edit was drawn with; null for anything else. */
-  readonly shape: FtdDrawInstruction | null
+  readonly shape: EditShape | null
   readonly createdAt: string
 }
 
@@ -87,7 +87,7 @@ const playgroundImage: Decoder<PlaygroundImage> = Codec.object({
   width: nullableNumber,
   height: nullableNumber,
   estimateMicroUsd: Codec.number,
-  shape: Codec.nullable(DrawInstruction.decode),
+  shape: Codec.nullable(EditShape.decode),
   createdAt: Codec.string,
 })
 
