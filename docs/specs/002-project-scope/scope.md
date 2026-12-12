@@ -6,7 +6,10 @@
   music and sound effects.
 - **Library**: everything made, by anyone on the team, searchable, with favourites and versions.
 - **Review**: generic review queues (accept, reject with a reason, undo) for any kind of output.
-- **Content sets**: a generic lifecycle for authored content with provenance and credit lines.
+- **Content sets**: a generic lifecycle for authored content with provenance and credit lines; the core holds the
+  lifecycle (status, provenance, credit lines), and each app stores its sets beside their payloads.
+- **Brainstorming**: a canvas that grows a question into directions, ideas and pictures; words from Workers AI,
+  pictures from the queue.
 - **Jobs**: one queue for all model work, local or hosted, with states and reasons.
 - **Workers**: owners join machines, share them with the team, pause or remove them.
 - **Models**: a registry of local and hosted models, model roles with a default per role, a benchmark.
@@ -17,7 +20,7 @@
 ## Out of scope
 
 - Multi-tenancy, billing, public sign-up, per-seat plans.
-- Text-only language models.
+- Text-only language models as queue jobs (Brainstorming's words come from Workers AI, not the queue).
 - Game rules of any project (minis keeps its own in its connected app).
 
 ## Constraints

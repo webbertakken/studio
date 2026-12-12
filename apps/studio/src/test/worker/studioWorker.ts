@@ -28,6 +28,7 @@ export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
   const proxy = await getPlatformProxy<StudioEnv>({
     configPath: resolve(appRoot, 'wrangler.jsonc'),
     persist: false,
+    remoteBindings: false,
   })
   await applyMigrations(proxy.env.STUDIO_DB)
   const env: StudioEnv = {

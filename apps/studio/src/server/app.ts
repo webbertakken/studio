@@ -2,6 +2,7 @@
 // under /api/v1; the app's files are served by the assets binding before the Worker ever runs.
 import { Hono } from 'hono'
 import { developmentSignIn } from 'virtual:development-sign-in'
+import brainstormModule from '../modules/brainstorm/server/index'
 import generationModule from '../modules/generation/server/index'
 import hostedModule from '../modules/hosted/server/settings/index'
 import musicModule from '../modules/make/server/music/index'
@@ -44,6 +45,7 @@ export const createApp = () => {
   app.route('/', playgroundModule)
   app.route('/', hostedModule)
   app.route('/', agentsModule)
+  app.route('/', brainstormModule)
   app.route('/api/v1', publicApi())
 
   app.all('/api/*', (context) =>

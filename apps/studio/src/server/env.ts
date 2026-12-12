@@ -9,6 +9,8 @@ export type StudioEnv = {
   readonly REGISTER_REQUEST_RATE_LIMIT?: RateLimit | undefined
   /** Per-member limit on browser log uploads. */
   readonly CLIENT_LOG_RATE_LIMIT?: RateLimit | undefined
+  /** Workers AI: Brainstorming's words; absent in development and tests, where the words are fixed. */
+  readonly AI?: Ai | undefined
   readonly MODE?: string | undefined
   readonly STUDIO_ORIGIN?: string | undefined
   readonly STUDIO_OWNER_EMAIL?: string | undefined
