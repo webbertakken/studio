@@ -5,6 +5,8 @@
 
 /** A bucket the studio's files are copied from, and which of its prefixes are the studio's. */
 export type AssetSource = {
+  /** How the copier names the bucket it is bound to. */
+  readonly id: 'assets' | 'brainstorm'
   readonly bucket: string
   /** The bucket's jurisdiction (`eu`), when it has one. */
   readonly jurisdiction?: string
@@ -13,11 +15,12 @@ export type AssetSource = {
 
 export const ASSET_SOURCES: ReadonlyArray<AssetSource> = [
   {
+    id: 'assets',
     bucket: 'minigames-studio-assets-production',
     jurisdiction: 'eu',
     prefixes: ['__prototype__/', 'adhoc/', '_verification/'],
   },
-  { bucket: 'minis-studio-brainstorm', prefixes: [''] },
+  { id: 'brainstorm', bucket: 'minis-studio-brainstorm', prefixes: [''] },
 ]
 
 export const ASSET_DESTINATION = 'studio-assets'
@@ -51,19 +54,4 @@ export const planCopy = (
     return !there || !isPlainMd5(object.etag) || there.etag !== object.etag
   })
   return { copy, same: source.length - copy.length }
-}
-
-/** Every source object held in the destination with the same MD5, or the keys that are not. */
-export const verifyCopy = (
-  source: ReadonlyArray<ListedObject>,
-  destination: ReadonlyArray<ListedObject>,
-  md5Of: (key: string) => string | undefined,
-): ReadonlyArray<string> => {
-  const held = new Map(destination.map((object) => [object.key, object.etag]))
-  return source
-    .filter((object) => {
-      const expected = isPlainMd5(object.etag) ? object.etag : md5Of(object.key)
-      return expected === undefined || held.get(object.key) !== expected
-    })
-    .map((object) => object.key)
 }

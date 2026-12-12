@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  // A one-off Worker that copies the studio's files from minis' buckets (scripts/copy-assets-from-minis.ts):
+  // deployed for the copy, deleted after. Bucket bindings copy without the Cloudflare API's rate limit.
+  "name": "studio-asset-copier",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "r2_buckets": [
+    {
+      "binding": "MINIS_ASSETS",
+      "bucket_name": "minigames-studio-assets-production",
+      "jurisdiction": "eu",
+    },
+    { "binding": "MINIS_BRAINSTORM", "bucket_name": "minis-studio-brainstorm" },
+    { "binding": "STUDIO_ASSETS", "bucket_name": "studio-assets" },
+  ],
+}
