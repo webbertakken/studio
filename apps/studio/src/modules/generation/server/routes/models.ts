@@ -42,6 +42,7 @@ import {
   isUnknownArray,
   isOneOf,
   memberOf,
+  parseWholeNumber,
 } from '../../../../shared/kernel'
 import {
   isModelEngine,
@@ -170,9 +171,7 @@ const defaultProbe: FileHeadProbe = async (url) => {
   try {
     const response = await fetch(url, { method: 'HEAD' })
     if (!response.ok) return { ok: false, bytes: null }
-    const lengthHeader = response.headers.get('content-length')
-    const bytes = lengthHeader ? Number.parseInt(lengthHeader, 10) : null
-    return { ok: true, bytes: Number.isFinite(bytes ?? Number.NaN) ? bytes : null }
+    return { ok: true, bytes: parseWholeNumber(response.headers.get('content-length')) }
   } catch {
     return { ok: false, bytes: null }
   }
