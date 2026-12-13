@@ -53,7 +53,7 @@ it by the same message (`planRun`, `no-route`).
 | `flux2-klein-4b`                 | local `flux2-klein-4b-removal`           | removal, edit           | local         |
 | `qwen-image-edit-2511`           | local `qwen-image-edit-2511`             | removal, edit           | local         |
 | `qwen-image-edit-2511-lightning` | local `qwen-image-edit-2511-lightning`   | edit                    | local         |
-| `ideogram-4.6-dev`               | local `ideogram-4.6-dev`                 | edit                    | local         |
+| `ideogram-4.6-dev`               | local `ideogram-4.6-dev`                 | removal, edit           | local         |
 | `z-image-turbo`                  | local `z-image-turbo-q4_k_m.gguf`        | generate                | local         |
 | `qwen-image-2512`                | local `qwen-image-2512`                  | generate                | local         |
 | `flux-3`                         | `bfl` `flux-3-image`                     | removal, edit, generate | box rows      |

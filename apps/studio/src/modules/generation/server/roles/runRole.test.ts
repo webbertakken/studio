@@ -103,6 +103,35 @@ describe('runRole', () => {
     },
   )
 
+  it('removes by name with Ideogram 4.6 dev: the picture as reference, no mask in its task', async () => {
+    const dependencies = dependenciesWith()
+    await runRole(dependencies, {
+      role: 'remove',
+      gameId: '__prototype__',
+      modelId: 'ideogram-4.6-dev',
+      runId: 'run-ideogram',
+      requestedBy: 'Webber',
+      instruction: 'the red bicycle',
+      picture,
+      mask: { bytes: new Uint8Array([2]) },
+      box: { left: 0.1, top: 0.1, right: 0.3, bottom: 0.4 },
+      seed: 3,
+    })
+    const [queued] = vi.mocked(dependencies.enqueueLocal).mock.calls[0] ?? []
+    expect(queued).toMatchObject({
+      model: 'ideogram-4.6-dev',
+      task: {
+        kind: 'image',
+        prompt:
+          'Remove the red bicycle and its shadow and reflection. Keep everything else in the image exactly the same.',
+        refImageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/run-ideogram/picture',
+        seed: 3,
+      },
+    })
+    expect(queued?.task).not.toHaveProperty('maskUrl')
+    expect(queued?.task).not.toHaveProperty('initImageUrl')
+  })
+
   it("stores a local removal's picture and mask for the worker, and points its task at them", async () => {
     const dependencies = dependenciesWith()
     await runRole(dependencies, {

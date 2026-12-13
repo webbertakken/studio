@@ -10,12 +10,14 @@ const FLUX_2_KLEIN = 'flux2-klein-4b-removal'
 const FLUX_3_IMAGE = 'flux-3-image'
 const QWEN_IMAGE_EDIT = 'qwen-image-edit'
 const QWEN_IMAGE_EDIT_2511 = 'qwen-image-edit-2511'
+const IDEOGRAM_4_6_DEV = 'ideogram-4.6-dev'
 
 /** Mask-free instruction editors: the region must name the object and they get the reference, no mask. */
 const REQUIRES_OBJECT_NAME: ReadonlyArray<string> = [
   FLUX_2_KLEIN,
   QWEN_IMAGE_EDIT,
   QWEN_IMAGE_EDIT_2511,
+  IDEOGRAM_4_6_DEV,
 ]
 
 /**
