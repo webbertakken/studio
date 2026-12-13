@@ -77,10 +77,12 @@ states what the registry is and the rules it keeps.
   and unused. It downloads no files: the pipeline fetches its own weights at a pinned revision.
   Its capabilities are `image` and `temperature`. Only SVG runs queue its jobs ([playground](./playground.md#svg)).
 - **Torch image model** (`kind: image`, `engine: torch`): `ideogram-4.6-dev`, Ideogram 4.6 dev, seeded enabled by
-  migration 0092, makes a picture from words, or edits a reference picture (`refImageUrl`) by them, on the worker's
+  migration 0009, makes a picture from words, or edits a reference picture (`refImageUrl`) by them, on the worker's
   torch engine (`~/Repositories/studio-worker/docs/engines/torch.md`, "The image kind"), FP8 weights with the
   model's own magic prompt. Its CLI defaults name the pipeline `ideogram46`, `steps` 12 and `maxVramGib` 12.5 (an
-  11.5 GiB peak on a 1024x768 picture and an edit, measured on an RTX 4090, plus room); `vramGbEstimate` is 13;
+  11.5 GiB peak on a 1024x768 picture and an edit, 12.04 GiB on a 1184x880 edit, measured on an RTX 4090, plus
+  room); `vramGbEstimate` matches that budget at 12.5 (migration 0011), since a worker takes a job only when its
+  free memory less a 1 GiB reserve covers the estimate;
   `cfgScale` 1 is required by the worker's parser and unused (no guidance). It downloads no files: the pipeline
   fetches its own weights at a pinned revision. Its capabilities are `prompt`, `refImage`, `seed`, `widthHeight`
   and `ext`; a job with a mask or an init picture is refused. It fills Change, and Remove by name like the other

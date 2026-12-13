@@ -494,7 +494,7 @@ const VALID_TORCH_IMAGE_MODEL = {
   displayName: 'Ideogram 4.6 dev',
   kind: 'image',
   engine: 'torch',
-  vramGbEstimate: 13,
+  vramGbEstimate: 12.5,
   files: [],
   cliDefaults: {
     cfgScale: 1,
