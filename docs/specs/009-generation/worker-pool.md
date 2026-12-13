@@ -338,16 +338,13 @@ dashboard's log viewer reads.
 
 The studio moves to its standalone host (plan 0293); workers follow by a software update alone.
 
-- `STUDIO_CANONICAL_URL` set: every `welcome` carries it as `canonicalUrl`; unset, nothing is announced.
+- Every `welcome` carries `STUDIO_ORIGIN` (`https://studio.takken.io`) as `canonicalUrl`; unset, nothing is announced.
 - An updated studio-worker probes `<canonicalUrl>/graphics/api/workers/<id>/probe` with its own token and moves only
   on a `200` naming itself; it returns to this studio if the new one never welcomes it (the worker's
   `~/Repositories/studio-worker/docs/runtime/relocation.md`).
-- `WORKER_WIRE_FORWARD_TO` set: the worker wire (registration and its poll, the job socket, the probe, job completion)
-  is passed to that studio unchanged, the WebSocket upgrade included; the studio's own routes stay here.
-- A socket opened before the move outlives deploys; with `WORKER_WIRE_FORWARD_TO` set, an idle worker's next heartbeat
-  closes it with `1012` (Service Restart), and its new connection reaches the moved studio; a busy worker finishes its job
-  here first.
-- Both are set only after the data move, so one queue serves every worker, updated or not, and no job is lost.
+- The former host `studio.minis.gg` passes the worker wire (registration and its poll, the job socket, the probe, job
+  completion) to this studio unchanged, the WebSocket upgrade included, until every worker has moved (minis #6026).
+- The forward began after the data move, so one queue serves every worker, updated or not, and no job is lost.
 
 ## Where it lives
 
