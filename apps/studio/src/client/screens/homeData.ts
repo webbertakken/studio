@@ -33,7 +33,7 @@ export const loadHome = async (owner: boolean): Promise<HomeData> => {
     }),
     orEmpty('jobs', loadJobs, []),
     orEmpty('machines', () => loadMachines(owner), { workers: [], joins: [] }),
-    orEmpty('agents', loadAgents, { logins: [], tokens: [] }),
+    orEmpty('agents', () => loadAgents(), { logins: [], tokens: [], linked: undefined }),
     orEmpty('providers', loadProviders, { month: '', providers: [] }),
   ])
   return {

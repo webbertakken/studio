@@ -358,11 +358,12 @@ const agentsRoute = createRoute({
   path: '/agents',
   staticData: { title: 'Agents' },
   validateSearch: z.object({ code: z.string().max(20).optional() }),
-  loader: loadAgents,
+  loaderDeps: ({ search }) => ({ code: search.code }),
+  loader: ({ deps }) => loadAgents(deps.code),
   component: function AgentsRoute() {
     const router = useRouter()
     useRefresh()
-    const { logins, tokens } = agentsRoute.useLoaderData()
+    const { logins, tokens, linked } = agentsRoute.useLoaderData()
     return (
       <>
         <SettingsNav />
@@ -370,6 +371,7 @@ const agentsRoute = createRoute({
           logins={logins}
           tokens={tokens}
           code={agentsRoute.useSearch().code}
+          linked={linked}
           api={agentsApi}
           onChanged={() => router.invalidate()}
         />

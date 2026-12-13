@@ -39,6 +39,10 @@
   width: 100%;
 }
 
+.linked-outcome {
+  display: block;
+}
+
 .row-refusal {
   width: 100%;
   color: var(--state-failed-text);
