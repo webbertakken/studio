@@ -70,6 +70,19 @@ describe('production routes', () => {
     expect(hostedRouteOf('gpt-image-2-5-flare', 'edit')).toBeNull()
   })
 
+  it('routes Nano Banana 3 through Replicate for every mode, at its 1K price', () => {
+    expect(productionRouteOf('gemini-nano-banana-3')).toEqual({
+      kind: 'hosted',
+      provider: 'replicate',
+      endpoint: 'google/nano-banana-3',
+      shape: 'instruction',
+      modes: ['removal', 'edit', 'generate'],
+    })
+    expect(listedPriceUsd('gemini-nano-banana-3', 'generate', '2026-12-12T00:00:00.000Z')).toBe(
+      0.0336,
+    )
+  })
+
   it('has no route for a model the studio cannot run', () => {
     expect(productionRouteOf('gpt-image-2')).toBeNull()
     expect(productionRouteOf('toString')).toBeNull()
