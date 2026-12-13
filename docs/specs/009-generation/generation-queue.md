@@ -1,7 +1,7 @@
 # Generation queue
 
 The generation queue is the studio's single list of model-inference work: every image, LLM, speech,
-sound or video job waiting for, running on, or finished by a local studio worker. It lives in the D1 table
+sound, music or video job waiting for, running on, or finished by a local studio worker. It lives in the D1 table
 `graphicsJobs`, so the queue survives Worker restarts and one table answers "what is the studio
 doing" across every game and tool.
 
@@ -12,7 +12,7 @@ A job row is keyed by `(gameId, id)` and carries:
 | Field                                                               | Meaning                                                             |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `status`                                                            | `JobQueueStatus`, below                                             |
-| `kind`                                                              | `WorkerTaskKind`, one of `WORKER_TASK_KINDS`: `image` up to `sound` |
+| `kind`                                                              | `WorkerTaskKind`, one of `WORKER_TASK_KINDS`: `image` up to `music` |
 | `model`                                                             | A `studioModels.id`                                                 |
 | `modelSource`                                                       | JSON `ModelSource` (files, engine, CLI defaults) for the worker     |
 | `task`                                                              | JSON task payload the worker runs                                   |
@@ -108,7 +108,8 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   `assetName` (or `<gameId>/<kind>/<jobId>` for ad-hoc jobs; a game in `UNVERSIONED_ASSET_GAMES`,
   `brainstorm`, is written with one R2 put to its `latest` key, `putLatestAsset`, with no versions), a
   warm-up job (game id `_warmup`, [brainstorming](../008-brainstorm/brainstorming.md#speed)) stores nothing, stores the form's `generationMeta`
-  (refused past 1 MiB with `413`; a conversion's must be its report naming the file, else `422`)
+  (refused past 1 MiB with `413`; a conversion's must be its report naming the file, else `422`; a song's is
+  its plan, which Make: Music keeps on its row as the song lands)
   or else the PNG's generation metadata,
   marks the job `done` and clears the worker's `currentJobId` in one D1 batch, and calls
   `notifyJobCompleted` so the same worker is offered the next job. Its `queue:complete` log carries

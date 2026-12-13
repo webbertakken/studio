@@ -44,8 +44,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - The model is chosen for the maker; the model chip discloses the picker, size, seed and role.
 - A refusal (over a cap, no machine can run it) is said in the composer, with its recovery, never as a red banner.
 - The studio answers which modes can run (`GET /playground/modes`): Image with a `generate` model, Edit with a
-  `change` model, SVG with an enabled SVG model, Sound with a sound model or the ElevenLabs key, Music with the Apiframe
-  key; the others are listed as needing setup (default).
+  `change` model, SVG with an enabled SVG model, Sound with a sound model or the ElevenLabs key, Music with a music
+  model or the Apiframe key; the others are listed as needing setup (default).
 - The mode lives in the address (`/make?mode=edit`); an unknown or unready mode shows Image (default).
 - Edit: the stage shows the version in focus; dragging over it draws an ellipse, the shape; the prompt says what
   happens inside it, and a prompt that starts with "remove" or "delete" takes the thing away (default).
@@ -55,9 +55,29 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   the versions strip and the one in focus sits on the stage, with Download (default).
 - Sound: the composer describes a sound and its length in seconds (0.5 to 30, default 2); the takes run as rows with
   a Play pill, newest first, in the Playground project (default).
-- Music: the composer describes a song, with an Instrumental chip; songs run as rows with a Play pill and their state,
-  a running song is asked for news every 5 s until it lands, and a landed song is kept in the studio at once
-  (default).
+- Music: with an enabled music model (ACE Music V1 Flash, models-and-profiles.md, "Music model") the songs run as
+  rows, newest first; the composer describes the next song, every option with a default (default):
+  - The description is the prompt; Lyrics opens an editor with a palette of section tags (`[Intro]`, `[Verse]`,
+    `[Pre-Chorus]`, `[Chorus]`, `[Bridge]`, `[Instrumental Break]`, `[Guitar Solo]`, `[Outro]`) that put a tag on a
+    line of its own at the caret, and a count of description and lyrics against 4096 characters; Instrumental leaves
+    the lyrics out.
+  - Chips set the length (Auto, the plan's, or 0:30 to the model's longest) and the takes (1 to 4 songs, each with
+    the next seed); the primary pill says "Make a song" or "Make N songs" with "free · about N min".
+  - Options discloses the tempo, key, metre and seed (each Auto or Random while empty), Write a score first, Follow a
+    score (ABC), and, one disclosure further, Sampling: temperature, top k, top p, repetition penalty and penalty
+    window for the plan, the score and the music, and the audio's sampler, steps and guidance, every default shown as
+    its placeholder; the chip counts the options set, and "Back to the defaults" clears them.
+  - While the description is empty, examples (lo-fi, synth-pop, folk, orchestral, chiptune) fill it, with lyrics for a
+    sung one. "Songs are made with ACE Music on the studio's machines", ACE Music linked to https://acemusic.ai,
+    closes the composer (its licence asks it where its music is made or played).
+  - A song waits for a machine, then is made; it lands with Play, Download, its plan (tempo, key, metre, length,
+    language) and seed, and four quiet actions: New seed (the same song again, a new seed), Use its settings (fills
+    the composer), Make a cover (when it has a score: its score, lyrics and length, the new style described) and
+    Score (the ABC, with Copy and Download). A failed song says why and offers New seed.
+  - The draft stays after a song is asked, its seed drawn again, so the next take is one press away.
+- Music without a music model: the composer describes a song for Suno, with an Instrumental chip; songs run as rows
+  with a Play pill and their state, a running song is asked for news every 5 s until it lands, and a landed song is
+  kept in the studio at once (default).
 - 3D joins as a mode when a mesh model is registered; until then it is not listed (default).
 
 ## Brainstorm

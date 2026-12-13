@@ -1,9 +1,11 @@
 /**
- * Music generation routes.
- * POST /generate — validate params, submit to Suno, create pending job
- * GET /jobs — list jobs for a game
- * POST /jobs/:id/poll — poll Suno status, update job
- * POST /jobs/:id/save — fetch audio from Suno, upload to R2
+ * Music generation routes (information-architecture.md, Make: Music; models-and-profiles.md, "Music model").
+ * POST /generate: a registry `music` model queues one song per variation for a worker, or Suno makes it
+ * GET /models: the enabled music models and the longest song each makes
+ * GET /jobs: a project's songs, worker songs settled from their queue jobs
+ * GET /jobs/:id: one song, settled the same way
+ * POST /jobs/:id/poll: how a song is doing (Suno is asked; a worker song is settled)
+ * POST /jobs/:id/save: keep a landed Suno song in the studio (a worker song is kept as it lands)
  */
 
 import { desc, eq } from 'drizzle-orm'
@@ -11,18 +13,38 @@ import { Hono, type Context } from 'hono'
 import type { StudioAuthContext } from '../../../../../server/auth'
 import type { StudioAuthEnv } from '../../../../../server/auth'
 import type { MusicDatabase } from '../../../../../server/db/musicClient'
-import { studioMusicJobs } from '../../../../../server/db/musicSchema'
+import { studioMusicJobs, type StudioMusicJob } from '../../../../../server/db/musicSchema'
 import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
 import { uploadAsset } from '../../../../../server/storage'
-import { Codec, decodedBody, messageOf } from '../../../../../shared/kernel'
+import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
+import {
+  MUSIC_MODEL_ID,
+  MusicLimits,
+  musicSecondsRefusal,
+  musicTextRefusal,
+  decodeSongSettings,
+  randomMusicSeed,
+  songSettingsFields,
+  type SongSettings,
+} from '../../../../../shared/types/music'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { submitGeneration, pollStatus } from '../providers/suno'
+import {
+  findMusicModel,
+  listMusicModels,
+  queueSongTakes,
+  settleSongJob,
+  songViewOf,
+  type MusicModelRow,
+  type SongTake,
+} from '../songTakes'
 
 export type MusicEnv = StudioAuthEnv & {
   ASSETS: Fetcher
   STUDIO_DB: D1Database
   STUDIO_ASSETS: R2Bucket
+  WORKER_CONNECTIONS: DurableObjectNamespace
   APIFRAME_API_KEY?: string
 }
 
@@ -31,8 +53,10 @@ type MusicRouteEnv = {
   Variables: { database: MusicDatabase }
 } & StudioAuthContext
 
+type MusicContext = Context<MusicRouteEnv>
+
 /** The job `:id` names, or the answer to send. */
-const jobOf = async (c: Context<MusicRouteEnv>) =>
+const jobOf = async (c: MusicContext) =>
   foundRow(
     c,
     await c
@@ -44,196 +68,304 @@ const jobOf = async (c: Context<MusicRouteEnv>) =>
     'Job not found',
   )
 
-export const generateRoutes = new Hono<MusicRouteEnv>()
+const decodeGenerate = Codec.object({
+  project: Codec.optional(Codec.string),
+  prompt: Codec.optional(Codec.string),
+  model: Codec.optional(Codec.string),
+  seed: Codec.optional(Codec.number),
+  variations: Codec.optional(Codec.number),
+  // Suno's own fields.
+  tags: Codec.optional(Codec.string),
+  mood: Codec.optional(Codec.string),
+  makeInstrumental: Codec.optional(Codec.boolean),
+  title: Codec.optional(Codec.string),
+  ...songSettingsFields,
+})
 
-  .post('/generate', async (c) => {
-    const decoded = await decodedBody(
-      c.req,
-      Codec.object({
-        project: Codec.optional(Codec.string),
-        prompt: Codec.optional(Codec.string),
-        tags: Codec.optional(Codec.string),
-        mood: Codec.optional(Codec.string),
-        duration: Codec.optional(Codec.number),
-        makeInstrumental: Codec.optional(Codec.boolean),
-        title: Codec.optional(Codec.string),
-      }),
+type GenerateRequest = Decoded<typeof decodeGenerate>
+
+/**
+ * The settings of a worker take, from the request: lyrics dropped for an instrumental. The request's fields were
+ * decoded by these same decoders, so reading them again keeps exactly the set ones.
+ */
+const settingsOf = (request: GenerateRequest): SongSettings => {
+  const sung =
+    request.makeInstrumental === true || !request.lyrics?.trim() ? undefined : request.lyrics
+  const settings = decodeSongSettings({ ...request, lyrics: sung })
+  return settings.ok ? settings.value : {}
+}
+
+/** The options only a music model takes: Suno is asked with words, tags, a length and Instrumental. */
+const WORKER_ONLY = [
+  'seed',
+  'variations',
+  'lyrics',
+  'abc',
+  'score',
+  'bpm',
+  'keyscale',
+  'timesignature',
+  'sampling',
+  'sampler',
+  'steps',
+  'cfgScale',
+] as const
+
+const seedRefusal = (seed: number): string | null =>
+  Number.isInteger(seed) && seed >= 0 && seed <= MusicLimits.maxSeed
+    ? null
+    : `seed must be a whole number from 0 to ${MusicLimits.maxSeed}, not ${seed}`
+
+const variationsRefusal = (variations: number): string | null =>
+  Number.isInteger(variations) && variations >= 1 && variations <= MusicLimits.maxVariations
+    ? null
+    : `variations must be a whole number from 1 to ${MusicLimits.maxVariations}, not ${variations}`
+
+/**
+ * The takes a music model makes for this request, or why it is refused: one per variation, each with the next seed
+ * (the asked one, else a random one), all with the same settings.
+ */
+function songTakesOf(
+  model: MusicModelRow,
+  caption: string,
+  request: GenerateRequest,
+): SongTake[] | string {
+  const settings = settingsOf(request)
+  const variations = request.variations ?? 1
+  const refusal =
+    musicTextRefusal(caption, settings.lyrics ?? '') ??
+    (settings.duration === undefined
+      ? null
+      : musicSecondsRefusal(settings.duration, model.maxSeconds)) ??
+    (request.seed === undefined ? null : seedRefusal(request.seed)) ??
+    variationsRefusal(variations)
+  if (refusal !== null) return refusal
+  const first = request.seed ?? randomMusicSeed()
+  return Array.from({ length: variations }, (_, index) => ({
+    caption,
+    seed: (first + index) % (MusicLimits.maxSeed + 1),
+    settings,
+  }))
+}
+
+/** Songs a music model makes: a pending row and a queued `music` job per variation. */
+async function generateWithModel(
+  c: MusicContext,
+  project: string,
+  caption: string,
+  modelId: string,
+  request: GenerateRequest,
+) {
+  const model = await findMusicModel(c.env, modelId)
+  if (model === null) {
+    return c.json(
+      { error: `${modelId} is no enabled music model (try ${MUSIC_MODEL_ID}, or leave model out)` },
+      400,
     )
-    if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
-    const body = decoded.value
+  }
+  const takes = songTakesOf(model, caption, request)
+  if (typeof takes === 'string') return c.json({ error: takes }, 400)
+  const ids = await queueSongTakes(
+    c.env,
+    c.get('database'),
+    { game: project, model: model.id, createdBy: c.get('uid') },
+    takes,
+  )
+  return c.json({ id: ids[0], ids, status: 'pending' }, 202)
+}
 
-    if (!body.prompt?.trim()) {
-      return c.json({ error: 'Prompt is required' }, 400)
-    }
+/** A song Suno makes: submitted at once, its row pending until it is polled to its end. */
+async function generateWithSuno(
+  c: MusicContext,
+  project: string,
+  prompt: string,
+  request: GenerateRequest,
+) {
+  const workerOnly = WORKER_ONLY.filter((field) => request[field] !== undefined)
+  if (workerOnly.length > 0) {
+    return c.json(
+      { error: `${workerOnly.join(', ')} need a music model: Suno takes words, tags and a length` },
+      400,
+    )
+  }
+  if (request.duration !== undefined && request.duration < 30) {
+    return c.json({ error: 'Duration must be at least 30 seconds' }, 400)
+  }
+  const tagParts = [request.tags, request.mood].filter(Boolean)
+  const combinedTags = tagParts.length > 0 ? tagParts.join(' ') : undefined
 
-    if (!body.project?.trim()) {
-      return c.json({ error: 'Project is required' }, 400)
-    }
+  const unconfigured = refuseWithoutKey(c, 'APIFRAME_API_KEY')
+  if (unconfigured) return unconfigured
 
-    if (body.duration !== undefined && body.duration < 30) {
-      return c.json({ error: 'Duration must be at least 30 seconds' }, 400)
-    }
+  let taskId: string
+  try {
+    const result = await submitGeneration(c.env.APIFRAME_API_KEY ?? '', {
+      prompt,
+      tags: combinedTags,
+      duration: request.duration,
+      makeInstrumental: request.makeInstrumental,
+      title: request.title,
+    })
+    taskId = result.taskId
+  } catch (error) {
+    const message = messageOf(error, 'Failed to submit generation')
+    logProviderFailure('[MUSIC] Generation submit failed', error)
+    return c.json({ error: message }, 502)
+  }
 
-    const uid = c.get('uid')
-
-    // Combine tags and mood into Suno's tags field
-    const tagParts = [body.tags, body.mood].filter(Boolean)
-    const combinedTags = tagParts.length > 0 ? tagParts.join(' ') : undefined
-
-    const unconfigured = refuseWithoutKey(c, 'APIFRAME_API_KEY')
-    if (unconfigured) return unconfigured
-
-    let taskId: string
-    try {
-      const result = await submitGeneration(c.env.APIFRAME_API_KEY ?? '', {
-        prompt: body.prompt,
-        tags: combinedTags,
-        duration: body.duration,
-        makeInstrumental: body.makeInstrumental,
-        title: body.title,
-      })
-      taskId = result.taskId
-    } catch (error) {
-      const message = messageOf(error, 'Failed to submit generation')
-      logProviderFailure('[MUSIC] Generation submit failed', error)
-      return c.json({ error: message }, 502)
-    }
-
-    const id = crypto.randomUUID()
-    const now = new Date().toISOString()
-    const database = c.get('database')
-
-    await database.insert(studioMusicJobs).values({
+  const id = crypto.randomUUID()
+  const now = new Date().toISOString()
+  await c
+    .get('database')
+    .insert(studioMusicJobs)
+    .values({
       id,
-      game: body.project,
-      prompt: body.prompt,
-      tags: body.tags ?? null,
-      mood: body.mood ?? null,
-      duration: body.duration ?? null,
+      game: project,
+      prompt,
+      tags: request.tags ?? null,
+      mood: request.mood ?? null,
+      duration: request.duration ?? null,
       status: 'pending',
       taskId,
       createdAt: now,
       updatedAt: now,
-      createdBy: uid,
+      createdBy: c.get('uid'),
     })
+  return c.json({ id, ids: [id], taskId, status: 'pending' }, 201)
+}
 
-    return c.json({ id, taskId, status: 'pending' }, 201)
+/** A Suno song's news: asked of Suno and written to its row. */
+async function pollSuno(c: MusicContext, job: StudioMusicJob) {
+  if (!job.taskId) {
+    return c.json({ error: 'Job has no task ID for polling' }, 400)
+  }
+  const unconfigured = refuseWithoutKey(c, 'APIFRAME_API_KEY')
+  if (unconfigured) return unconfigured
+
+  let pollResult
+  try {
+    pollResult = await pollStatus(c.env.APIFRAME_API_KEY ?? '', job.taskId)
+  } catch (error) {
+    const message = messageOf(error, 'Poll failed')
+    logProviderFailure(`[MUSIC] Poll failed for task ${job.taskId}`, error)
+    return c.json({ error: message }, 502)
+  }
+
+  const database = c.get('database')
+  const now = new Date().toISOString()
+  if (pollResult.status === 'finished' && pollResult.songs?.length) {
+    const audioUrl = pollResult.songs[0]?.audioUrl
+    await database
+      .update(studioMusicJobs)
+      .set({ status: 'done', audioUrl, updatedAt: now })
+      .where(eq(studioMusicJobs.id, job.id))
+    return c.json({ status: 'done', audioUrl })
+  }
+  if (pollResult.status === 'failed') {
+    await database
+      .update(studioMusicJobs)
+      .set({ status: 'failed', error: pollResult.error ?? 'Generation failed', updatedAt: now })
+      .where(eq(studioMusicJobs.id, job.id))
+    return c.json({ status: 'failed', error: pollResult.error })
+  }
+  await database
+    .update(studioMusicJobs)
+    .set({ status: 'processing', updatedAt: now })
+    .where(eq(studioMusicJobs.id, job.id))
+  return c.json({ status: 'processing', percentage: pollResult.percentage })
+}
+
+/** Keep a landed Suno song in the studio's storage (Suno's link expires). */
+async function saveSuno(c: MusicContext, job: StudioMusicJob) {
+  if (job.status !== 'done' || !job.audioUrl) {
+    return c.json({ error: 'Job is not ready for saving (must be done with audio URL)' }, 400)
+  }
+  const audioResponse = await fetch(job.audioUrl)
+  if (!audioResponse.ok) {
+    return c.json({ error: 'Failed to fetch audio from source' }, 502)
+  }
+  const uploadResult = await uploadAsset(c.env.STUDIO_ASSETS, {
+    game: job.game,
+    type: 'music',
+    name: job.id,
+    data: await audioResponse.arrayBuffer(),
+    contentType: 'audio/mpeg',
+    ext: 'mp3',
+    createdBy: c.get('uid'),
   })
+  await c
+    .get('database')
+    .update(studioMusicJobs)
+    .set({ assetKey: uploadResult.versionedKey, updatedAt: new Date().toISOString() })
+    .where(eq(studioMusicJobs.id, job.id))
+  return c.json({ assetKey: uploadResult.versionedKey, version: uploadResult.version })
+}
+
+export const generateRoutes = new Hono<MusicRouteEnv>()
+
+  .post('/generate', async (c) => {
+    const decoded = await decodedBody(c.req, decodeGenerate)
+    if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
+    const request = decoded.value
+    const prompt = request.prompt?.trim()
+    const project = request.project?.trim()
+    if (!prompt) return c.json({ error: 'Prompt is required' }, 400)
+    if (!project) return c.json({ error: 'Project is required' }, 400)
+
+    // No model named: Suno when its key is set, else the first enabled music model (IA, Make: Music).
+    const chosen =
+      request.model ??
+      (c.env.APIFRAME_API_KEY?.trim() ? undefined : (await listMusicModels(c.env))[0]?.id)
+    return chosen === undefined
+      ? generateWithSuno(c, project, prompt, request)
+      : generateWithModel(c, project, prompt, chosen, request)
+  })
+
+  .get('/models', async (c) => c.json({ models: await listMusicModels(c.env) }))
 
   .get('/jobs', async (c) => {
     const game = c.req.query('project')
-
     if (!game) {
       return c.json({ error: 'project query parameter is required' }, 400)
     }
-
     const database = c.get('database')
-    const jobs = await database
+    const rows = await database
       .select()
       .from(studioMusicJobs)
       .where(eq(studioMusicJobs.game, game))
       .orderBy(desc(studioMusicJobs.createdAt))
+    const jobs = await Promise.all(rows.map((row) => settleSongJob(c.env, database, row)))
+    return c.json({ jobs: jobs.map(songViewOf) })
+  })
 
-    return c.json({ jobs })
+  .get('/jobs/:id', async (c) => {
+    const found = await jobOf(c)
+    if (found.refusal) return found.refusal
+    return c.json({ job: songViewOf(await settleSongJob(c.env, c.get('database'), found.row)) })
   })
 
   .post('/jobs/:id/poll', async (c) => {
-    const id = c.req.param('id')
-    const database = c.get('database')
-
     const found = await jobOf(c)
     if (found.refusal) return found.refusal
     const job = found.row
-
+    if (job.model !== null) {
+      const settled = await settleSongJob(c.env, c.get('database'), job)
+      return c.json({ status: settled.status, error: settled.error })
+    }
     if (job.status === 'done' || job.status === 'failed') {
       return c.json({ status: job.status, audioUrl: job.audioUrl, error: job.error })
     }
-
-    if (!job.taskId) {
-      return c.json({ error: 'Job has no task ID for polling' }, 400)
-    }
-
-    const unconfigured = refuseWithoutKey(c, 'APIFRAME_API_KEY')
-    if (unconfigured) return unconfigured
-
-    let pollResult
-    try {
-      pollResult = await pollStatus(c.env.APIFRAME_API_KEY ?? '', job.taskId)
-    } catch (error) {
-      const message = messageOf(error, 'Poll failed')
-      logProviderFailure(`[MUSIC] Poll failed for task ${job.taskId}`, error)
-      return c.json({ error: message }, 502)
-    }
-
-    const now = new Date().toISOString()
-
-    if (pollResult.status === 'finished' && pollResult.songs?.length) {
-      const audioUrl = pollResult.songs[0]?.audioUrl
-      await database
-        .update(studioMusicJobs)
-        .set({ status: 'done', audioUrl, updatedAt: now })
-        .where(eq(studioMusicJobs.id, id))
-
-      return c.json({ status: 'done', audioUrl })
-    }
-
-    if (pollResult.status === 'failed') {
-      await database
-        .update(studioMusicJobs)
-        .set({ status: 'failed', error: pollResult.error ?? 'Generation failed', updatedAt: now })
-        .where(eq(studioMusicJobs.id, id))
-
-      return c.json({ status: 'failed', error: pollResult.error })
-    }
-
-    // Still processing
-    await database
-      .update(studioMusicJobs)
-      .set({ status: 'processing', updatedAt: now })
-      .where(eq(studioMusicJobs.id, id))
-
-    return c.json({ status: 'processing', percentage: pollResult.percentage })
+    return pollSuno(c, job)
   })
 
   .post('/jobs/:id/save', async (c) => {
-    const id = c.req.param('id')
-    const uid = c.get('uid')
-    const database = c.get('database')
-
     const found = await jobOf(c)
     if (found.refusal) return found.refusal
     const job = found.row
-
-    if (job.status !== 'done' || !job.audioUrl) {
-      return c.json({ error: 'Job is not ready for saving (must be done with audio URL)' }, 400)
+    if (job.model === null) return saveSuno(c, job)
+    const settled = songViewOf(await settleSongJob(c.env, c.get('database'), job))
+    if (settled.status !== 'done' || settled.assetKey === null) {
+      return c.json({ error: 'The song has not landed yet' }, 400)
     }
-
-    // Fetch audio from Suno URL
-    const audioResponse = await fetch(job.audioUrl)
-    if (!audioResponse.ok) {
-      return c.json({ error: 'Failed to fetch audio from source' }, 502)
-    }
-
-    const audioBuffer = await audioResponse.arrayBuffer()
-
-    const uploadResult = await uploadAsset(c.env.STUDIO_ASSETS, {
-      game: job.game,
-      type: 'music',
-      name: id,
-      data: audioBuffer,
-      contentType: 'audio/mpeg',
-      ext: 'mp3',
-      createdBy: uid,
-    })
-
-    const now = new Date().toISOString()
-    await database
-      .update(studioMusicJobs)
-      .set({ assetKey: uploadResult.versionedKey, updatedAt: now })
-      .where(eq(studioMusicJobs.id, id))
-
-    return c.json({
-      assetKey: uploadResult.versionedKey,
-      version: uploadResult.version,
-    })
+    return c.json({ assetKey: settled.assetKey, version: settled.version })
   })

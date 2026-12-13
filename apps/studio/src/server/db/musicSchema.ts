@@ -25,6 +25,14 @@ export const studioMusicJobs = sqliteTable(
       .notNull()
       .default(sql`datetime('now')`),
     createdBy: text('createdBy').notNull(),
+    /** A registry `music` model run on a studio worker; null for Suno (migration 0010). */
+    model: text('model'),
+    /** The latest take's seed (a worker job); null for Suno. */
+    seed: integer('seed'),
+    /** Every option the take was asked with (`SongSettings`), so it can be made again; null for Suno. */
+    settingsJson: text('settingsJson'),
+    /** What the model planned for the take (`SongMeta`), kept once it lands; null before, and for Suno. */
+    planJson: text('planJson'),
   },
   (table) => [
     index('idx_music_jobs_game').on(table.game),

@@ -14,6 +14,7 @@
  *  - svg:    the studio's 512 px icon drawn greedily, at the model's own budget.
  *  - model_convert: the published drawing guesser, gated on one drawing a word, without references.
  *  - sound:  one second of "verification", seed 0, as WAV.
+ *  - music:  ten seconds of a piano phrase, seed 0, as MP3.
  */
 
 import type { WorkerTaskKind, WorkerTaskPayload } from '../../../../shared'
@@ -22,6 +23,7 @@ import {
   MODEL_CONVERSION_EXTENSION,
   type WorkerModelConvertTaskPayload,
 } from '../../../../shared/types/modelConversion'
+import { MUSIC_EXTENSION } from '../../../../shared/types/music'
 import { SOUND_EXTENSION } from '../../../../shared/types/sound'
 import { SVG_EXTENSION } from '../../../../shared/types/svgDrawing'
 
@@ -142,6 +144,16 @@ export function buildVerificationTask(
         ext: SOUND_EXTENSION,
       }
       return { taskJson: JSON.stringify(task), ext: SOUND_EXTENSION, vramGbEstimate: 0 }
+    }
+    case 'music': {
+      const task: WorkerTaskPayload = {
+        kind: 'music',
+        caption: 'verification: a short solo piano phrase, instrumental',
+        duration: 10,
+        seed: 0,
+        ext: MUSIC_EXTENSION,
+      }
+      return { taskJson: JSON.stringify(task), ext: MUSIC_EXTENSION, vramGbEstimate: 0 }
     }
     default:
       return unreachable(kind)

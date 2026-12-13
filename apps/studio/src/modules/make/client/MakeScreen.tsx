@@ -6,12 +6,13 @@ import { useNow } from '../../../client/time'
 import { REFRESH_INTERVAL_MS, useRefresh } from '../../../client/useRefresh'
 import { type MakeMode, MakeModes, type PlaygroundImage } from '../../../shared/types/playground'
 import { loadModelRoles } from '../../generation/client/generationApi'
-import { audioApi, loadSongs, loadSounds } from './audioApi'
-import { MusicMode, SoundMode } from './AudioModes'
+import { audioApi, loadMusicModels, loadSongs, loadSounds } from './audioApi'
+import { SoundMode } from './AudioModes'
 import { useCompositeLanded } from './editing/useCompositeLanded'
 import { EditMode } from './EditMode'
 import { Make } from './Make'
 import { ModeBar } from './ModeBar'
+import { MusicMode } from './MusicMode'
 import { loadDrawings, loadModes, loadThread, playgroundApi } from './playgroundApi'
 import { SvgMode } from './SvgMode'
 import { isRunning } from './thread'
@@ -27,12 +28,13 @@ export const loadMake = async (asked: string | undefined) => {
     loadModes(),
   ])
   const mode = MakeModes.shown(asked, modes)
-  const [drawings, sounds, songs] = await Promise.all([
+  const [drawings, sounds, songs, musicModels] = await Promise.all([
     mode === 'svg' ? loadDrawings() : [],
     mode === 'sound' ? loadSounds() : [],
     mode === 'music' ? loadSongs() : [],
+    mode === 'music' ? loadMusicModels() : [],
   ])
-  return { images, defaults, modes, mode, drawings, sounds, songs }
+  return { images, defaults, modes, mode, drawings, sounds, songs, musicModels }
 }
 
 export type MakeData = Awaited<ReturnType<typeof loadMake>>
@@ -80,7 +82,13 @@ export const MakeScreen = ({
       ) : data.mode === 'sound' ? (
         <SoundMode sounds={data.sounds} api={audioApi} onStarted={reload} now={now} />
       ) : data.mode === 'music' ? (
-        <MusicMode songs={data.songs} api={audioApi} onStarted={reload} now={now} />
+        <MusicMode
+          songs={data.songs}
+          models={data.musicModels}
+          api={audioApi}
+          onStarted={reload}
+          now={now}
+        />
       ) : (
         <Make {...shared} api={playgroundApi} onPick={onPick} onStarted={started} />
       )}

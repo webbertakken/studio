@@ -1,0 +1,250 @@
+/**
+ * The Music tool's worker path (models-and-profiles.md, "Music model"; information-architecture.md, Make: Music): a
+ * job whose `model` is a registry `music` model queues a `music` job of its own id on the generation queue, and its
+ * row follows that queue job whenever it is read. The take lands at the queue's default asset name,
+ * `<project>/music/<jobId>`, and what the model planned (its `generationMeta`) is kept on the row.
+ */
+import { and, asc, eq } from 'drizzle-orm'
+import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
+import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
+import type { MusicDatabase } from '../../../../server/db/musicClient'
+import { studioMusicJobs, type StudioMusicJob } from '../../../../server/db/musicSchema'
+import { getAssetMeta } from '../../../../server/storage/assetMeta'
+import { buildVersionedKey } from '../../../../server/storage/assetPath'
+import { Json } from '../../../../shared/kernel'
+import type { SongRecord } from '../../../../shared/music/songs'
+import { storedRecord } from '../../../../shared/storedJson'
+import { telemetry } from '../../../../shared/telemetry'
+import {
+  decodeSongMeta,
+  decodeSongSettings,
+  MUSIC_EXTENSION,
+  MusicLimits,
+  type SongSettings,
+  type WorkerMusicTaskPayload,
+} from '../../../../shared/types/music'
+import { enqueueGraphicsJobs } from '../../../generation/server/enqueue'
+
+/** The queue's folder for a music job's takes: its kind (generation-queue.md, "Completion"). */
+const MUSIC_ASSET_TYPE = 'music'
+
+export type SongTakeEnv = {
+  readonly STUDIO_DB: D1Database
+  readonly STUDIO_ASSETS: R2Bucket
+  readonly WORKER_CONNECTIONS: DurableObjectNamespace
+}
+
+/** A registry model a music job may name: enabled, of kind `music`, with its longest song. */
+export type MusicModelRow = {
+  readonly id: string
+  readonly displayName: string
+  readonly maxSeconds: number
+}
+
+const maxSecondsOf = (cliDefaultsJson: string): number | null => {
+  const { maxSeconds } = storedRecord(cliDefaultsJson)
+  return typeof maxSeconds === 'number' && maxSeconds > 0
+    ? Math.min(maxSeconds, MusicLimits.maxSeconds)
+    : null
+}
+
+/** Every enabled `music` model with its longest song, by id. */
+export async function listMusicModels(env: SongTakeEnv): Promise<MusicModelRow[]> {
+  const rows = await createGraphicsDatabase(env.STUDIO_DB)
+    .select({
+      id: studioModels.id,
+      displayName: studioModels.displayName,
+      cliDefaultsJson: studioModels.cliDefaultsJson,
+    })
+    .from(studioModels)
+    .where(and(eq(studioModels.kind, 'music'), eq(studioModels.enabled, 1)))
+    .orderBy(asc(studioModels.id))
+    .all()
+  return rows.flatMap((row) => {
+    const maxSeconds = maxSecondsOf(row.cliDefaultsJson)
+    return maxSeconds === null ? [] : [{ id: row.id, displayName: row.displayName, maxSeconds }]
+  })
+}
+
+/** The enabled `music` model of this id, or null when there is none. */
+export async function findMusicModel(env: SongTakeEnv, id: string): Promise<MusicModelRow | null> {
+  return (await listMusicModels(env)).find((model) => model.id === id) ?? null
+}
+
+/** One take: its description, seed and settings. */
+export type SongTake = {
+  readonly caption: string
+  readonly seed: number
+  readonly settings: SongSettings
+}
+
+/** The worker task of a take: only what is set, so the model's evaluated defaults apply to the rest. */
+export const songTask = (take: SongTake): WorkerMusicTaskPayload => ({
+  kind: 'music',
+  caption: take.caption,
+  seed: take.seed,
+  ext: MUSIC_EXTENSION,
+  ...take.settings,
+})
+
+/** A pending row for each take, and its `music` job queued; all in one batch. */
+export async function queueSongTakes(
+  env: SongTakeEnv,
+  database: MusicDatabase,
+  job: { readonly game: string; readonly model: string; readonly createdBy: string },
+  takes: ReadonlyArray<SongTake>,
+): Promise<string[]> {
+  const now = new Date().toISOString()
+  const queued = takes.map((take) => ({ id: crypto.randomUUID(), take }))
+  await database.insert(studioMusicJobs).values(
+    queued.map(({ id, take }) => ({
+      id,
+      game: job.game,
+      prompt: take.caption,
+      duration: take.settings.duration === undefined ? null : Math.round(take.settings.duration),
+      status: 'pending',
+      model: job.model,
+      seed: take.seed,
+      settingsJson: JSON.stringify(take.settings),
+      createdAt: now,
+      updatedAt: now,
+      createdBy: job.createdBy,
+    })),
+  )
+  await enqueueGraphicsJobs(
+    env,
+    queued.map(({ id, take }) => ({
+      jobId: id,
+      gameId: job.game,
+      model: job.model,
+      prompt: take.caption,
+      task: songTask(take),
+    })),
+  )
+  telemetry.trace('music', 'song takes queued', {
+    ids: queued.map(({ id }) => id),
+    game: job.game,
+    model: job.model,
+    seeds: takes.map((take) => take.seed),
+    duration: takes[0]?.settings.duration ?? null,
+    lyrics: (takes[0]?.settings.lyrics ?? '').length > 0,
+  })
+  return queued.map(({ id }) => id)
+}
+
+/** The versioned key of a music job's take. */
+const takeKey = (job: StudioMusicJob, version: number): string =>
+  buildVersionedKey(job.game, MUSIC_ASSET_TYPE, job.id, version, MUSIC_EXTENSION)
+
+type Settled = Pick<StudioMusicJob, 'status' | 'assetKey' | 'error' | 'planJson'>
+
+/** What a waiting worker job becomes, read from its queue job and the asset's versions. */
+async function settlementOf(env: SongTakeEnv, job: StudioMusicJob): Promise<Settled | null> {
+  const queued = await createGraphicsDatabase(env.STUDIO_DB)
+    .select({
+      status: graphicsJobs.status,
+      lastError: graphicsJobs.lastError,
+      generationMeta: graphicsJobs.generationMeta,
+    })
+    .from(graphicsJobs)
+    .where(and(eq(graphicsJobs.gameId, job.game), eq(graphicsJobs.id, job.id)))
+    .get()
+  const unchanged = { assetKey: job.assetKey, planJson: job.planJson }
+  if (!queued) {
+    telemetry.incident('music', 'a song lost its queue job', { jobId: job.id })
+    return { status: 'failed', ...unchanged, error: 'its queue job is gone' }
+  }
+  if (queued.status === 'failed') {
+    return { status: 'failed', ...unchanged, error: queued.lastError ?? 'failed' }
+  }
+  if (queued.status !== 'done') {
+    // Claimed by a worker: the song is being made; queued: it waits for one.
+    const making = queued.status === 'claimed' || queued.status === 'running'
+    const status = making ? 'processing' : 'pending'
+    return status === job.status ? null : { status, ...unchanged, error: null }
+  }
+  const meta = await getAssetMeta(env.STUDIO_ASSETS, job.game, MUSIC_ASSET_TYPE, job.id)
+  const latest = Math.max(0, ...(meta?.versions ?? []).map((entry) => entry.version))
+  if (latest === 0) {
+    telemetry.incident('music', 'a done song has no stored take', { jobId: job.id })
+    return { status: 'failed', ...unchanged, error: 'its take was not stored' }
+  }
+  return {
+    status: 'done',
+    assetKey: takeKey(job, latest),
+    error: null,
+    planJson: planJsonOf(job.id, queued.generationMeta),
+  }
+}
+
+/** The plan a worker reported, as stored JSON, or null when it reported none it could read. */
+function planJsonOf(jobId: string, generationMeta: string | null): string | null {
+  if (generationMeta === null) return null
+  const parsed = Json.parse(generationMeta)
+  const plan = parsed.ok ? decodeSongMeta(parsed.value) : null
+  if (plan?.ok !== true) {
+    telemetry.degraded('music', 'a song landed with a plan it cannot read', { jobId })
+    return null
+  }
+  return JSON.stringify(plan.value)
+}
+
+const isWaiting = (job: StudioMusicJob) => job.status === 'pending' || job.status === 'processing'
+
+/**
+ * A worker job as it stands now: a waiting one takes its queue job's outcome (waiting or being made, done with its
+ * take and plan, or failed with the queue's error) and is written back; any other row is answered as it is.
+ */
+export async function settleSongJob(
+  env: SongTakeEnv,
+  database: MusicDatabase,
+  job: StudioMusicJob,
+): Promise<StudioMusicJob> {
+  if (job.model === null || !isWaiting(job)) return job
+  const settled = await settlementOf(env, job)
+  if (settled === null) return job
+  const updatedAt = new Date().toISOString()
+  await database
+    .update(studioMusicJobs)
+    .set({ ...settled, updatedAt })
+    .where(and(eq(studioMusicJobs.id, job.id), eq(studioMusicJobs.status, job.status)))
+  if (settled.status === 'done' || settled.status === 'failed') {
+    telemetry.trace('music', 'song settled', {
+      jobId: job.id,
+      status: settled.status,
+      assetKey: settled.assetKey,
+    })
+  }
+  return { ...job, ...settled, updatedAt }
+}
+
+/** The version a stored asset key names (`.../v3.mp3`), or null without one. */
+const versionOf = (assetKey: string | null): number | null => {
+  const match = assetKey === null ? null : /\/v(\d+)\.\w+$/.exec(assetKey)
+  return match?.[1] === undefined ? null : Number(match[1])
+}
+
+/** A row as the routes answer it: what it was asked with and what was planned, read back. */
+export function songViewOf(job: StudioMusicJob): SongRecord {
+  const settings =
+    job.settingsJson === null ? null : decodeSongSettings(storedRecord(job.settingsJson))
+  const parsedPlan = job.planJson === null ? null : Json.parse(job.planJson)
+  const plan = parsedPlan?.ok === true ? decodeSongMeta(parsedPlan.value) : null
+  return {
+    id: job.id,
+    prompt: job.prompt,
+    status:
+      job.status === 'done' || job.status === 'failed' || job.status === 'processing'
+        ? job.status
+        : 'pending',
+    audioUrl: job.audioUrl,
+    assetKey: job.assetKey,
+    error: job.error,
+    createdAt: job.createdAt,
+    model: job.model,
+    seed: job.seed,
+    settings: settings?.ok === true ? settings.value : null,
+    plan: plan?.ok === true ? plan.value : null,
+    version: versionOf(job.assetKey),
+  }
+}

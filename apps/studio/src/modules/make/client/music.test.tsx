@@ -1,0 +1,208 @@
+// Rules: information-architecture.md (Make: Music).
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Song } from './audioApi'
+import { MusicMode } from './MusicMode'
+import { planWords } from './songRows'
+
+// jsdom lays nothing out, so it cannot scroll; every browser can.
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+const now = new Date('2026-12-13T12:00:00Z')
+const ok = <Value,>(value: Value) => ({ ok: true as const, value })
+const models = [{ id: 'ace-music-v1-flash', displayName: 'ACE Music V1 Flash', maxSeconds: 600 }]
+
+const song = (overrides: Partial<Song> = {}): Song => ({
+  id: 'song-1',
+  prompt: 'Synth pop, bright vocal',
+  status: 'done',
+  audioUrl: null,
+  assetKey: 'p/music/song-1/v1.mp3',
+  error: null,
+  createdAt: '2026-12-13T11:58:00Z',
+  model: 'ace-music-v1-flash',
+  seed: 41,
+  settings: { lyrics: '[Verse]\nneon', duration: 60 },
+  plan: {
+    seed: 41,
+    seconds: 59.2,
+    plan: { bpm: 118, keyscale: 'A major', timesignature: '4', language: 'en' },
+    score: 'X:1\nK:A\nABc|',
+  },
+  version: 1,
+  ...overrides,
+})
+
+const api = () => ({
+  makeSound: vi.fn(),
+  makeSong: vi.fn(async () => ok({ status: 'pending' })),
+  composeSongs: vi.fn(async () => ok({ id: 'n', ids: ['n'], status: 'pending' })),
+  pollSong: vi.fn(async () => ok({ status: 'pending' })),
+  keepSong: vi.fn(async () => ok({ assetKey: 'k' })),
+})
+
+const renderMusic = (songs: Song[], calls = api(), withModels = models) => {
+  const onStarted = vi.fn(async () => {})
+  render(
+    <MusicMode songs={songs} models={withModels} api={calls} onStarted={onStarted} now={now} />,
+  )
+  return { calls, onStarted }
+}
+
+describe('Music with a music model', () => {
+  it('makes a song from a description, lyrics with section tags, a length and two takes', async () => {
+    const { calls, onStarted } = renderMusic([])
+    expect(screen.getByText('Make your first song.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'ACE Music' }).getAttribute('href')).toBe(
+      'https://acemusic.ai',
+    )
+    await userEvent.type(screen.getByLabelText('Description'), 'Indie pop, bright vocal')
+    await userEvent.click(screen.getByRole('button', { name: 'Lyrics' }))
+    await userEvent.click(screen.getByRole('button', { name: '[Chorus]' }))
+    // The tag puts the caret on the line after it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Lyrics')))
+    await userEvent.keyboard('We are running')
+    await userEvent.selectOptions(screen.getByLabelText('Length'), '60')
+    await userEvent.selectOptions(screen.getByLabelText('Takes'), '2')
+    await userEvent.click(screen.getByRole('button', { name: /Make 2 songs/ }))
+    expect(calls.composeSongs).toHaveBeenCalledWith({
+      prompt: 'Indie pop, bright vocal',
+      model: 'ace-music-v1-flash',
+      lyrics: '[Chorus]\nWe are running',
+      duration: 60,
+      variations: 2,
+    })
+    expect(onStarted).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Make 2 songs/ }).textContent).toContain(
+      'free · about 1 min',
+    )
+  })
+
+  it('discloses the options, each with its default, and counts the ones set', async () => {
+    const { calls } = renderMusic([])
+    await userEvent.type(screen.getByLabelText('Description'), 'jazz trio')
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    expect(screen.getByLabelText('Tempo').getAttribute('placeholder')).toBe('Auto BPM')
+    expect(screen.getByLabelText('Seed').getAttribute('placeholder')).toBe('Random')
+    await userEvent.type(screen.getByLabelText('Tempo'), '96')
+    await userEvent.selectOptions(screen.getByLabelText('Key'), 'B♭ minor')
+    await userEvent.click(screen.getByRole('button', { name: 'Write a score first' }))
+    expect(screen.getByRole('button', { name: 'Options · 3' })).toBeTruthy()
+    await userEvent.click(screen.getByText('Sampling'))
+    const music = screen.getByRole('group', { name: 'Music' })
+    expect(within(music).getByLabelText('temperature').getAttribute('placeholder')).toBe('1')
+    await userEvent.type(within(music).getByLabelText('temperature'), '0.8')
+    await userEvent.click(screen.getByRole('button', { name: /Make a song/ }))
+    expect(calls.composeSongs).toHaveBeenCalledWith({
+      prompt: 'jazz trio',
+      model: 'ace-music-v1-flash',
+      bpm: 96,
+      keyscale: 'B♭ minor',
+      abc: true,
+      sampling: { music: { temperature: 0.8 } },
+    })
+  })
+
+  it('says why a draft cannot be made, in the composer', async () => {
+    const { calls } = renderMusic([])
+    await userEvent.type(screen.getByLabelText('Description'), 'jazz')
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    await userEvent.type(screen.getByLabelText('Tempo'), '900')
+    await userEvent.click(screen.getByRole('button', { name: /Make a song/ }))
+    expect(screen.getByText(/The tempo is a whole number from 30 to 300/)).toBeTruthy()
+    expect(calls.composeSongs).not.toHaveBeenCalled()
+  })
+
+  it('starts from an example', async () => {
+    renderMusic([])
+    await userEvent.click(screen.getByRole('button', { name: 'Synth-pop anthem' }))
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toContain('Synth-pop')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Lyrics').value).toContain('[Chorus')
+  })
+
+  it('lists a landed song with Play, its plan and what can be made from it', async () => {
+    const { calls } = renderMusic([song()])
+    expect(screen.getByRole('button', { name: /Play Synth pop, bright vocal/ })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Plan' }).textContent).toBe(
+      '118 BPMA major4/40:59Englishseed 41',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Score of Synth pop, bright vocal' }))
+    expect(screen.getByLabelText('Score of Synth pop, bright vocal').textContent).toBe(
+      'X:1\nK:A\nABc|',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'New seed for Synth pop, bright vocal' }),
+    )
+    expect(calls.composeSongs).toHaveBeenCalledWith({
+      prompt: 'Synth pop, bright vocal',
+      model: 'ace-music-v1-flash',
+      lyrics: '[Verse]\nneon',
+      duration: 60,
+    })
+  })
+
+  it('fills the composer with a song’s settings, or as a cover of it', async () => {
+    renderMusic([song()])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Use the settings of Synth pop, bright vocal' }),
+    )
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe(
+      'Synth pop, bright vocal',
+    )
+    expect(screen.getByLabelText<HTMLInputElement>('Seed').value).toBe('41')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Make a cover of Synth pop, bright vocal' }),
+    )
+    expect(screen.getByText(/Cover of/).textContent).toContain('Synth pop, bright vocal')
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toBe('')
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Follow a score/).value).toBe(
+      'X:1\nK:A\nABc|',
+    )
+  })
+
+  it('says a worker song waits for a machine, then is made, or why it failed', () => {
+    renderMusic([
+      song({ id: 'a', status: 'pending', assetKey: null, plan: null }),
+      song({ id: 'b', status: 'processing', assetKey: null, plan: null, prompt: 'b' }),
+      song({
+        id: 'c',
+        status: 'failed',
+        assetKey: null,
+        plan: null,
+        error: 'out of memory',
+        prompt: 'c',
+      }),
+    ])
+    expect(screen.getByText('Waiting for a machine')).toBeTruthy()
+    expect(screen.getByText('Making')).toBeTruthy()
+    expect(screen.getByText(/out of memory/)).toBeTruthy()
+  })
+})
+
+describe('Music without a music model', () => {
+  it('asks Suno with words and Instrumental', async () => {
+    const { calls } = renderMusic([], api(), [])
+    expect(screen.queryByRole('link', { name: 'ACE Music' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Instrumental' }))
+    await userEvent.type(screen.getByLabelText('Prompt'), 'calm harbour')
+    await userEvent.click(screen.getByRole('button', { name: /Make a song/ }))
+    expect(calls.makeSong).toHaveBeenCalledWith('calm harbour', true)
+  })
+})
+
+describe('a song’s plan', () => {
+  it('reads as short labels, an unknown language left out', () => {
+    expect(
+      planWords({
+        seed: 1,
+        seconds: 30,
+        plan: { bpm: 79.4, keyscale: 'B minor', timesignature: '6', language: 'unknown' },
+        score: null,
+      }),
+    ).toEqual(['79 BPM', 'B minor', '6/8', '0:30'])
+    expect(planWords(null)).toEqual([])
+  })
+})

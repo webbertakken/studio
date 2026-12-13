@@ -12,8 +12,8 @@ states what the registry is and the rules it keeps.
 ## Concepts
 
 - **Model** (`studioModels`): one generatable model. It names its `kind` (`image`, `llm`,
-  `audio_stt`, `audio_tts`, `video`, `mesh`, `svg`, `model_convert`, `sound`), the `engine` that serves it
-  (`sd-cpp`, `llama-cpp`, `onnx`, `torch`, `convert`, `sa3-cpp` or `synthetic`), the files a worker downloads
+  `audio_stt`, `audio_tts`, `video`, `mesh`, `svg`, `model_convert`, `sound`, `music`), the `engine` that serves it
+  (`sd-cpp`, `llama-cpp`, `onnx`, `torch`, `convert`, `sa3-cpp`, `ace-music` or `synthetic`), the files a worker downloads
   (`filesJson`), CLI defaults (`cliDefaultsJson`), `vramGbEstimate`, capability sets, per-model
   default settings, the latest static and live check results, and `enabled`. A chat model's CLI
   defaults carry its `contextSize` and the `chatTemplateKwargs` every request gets (such as
@@ -55,6 +55,20 @@ states what the registry is and the rules it keeps.
   Licence: Stability AI Community License, Gemma terms for its text encoder; each worker's operator
   accepts them by switching the model on in their worker. Only the SFX tool queues its jobs
   (a connected app's sound tool).
+- **Music model** (`kind: music`, `engine: ace-music`): `ace-music-v1-flash`, ACE Music V1 Flash, seeded enabled by
+  migration 0010, makes a song with vocals or an instrumental from a description and lyrics, up to ten minutes, as
+  48 kHz stereo mp3 on the worker's GPU (ACE Music's own `acemusic` service, kept warm between songs:
+  studio-worker `docs/engines/acemusic.md`). It names no files: the program downloads its own weights. Its CLI
+  defaults are `maxSeconds` 600, `keepWarmSeconds` 600 and `maxVramGib` 12 (the worker plans its service for a
+  12 GiB card at most), with `cfgScale`, `steps`, `width` and `height` 0 for the worker's parser;
+  `vramGbEstimate` is 11 (6.4 GiB held warm, 10 GiB at a song's peak on an RTX 4090). Its capabilities are
+  `caption`, `lyrics`, `duration`, `seed`, `abc`, `score`, `bpm`, `keyscale`, `timesignature`, `sampling`,
+  `sampler`, `steps`, `cfgScale` and `ext` (`WorkerMusicTaskPayload`, `shared/types/music.ts`). The worker reports
+  what the model planned (seed, length, tempo, key, metre, language, score) as the job's `generationMeta`.
+  Licence: ACE Music v1 Flash Community License: commercial use is free under US$500k yearly revenue, and a product
+  others use shows "ACE Music", linked to https://acemusic.ai, where its music is made or played (Make: Music does);
+  each worker's operator accepts it by switching the model on, and the worker's seed does. Only Make: Music queues
+  its jobs.
 - **SVG model** (`kind: svg`, `engine: torch`): `unlimited-svg`, Baidu's Unlimited-SVG (MIT), seeded enabled by
   migration 0089, turns a picture into a structured SVG drawing on the worker's torch engine
   (`~/Repositories/studio-worker/docs/engines/torch.md`, "The svg kind"). Its CLI defaults name the pipeline
@@ -112,7 +126,8 @@ keys apply on promotion and retry. A job that names no key resolves under `defau
   the engine (for example `sd-cpp` needs `cfgScale`, `steps`, `width`, `height`; `torch` needs a
   known `pipeline`, a positive `maxVramGib` no larger than `vramGbEstimate`, and no files; `convert`
   needs kind `model_convert`, no files and a `vramGbEstimate` of 0; `sa3-cpp` needs kind `sound`,
-  one file of each of its five roles and a positive `cliDefaults.maxSeconds`) and
+  one file of each of its five roles and a positive `cliDefaults.maxSeconds`; `ace-music` needs kind `music`, no
+  files and a `cliDefaults.maxSeconds` above 0 and at most 600) and
   checks `exposedFields ⊆ supportedFields`. An `sd-cpp` model whose CLI defaults set `offloadToCpu`
   without `"mmap": true` (absent or `false`) fails it with
   `cliDefaults.offloadToCpu without mmap: sd-cli pins a copy of every weight in RAM for the whole job; add "mmap": true to cliDefaults`.

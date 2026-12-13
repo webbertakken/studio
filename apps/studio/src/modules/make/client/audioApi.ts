@@ -1,37 +1,21 @@
 // Make's Sound and Music calls (information-architecture.md, Make): the Playground project's sounds and
 // songs, made from words, and where each plays from.
 import { callDecoded, jsonBody } from '../../../client/api'
-import { decodeAudioJobStatus, type AudioJobStatus } from '../../../shared/audioJobStatus'
-import { Codec, type Decoder } from '../../../shared/kernel'
+import { Codec } from '../../../shared/kernel'
+import {
+  decodeMusicModels,
+  decodeSongRecords,
+  decodeSongsQueued,
+  type SongRecord,
+} from '../../../shared/music/songs'
 import { decodeSfxGenerated, decodeSfxJobs, type SfxJobRecord } from '../../../shared/sfx/jobs'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
 
 const project = PLAYGROUND_PROJECT_ID
 
-/** A song as Make shows it: its words, state and where it plays from once kept. */
-export type Song = {
-  readonly id: string
-  readonly prompt: string
-  readonly status: AudioJobStatus
-  readonly audioUrl: string | null
-  readonly assetKey: string | null
-  readonly error: string | null
-  readonly createdAt: string
-}
+/** A song as Make shows it: its words, state, where it plays from once kept, and for a worker song its plan. */
+export type Song = SongRecord
 
-const nullableString = Codec.nullable(Codec.string)
-
-const decodeSong: Decoder<Song> = Codec.object({
-  id: Codec.string,
-  prompt: Codec.string,
-  status: decodeAudioJobStatus,
-  audioUrl: nullableString,
-  assetKey: nullableString,
-  error: nullableString,
-  createdAt: Codec.string,
-})
-
-const decodeSongs = Codec.object({ jobs: Codec.array(decodeSong) })
 const decodePoll = Codec.object({ status: Codec.string })
 const decodeKept = Codec.object({ assetKey: Codec.string })
 
@@ -54,9 +38,16 @@ export const loadSounds = async () => {
 }
 
 export const loadSongs = async () => {
-  const result = await callDecoded(`/music/jobs?project=${project}`, decodeSongs)
+  const result = await callDecoded(`/music/jobs?project=${project}`, decodeSongRecords)
   if (!result.ok) throw new Error(result.error.error)
   return result.value.jobs
+}
+
+/** The music models the studio's workers can run; none leaves Music to Suno. */
+export const loadMusicModels = async () => {
+  const result = await callDecoded('/music/models', decodeMusicModels)
+  if (!result.ok) throw new Error(result.error.error)
+  return result.value.models
 }
 
 export const audioApi = {
@@ -65,14 +56,21 @@ export const audioApi = {
       method: 'POST',
       ...jsonBody({ project, prompt, duration: seconds }),
     }),
+  /** Suno's song: words and Instrumental. */
   makeSong: (prompt: string, instrumental: boolean) =>
     callDecoded('/music/generate', decodePoll, {
       method: 'POST',
       ...jsonBody({ project, prompt, makeInstrumental: instrumental }),
     }),
-  /** Ask the provider how a running song is doing; the row follows. */
+  /** A music model's songs: one per variation, every option set in `body` (`SongDraft.request`). */
+  composeSongs: (body: Record<string, unknown>) =>
+    callDecoded('/music/generate', decodeSongsQueued, {
+      method: 'POST',
+      ...jsonBody({ project, ...body }),
+    }),
+  /** Ask how a running song is doing; the row follows. */
   pollSong: (id: string) => callDecoded(`/music/jobs/${id}/poll`, decodePoll, { method: 'POST' }),
-  /** Keep a landed song in the studio's storage (the provider's link expires). */
+  /** Keep a landed Suno song in the studio's storage (the provider's link expires). */
   keepSong: (id: string) => callDecoded(`/music/jobs/${id}/save`, decodeKept, { method: 'POST' }),
 } as const
 

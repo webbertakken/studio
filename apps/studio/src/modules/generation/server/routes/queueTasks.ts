@@ -38,6 +38,8 @@ export function extractPromptFromTask(task: WorkerTaskPayload): string {
       return `${task.source} ${task.file}`
     case 'sound':
       return task.prompt
+    case 'music':
+      return task.caption
     default:
       return unreachable(task)
   }
