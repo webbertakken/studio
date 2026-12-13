@@ -26,10 +26,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: viewport(1440, 900, false) },
-    { name: 'laptop', use: viewport(1280, 800, false), testIgnore: /team\.spec/ },
-    { name: 'tablet', use: viewport(820, 1180, true), testIgnore: /team\.spec/ },
-    { name: 'phone', use: viewport(390, 844, true), testIgnore: /team\.spec/ },
-    { name: 'small', use: viewport(320, 568, true), testIgnore: /team\.spec/ },
+    { name: 'laptop', use: viewport(1280, 800, false), testIgnore: /(team|agents)\.spec/ },
+    { name: 'tablet', use: viewport(820, 1180, true), testIgnore: /(team|agents)\.spec/ },
+    { name: 'phone', use: viewport(390, 844, true), testIgnore: /(team|agents)\.spec/ },
+    { name: 'small', use: viewport(320, 568, true), testIgnore: /(team|agents)\.spec/ },
   ],
   ...(process.env['E2E_BASE_URL']
     ? {}

@@ -1,14 +1,15 @@
 // Rules: information-architecture.md (Settings holds Agents; States); agent sign-in by code.
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AgentLoginView } from '../../../shared/agentAccess/wire'
 import { spendWords, spentShare } from '../../hosted/client/KeysAndCaps'
-import { Agents, type AgentsApi } from './Agents'
+import { Agents, type AgentsApi, loadAgents } from './Agents'
 
 const now = new Date('2026-12-12T12:00:00Z')
 const ok = { ok: true as const, value: null }
 
-const login = (userCode: string) => ({
+const login = (userCode: string): AgentLoginView => ({
   userCode,
   label: `cli on ${userCode}`,
   status: 'pending' as const,
@@ -36,18 +37,61 @@ describe('Agents', () => {
     expect(api.decide).toHaveBeenCalledWith('BBBB-2222', 'approve')
   })
 
-  it('says when the linked code is no longer waiting', () => {
+  it.each([
+    ['approved', /Code DONE-0000 is let in/],
+    ['spent', /Code DONE-0000 is let in/],
+    ['denied', /Code DONE-0000 was turned away/],
+    ['expired', /Code DONE-0000 expired\. Run the sign-in again/],
+  ] as const)('says what became of a linked code that is %s', (status, line) => {
     render(
       <Agents
         logins={[]}
         tokens={[]}
-        code="GONE-0000"
+        code="DONE-0000"
+        linked={{ ...login('DONE-0000'), status }}
         api={fakeApi()}
         onChanged={vi.fn()}
         now={now}
       />,
     )
-    expect(screen.getByText(/Code GONE-0000 is not waiting any more/)).toBeDefined()
+    expect(screen.getByText(line)).toBeDefined()
+    expect(screen.queryByText(/not waiting any more/)).toBeNull()
+  })
+
+  it('says when no sign-in has the linked code', () => {
+    render(
+      <Agents
+        logins={[]}
+        tokens={[]}
+        code="GONE-0000"
+        linked={null}
+        api={fakeApi()}
+        onChanged={vi.fn()}
+        now={now}
+      />,
+    )
+    expect(screen.getByText(/No sign-in has code GONE-0000\. Run the sign-in again/)).toBeDefined()
+  })
+
+  it('tells after letting the linked code in that the agent is in', async () => {
+    const pending = login('LIVE-0000')
+    const view = (linked: AgentLoginView) => (
+      <Agents
+        logins={linked.status === 'pending' ? [linked] : []}
+        tokens={[]}
+        code="LIVE-0000"
+        linked={linked}
+        api={fakeApi()}
+        onChanged={vi.fn(async () => undefined)}
+        now={now}
+      />
+    )
+    const { rerender } = render(view(pending))
+    expect(screen.queryByRole('status')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Let it in' }))
+    rerender(view({ ...pending, status: 'approved' }))
+    expect(screen.getByText(/Code LIVE-0000 is let in/)).toBeDefined()
+    expect(screen.queryByText(/Run the sign-in again/)).toBeNull()
   })
 
   it('revokes a token an agent holds', async () => {
@@ -84,5 +128,45 @@ describe('Keys and caps', () => {
     expect(spendWords(provider)).toBe('€9.20 spent of a €20.00 cap')
     expect(spentShare(provider)).toBeCloseTo(0.46)
     expect(spentShare({ spentMicroUsd: 0, capCents: 0 })).toBe(1)
+  })
+})
+
+describe('loadAgents', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const answer = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+  const studio = (byCode: () => Response) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) => {
+        if (path.endsWith('/agents/logins')) return answer(200, { logins: [] })
+        if (path.endsWith('/agents/tokens')) return answer(200, { tokens: [] })
+        return byCode()
+      }),
+    )
+
+  it('reads the linked sign-in whatever its status', async () => {
+    studio(() => answer(200, { login: { ...login('DONE-0000'), status: 'spent' } }))
+    const loaded = await loadAgents('DONE-0000')
+    expect(loaded.linked?.status).toBe('spent')
+    expect(fetch).toHaveBeenCalledWith('/api/v1/agents/logins/by-code/DONE-0000', expect.anything())
+  })
+
+  it('reads a code no sign-in has as null', async () => {
+    studio(() => answer(404, { error: 'No sign-in request with that code' }))
+    expect((await loadAgents('GONE-0000')).linked).toBeNull()
+  })
+
+  it('fails when the linked sign-in cannot be read', async () => {
+    studio(() => answer(503, { error: 'The studio is busy' }))
+    await expect(loadAgents('BUSY-0000')).rejects.toThrow('The studio is busy')
+  })
+
+  it('asks for no linked sign-in without a code', async () => {
+    studio(() => answer(500, {}))
+    expect((await loadAgents()).linked).toBeUndefined()
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

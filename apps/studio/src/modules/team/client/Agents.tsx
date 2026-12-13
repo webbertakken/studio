@@ -5,7 +5,11 @@ import { useState } from 'react'
 import { type ApiResult, callDecoded } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, SectionHeading } from '../../../design/controls'
-import type { AgentLoginView, AgentTokenView } from '../../../shared/agentAccess/wire'
+import type {
+  AgentLoginStatus,
+  AgentLoginView,
+  AgentTokenView,
+} from '../../../shared/agentAccess/wire'
 import {
   decodeAgentLoginView,
   decodeAgentTokenView,
@@ -14,14 +18,27 @@ import { Codec } from '../../../shared/kernel'
 
 const BASE = '/agents'
 
-export const loadAgents = async () => {
-  const [logins, tokens] = await Promise.all([
+/** The sign-in the CLI linked to, whatever became of it; null when no sign-in has that code. */
+const loadLinked = async (code: string | undefined): Promise<AgentLoginView | null | undefined> => {
+  if (code === undefined) return undefined
+  const found = await callDecoded(
+    `${BASE}/logins/by-code/${encodeURIComponent(code)}`,
+    Codec.object({ login: decodeAgentLoginView }),
+  )
+  if (found.ok) return found.value.login
+  if (found.status === 404) return null
+  throw new Error(found.error.error)
+}
+
+export const loadAgents = async (code?: string) => {
+  const [logins, tokens, linked] = await Promise.all([
     callDecoded(`${BASE}/logins`, Codec.object({ logins: Codec.array(decodeAgentLoginView) })),
     callDecoded(`${BASE}/tokens`, Codec.object({ tokens: Codec.array(decodeAgentTokenView) })),
+    loadLinked(code),
   ])
   if (!logins.ok) throw new Error(logins.error.error)
   if (!tokens.ok) throw new Error(tokens.error.error)
-  return { logins: logins.value.logins, tokens: tokens.value.tokens }
+  return { logins: logins.value.logins, tokens: tokens.value.tokens, linked }
 }
 
 export const agentsApi = {
@@ -44,6 +61,8 @@ type AgentsProps = {
   readonly tokens: ReadonlyArray<AgentTokenView>
   /** The code the CLI linked to, shown first and marked. */
   readonly code?: string | undefined
+  /** The sign-in with that code, whatever its status; null when there is none. */
+  readonly linked?: AgentLoginView | null | undefined
   readonly api: AgentsApi
   readonly onChanged: () => Promise<void>
   readonly now?: Date
@@ -136,22 +155,52 @@ const TokenRow = ({
   )
 }
 
-export const Agents = ({ logins, tokens, code, api, onChanged, now: givenNow }: AgentsProps) => {
+type LinkedOutcome = { readonly text: (code: string) => string; readonly refused: boolean }
+
+const LET_IN: LinkedOutcome = {
+  text: (code) => `Code ${code} is let in: the agent signs in by itself.`,
+  refused: false,
+}
+
+/** What became of the linked sign-in once it stopped waiting, by its status; none while it waits. */
+const LINKED_OUTCOMES: Readonly<Record<AgentLoginStatus | 'missing', LinkedOutcome | null>> = {
+  pending: null,
+  approved: LET_IN,
+  spent: LET_IN,
+  denied: { text: (code) => `Code ${code} was turned away.`, refused: false },
+  expired: { text: (code) => `Code ${code} expired. Run the sign-in again.`, refused: true },
+  missing: {
+    text: (code) => `No sign-in has code ${code}. Run the sign-in again.`,
+    refused: true,
+  },
+}
+
+export const Agents = ({
+  logins,
+  tokens,
+  code,
+  linked,
+  api,
+  onChanged,
+  now: givenNow,
+}: AgentsProps) => {
   const now = useNow(givenNow)
   const waiting = logins
     .filter((login) => login.status === 'pending')
     .toSorted((left, right) => Number(right.userCode === code) - Number(left.userCode === code))
   const live = tokens.filter((token) => token.revokedAt === null)
-  const linkedGone = code !== undefined && !waiting.some((login) => login.userCode === code)
+  const outcome =
+    code === undefined || linked === undefined
+      ? null
+      : LINKED_OUTCOMES[linked === null ? 'missing' : linked.status]
   return (
     <div className="agents column">
       <section aria-labelledby="agents-waiting">
         <SectionHeading id="agents-waiting">Waiting to sign in</SectionHeading>
-        {linkedGone ? (
-          <p className="row-refusal">
-            Code {code} is not waiting any more: it was answered or it expired. Run the sign-in
-            again.
-          </p>
+        {outcome && code !== undefined ? (
+          <output className={outcome.refused ? 'linked-outcome row-refusal' : 'linked-outcome'}>
+            {outcome.text(code)}
+          </output>
         ) : null}
         {waiting.length === 0 ? (
           <p className="empty-line">

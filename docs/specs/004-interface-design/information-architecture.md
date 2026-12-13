@@ -119,6 +119,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   links: Team and apps (`/settings`), Keys and caps (`/settings/keys`), Agents (`/agents`), Models, Machines.
 - Agents lists the sign-ins waiting by their code (the CLI links to `/agents?code=`, shown first) with Let it in and
   Turn away, then the signed-in agents with Revoke.
+- Once the linked code stops waiting, Agents says what became of it: let in, turned away, expired or unknown; only
+  the last two ask for the sign-in again.
 - Machines asking to join are let in or turned away (with a reason their owner sees) by the owner; the owner pauses a
   machine with an optional reason and resumes it.
 
