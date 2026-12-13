@@ -116,6 +116,15 @@ describe('replicateInput', () => {
     })
   })
 
+  it('asks Nano Banana 3 as it asks Nano Banana 2.1', () => {
+    expect(replicateInput(route('gemini-nano-banana-3'), generate, null)).toEqual({
+      prompt: 'a busy harbour',
+      resolution: '1K',
+      output_format: 'png',
+      aspect_ratio: '4:3',
+    })
+  })
+
   it('gives Qwen Image Edit the base as a list and a seed', () => {
     expect(
       replicateInput(route('qwen-image-edit-2511-replicate'), change, 'https://files/b'),

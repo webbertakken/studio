@@ -34,6 +34,7 @@ const HOSTED_PRICES: Readonly<Record<string, ReadonlyArray<RoutePrice>>> = {
   'flux-fill-pro': [{ modes: DIFFERENCES, prices: [{ usd: 0.05 }] }],
   'flux-erase': [{ modes: ['removal'], prices: [{ usd: 0.034 }] }],
   'gemini-nano-banana-2-1': [{ modes: ALL, prices: [{ usd: 0.0336 }] }],
+  'gemini-nano-banana-3': [{ modes: ALL, prices: [{ usd: 0.0336 }] }],
   'qwen-image-edit-2511-replicate': [{ modes: DIFFERENCES, prices: [{ usd: 0.03 }] }],
   'gpt-image-2-5-flare': [{ modes: ['removal', 'generate'], prices: [{ usd: 0.012 }] }],
 }

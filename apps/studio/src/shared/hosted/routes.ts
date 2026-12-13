@@ -76,6 +76,7 @@ export const PRODUCTION_ROUTES: Readonly<Record<string, ProductionRoute>> = {
   'flux-fill-pro': bfl('flux-pro-1.0-fill', 'maskedFill', DIFFERENCES),
   'flux-erase': bfl('flux-tools/erase-v1', 'maskedErase', REMOVAL),
   'gemini-nano-banana-2-1': replicate('google/nano-banana-2.1', ALL),
+  'gemini-nano-banana-3': replicate('google/nano-banana-3', ALL),
   'qwen-image-edit-2511-replicate': replicate('qwen/qwen-image-edit-2511', DIFFERENCES),
   'gpt-image-2-5-flare': replicate('openai/gpt-image-2.5-flare', REMOVAL_AND_GENERATE),
 }

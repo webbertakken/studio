@@ -64,6 +64,7 @@ it by the same message (`planRun`, `no-route`).
 | `flux-erase`                     | `bfl` `flux-tools/erase-v1`              | removal                 | masked erase  |
 | `gemini-nano-banana-2-1`         | `replicate` `google/nano-banana-2.1`     | removal, edit, generate | instruction   |
 | `gemini-nano-banana-3`           | `replicate` `google/nano-banana-3`       | removal, edit, generate | instruction   |
+| `gemini-nano-banana-3`           | `replicate` `google/nano-banana-3`       | removal, edit, generate | instruction   |
 | `qwen-image-edit-2511-replicate` | `replicate` `qwen/qwen-image-edit-2511`  | removal, edit           | instruction   |
 | `gpt-image-2-5-flare`            | `replicate` `openai/gpt-image-2.5-flare` | removal, generate       | instruction   |
 
