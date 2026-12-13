@@ -84,6 +84,26 @@ describe('POST /client-log', () => {
     expect(response.status).toBe(413)
   })
 
+  it('answers 413 for a body that streams past the cap without declaring its length', async () => {
+    const oversized = JSON.stringify({
+      entries: [entry()],
+      padding: 'x'.repeat(CLIENT_LOG_MAX_BODY_BYTES),
+    })
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(oversized))
+        controller.close()
+      },
+    })
+    const response = await makeApp().request('/client-log', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+      duplex: 'half',
+    } as RequestInit)
+    expect(response.status).toBe(413)
+  })
+
   it('answers 429 once the caller exceeds the rate limit, keyed by uid', async () => {
     const limit = vi.fn(async () => ({ success: false }))
     const response = await post(

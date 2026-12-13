@@ -4,7 +4,7 @@ import { Hono } from 'hono'
  * they reach the Worker's telemetry. Rate-limited per operator, size-capped, validated and
  * sanitised with the same rules the browser applies (`shared/logging/clientLogEntry.ts`).
  */
-import { parsedBody } from '../../../../shared/kernel'
+import { boundedJson } from '../../../../shared/kernel'
 import { parseClientLogBatch } from '../../../../shared/logging/clientLogEntry'
 import { telemetry } from '../../../../shared/telemetry'
 import type { GraphicsApp } from '../types'
@@ -14,7 +14,8 @@ export const CLIENT_LOG_MAX_BODY_BYTES = 32_768
 
 export const clientLogRoutes = new Hono<GraphicsApp>().post('/client-log', async (c) => {
   const uid = c.get('uid')
-  if (Number(c.req.header('content-length') ?? 0) > CLIENT_LOG_MAX_BODY_BYTES) {
+  const body = await boundedJson(c.req.raw, CLIENT_LOG_MAX_BODY_BYTES)
+  if (!body.ok && body.refusal === 'tooLarge') {
     return c.json({ error: 'client log batch too large' }, 413)
   }
   if (c.env.CLIENT_LOG_RATE_LIMIT) {
@@ -22,7 +23,7 @@ export const clientLogRoutes = new Hono<GraphicsApp>().post('/client-log', async
     if (!decision.success) return c.json({ error: 'rate limit exceeded; try again later' }, 429)
   }
 
-  const batch = parseClientLogBatch(await parsedBody(c.req))
+  const batch = parseClientLogBatch(body.ok ? body.value : null)
   if (!batch.ok) return c.json({ error: batch.error }, 400)
 
   for (const entry of batch.entries) {

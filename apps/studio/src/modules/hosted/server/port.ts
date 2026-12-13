@@ -8,7 +8,7 @@ import type { HostedCall } from '../../../shared/hosted/calls'
 import type { HostedProvider } from '../../../shared/hosted/providers'
 import type { HostedRequestInput } from '../../../shared/hosted/requests'
 import type { HostedRoute } from '../../../shared/hosted/routes'
-import { requireOk } from '../../../shared/kernel'
+import { boundedBytes, requireOk } from '../../../shared/kernel'
 
 export type HostedPictures = {
   /** The base picture's bytes (removal and edit). */
@@ -93,11 +93,8 @@ export const downloadPicture = async (
 ): Promise<Uint8Array> => {
   const response = await fetcher(url)
   requireOk(response, 'Picture download')
-  const declared = Number(response.headers.get('content-length') ?? '0')
-  if (declared > maxBytes) throw new Error(`picture of ${declared} bytes is over the limit`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.byteLength > maxBytes)
-    throw new Error(`picture of ${bytes.byteLength} bytes is over the limit`)
+  const bytes = await boundedBytes(response, maxBytes)
+  if (bytes === null) throw new Error(`picture is over the limit of ${maxBytes} bytes`)
   return bytes
 }
 
