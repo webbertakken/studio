@@ -20,7 +20,7 @@ import type {
 } from '../../../../shared/types/modelRoles'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 import type { HostedGateway } from '../../../hosted/server/gateway'
-import { buildRemovalTaskFor, composeInpaintPrompt } from '../editTasks'
+import { buildRemovalTaskFor, composeInpaintPrompt, objectName } from '../editTasks'
 
 /** What a run is given; which fields a role needs is its own (a prompt, or a picture and words). */
 export type RoleRunInput = {
@@ -158,8 +158,7 @@ const localTask = async (
  * A removal's words for a provider (hosted-models.md, "Requests"): "remove the <object>", whether
  * the name came with its article ("the red bicycle") or not ("tree").
  */
-export const removalInstruction = (name: string): string =>
-  `remove the ${name.trim().replace(/^(the|a|an)\s+/i, '')}`
+export const removalInstruction = (name: string): string => `remove the ${objectName(name)}`
 
 /**
  * Why a hosted model cannot take the run: it renders 4:3 only, and it removes by name; null when

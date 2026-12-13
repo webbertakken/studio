@@ -54,12 +54,19 @@ export const composeInpaintPrompt = (instruction: string): string => {
   return cleaned === '' ? EDIT_PROMPT_CUES : `${cleaned}. ${EDIT_PROMPT_CUES}`
 }
 
+/** An object's name without its leading article ("the red bicycle" → "red bicycle"), spaces collapsed. */
+export const objectName = (object: string): string =>
+  object
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/^(the|a|an) /i, '')
+
 /**
  * The instruction a mask-free generative remover gets: the object by name, its shadow and
  * reflection with it, and nothing else touched. The object name comes from the region note.
  */
 export const composeRemovalInstruction = (object: string): string => {
-  const name = object.trim().replace(/\s+/g, ' ')
+  const name = objectName(object)
   if (name === '') {
     throw new Error('Name the object to remove: a mask-free remover cannot guess it from the shape')
   }
