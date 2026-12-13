@@ -55,6 +55,7 @@ import {
 } from '../../../../shared/registry/views'
 import { CAPABILITY_REGISTRY, isSubset, missingFrom } from '../../../../shared/types/capabilities'
 import { isTextOnlyLlmModel } from '../../../../shared/types/languageModels'
+import { MusicLimits } from '../../../../shared/types/music'
 import { resolveHuggingFaceModel } from '../huggingFace'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
@@ -253,6 +254,23 @@ function sa3DefaultsErrors(model: ModelInput): string[] {
   return errors
 }
 
+/** A music model (models-and-profiles.md, "Music model"): kind `music`, no files (the program downloads its own
+ * weights), and the longest song it makes. */
+function aceMusicDefaultsErrors(model: ModelInput): string[] {
+  const errors: string[] = []
+  if (model.kind !== 'music') errors.push('engine ace-music runs music models only')
+  if ((model.files ?? []).length > 0) {
+    errors.push('an ace-music model downloads no files: acemusic fetches its own weights')
+  }
+  const maxSeconds = model.cliDefaults?.maxSeconds
+  if (typeof maxSeconds !== 'number' || !(maxSeconds > 0) || maxSeconds > MusicLimits.maxSeconds) {
+    errors.push(
+      `cliDefaults.maxSeconds (the longest song, at most ${MusicLimits.maxSeconds}) is required for engine ace-music`,
+    )
+  }
+  return errors
+}
+
 /** A known kind's capability fields: every supported one known, every exposed one supported. */
 function capabilityFieldErrors(model: ModelInput): string[] {
   if (!isKnownKind(model.kind)) return []
@@ -306,6 +324,7 @@ async function runStaticCheck(
   if (model.engine === 'torch') errors.push(...torchDefaultsErrors(model))
   if (model.engine === 'convert') errors.push(...convertDefaultsErrors(model))
   if (model.engine === 'sa3-cpp') errors.push(...sa3DefaultsErrors(model))
+  if (model.engine === 'ace-music') errors.push(...aceMusicDefaultsErrors(model))
 
   for (const file of model.files ?? []) {
     const result = await probe(file.url)

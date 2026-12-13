@@ -1,25 +1,17 @@
-// Make's Sound and Music modes (information-architecture.md, Make: Sound, Music): the takes run as
-// rows, newest first, each with its words, state and a Play pill; the composer describes the next.
-import { Download, Music2 } from 'lucide-react'
-import { type ReactNode, useEffect, useId, useState } from 'react'
+// Make's Sound mode (information-architecture.md, Make: Sound): the takes run as rows, newest first, each
+// with its words, state and a Play pill; the composer describes the next. Music lives in MusicMode.tsx.
+import { Download } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago } from '../../../client/time'
-import {
-  Chip,
-  Composer,
-  type ComposerRefusal,
-  type RunState,
-  StateWord,
-} from '../../../design/controls'
+import { Composer, type ComposerRefusal, type RunState, StateWord } from '../../../design/controls'
 import type { AudioJobStatus } from '../../../shared/audioJobStatus'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
-import { type AudioApi, type Song, songPathOf, soundPathOf } from './audioApi'
+import { type AudioApi, soundPathOf } from './audioApi'
 import { SoundPlayer } from './SoundPlayer'
 
 /** A sound's length in seconds: 0.5 to 30, 2 unless the maker says otherwise. */
 export const SOUND_SECONDS = { min: 0.5, max: 30, default: 2 } as const
-/** How often a running song is asked for news. */
-export const SONG_POLL_MS = 5000
 
 const stateOf = (status: AudioJobStatus): RunState =>
   status === 'done' ? 'done' : status === 'failed' ? 'failed' : 'running'
@@ -166,95 +158,6 @@ export const SoundMode = ({
                 onChange={(event) => setSecondsText(event.target.value)}
               />
             </label>
-          }
-        />
-      </div>
-    </div>
-  )
-}
-
-/** Asks for news of every running song on a beat, and keeps each landed song in the studio once. */
-export const useSongNews = (
-  songs: ReadonlyArray<Song>,
-  api: Pick<AudioApi, 'pollSong' | 'keepSong'>,
-  onNews: () => Promise<void>,
-): void => {
-  const running = songs.filter((song) => song.status === 'pending' || song.status === 'processing')
-  const unkept = songs.filter((song) => song.status === 'done' && !song.assetKey)
-  const runningIds = running.map((song) => song.id).join(',')
-  const unkeptIds = unkept.map((song) => song.id).join(',')
-  useEffect(() => {
-    if (runningIds === '') return () => {}
-    const ask = () => {
-      if (document.visibilityState !== 'visible') return
-      void Promise.all(runningIds.split(',').map((id) => api.pollSong(id))).then(onNews)
-    }
-    const timer = setInterval(ask, SONG_POLL_MS)
-    return () => clearInterval(timer)
-  }, [runningIds, api, onNews])
-  useEffect(() => {
-    if (unkeptIds === '') return
-    void Promise.all(unkeptIds.split(',').map((id) => api.keepSong(id))).then(onNews)
-  }, [unkeptIds, api, onNews])
-}
-
-export const MusicMode = ({
-  songs,
-  api,
-  onStarted,
-  now,
-}: {
-  songs: ReadonlyArray<Song>
-  api: AudioApi
-  onStarted: () => Promise<void>
-  now: Date
-}) => {
-  const [instrumental, setInstrumental] = useState(false)
-  const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
-  useSongNews(songs, api, onStarted)
-  const takes = songs.map((song) => ({
-    ...song,
-    path: songPathOf(song),
-    extension: song.assetKey?.split('.').at(-1) ?? 'mp3',
-  }))
-  return (
-    <div className="make">
-      <section className="stage" aria-labelledby="music-title">
-        <h2 className="visually-hidden" id="music-title">
-          Songs
-        </h2>
-        <Takes
-          takes={takes}
-          label="Songs"
-          now={now}
-          empty={
-            <>
-              <p className="type-title">Make your first song.</p>
-              <p className="quiet">Describe its mood, its instruments and where it plays.</p>
-            </>
-          }
-        />
-      </section>
-      <div className="make-composer">
-        <Composer
-          placeholder="Describe a song"
-          action="Make a song"
-          meta="a few minutes"
-          refusal={refusal}
-          onSubmit={async (prompt) => {
-            const result = await api.makeSong(prompt, instrumental)
-            setRefusal(refusalOf(result))
-            if (result.ok) await onStarted()
-            return result.ok
-          }}
-          chips={
-            <Chip
-              icon={Music2}
-              aria-pressed={instrumental ? 'true' : 'false'}
-              onClick={() => setInstrumental((value) => !value)}
-            >
-              Instrumental
-            </Chip>
           }
         />
       </div>

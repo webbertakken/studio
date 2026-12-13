@@ -155,7 +155,7 @@ const canRun: Readonly<Record<MakeMode, (facts: MakeModeFacts) => boolean>> = {
   edit: (facts) => facts.roleDefaults.change !== null,
   svg: (facts) => facts.enabledModelKinds.has('svg'),
   sound: (facts) => facts.elevenLabsKey || facts.enabledModelKinds.has('sound'),
-  music: (facts) => facts.apiframeKey,
+  music: (facts) => facts.apiframeKey || facts.enabledModelKinds.has('music'),
 }
 
 export const MakeModes = {

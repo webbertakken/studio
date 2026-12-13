@@ -93,6 +93,24 @@ export type SvgCapability = 'image' | 'temperature'
 /** A sound model's inputs: the words, the length, the seed, a loop and the format. */
 export type SoundCapability = 'prompt' | 'seconds' | 'seed' | 'loop' | 'ext'
 
+/** A music model's inputs: the description and lyrics, the length, the seed, a score, the plan's tempo, key and
+ * metre, the sampling and the format. */
+export type MusicCapability =
+  | 'caption'
+  | 'lyrics'
+  | 'duration'
+  | 'seed'
+  | 'abc'
+  | 'score'
+  | 'bpm'
+  | 'keyscale'
+  | 'timesignature'
+  | 'sampling'
+  | 'sampler'
+  | 'steps'
+  | 'cfgScale'
+  | 'ext'
+
 /** Discriminated by `kind`; narrows to that kind's typed union. */
 type CapabilityFor<K extends WorkerTaskKind> = K extends 'image'
   ? ImageCapability
@@ -112,7 +130,9 @@ type CapabilityFor<K extends WorkerTaskKind> = K extends 'image'
                 ? ModelConvertCapability
                 : K extends 'sound'
                   ? SoundCapability
-                  : never
+                  : K extends 'music'
+                    ? MusicCapability
+                    : never
 
 /** Convenience: union of every slug across every kind. */
 
@@ -200,6 +220,23 @@ export const ALL_SOUND_CAPABILITIES = [
   'ext',
 ] as const satisfies readonly SoundCapability[]
 
+export const ALL_MUSIC_CAPABILITIES = [
+  'caption',
+  'lyrics',
+  'duration',
+  'seed',
+  'abc',
+  'score',
+  'bpm',
+  'keyscale',
+  'timesignature',
+  'sampling',
+  'sampler',
+  'steps',
+  'cfgScale',
+  'ext',
+] as const satisfies readonly MusicCapability[]
+
 /**
  * Catalogue keyed by `WorkerTaskKind`.  Settings UIs read this when
  * they need to render a kind-specific capability check-list.
@@ -216,6 +253,7 @@ export const CAPABILITY_REGISTRY: {
   svg: ALL_SVG_CAPABILITIES,
   model_convert: ALL_MODEL_CONVERT_CAPABILITIES,
   sound: ALL_SOUND_CAPABILITIES,
+  music: ALL_MUSIC_CAPABILITIES,
 }
 
 // ---------------------------------------------------------------------------
@@ -270,6 +308,7 @@ export const isModelConvertCapability = makeGuard<ModelConvertCapability>(
   ALL_MODEL_CONVERT_CAPABILITIES,
 )
 export const isSoundCapability = makeGuard<SoundCapability>(ALL_SOUND_CAPABILITIES)
+export const isMusicCapability = makeGuard<MusicCapability>(ALL_MUSIC_CAPABILITIES)
 
 /** A kind the switch below does not handle fails to compile; one arriving at runtime matches nothing. */
 function unhandledKind(_kind: never): false {
@@ -300,6 +339,8 @@ export function isCapabilityFor<K extends WorkerTaskKind>(
       return isModelConvertCapability(slug)
     case 'sound':
       return isSoundCapability(slug)
+    case 'music':
+      return isMusicCapability(slug)
     default:
       return unhandledKind(kind)
   }

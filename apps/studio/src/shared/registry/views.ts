@@ -20,6 +20,7 @@ export const MODEL_ENGINES = [
   'torch',
   'convert',
   'sa3-cpp',
+  'ace-music',
   'synthetic',
 ] as const
 export type ModelEngine = (typeof MODEL_ENGINES)[number]

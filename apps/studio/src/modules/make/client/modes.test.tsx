@@ -6,7 +6,7 @@ import type { SfxJobRecord } from '../../../shared/sfx/jobs'
 import type { PlaygroundImage, PlaygroundSvg } from '../../../shared/types/playground'
 import type { Song } from './audioApi'
 import { audioPathOf, songPathOf, soundPathOf } from './audioApi'
-import { SONG_POLL_MS, SoundMode, useSongNews } from './AudioModes'
+import { SoundMode } from './AudioModes'
 import {
   COMPOSITE_TRIES,
   compositableEdits,
@@ -14,6 +14,7 @@ import {
 } from './editing/useCompositeLanded'
 import { boxOf, EditMode, editShapeOf, KEY_STEP, nudged, roleOfEdit, TAP_SIZE } from './EditMode'
 import { ModeBar, setupWords } from './ModeBar'
+import { SONG_POLL_MS, useSongNews } from './MusicMode'
 import type { PlaygroundApi } from './playgroundApi'
 import { SvgMode } from './SvgMode'
 
@@ -335,6 +336,11 @@ describe('Sound and Music', () => {
     assetKey: null,
     error: null,
     createdAt: '2026-12-12T11:00:00Z',
+    model: null,
+    seed: null,
+    settings: null,
+    plan: null,
+    version: null,
     ...overrides,
   })
 

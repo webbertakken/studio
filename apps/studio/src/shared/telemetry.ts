@@ -26,6 +26,7 @@ export type TelemetryScope =
   | 'http'
   | 'modelConversion'
   | 'models'
+  | 'music'
   | 'musicPrompts'
   | 'playground'
   | 'provider'

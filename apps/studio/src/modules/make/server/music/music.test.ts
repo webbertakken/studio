@@ -1,0 +1,236 @@
+// Rules: information-architecture.md (Make: Music); models-and-profiles.md ("Music model").
+import { and, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
+import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { uploadAsset } from '../../../../server/storage'
+import type { SongRecord } from '../../../../shared/music/songs'
+import {
+  OWNER_EMAIL,
+  type StudioWorker,
+  startStudioWorker,
+} from '../../../../test/worker/studioWorker'
+
+const PROJECT = 'jukebox'
+
+let worker: StudioWorker
+let cookie: string
+
+const generate = (body: Record<string, unknown>, on: StudioWorker = worker) =>
+  on.request('/api/v1/music/generate', {
+    method: 'POST',
+    cookie,
+    body: JSON.stringify({ project: PROJECT, ...body }),
+  })
+
+const songs = async (): Promise<SongRecord[]> => {
+  const response = await worker.request(`/api/v1/music/jobs?project=${PROJECT}`, { cookie })
+  expect(response.status).toBe(200)
+  return (await response.json<{ jobs: SongRecord[] }>()).jobs
+}
+
+/** The task a song queued, as the worker reads it. */
+const taskOf = async (id: string): Promise<unknown> => {
+  const parsed: unknown = JSON.parse((await queueJob(id))?.task ?? '{}')
+  return parsed
+}
+
+const queueJob = (id: string) =>
+  createGraphicsDatabase(worker.env.STUDIO_DB)
+    .select()
+    .from(graphicsJobs)
+    .where(and(eq(graphicsJobs.gameId, PROJECT), eq(graphicsJobs.id, id)))
+    .get()
+
+beforeAll(async () => {
+  worker = await startStudioWorker()
+  cookie = await worker.signIn(OWNER_EMAIL)
+})
+
+afterAll(async () => {
+  await worker.dispose()
+})
+
+describe('the music models', () => {
+  it('lists the seeded ACE Music V1 Flash with its longest song', async () => {
+    const response = await worker.request('/api/v1/music/models', { cookie })
+    expect(await response.json()).toEqual({
+      models: [{ id: 'ace-music-v1-flash', displayName: 'ACE Music V1 Flash', maxSeconds: 600 }],
+    })
+  })
+
+  it('makes Music a mode that can run', async () => {
+    const response = await worker.request('/api/v1/playground/modes', { cookie })
+    const modes = await response.json<{ ready: string[] }>()
+    expect(modes.ready).toContain('music')
+  })
+})
+
+describe('a song from a music model', () => {
+  let ids: string[] = []
+
+  it('queues one song per variation, each with the next seed and every option asked', async () => {
+    const response = await generate({
+      prompt: 'Upbeat indie pop, bright female vocal',
+      lyrics: '[Verse]\nMorning light',
+      duration: 60,
+      seed: 41,
+      variations: 2,
+      bpm: 120,
+      keyscale: 'D major',
+      timesignature: 4,
+      abc: true,
+      sampling: { music: { temperature: 0.9, topK: 80 } },
+      sampler: 'euler16',
+      steps: 20,
+      cfgScale: 1.5,
+    })
+    expect(response.status).toBe(202)
+    const answer = await response.json<{ id: string; ids: string[]; status: string }>()
+    expect(answer.ids).toHaveLength(2)
+    expect(answer.id).toBe(answer.ids[0])
+    ids = answer.ids
+
+    const tasks = await Promise.all(ids.map(taskOf))
+    expect(tasks).toEqual(
+      [41, 42].map((seed) => ({
+        kind: 'music',
+        caption: 'Upbeat indie pop, bright female vocal',
+        seed,
+        ext: 'mp3',
+        lyrics: '[Verse]\nMorning light',
+        duration: 60,
+        abc: true,
+        bpm: 120,
+        keyscale: 'D major',
+        timesignature: 4,
+        sampling: { music: { temperature: 0.9, topK: 80 } },
+        sampler: 'euler16',
+        steps: 20,
+        cfgScale: 1.5,
+      })),
+    )
+    const queued = await queueJob(ids[0] ?? '')
+    expect(queued?.model).toBe('ace-music-v1-flash')
+    expect(queued?.vramGbEstimate).toBe(11)
+    expect(JSON.parse(queued?.modelSource ?? '{}')).toMatchObject({
+      engine: 'ace-music',
+      files: [],
+      cliDefaults: { maxSeconds: 600, keepWarmSeconds: 600, maxVramGib: 12 },
+    })
+  })
+
+  it('lists the songs waiting, with their seed and settings', async () => {
+    const listed = await songs()
+    const first = listed.find((song) => song.id === ids[0])
+    expect(first).toMatchObject({
+      status: 'pending',
+      model: 'ace-music-v1-flash',
+      seed: 41,
+      settings: { lyrics: '[Verse]\nMorning light', duration: 60, bpm: 120, abc: true },
+      plan: null,
+      assetKey: null,
+    })
+  })
+
+  it('settles a landed song with its take and plan, and a failed one with its error', async () => {
+    const [landed = '', failed = ''] = ids
+    await uploadAsset(worker.env.STUDIO_ASSETS, {
+      game: PROJECT,
+      type: 'music',
+      name: landed,
+      data: new ArrayBuffer(3),
+      contentType: 'audio/mpeg',
+      ext: 'mp3',
+      createdBy: 'worker:w1',
+    })
+    const database = createGraphicsDatabase(worker.env.STUDIO_DB)
+    const plan = {
+      seed: 41,
+      seconds: 59.2,
+      plan: { bpm: 120, keyscale: 'D major', timesignature: '4', duration: 60, language: 'en' },
+      score: 'X:1\nK:D\n',
+    }
+    await database
+      .update(graphicsJobs)
+      .set({ status: 'done', generationMeta: JSON.stringify(plan) })
+      .where(eq(graphicsJobs.id, landed))
+    await database
+      .update(graphicsJobs)
+      .set({ status: 'failed', lastError: 'the song ended failed: out of memory' })
+      .where(eq(graphicsJobs.id, failed))
+
+    const listed = await songs()
+    expect(listed.find((song) => song.id === landed)).toMatchObject({
+      status: 'done',
+      assetKey: `${PROJECT}/music/${landed}/v1.mp3`,
+      version: 1,
+      plan,
+    })
+    expect(listed.find((song) => song.id === failed)).toMatchObject({
+      status: 'failed',
+      error: 'the song ended failed: out of memory',
+    })
+    const polled = await worker.request(`/api/v1/music/jobs/${landed}/poll`, {
+      method: 'POST',
+      cookie,
+    })
+    expect(await polled.json()).toEqual({ status: 'done', error: null })
+    const kept = await worker.request(`/api/v1/music/jobs/${landed}/save`, {
+      method: 'POST',
+      cookie,
+    })
+    expect(await kept.json()).toEqual({
+      assetKey: `${PROJECT}/music/${landed}/v1.mp3`,
+      version: 1,
+    })
+  })
+
+  it('makes an instrumental of lyrics marked Instrumental, and draws a seed when none is asked', async () => {
+    const response = await generate({
+      prompt: 'Calm harbour, solo piano',
+      lyrics: '[Verse]\nwaves',
+      makeInstrumental: true,
+    })
+    const { id } = await response.json<{ id: string }>()
+    const task = await taskOf(id)
+    expect(task).not.toHaveProperty('lyrics')
+    expect(task).toHaveProperty('seed')
+    expect(Number.isInteger(Reflect.get(Object(task), 'seed'))).toBe(true)
+  })
+
+  it.each([
+    ['a song past the model', { duration: 601 }, 'at most 600'],
+    ['a song of no length', { duration: 0 }, 'above 0'],
+    ['a negative seed', { seed: -1 }, 'seed'],
+    ['five variations', { variations: 5 }, 'variations'],
+    ['an unknown model', { model: 'nope' }, 'no enabled music model'],
+    ['text past the limit', { lyrics: 'la '.repeat(1400) }, '4096'],
+    ['an unknown sampler', { sampler: 'dpm' }, 'sampler'],
+    ['a tempo past the plan', { bpm: 400 }, 'tempo'],
+  ])('refuses %s', async (_name, change, says) => {
+    const response = await generate({ prompt: 'jazz', ...change })
+    expect(response.status).toBe(400)
+    expect((await response.json<{ error: string }>()).error).toContain(says)
+  })
+})
+
+describe('Suno, when its key is set and no model is named', () => {
+  it('refuses the options only a music model takes', async () => {
+    const withKey = await startStudioWorker({ APIFRAME_API_KEY: 'key' })
+    try {
+      const signedIn = await withKey.signIn(OWNER_EMAIL)
+      const response = await withKey.request('/api/v1/music/generate', {
+        method: 'POST',
+        cookie: signedIn,
+        body: JSON.stringify({ project: PROJECT, prompt: 'jazz', seed: 3, lyrics: 'la' }),
+      })
+      expect(response.status).toBe(400)
+      expect((await response.json<{ error: string }>()).error).toBe(
+        'seed, lyrics need a music model: Suno takes words, tags and a length',
+      )
+    } finally {
+      await withKey.dispose()
+    }
+  })
+})

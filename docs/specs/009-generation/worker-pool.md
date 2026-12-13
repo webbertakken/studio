@@ -184,7 +184,7 @@ A worker reporting the job it holds keeps it, however long it runs.
 `insufficient_memory` is a worker refusing a job that does not fit next to the models it holds
 loaded (the worker's memory admission). The job is not at fault, so it waits for a worker with room.
 
-`model_switched_off` is a worker refusing a model its operator has not switched on (a sound model is
+`model_switched_off` is a worker refusing a model its operator has not switched on (a sound or music model is
 where that operator accepts its licence; any other model only when switched off). The worker stops
 announcing a kind or model the moment it is switched off, so this reject is a race or a model the
 operator never switched on. The session remembers each model it refused (`refusedModels`, kept in

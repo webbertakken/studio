@@ -9,6 +9,7 @@
  */
 import { isOneOf } from '../kernel'
 import type { WorkerModelConvertTaskPayload } from './modelConversion'
+import type { WorkerMusicTaskPayload } from './music'
 import type { WorkerSoundTaskPayload } from './sound'
 
 /** Status of a generation job in the queue. */
@@ -36,6 +37,7 @@ export const WORKER_TASK_KINDS = [
   'svg',
   'model_convert',
   'sound',
+  'music',
 ] as const
 
 /** A task kind a worker can dispatch. */
@@ -350,6 +352,7 @@ export type WorkerTaskPayload =
   | WorkerSvgTaskPayload
   | WorkerModelConvertTaskPayload
   | WorkerSoundTaskPayload
+  | WorkerMusicTaskPayload
 
 /**
  * Body of an `offer` frame on the WebSocket worker channel.  The DO
@@ -446,7 +449,7 @@ export type WorkerModelCliDefaults = {
   readonly decimationTarget?: number
   /** Texture pixels per side in a mesh model's GLB (the worker's 1024 when absent). */
   readonly textureSize?: number
-  /** The longest sound a sound model makes, in seconds; required for `sa3-cpp`. */
+  /** The longest sound or song a model makes, in seconds; required for `sa3-cpp` and `ace-music`. */
   readonly maxSeconds?: number
 }
 
@@ -457,7 +460,15 @@ export type WorkerModelCliDefaults = {
  * its built-in dispatch, which is synthetic-only).
  */
 export type WorkerModelSource = {
-  readonly engine: 'sd-cpp' | 'llama-cpp' | 'onnx' | 'torch' | 'convert' | 'sa3-cpp' | 'synthetic'
+  readonly engine:
+    | 'sd-cpp'
+    | 'llama-cpp'
+    | 'onnx'
+    | 'torch'
+    | 'convert'
+    | 'sa3-cpp'
+    | 'ace-music'
+    | 'synthetic'
   readonly files: readonly WorkerModelFile[]
   readonly cliDefaults: WorkerModelCliDefaults
 }
