@@ -201,6 +201,11 @@ describe('Models', () => {
     expect(candidates).not.toContain('z-image-turbo')
   })
 
+  it('offers Ideogram 4.6 dev for both Change and Remove', () => {
+    expect(candidatesFor('change', null)).toContain('ideogram-4.6-dev')
+    expect(candidatesFor('remove', null)).toContain('ideogram-4.6-dev')
+  })
+
   it('lets the owner make another model the default', async () => {
     const setDefault = vi.fn(async () => ok)
     render(

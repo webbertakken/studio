@@ -83,8 +83,9 @@ states what the registry is and the rules it keeps.
   11.5 GiB peak on a 1024x768 picture and an edit, measured on an RTX 4090, plus room); `vramGbEstimate` is 13;
   `cfgScale` 1 is required by the worker's parser and unused (no guidance). It downloads no files: the pipeline
   fetches its own weights at a pinned revision. Its capabilities are `prompt`, `refImage`, `seed`, `widthHeight`
-  and `ext`; a job with a mask or an init picture is refused. Licence: Ideogram 4.6 Non-Commercial, free
-  commercial use under US$1M annual revenue, never as a hosted model service. The weights are gated: a worker
+  and `ext`; a job with a mask or an init picture is refused. It fills Change, and Remove by name like the other
+  mask-free removers: the reference picture and "Remove the <object>…", never a mask. Licence: Ideogram 4.6
+  Non-Commercial, free commercial use under US$1M annual revenue, never as a hosted model service. The weights are gated: a worker
   whose operator has not accepted the licence and kept a Hugging Face token fails its job, retried elsewhere.
 - **Capability**: a slug naming one input a model can take, per kind. The catalog is
   `apps/studio/src/shared/types/capabilities.ts` (for images: `prompt`, `negativePrompt`,

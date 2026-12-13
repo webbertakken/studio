@@ -17,11 +17,12 @@ describe('production routes', () => {
     })
   })
 
-  it('changes pictures locally with Ideogram 4.6 dev, the mode it won', () => {
+  it('changes and removes locally with Ideogram 4.6 dev, by name for a removal', () => {
+    // It removes by name (RemovalModel.requiresObjectName), so it can fill the Remove role too.
     expect(productionRouteOf('ideogram-4.6-dev')).toEqual({
       kind: 'local',
       registryModelId: 'ideogram-4.6-dev',
-      modes: ['edit'],
+      modes: ['removal', 'edit'],
     })
   })
 
