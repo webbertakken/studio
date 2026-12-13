@@ -40,4 +40,5 @@
 - A dry run loads a local copy with every migration and checks each moved row is there and no foreign key breaks;
   the run against production checks the same, and a minis uid moves as the member id `--member old=new` names.
 - FTD editor, Glimpse pictures, doodle drawings, logic puzzles and game settings become the minis connected app.
-- `studio.minis.gg` becomes the minis app's address or redirects (decided at cutover).
+- `studio.minis.gg` is the minis app's address (decided at cutover, 2026-12-13); it forwards the worker wire to the
+  studio until every worker has moved.
