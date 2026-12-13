@@ -26,7 +26,7 @@ const decodeStoredMeta = (entry: StoredObject | undefined): AssetMeta => {
 
 const toArrayBuffer = async (value: unknown): Promise<ArrayBuffer> => {
   if (value instanceof ArrayBuffer) return value
-  if (typeof value === 'string') return new TextEncoder().encode(value).buffer as ArrayBuffer
+  if (typeof value === 'string') return new TextEncoder().encode(value).buffer
   return new Response(value as ReadableStream).arrayBuffer()
 }
 
@@ -73,7 +73,7 @@ const createMockBucket = () => {
   const seed = (key: string, body: string, contentType?: string) => {
     etagCounter += 1
     store.set(key, {
-      body: new TextEncoder().encode(body).buffer as ArrayBuffer,
+      body: new TextEncoder().encode(body).buffer,
       contentType,
       etag: `etag-${etagCounter}`,
     })
@@ -99,7 +99,7 @@ describe('uploadAsset', () => {
   })
 
   it('creates v1 on first upload', async () => {
-    const data = new TextEncoder().encode('image-data').buffer as ArrayBuffer
+    const data = new TextEncoder().encode('image-data').buffer
 
     const result = await uploadAsset(bucket, {
       game: 'game-of-elements',
@@ -143,7 +143,7 @@ describe('uploadAsset', () => {
       'application/json',
     )
 
-    const data = new TextEncoder().encode('new-image-data').buffer as ArrayBuffer
+    const data = new TextEncoder().encode('new-image-data').buffer
 
     const result = await uploadAsset(bucket, {
       game: 'game-of-elements',
@@ -171,7 +171,7 @@ describe('uploadAsset', () => {
   })
 
   it('writes both versioned and latest keys', async () => {
-    const data = new TextEncoder().encode('img').buffer as ArrayBuffer
+    const data = new TextEncoder().encode('img').buffer
 
     await uploadAsset(bucket, {
       game: 'game-of-elements',
@@ -191,7 +191,7 @@ describe('uploadAsset', () => {
     // The old copy-via-get path (put versioned -> get versioned -> put latest) triggered R2
     // "simultaneous reads on the same object" (10058) by reading a hot, just-written key. The
     // latest copy must come straight from the in-memory source data instead.
-    const data = new TextEncoder().encode('img').buffer as ArrayBuffer
+    const data = new TextEncoder().encode('img').buffer
 
     await uploadAsset(bucket, {
       game: 'game-of-elements',
@@ -213,7 +213,7 @@ describe('uploadAsset', () => {
     // backoff resolves on the next macrotask instead of a real delay.
     vi.useRealTimers()
     vi.spyOn(Math, 'random').mockReturnValue(0)
-    const data = new TextEncoder().encode('img').buffer as ArrayBuffer
+    const data = new TextEncoder().encode('img').buffer
 
     // Fail the first put attempt with a transient 10058 rate-limit; the retry then uses the base
     // mock implementation and succeeds.
@@ -241,7 +241,7 @@ describe('uploadAsset', () => {
     game: 'game-of-elements',
     type: 'creatures',
     name: 'golem-stone',
-    data: new TextEncoder().encode(body).buffer as ArrayBuffer,
+    data: new TextEncoder().encode(body).buffer,
     contentType: 'image/webp',
     ext: 'webp',
     createdBy,
