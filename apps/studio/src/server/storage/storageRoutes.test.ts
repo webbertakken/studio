@@ -91,6 +91,7 @@ describe('GET /assets/:game/:type/:name/latest.* (public download)', () => {
 
   const makeObject = (body: string) => ({
     body,
+    size: body.length,
     etag: 'etag-1',
     httpMetadata: { contentType: 'image/webp' },
   })
@@ -234,5 +235,62 @@ describe('GET /assets/:game/:type/:name/versions', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual(meta)
+  })
+})
+
+describe('GET /assets/... with a Range (a player seeking in a take)', () => {
+  const take = '0123456789'
+  const bucket = () => ({
+    head: vi.fn(async () => ({ size: take.length, etag: 'e' })),
+    get: vi.fn(async (_key: string, options?: { range?: { offset: number; length: number } }) => {
+      const range = options?.range
+      const body = range ? take.slice(range.offset, range.offset + range.length) : take
+      return { body, size: take.length, etag: 'e', httpMetadata: { contentType: 'audio/mpeg' } }
+    }),
+  })
+  const app = new Hono().route('/', assetDownloadRoutes)
+  const ask = (path: string, range: string | undefined, assets: ReturnType<typeof bucket>) =>
+    app.request(path, range ? { headers: { Range: range } } : {}, { STUDIO_ASSETS: assets })
+
+  it.each(['/assets/p/music/song/v1.mp3', '/assets/p/music/song/latest.mp3'])(
+    'answers the asked bytes of %s with 206 and where they lie',
+    async (path) => {
+      const assets = bucket()
+      const response = await ask(path, 'bytes=2-5', assets)
+      expect(response.status).toBe(206)
+      expect(await response.text()).toBe('2345')
+      expect(response.headers.get('content-range')).toBe('bytes 2-5/10')
+      expect(response.headers.get('content-length')).toBe('4')
+      expect(response.headers.get('accept-ranges')).toBe('bytes')
+      expect(assets.get).toHaveBeenCalledWith(expect.any(String), {
+        range: { offset: 2, length: 4 },
+      })
+    },
+  )
+
+  it('answers the whole take, saying ranges are taken, when none is asked', async () => {
+    const response = await ask('/assets/p/music/song/v1.mp3', undefined, bucket())
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(take)
+    expect(response.headers.get('accept-ranges')).toBe('bytes')
+    expect(response.headers.get('content-length')).toBe('10')
+  })
+
+  it('answers 416 for a range past the end, and the whole file for one it cannot read', async () => {
+    const past = await ask('/assets/p/music/song/v1.mp3', 'bytes=50-', bucket())
+    expect(past.status).toBe(416)
+    expect(past.headers.get('content-range')).toBe('bytes */10')
+    const several = await ask('/assets/p/music/song/v1.mp3', 'bytes=0-1,4-5', bucket())
+    expect(several.status).toBe(200)
+  })
+
+  it('answers 404 for a take that is not there', async () => {
+    const assets = { head: vi.fn(async () => null), get: vi.fn(async () => null) }
+    const response = await app.request(
+      '/assets/p/music/gone/v1.mp3',
+      { headers: { Range: 'bytes=0-1' } },
+      { STUDIO_ASSETS: assets },
+    )
+    expect(response.status).toBe(404)
   })
 })

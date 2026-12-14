@@ -23,16 +23,13 @@ import { listVersions } from './downloadAsset'
 import { isPrivateAssetKey } from './privateAssets'
 import { rollbackLatest } from './restoreLatestAlias'
 import { retryTransientR2Op } from './retryTransientR2Op'
+import { serveObject } from './serveObject'
 import { uploadAsset } from './uploadAsset'
 
 /** Environment bindings required by storage routes (extends auth env with R2) */
 type StorageEnv = StudioAuthEnv & {
   STUDIO_ASSETS: R2Bucket
 }
-
-/** Extracts the Content-Type from an R2 object, falling back to octet-stream */
-const getContentType = (object: R2Object): string =>
-  object.httpMetadata?.contentType ?? 'application/octet-stream'
 
 const VERSIONS_SEGMENT = 'versions'
 const VERSIONS_LISTING = /\/assets\/[^/]+\/[^/]+\/[^/]+\/versions$/
@@ -63,18 +60,15 @@ export const assetDownloadRoutes = new Hono<{ Bindings: StorageEnv }>()
     if (isPrivateAssetKey(key)) return c.notFound()
 
     // The `latest.*` alias is a single object read concurrently by every game client + the editor
-    // + the reconcile loop, so it routinely trips R2's per-object read limit (10058) — retry the
+    // + the reconcile loop, so it routinely trips R2's per-object read limit (10058); `serveObject` retries the
     // transient blips instead of surfacing a broken image.
-    const object = await retryTransientR2Op(() => c.env.STUDIO_ASSETS.get(key), {
-      label: `get ${key}`,
-    })
-    if (!object) return c.notFound()
-
-    const headers = isLatest ? latestCacheHeaders(object.etag) : versionedCacheHeaders()
-
-    return new Response(object.body, {
-      headers: { 'Content-Type': getContentType(object), ...headers },
-    })
+    const served = await serveObject(
+      c.env.STUDIO_ASSETS,
+      key,
+      c.req.header('range') ?? null,
+      (etag) => (isLatest ? latestCacheHeaders(etag) : versionedCacheHeaders()),
+    )
+    return served ?? c.notFound()
   })
 
   // Catch-all download: serve any R2 key directly
@@ -85,17 +79,14 @@ export const assetDownloadRoutes = new Hono<{ Bindings: StorageEnv }>()
     const key = path.slice(path.indexOf('/assets/') + '/assets/'.length)
     if (!key || isPrivateAssetKey(key)) return c.notFound()
 
-    const object = await retryTransientR2Op(() => c.env.STUDIO_ASSETS.get(key), {
-      label: `get ${key}`,
-    })
-    if (!object) return c.notFound()
-
     const isVersioned = /\/v\d+\.\w+$/.test(key)
-    const headers = isVersioned ? versionedCacheHeaders() : latestCacheHeaders(object.etag)
-
-    return new Response(object.body, {
-      headers: { 'Content-Type': getContentType(object), ...headers },
-    })
+    const served = await serveObject(
+      c.env.STUDIO_ASSETS,
+      key,
+      c.req.header('range') ?? null,
+      (etag) => (isVersioned ? versionedCacheHeaders() : latestCacheHeaders(etag)),
+    )
+    return served ?? c.notFound()
   })
 
 /** Authenticated asset management routes */
