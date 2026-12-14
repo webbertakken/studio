@@ -72,8 +72,9 @@ export const SongWords = {
       song.title === null
         ? 'title: exactly three words, evocative, in title case, no quotes and no punctuation.'
         : 'title: keep the title you are given, as it is.',
-      'imagePrompt: 40 to 80 words describing square album cover artwork for the song: its subject, setting, style,',
-      'palette and mood, drawn from the song. A picture only: no text, no letters, no words, no logos.',
+      'imagePrompt: 40 to 80 words describing one square painting that evokes the song: its subject, setting, style,',
+      'palette and mood. Describe the scene itself, never a record, sleeve, cover, poster or frame, and never name',
+      'the song. The picture holds no text, no letters, no words, no logos.',
     ].join('\n')
     const lyrics = song.lyrics.trim().slice(0, 600)
     const user = [
@@ -108,6 +109,6 @@ export const SongWords = {
   },
 
   /** A cover prompt of the title and the description, for when no model writes one. */
-  fallbackPrompt: (title: string, caption: string): string =>
-    `Square album cover artwork for the song "${title}": ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour, no text, no letters, no logos.`,
+  fallbackPrompt: (caption: string): string =>
+    `A square painting of the scene and mood this music evokes: ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour. No text, no letters, no words, no logos; not a record, sleeve or poster.`,
 } as const

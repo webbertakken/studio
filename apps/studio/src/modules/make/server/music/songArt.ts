@@ -46,7 +46,7 @@ async function wordsFor(
   const fallback = (why: string) => {
     const title = song.title ?? SongWords.fallbackTitle(song.caption)
     telemetry.degraded('music', 'a song was named by its description', { why })
-    return { title, coverPrompt: SongWords.fallbackPrompt(title, song.caption) }
+    return { title, coverPrompt: SongWords.fallbackPrompt(song.caption) }
   }
   const model = dependencies.words
   if (model === null) return fallback('no words model')

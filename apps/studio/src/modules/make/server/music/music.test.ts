@@ -271,7 +271,7 @@ describe('a song\u2019s title and cover', () => {
     expect((await rowOf(second))?.coverRunId).toBe(row?.coverRunId)
     const cover = await queueJob(row?.coverRunId ?? '')
     expect(cover?.kind).toBe('image')
-    expect(cover?.prompt).toContain('no text')
+    expect(cover?.prompt).toContain('No text')
   })
 
   it('keeps the title the maker gave, and serves the cover once it is drawn', async () => {

@@ -62,6 +62,6 @@ describe('a song\u2019s words', () => {
     const words: WordsModel = { run: () => new Promise(() => {}) }
     const art = await songArtFor({ words, roles: roles(), timeoutMs: 5 }, song)
     expect(art.title).toBe('Dreamy Synthwave Warm')
-    expect(art.coverPrompt).toContain('no text')
+    expect(art.coverPrompt).toContain('No text')
   })
 })
