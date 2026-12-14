@@ -90,13 +90,13 @@ Frames are tagged JSON (`apps/studio/src/shared/types/workerWs.ts`), validated s
 | Worker to server | `hello`, `heartbeat`, `accept`, `reject`, `completeJson`, `fail`, `logBatch`, `readyForMore` |
 | Server to worker | `welcome`, `offer`, `heartbeatAck`, `completeAck`, `failAck`, `error`                        |
 
-| Close code | Error code           | When                                                   |
-| ---------- | -------------------- | ------------------------------------------------------ |
-| `4001`     | `auth_failed`        | Unknown worker or wrong token on `hello`               |
-| `4002`     | `protocol_violation` | Malformed frame, unauthenticated frame, unknown job id |
-| `4003`     | `duplicate_worker`   | The same worker connected again                        |
-| `4004`     | `worker_deleted`     | An operator deleted the worker                         |
-| `1000`     | `internal_error`     | Heartbeat timeout and other server-side closes         |
+| Close code | Error code           | When                                                                                  |
+| ---------- | -------------------- | ------------------------------------------------------------------------------------- |
+| `4001`     | `auth_failed`        | Unknown worker or wrong token on `hello`                                              |
+| `4002`     | `protocol_violation` | Malformed frame, unauthenticated frame, unknown job id (a `reject` of one is ignored) |
+| `4003`     | `duplicate_worker`   | The same worker connected again                                                       |
+| `4004`     | `worker_deleted`     | An operator deleted the worker                                                        |
+| `1000`     | `internal_error`     | Heartbeat timeout and other server-side closes                                        |
 
 `closeCodeForError` pairs each error code with its close code. `auth_failed` and
 `protocol_violation` send an `error` frame before closing; deletion, replacement and heartbeat
@@ -180,6 +180,12 @@ before the offer arrived says idle too), has the offer released:
   how long it was held.
 
 A worker reporting the job it holds keeps it, however long it runs.
+
+A worker can also be slow to answer an offer while heartbeating idle: PCWebber took 88 seconds to
+refuse one while it loaded a model. The studio has released that offer by then, so the late `reject`
+is ignored with a `degraded` log ("late reject ignored"); the
+socket and the slot's current offer stay. Any other frame naming a job the session does not hold
+stays a protocol violation.
 
 `insufficient_memory` is a worker refusing a job that does not fit next to the models it holds
 loaded (the worker's memory admission). The job is not at fault, so it waits for a worker with room.

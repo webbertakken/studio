@@ -426,10 +426,19 @@ describe('accept / reject', () => {
     expect(ctx.fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
   })
 
-  it('protocol violation when reject jobId does not match the offered job', async () => {
+  // A worker slow to answer an offer (88 s on PCWebber while a model loaded) heartbeats idle meanwhile,
+  // so the studio releases that offer and makes the next; the old offer's reject arrives afterwards.
+  it('ignores a reject of an offer it no longer holds, keeping the socket and the current offer', async () => {
     const ctx = await offered()
-    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, rejectFrame('not-mine', 'huh'))
-    expect(ctx.ws.closes[0]?.code).toBe(4002)
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      rejectFrame('released-earlier', 'insufficient memory', 'insufficient_memory'),
+    )
+    expect(ctx.ws.closes).toEqual([])
+    expect(ctx.fake.requeueJob).not.toHaveBeenCalled()
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, acceptFrame(ctx.job.id))
+    expect(ctx.ws.closes).toEqual([])
   })
 
   it('requeues (no attempt) on a structured transient code regardless of wording', async () => {
