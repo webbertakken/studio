@@ -30,6 +30,7 @@ import {
 } from './liveness'
 import { ModelRefusals } from './modelRefusals'
 import { parseInbound, type ParseFailure } from './parseInbound'
+import { isTransientReject } from './rejects'
 import { MAX_ATTEMPTS_DEFAULT, type WorkerConnectionsRepository } from './repository'
 import type { SessionStore } from './sessionStore'
 import { rebuildSessions, type SessionRecord } from './sessionStore'
@@ -485,7 +486,12 @@ export class WorkerConnectionsOrchestrator {
     code?: WorkerRejectCode,
   ): Promise<void> {
     if (!session.currentJob || session.currentJob.jobId !== jobId) {
-      return this.fatal(session.ws, 'protocol_violation', `reject for unknown jobId ${jobId}`)
+      // A late answer to an offer already released (the worker heartbeat idle while it weighed the
+      // offer; worker-pool.md, "A slot the worker no longer holds"): the job is queued again already.
+      const holding = session.currentJob?.jobId ?? null
+      const detail = { workerId: session.workerId, jobId, holding }
+      telemetry.degraded('workerConnections', 'late reject ignored', detail)
+      return
     }
     const gameId = session.currentJob.gameId
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })
@@ -617,28 +623,6 @@ export class WorkerConnectionsOrchestrator {
 const HELD_OFFER_GRACE_MS = 60_000
 /** Idle heartbeats in a row, past the grace, that release a held offer. */
 const HELD_OFFER_IDLE_HEARTBEATS = 2
-
-/** Structured codes that mean "temporarily unavailable, requeue without an attempt". */
-const TRANSIENT_REJECT_CODES: ReadonlySet<WorkerRejectCode> = new Set([
-  'busy',
-  'paused',
-  'insufficient_memory',
-  'model_switched_off',
-])
-
-/**
- * A reject the worker sends because it is temporarily unavailable (busy with another job, paused by
- * the operator, or the job does not fit next to the models it has loaded), as opposed to a permanent "I cannot run this" reject. Transient rejects requeue
- * the job without counting an attempt; see `onReject`.
- *
- * Modern workers send a structured `code` (see `WorkerRejectCode`); the regex on the free-text
- * reason remains as a fallback for workers that pre-date the code field. Matches the worker's wire
- * shape in `studio-worker/src/ws/{types,session}.rs`.
- */
-function isTransientReject(reason: string, code?: WorkerRejectCode): boolean {
-  if (code !== undefined) return TRANSIENT_REJECT_CODES.has(code)
-  return /in-flight job|already busy|paused by operator/i.test(reason)
-}
 
 function emptyCapabilities(_workerId: string): WorkerCapabilities {
   return {
