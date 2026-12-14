@@ -7,6 +7,7 @@ import type { ApiResult } from '../../../client/api'
 import { nowPlaying, type NowPlayingStore } from '../../../design/audio/nowPlaying'
 import { Chip, Composer, type ComposerRefusal } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
+import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { ACE_MUSIC_ATTRIBUTION } from '../../../shared/types/music'
 import { type AudioApi, type Song, songPathOf } from './audioApi'
 import { SongComposer } from './songComposer'
@@ -151,6 +152,12 @@ export const MusicMode = ({
     if (result.ok) await onStarted()
     return refusalOf(result)
   }
+  const setDefault = async (modelId: string, key: string, value: ParameterValue | null) => {
+    const result = await api.setParameterDefault(modelId, key, value)
+    if (!result.ok) return result.error.error
+    await onStarted()
+    return null
+  }
   const fill = (next: SongDraft) => {
     setDraft(next)
     setFills((count) => count + 1)
@@ -164,11 +171,7 @@ export const MusicMode = ({
     if (!model) return
     const request = SongDraft.request(
       { ...SongDraft.fromSong(song), seed: '', variations: 1 },
-      {
-        id: song.model ?? model.id,
-        maxSeconds:
-          models.find((candidate) => candidate.id === song.model)?.maxSeconds ?? model.maxSeconds,
-      },
+      models.find((candidate) => candidate.id === song.model) ?? model,
     )
     if (!request.ok) return setRowRefusal(request.message)
     const refused = await compose(request.body)
@@ -220,6 +223,7 @@ export const MusicMode = ({
               captionRef={captionRef}
               onDraft={setDraft}
               onCompose={compose}
+              onSetDefault={setDefault}
             />
             {draft.caption.trim() === '' && draft.coverOf === null ? (
               <Examples

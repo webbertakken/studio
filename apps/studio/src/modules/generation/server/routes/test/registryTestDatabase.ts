@@ -94,6 +94,8 @@ const REGISTRY_DDL = `
     supportedFieldsJson TEXT NOT NULL DEFAULT '[]',
     exposedFieldsJson   TEXT NOT NULL DEFAULT '[]',
     defaultSettingsJson TEXT NOT NULL DEFAULT '{}',
+    parameterSchemaJson TEXT NOT NULL DEFAULT '[]',
+    parameterOverridesJson TEXT NOT NULL DEFAULT '{}',
     staticCheckJson     TEXT,
     liveCheckJson       TEXT,
     enabled             INTEGER NOT NULL DEFAULT 1,

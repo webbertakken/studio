@@ -19,6 +19,7 @@ export const STUDIO_AUDIT_ACTIONS = [
   'agentRequest',
   'modelRoleDefaultChanged',
   'modelRoleOverrideChanged',
+  'modelParameterDefaultChanged',
   'workerPaused',
   'workerResumed',
 ] as const

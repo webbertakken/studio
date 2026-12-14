@@ -15,21 +15,22 @@ const task = {
   lyrics: '[Verse]\nneon',
   duration: 150,
   seed: 42,
-  abc: true,
   score: 'X:1\nK:C\nC|',
   bpm: 118,
   keyscale: 'A major',
   timesignature: 4,
-  sampling: { plan: { temperature: 1 }, music: { topK: 80, topP: 0.95, penalty: 1.2, window: 50 } },
-  sampler: 'ab3',
-  steps: 15,
-  cfgScale: 1,
   ext: 'mp3',
+  options: { abc: false, sampler: 'euler50', sampling: { music: { top_k: 80 } } },
 }
 
 describe('decodeMusicTask', () => {
   it('reads every option the worker runs', () => {
     expect(decodeMusicTask(task)).toEqual({ ok: true, value: task })
+  })
+
+  it('drops the typed sampling fields: the parameters carry them as options', () => {
+    const decoded = decodeMusicTask({ kind: 'music', caption: 'jazz', sampler: 'ab3', cfgScale: 2 })
+    expect(decoded).toEqual({ ok: true, value: { kind: 'music', caption: 'jazz' } })
   })
 
   it('reads a task with only its description', () => {
@@ -47,9 +48,7 @@ describe('decodeMusicTask', () => {
     ['a tempo past the plan', { bpm: 301 }],
     ['no beats per bar', { timesignature: 0 }],
     ['a blank score', { score: '' }],
-    ['an unknown sampler', { sampler: 'dpm' }],
-    ['a temperature past its bound', { sampling: { music: { temperature: 3 } } }],
-    ['an unknown stage dropped, a bad one refused', { sampling: { abc: { topK: 0 } } }],
+    ['options that are no map', { options: ['abc'] }],
     ['a format other than mp3 or wav', { ext: 'flac' }],
   ])('refuses %s', (_name, change) => {
     expect(decodeMusicTask({ ...task, ...change }).ok).toBe(false)

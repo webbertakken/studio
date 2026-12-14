@@ -43,7 +43,7 @@ test('a song is composed with lyrics and options and queued for a machine', asyn
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByLabel('Tempo', { exact: true }).fill('118')
   await page.getByLabel('Key', { exact: true }).selectOption('A major')
-  await page.getByText('Sampling').click()
+  await page.getByText('Model settings').click()
   await check(page, 'music-options', testInfo)
 
   const answer = page.waitForResponse((response) => response.url().endsWith('/music/generate'))
@@ -75,4 +75,72 @@ test('a loop is asked with a length it can loop', async ({ page }, testInfo) => 
   const response = await answer
   expect(response.status()).toBe(202)
   expect(response.request().postDataJSON()).toMatchObject({ loop: true, duration: 30 })
+})
+
+/** The parameter each project overrides, so the five widths never meet on one override. */
+const OVERRIDES: Readonly<
+  Record<string, { key: string; label: string; group: string; value: number; original: number }>
+> = {
+  desktop: { key: 'cfg_scale', label: 'Guidance', group: 'Audio', value: 3, original: 1 },
+  laptop: { key: 'sampling.plan.top_k', label: 'Top k', group: 'Plan', value: 40, original: 30 },
+  tablet: { key: 'sampling.abc.top_k', label: 'Top k', group: 'Score', value: 40, original: 30 },
+  phone: { key: 'sampling.music.top_k', label: 'Top k', group: 'Music', value: 64, original: 100 },
+  small: {
+    key: 'sampling.music.window',
+    label: 'Penalty window',
+    group: 'Music',
+    value: 20,
+    original: 50,
+  },
+}
+
+test("a model's parameters show their defaults, and the team's override beside the original", async ({
+  page,
+}, testInfo) => {
+  const models = (await (await page.request.get('/api/v1/music/models')).json()) as {
+    models: Array<{ id: string }>
+  }
+  test.skip(models.models.length === 0, 'no music model is enabled')
+  const model = models.models[0]?.id ?? ''
+  const chosen = OVERRIDES[testInfo.project.name] ?? OVERRIDES['desktop']
+  if (chosen === undefined) throw new Error('no override for this project')
+  const url = `/api/v1/generation/models/${model}/parameters/${chosen.key}`
+  await page.request.put(url, { data: { value: null } })
+
+  await page.goto('/make?mode=music')
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.getByText('Model settings', { exact: true }).click()
+  const group = page.getByRole('group', { name: chosen.group })
+  const field = group
+    .locator('.parameter-field')
+    .filter({ has: page.getByLabel(chosen.label, { exact: true }) })
+  await expect(field.getByText('default', { exact: true })).toBeVisible()
+  await expect(field.getByText(`Default ${chosen.original}`, { exact: true })).toBeVisible()
+  await field.scrollIntoViewIfNeeded()
+  await check(page, 'music-parameters-default', testInfo)
+  await group.screenshot({ path: testInfo.outputPath('music-parameters-default-group.png') })
+
+  // A value typed over the default drops its mark and is made the team's default.
+  await field.getByLabel(chosen.label, { exact: true }).fill(String(chosen.value))
+  await expect(field.getByText('default', { exact: true })).toHaveCount(0)
+  const kept = page.waitForResponse((response) => response.url().endsWith(chosen.key))
+  await field
+    .getByRole('button', { name: `Make ${chosen.value} the default for ${chosen.label}` })
+    .click()
+  expect((await kept).status()).toBe(200)
+  await expect(
+    field.getByText(`Default ${chosen.value}, set for the team; the model's is ${chosen.original}`),
+  ).toBeVisible()
+  await expect(field.getByText('default', { exact: true })).toBeVisible()
+  await field.scrollIntoViewIfNeeded()
+  await check(page, 'music-parameters-overridden', testInfo)
+  await group.screenshot({ path: testInfo.outputPath('music-parameters-overridden-group.png') })
+
+  // Reset returns to the model's own.
+  await field.getByRole('button', { name: `Reset ${chosen.label} to ${chosen.original}` }).click()
+  await expect(field.getByText(`Default ${chosen.original}`, { exact: true })).toBeVisible()
+  const after = (await (await page.request.get(url.replace(`/${chosen.key}`, ''))).json()) as {
+    parameters: Array<{ parameter: { key: string }; override: unknown }>
+  }
+  expect(after.parameters.find((entry) => entry.parameter.key === chosen.key)?.override).toBeNull()
 })

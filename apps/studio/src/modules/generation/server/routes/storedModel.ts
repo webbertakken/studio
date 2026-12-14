@@ -15,6 +15,10 @@ import {
 import { parseStored } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import {
+  decodeParameterSchema,
+  type ParameterSchema,
+} from '../../../../shared/types/modelParameters'
+import {
   WORKER_TASK_KINDS,
   type WorkerModelFile,
   type WorkerTaskKind,
@@ -35,6 +39,8 @@ export type ModelInput = {
   readonly supportedFields?: readonly string[] | undefined
   readonly exposedFields?: readonly string[] | undefined
   readonly defaultSettings?: Readonly<Record<string, unknown>> | undefined
+  /** The model's parameters with their original defaults; an owner's overrides are never part of a save. */
+  readonly parameterSchema?: ParameterSchema | undefined
   readonly enabled?: boolean | undefined
 }
 
@@ -54,6 +60,7 @@ export const decodeModelInput: Decoder<ModelInput> = Codec.object({
   supportedFields: Codec.optional(strings),
   exposedFields: Codec.optional(strings),
   defaultSettings: Codec.optional(settingsRecord),
+  parameterSchema: Codec.optional(decodeParameterSchema),
   enabled: Codec.optional(Codec.boolean),
 })
 
@@ -62,7 +69,7 @@ type ModelRow = typeof studioModels.$inferSelect
 /** The columns a save writes: every field the input carries, and the static check it ran. */
 export type StoredModelColumns = Omit<
   ModelRow,
-  'id' | 'liveCheckJson' | 'addedBy' | 'createdAt' | 'updatedAt'
+  'id' | 'liveCheckJson' | 'addedBy' | 'createdAt' | 'updatedAt' | 'parameterOverridesJson'
 >
 
 /** A save's input as the `studioModels` columns hold it; `storedModelInput` reads it back. */
@@ -80,6 +87,7 @@ export const storedModelColumns = (
   supportedFieldsJson: JSON.stringify(input.supportedFields ?? []),
   exposedFieldsJson: JSON.stringify(input.exposedFields ?? []),
   defaultSettingsJson: JSON.stringify(input.defaultSettings ?? {}),
+  parameterSchemaJson: JSON.stringify(input.parameterSchema ?? []),
   staticCheckJson: JSON.stringify(staticCheck),
   enabled: input.enabled === false ? 0 : 1,
 })
@@ -92,6 +100,7 @@ const parsedRow = (row: ModelRow) => ({
   supportedFields: parseStored(row.supportedFieldsJson),
   exposedFields: parseStored(row.exposedFieldsJson),
   defaultSettings: parseStored(row.defaultSettingsJson),
+  parameterSchema: parseStored(row.parameterSchemaJson),
   staticCheck: parseStored(row.staticCheckJson),
   liveCheck: parseStored(row.liveCheckJson),
   enabled: row.enabled === 1,
@@ -125,6 +134,7 @@ export function storedModelInput(row: ModelRow): ModelInput | null {
     supportedFields: view.supportedFields,
     exposedFields: view.exposedFields,
     defaultSettings: view.defaultSettings,
+    parameterSchema: view.parameterSchema,
     enabled: view.enabled,
   }
 }

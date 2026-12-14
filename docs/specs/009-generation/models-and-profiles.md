@@ -62,9 +62,10 @@ states what the registry is and the rules it keeps.
   defaults are `maxSeconds` 600, `keepWarmSeconds` 600 and `maxVramGib` 12 (the worker plans its service for a
   12 GiB card at most), with `cfgScale`, `steps`, `width` and `height` 0 for the worker's parser;
   `vramGbEstimate` is 11 (6.4 GiB held warm, 10 GiB at a song's peak on an RTX 4090). Its capabilities are
-  `caption`, `lyrics`, `duration`, `seed`, `abc`, `score`, `bpm`, `keyscale`, `timesignature`, `sampling`,
-  `sampler`, `steps`, `cfgScale`, `loop` and `ext` (`WorkerMusicTaskPayload`, `shared/types/music.ts`; `loop`
-  from migration 0013). A song is stored as mp3; a loop (at most 120 s) as 16-bit wav, since mp3 pads its ends. The worker reports
+  `caption`, `lyrics`, `duration`, `seed`, `score`, `bpm`, `keyscale`, `timesignature`, `loop`, `ext` and
+  `options` (`WorkerMusicTaskPayload`, `shared/types/music.ts`; migration 0014). How it runs (the score, the
+  language model's sampling per stage, the audio solver) is its [parameters](#parameters), the options its service
+  validates, ranged as the service ranges them. A song is stored as mp3; a loop (at most 120 s) as 16-bit wav, since mp3 pads its ends. The worker reports
   what the model planned (seed, length, tempo, key, metre, language, score) as the job's `generationMeta`.
   Licence: ACE Music v1 Flash Community License: commercial use is free under US$500k yearly revenue, and a product
   others use shows "ACE Music", linked to https://acemusic.ai, where its music is made or played (Make: Music does);
@@ -104,6 +105,35 @@ states what the registry is and the rules it keeps.
 - **Model source** (`ModelSource`): the resolved, JSON-serialised download-and-run description a
   worker receives on every offer (`resolveModelSourceFromDatabase`). Only enabled models with a
   known engine resolve.
+
+## Parameters
+
+- **Parameter schema** (`parameterSchemaJson`, migration 0014; `shared/types/modelParameters.ts`): each input a model
+  takes beyond its task's typed fields, declared with its `key` as the model spells it (a dot nests it:
+  `sampling.music.top_k`), `label`, `help`, `level` (`basic` shows up front, `advanced` behind Options), `group`,
+  `type` and its original `default` (null: the model decides, said by `defaultWords`). A `number` has `min`, `max`,
+  `step` and `whole`; a `choice` its `choices`; a `toggle` is on or off. The studio draws every control from it,
+  as ComfyUI's widgets are drawn from a node's declared inputs; a stored schema is checked on save (each default
+  fits, each key once). The defaults and ranges are the model's own: ACE Music's come from its service's
+  `validate_options`, `SAMPLING_DEFAULTS` and `SAMPLING_RANGES`.
+- **Picture models** (migration 0015): every `sd-cpp` image model declares steps and guidance (basic), and the
+  sampler, scheduler, noise (eta), clip skip, random numbers, picture guidance and skip-layer guidance (advanced);
+  Flux models add their distilled guidance. Steps, guidance and sampler default to the model's own CLI defaults, the
+  rest to `sd-cli`'s. An option beyond steps, guidance and sampler runs the picture without a warm model.
+- **Overrides** (`parameterOverridesJson`): the team's own default of a parameter, kept apart from the schema, so the
+  original stays visible beside it and clearing an override returns to it. A model save never writes them.
+  `GET /generation/models/:id/parameters` answers each parameter with `original`, `override` and `current`;
+  `PUT /generation/models/:id/parameters/:key` `{ value, reason? }` sets one, `value: null` clears it. Any member
+  sets one, and so their agent (`yarn studio model params`, `model param set`, `model param clear`); the value is
+  checked against the schema, and every change is audited (`modelParameterDefaultChanged`, with its key, from, to,
+  original and reason).
+- **Every job of a model** carries its team defaults: queueing lays them under the task's own `options`, for picture
+  and music tasks, whichever route queued it.
+- **A task's options**: a request names the parameters it sets (`parameters`, by key), checked against the model's
+  schema before anything is queued (a key it lacks or a value outside its range is refused with `400`, naming it);
+  the overrides lie under the asked values, and the take keeps the result. The task carries them as `options`,
+  nested as the model spells them, and the worker passes them to the model untouched, refusing for good any key
+  outside its engine's short allowlist (studio-worker `docs/local-api.md`, Model options).
 
 ## Offer composition
 
@@ -236,6 +266,10 @@ job had.
   within a second or two; a model on the workers took 5 to 18 s a job and shares each worker's one
   job slot with the pictures. Workers AI answers in about a second and fits the account's free
   daily neurons. The ban on text-only models on the studio workers stands.
+- **Parameters come from a schema, passed through the worker** (Webber, 2026-12-14). The studio has maximum
+  control over how a model runs, changing the worker once: each model declares its parameters, the studio draws its
+  controls and checks the values, and the worker passes them on. ComfyUI is not adopted as a runtime, only its idea
+  of controls drawn from declared inputs.
 - **Vision-language models are allowed** (Webber, 2026-10-16). They make sense of images
   automatically, on the studio's own workers, where a harness session would have to be handed every
   picture.

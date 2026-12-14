@@ -30,17 +30,35 @@ const developmentAuth = (env: StudioEnv) => {
   return created
 }
 
+/**
+ * The id of the person `email` names, created on their first sign-in. Sign-ins made at once (an end-to-end run's
+ * widths) race to create them; one that loses the race reads back the person the winner made.
+ */
+const userIdOf = async (
+  context: Awaited<ReturnType<typeof createDevelopmentAuth>['$context']>,
+  email: string,
+): Promise<string> => {
+  const existing = await context.internalAdapter.findUserByEmail(email)
+  if (existing) return existing.user.id
+  try {
+    const created = await context.internalAdapter.createUser(
+      { email, name: email.split('@')[0] ?? email, emailVerified: true },
+      { method: 'development' },
+    )
+    return created.id
+  } catch (error) {
+    const raced = await context.internalAdapter.findUserByEmail(email)
+    if (!raced) throw error
+    telemetry.trace('development', 'first sign-in raced; the person another made is used', {
+      domain: email.split('@')[1],
+    })
+    return raced.user.id
+  }
+}
+
 const signIn = async (env: StudioEnv, email: string) => {
   const context = await developmentAuth(env).$context
-  const existing = await context.internalAdapter.findUserByEmail(email)
-  const userId =
-    existing?.user.id ??
-    (
-      await context.internalAdapter.createUser(
-        { email, name: email.split('@')[0] ?? email, emailVerified: true },
-        { method: 'development' },
-      )
-    ).id
+  const userId = await userIdOf(context, email)
   const { cookies } = await context.test.login({ userId })
   return cookies
 }

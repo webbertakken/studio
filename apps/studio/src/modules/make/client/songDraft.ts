@@ -2,19 +2,14 @@
 // composer shows only what the maker opens, and a song in the list fills it again (its settings, or a cover of it).
 import type { SongRecord } from '../../../shared/music/songs'
 import {
-  MUSIC_STAGES,
-  type MusicSampler,
-  type MusicStage,
-  MusicLimits,
-  musicTextRefusal,
-  type SongSettings,
-  type StageSampling,
-} from '../../../shared/types/music'
+  ModelParameters,
+  type ParameterDefault,
+  type ParameterValue,
+} from '../../../shared/types/modelParameters'
+import { MusicLimits, musicTextRefusal, type SongSettings } from '../../../shared/types/music'
 
 /** A number field as typed: empty means the model's default. */
 type Typed = string
-
-export type StageDraft = Readonly<Record<keyof Required<StageSampling>, Typed>>
 
 export type SongDraft = {
   /** The maker's title; empty, the studio names the song in three words. */
@@ -33,28 +28,24 @@ export type SongDraft = {
   readonly keyscale: string
   /** Beats per bar, or '' for the plan's. */
   readonly timesignature: Typed
-  /** Write a score before the music. */
-  readonly abc: boolean
   /** A score to follow, or '' to write its own. */
   readonly score: string
   /** The song a cover follows, said above the description. */
   readonly coverOf: string | null
-  readonly sampling: Readonly<Record<MusicStage, StageDraft>>
-  readonly sampler: MusicSampler | ''
-  readonly steps: Typed
-  readonly cfgScale: Typed
+  /** The model's parameters as typed, by key (`on`/`off` for a switch); empty or absent is the default. */
+  readonly parameters: Readonly<Record<string, Typed>>
 }
 
 /** A number as the composer types it: empty for none. */
 const typed = (value: number | undefined): Typed => (value === undefined ? '' : String(value))
 
-const emptyStage: StageDraft = { temperature: '', topK: '', topP: '', penalty: '', window: '' }
+/** A parameter's value as the composer types it. */
+const typedParameter = (value: ParameterValue): Typed =>
+  typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value)
 
-const emptySampling = (): Record<MusicStage, StageDraft> => ({
-  plan: emptyStage,
-  abc: emptyStage,
-  music: emptyStage,
-})
+/** The parameters typed, the empty ones left out. */
+const setParameters = (draft: SongDraft): Array<[string, Typed]> =>
+  Object.entries(draft.parameters).filter(([, text]) => text.trim() !== '')
 
 /** The lengths offered, in seconds; null is the length the lyrics call for. */
 export const SONG_LENGTHS: ReadonlyArray<number | null> = [
@@ -168,30 +159,14 @@ export const SongDraft = {
     bpm: '',
     keyscale: '',
     timesignature: '',
-    abc: false,
     score: '',
     coverOf: null,
-    sampling: emptySampling(),
-    sampler: '',
-    steps: '',
-    cfgScale: '',
+    parameters: {},
   }),
 
   /** A song's description and settings in the composer, to make it again. */
   fromSong: (song: SongRecord): SongDraft => {
     const settings: SongSettings = song.settings ?? {}
-    const sampling = emptySampling()
-    for (const stage of MUSIC_STAGES) {
-      const asked = settings.sampling?.[stage]
-      if (asked === undefined) continue
-      sampling[stage] = {
-        temperature: typed(asked.temperature),
-        topK: typed(asked.topK),
-        topP: typed(asked.topP),
-        penalty: typed(asked.penalty),
-        window: typed(asked.window),
-      }
-    }
     return {
       ...SongDraft.empty(),
       title: song.title,
@@ -204,12 +179,13 @@ export const SongDraft = {
       bpm: typed(settings.bpm),
       keyscale: settings.keyscale ?? '',
       timesignature: typed(settings.timesignature),
-      abc: settings.abc ?? false,
       score: settings.score ?? '',
-      sampling,
-      sampler: settings.sampler ?? '',
-      steps: typed(settings.steps),
-      cfgScale: typed(settings.cfgScale),
+      parameters: Object.fromEntries(
+        Object.entries(settings.parameters ?? {}).map(([key, value]) => [
+          key,
+          typedParameter(value),
+        ]),
+      ),
     }
   },
 
@@ -233,19 +209,8 @@ export const SongDraft = {
 
   /** How many of the options behind Options differ from their default. */
   optionsSet: (draft: SongDraft): number =>
-    [
-      draft.seed,
-      draft.bpm,
-      draft.keyscale,
-      draft.timesignature,
-      draft.sampler,
-      draft.steps,
-      draft.cfgScale,
-    ].filter((value) => value !== '').length +
-    (draft.abc ? 1 : 0) +
-    MUSIC_STAGES.filter((stage) =>
-      Object.values(draft.sampling[stage]).some((value) => value !== ''),
-    ).length,
+    [draft.seed, draft.bpm, draft.keyscale, draft.timesignature].filter((value) => value !== '')
+      .length + setParameters(draft).length,
 
   /** The options back to their defaults, the words and length kept. */
   resetOptions: (draft: SongDraft): SongDraft => ({
@@ -277,7 +242,11 @@ export const SongDraft = {
   /** The `POST /music/generate` body for `model`, or why the draft cannot be made. */
   request: (
     draft: SongDraft,
-    model: { readonly id: string; readonly maxSeconds: number },
+    model: {
+      readonly id: string
+      readonly maxSeconds: number
+      readonly parameters: ReadonlyArray<ParameterDefault>
+    },
   ):
     | { readonly ok: true; readonly body: Record<string, unknown> }
     | { readonly ok: false; readonly message: string } => {
@@ -300,37 +269,23 @@ export const SongDraft = {
         ['seed', draft.seed, { min: 0, max: MusicLimits.maxSeed }, true],
         ['tempo', draft.bpm, MusicLimits.bpm, true],
         ['beats per bar', draft.timesignature, MusicLimits.timesignature, true],
-        ['steps', draft.steps, MusicLimits.steps, true],
-        ['guidance', draft.cfgScale, MusicLimits.cfgScale, false],
       ]
     for (const [name, text, bound, whole] of numbers) {
       const refusal = numberRefusal(name, text, bound, whole)
       if (refusal !== null) return { ok: false, message: refusal }
     }
-    const sampling: Partial<Record<MusicStage, StageSampling>> = {}
-    for (const stage of MUSIC_STAGES) {
-      const fields = draft.sampling[stage]
-      const stageNumbers: Array<
-        [keyof StageSampling, { readonly min: number; readonly max: number }, boolean]
-      > = [
-        ['temperature', MusicLimits.temperature, false],
-        ['topK', MusicLimits.topK, true],
-        ['topP', MusicLimits.topP, false],
-        ['penalty', MusicLimits.penalty, false],
-        ['window', MusicLimits.window, true],
-      ]
-      const asked: Record<string, number> = {}
-      for (const [field, bound, whole] of stageNumbers) {
-        const refusal = numberRefusal(
-          `${STAGE_WORDS[stage]} ${FIELD_WORDS[field]}`,
-          fields[field],
-          bound,
-          whole,
-        )
-        if (refusal !== null) return { ok: false, message: refusal }
-        if (fields[field].trim() !== '') asked[field] = Number(fields[field])
-      }
-      if (Object.keys(asked).length > 0) sampling[stage] = asked
+    const parameters: Record<string, ParameterValue> = {}
+    for (const [key, text] of setParameters(draft)) {
+      const entry = model.parameters.find((candidate) => candidate.parameter.key === key)
+      if (entry === undefined)
+        return {
+          ok: false,
+          message: `This model has no ${key}; send the options back to their defaults.`,
+        }
+      const parsed = ModelParameters.parse(entry.parameter, text)
+      if (!parsed.ok)
+        return { ok: false, message: `${parsed.violation}; leave it empty for the default.` }
+      parameters[key] = parsed.value
     }
     const body: Record<string, unknown> = { prompt: caption, model: model.id }
     const put = (key: string, value: unknown) => {
@@ -345,31 +300,11 @@ export const SongDraft = {
     put('bpm', numberOf(draft.bpm))
     put('keyscale', draft.keyscale)
     put('timesignature', numberOf(draft.timesignature))
-    put('abc', draft.abc)
     put('score', draft.score.trim())
-    put('sampling', Object.keys(sampling).length > 0 ? sampling : undefined)
-    put('sampler', draft.sampler)
-    put('steps', numberOf(draft.steps))
-    put('cfgScale', numberOf(draft.cfgScale))
+    put('parameters', Object.keys(parameters).length > 0 ? parameters : undefined)
     return { ok: true, body }
   },
 } as const
-
-/** The words for each stage of a song, as the options say them. */
-export const STAGE_WORDS: Readonly<Record<MusicStage, string>> = {
-  plan: 'Plan',
-  abc: 'Score',
-  music: 'Music',
-}
-
-/** The words for each sampling field. */
-export const FIELD_WORDS: Readonly<Record<keyof StageSampling, string>> = {
-  temperature: 'temperature',
-  topK: 'top k',
-  topP: 'top p',
-  penalty: 'repetition penalty',
-  window: 'penalty window',
-}
 
 /** Why a loop cannot be made as drafted (it needs a length of at most two minutes), or null. */
 const loopRefusal = (draft: SongDraft): string | null => {

@@ -760,6 +760,31 @@ describe('no-fallback policy on the offer', () => {
     )
   })
 
+  it('fails a task this build cannot read as retryable, saying why (a rollout may be under way)', async () => {
+    const ctx = await connected()
+    ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)
+    ctx.fake.loadJobForOffer.mockResolvedValueOnce({
+      ...makeStubJob({ id: 'j' }),
+      task: JSON.stringify({ kind: 'music', caption: 'jazz', ext: 'ogg' }),
+    })
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'j',
+      gameId: 'g',
+      model: 'synthetic-image',
+      vramGbEstimate: 1,
+    })
+    expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
+    expect(ctx.fake.failJob).toHaveBeenCalledWith(
+      objectContaining({
+        jobId: 'j',
+        retryable: true,
+        error: stringMatching(
+          /cannot offer: this build cannot read the task \(.+\); another try may/,
+        ),
+      }),
+    )
+  })
+
   it('marks the job failed when the row has no modelSource JSON', async () => {
     const ctx = await connected()
     ctx.fake.claimJobForWorker.mockResolvedValueOnce(true)

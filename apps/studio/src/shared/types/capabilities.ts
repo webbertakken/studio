@@ -48,6 +48,7 @@ export type ImageCapability =
   | 'seed'
   | 'widthHeight'
   | 'ext'
+  | 'options'
 
 export type LlmCapability =
   | 'messages'
@@ -93,23 +94,20 @@ export type SvgCapability = 'image' | 'temperature'
 /** A sound model's inputs: the words, the length, the seed, a loop and the format. */
 export type SoundCapability = 'prompt' | 'seconds' | 'seed' | 'loop' | 'ext'
 
-/** A music model's inputs: the description and lyrics, the length, the seed, a score, the plan's tempo, key and
- * metre, the sampling and the format. */
+/** A music model's inputs: the description and lyrics, the length, the seed, a score to follow, the plan's tempo,
+ * key and metre, a loop, the format, and its parameters as options (`modelParameters.ts`). */
 export type MusicCapability =
   | 'caption'
   | 'lyrics'
   | 'duration'
   | 'seed'
-  | 'abc'
   | 'score'
   | 'bpm'
   | 'keyscale'
   | 'timesignature'
-  | 'sampling'
-  | 'sampler'
-  | 'steps'
-  | 'cfgScale'
+  | 'loop'
   | 'ext'
+  | 'options'
 
 /** Discriminated by `kind`; narrows to that kind's typed union. */
 type CapabilityFor<K extends WorkerTaskKind> = K extends 'image'
@@ -156,6 +154,7 @@ export const ALL_IMAGE_CAPABILITIES = [
   'seed',
   'widthHeight',
   'ext',
+  'options',
 ] as const satisfies readonly ImageCapability[]
 
 export const ALL_LLM_CAPABILITIES = [
@@ -225,16 +224,13 @@ export const ALL_MUSIC_CAPABILITIES = [
   'lyrics',
   'duration',
   'seed',
-  'abc',
   'score',
   'bpm',
   'keyscale',
   'timesignature',
-  'sampling',
-  'sampler',
-  'steps',
-  'cfgScale',
+  'loop',
   'ext',
+  'options',
 ] as const satisfies readonly MusicCapability[]
 
 /**

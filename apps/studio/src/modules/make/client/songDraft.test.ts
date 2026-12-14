@@ -1,9 +1,10 @@
 // Rules: information-architecture.md (Make: Music).
 import { describe, expect, it } from 'vitest'
 import type { SongRecord } from '../../../shared/music/songs'
+import { musicParameters } from '../../../test/musicParameters'
 import { lengthWords, SongDraft, songLengths, withSectionTag } from './songDraft'
 
-const model = { id: 'ace-music-v1-flash', maxSeconds: 600 }
+const model = { id: 'ace-music-v1-flash', maxSeconds: 600, parameters: musicParameters() }
 
 const song = (overrides: Partial<SongRecord> = {}): SongRecord => ({
   id: 's',
@@ -19,8 +20,7 @@ const song = (overrides: Partial<SongRecord> = {}): SongRecord => ({
     lyrics: '[Verse]\nneon',
     duration: 60,
     bpm: 118,
-    sampling: { music: { temperature: 0.9 } },
-    sampler: 'euler16',
+    parameters: { 'sampling.plan.temperature': 0.9, sampler: 'euler16', abc: false },
   },
   plan: {
     seed: 41,
@@ -56,15 +56,15 @@ describe('a song draft', () => {
       bpm: '120',
       keyscale: 'D major',
       timesignature: '3',
-      abc: true,
       score: 'X:1\nK:D\n',
-      sampling: {
-        ...SongDraft.empty().sampling,
-        music: { temperature: '0.8', topK: '64', topP: '', penalty: '', window: '' },
+      parameters: {
+        abc: 'off',
+        'sampling.plan.temperature': '0.8',
+        sampler: 'euler50',
+        cfg_scale: '15',
+        // Left empty: the default.
+        'sampling.music.top_k': '',
       },
-      sampler: 'ab3',
-      steps: '20',
-      cfgScale: '1.5',
     }
     expect(SongDraft.request(draft, model)).toEqual({
       ok: true,
@@ -78,15 +78,16 @@ describe('a song draft', () => {
         bpm: 120,
         keyscale: 'D major',
         timesignature: 3,
-        abc: true,
         score: 'X:1\nK:D',
-        sampling: { music: { temperature: 0.8, topK: 64 } },
-        sampler: 'ab3',
-        steps: 20,
-        cfgScale: 1.5,
+        parameters: {
+          abc: false,
+          'sampling.plan.temperature': 0.8,
+          sampler: 'euler50',
+          cfg_scale: 15,
+        },
       },
     })
-    expect(SongDraft.optionsSet(draft)).toBe(9)
+    expect(SongDraft.optionsSet(draft)).toBe(8)
   })
 
   it('leaves the lyrics out of an instrumental', () => {
@@ -125,14 +126,18 @@ describe('a song draft', () => {
     ['a fractional seed', { caption: 'x', seed: '1.5' }, 'seed is a whole number'],
     [
       'a temperature past its bound',
-      {
-        caption: 'x',
-        sampling: {
-          ...SongDraft.empty().sampling,
-          plan: { temperature: '3', topK: '', topP: '', penalty: '', window: '' },
-        },
-      },
-      'Plan temperature',
+      { caption: 'x', parameters: { 'sampling.plan.temperature': '3' } },
+      'Temperature (sampling.plan.temperature) is a number from 0.05 to 2',
+    ],
+    [
+      'guidance under its service’s floor',
+      { caption: 'x', parameters: { cfg_scale: '0.5' } },
+      'Guidance (cfg_scale) is a number from 1 to 20',
+    ],
+    [
+      'a parameter this model has none of',
+      { caption: 'x', parameters: { redo: '32' } },
+      'This model has no redo',
     ],
   ])('refuses %s, saying why', (_name, change, says) => {
     const request = SongDraft.request({ ...SongDraft.empty(), ...change }, model)
@@ -149,9 +154,8 @@ describe('a song draft', () => {
       seconds: 60,
       seed: '41',
       bpm: '118',
-      sampler: 'euler16',
+      parameters: { 'sampling.plan.temperature': '0.9', sampler: 'euler16', abc: 'off' },
     })
-    expect(draft.sampling.music.temperature).toBe('0.9')
     expect(SongDraft.fromSong(song({ settings: null })).instrumental).toBe(true)
   })
 
@@ -167,9 +171,16 @@ describe('a song draft', () => {
   })
 
   it('sends the options back to their defaults, keeping the words', () => {
-    const draft = { ...SongDraft.empty(), caption: 'x', lyrics: 'y', bpm: '90', seed: '3' }
+    const draft = {
+      ...SongDraft.empty(),
+      caption: 'x',
+      lyrics: 'y',
+      bpm: '90',
+      seed: '3',
+      parameters: { cfg_scale: '2' },
+    }
     const reset = SongDraft.resetOptions(draft)
-    expect(reset).toMatchObject({ caption: 'x', lyrics: 'y', bpm: '', seed: '' })
+    expect(reset).toMatchObject({ caption: 'x', lyrics: 'y', bpm: '', seed: '', parameters: {} })
     expect(SongDraft.optionsSet(reset)).toBe(0)
   })
 

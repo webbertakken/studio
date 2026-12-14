@@ -65,6 +65,9 @@ export const judgeAdmission = async (
   now: Date,
 ): Promise<Admission> => {
   const email = normaliseEmail(person.email)
+  // The owners are counted before the person's role is read: a role once set stays set, so two sign-ins of one person
+  // at once never see an owner without seeing that the owner is them.
+  const ownerCount = await countOwners(db)
   const known = person.userId
     ? await db.select({ role: user.role }).from(user).where(eq(user.id, person.userId)).get()
     : await db.select({ role: user.role }).from(user).where(eq(user.email, email)).get()
@@ -73,7 +76,7 @@ export const judgeAdmission = async (
     emailVerified: person.emailVerified,
     role: known ? known.role : undefined,
     openInvite: await openInviteFor(db, email, now),
-    ownerCount: await countOwners(db),
+    ownerCount,
     ownerEmail,
   })
 }

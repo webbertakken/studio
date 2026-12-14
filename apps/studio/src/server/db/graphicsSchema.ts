@@ -85,6 +85,10 @@ export const studioModels = sqliteTable('studioModels', {
   exposedFieldsJson: text('exposedFieldsJson').notNull().default('[]'),
   /** JSON object: per-model default values keyed by capability slug. */
   defaultSettingsJson: text('defaultSettingsJson').notNull().default('{}'),
+  /** JSON `ParameterSchema`: the model's parameters with their original defaults (migration 0014). */
+  parameterSchemaJson: text('parameterSchemaJson').notNull().default('[]'),
+  /** JSON `ParameterValues`: the owner's overrides of those defaults, kept apart from the schema. */
+  parameterOverridesJson: text('parameterOverridesJson').notNull().default('{}'),
   /** Result of the most recent static check (HEAD + capability sanity). */
   staticCheckJson: text('staticCheckJson'),
   /** Result of the most recent live check (real verification job). */
