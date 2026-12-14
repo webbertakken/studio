@@ -13,6 +13,7 @@ import { getAssetMeta } from '../../../../server/storage/assetMeta'
 import { buildVersionedKey } from '../../../../server/storage/assetPath'
 import { Json } from '../../../../shared/kernel'
 import type { SongRecord } from '../../../../shared/music/songs'
+import { SongWords } from '../../../../shared/music/songWords'
 import { storedRecord } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import {
@@ -24,6 +25,8 @@ import {
   type WorkerMusicTaskPayload,
 } from '../../../../shared/types/music'
 import { enqueueGraphicsJobs } from '../../../generation/server/enqueue'
+import { readRun, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
+import type { SongArt } from './songArt'
 
 /** The queue's folder for a music job's takes: its kind (generation-queue.md, "Completion"). */
 const MUSIC_ASSET_TYPE = 'music'
@@ -93,11 +96,12 @@ export async function queueSongTakes(
   database: MusicDatabase,
   job: { readonly game: string; readonly model: string; readonly createdBy: string },
   takes: ReadonlyArray<SongTake>,
+  art: SongArt,
 ): Promise<string[]> {
   const now = new Date().toISOString()
   const queued = takes.map((take) => ({ id: crypto.randomUUID(), take }))
   await database.insert(studioMusicJobs).values(
-    queued.map(({ id, take }) => ({
+    queued.map(({ id, take }, index) => ({
       id,
       game: job.game,
       prompt: take.caption,
@@ -106,6 +110,8 @@ export async function queueSongTakes(
       model: job.model,
       seed: take.seed,
       settingsJson: JSON.stringify(take.settings),
+      ...artColumnsOf(art),
+      take: takes.length > 1 ? index + 1 : null,
       createdAt: now,
       updatedAt: now,
       createdBy: job.createdBy,
@@ -191,15 +197,49 @@ function planJsonOf(jobId: string, generationMeta: string | null): string | null
 
 const isWaiting = (job: StudioMusicJob) => job.status === 'pending' || job.status === 'processing'
 
+/** How a song's cover run is read: the role service's local job and hosted call. */
+export type CoverReader = Pick<RunRoleDependencies, 'readLocalJob' | 'gateway'>
+
+const coverWaiting = (job: StudioMusicJob) =>
+  job.coverRunId !== null && job.coverKey === null && job.coverError === null
+
+/** A song's cover as it stands now: a landed or failed run is written back; a running one changes nothing. */
+async function settleCover(
+  covers: CoverReader,
+  database: MusicDatabase,
+  job: StudioMusicJob,
+): Promise<StudioMusicJob> {
+  if (!coverWaiting(job) || job.coverRunId === null) return job
+  const route = job.coverRoute === 'hosted' ? 'hosted' : 'local'
+  const state = await readRun(covers, { runId: job.coverRunId, route })
+  if (state.status !== 'done' && state.status !== 'failed') return job
+  const cover =
+    state.status === 'done'
+      ? {
+          coverKey: state.assetName,
+          coverError: state.assetName === null ? 'its picture is missing' : null,
+        }
+      : { coverKey: null, coverError: state.error ?? 'the picture model failed' }
+  await database.update(studioMusicJobs).set(cover).where(eq(studioMusicJobs.id, job.id))
+  telemetry.trace('music', 'song cover settled', {
+    jobId: job.id,
+    runId: job.coverRunId,
+    status: state.status,
+  })
+  return { ...job, ...cover }
+}
+
 /**
- * A worker job as it stands now: a waiting one takes its queue job's outcome (waiting or being made, done with its
- * take and plan, or failed with the queue's error) and is written back; any other row is answered as it is.
+ * A song as it stands now: a waiting worker song takes its queue job's outcome (waiting or being made, done with its
+ * take and plan, or failed with the queue's error), and a waiting cover its run's; both are written back.
  */
 export async function settleSongJob(
   env: SongTakeEnv,
   database: MusicDatabase,
-  job: StudioMusicJob,
+  stored: StudioMusicJob,
+  covers?: CoverReader,
 ): Promise<StudioMusicJob> {
+  const job = covers === undefined ? stored : await settleCover(covers, database, stored)
   if (job.model === null || !isWaiting(job)) return job
   const settled = await settlementOf(env, job)
   if (settled === null) return job
@@ -246,5 +286,18 @@ export function songViewOf(job: StudioMusicJob): SongRecord {
     settings: settings?.ok === true ? settings.value : null,
     plan: plan?.ok === true ? plan.value : null,
     version: versionOf(job.assetKey),
+    title: job.title ?? SongWords.fallbackTitle(job.prompt),
+    take: job.take,
+    coverPath: job.coverKey === null ? null : `/api/v1/music/jobs/${job.id}/cover`,
+    coverWaiting: coverWaiting(job),
   }
 }
+
+/** The row's columns of a song's title and cover. */
+export const artColumnsOf = (art: SongArt) => ({
+  title: art.title,
+  coverPrompt: art.coverPrompt,
+  coverRunId: 'runId' in art.cover ? art.cover.runId : null,
+  coverRoute: 'runId' in art.cover ? art.cover.route : null,
+  coverError: 'error' in art.cover ? art.cover.error : null,
+})

@@ -29,9 +29,13 @@ const toneWav = (seconds: number, hz: number): Buffer => {
   return Buffer.concat([header, data])
 }
 
-const song = (id: string, prompt: string) => ({
+const song = (id: string, prompt: string, title: string) => ({
   id,
   prompt,
+  title,
+  take: null,
+  coverPath: null,
+  coverWaiting: false,
   status: 'done',
   audioUrl: null,
   assetKey: `__prototype__/music/${id}/v1.wav`,
@@ -50,8 +54,8 @@ const song = (id: string, prompt: string) => ({
 })
 
 const songs = [
-  song('one', 'Upbeat indie pop, bright female vocal, jangly guitars'),
-  song('two', 'Warm lo-fi hip hop, dusty piano chords'),
+  song('one', 'Upbeat indie pop, bright female vocal, jangly guitars', 'Golden Harbour Nights'),
+  song('two', 'Warm lo-fi hip hop, dusty piano chords', 'Dusty Piano Rain'),
 ]
 
 const check = async (page: Page, name: string, testInfo: TestInfo) => {
@@ -77,18 +81,16 @@ test('songs play in order in the player at the bottom', async ({ page }, testInf
   const bar = page.getByRole('region', { name: 'Now playing' })
   await expect(bar).toHaveCount(0)
   await expect(page.locator('li.song audio')).toHaveCount(0)
-  await page.getByRole('button', { name: `Play ${songs[0]?.prompt}` }).click()
+  await page.getByRole('button', { name: `Play ${songs[0]?.title}` }).click()
   await expect(bar).toBeVisible()
-  await expect(bar.getByText(songs[0]?.prompt ?? '')).toBeVisible()
+  await expect(bar.getByText(songs[0]?.title ?? '')).toBeVisible()
   await expect(bar.getByText('120 BPM')).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: `Pause ${songs[0]?.prompt}` }).first(),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: `Pause ${songs[0]?.title}` }).first()).toBeVisible()
   await check(page, 'bar-playing', testInfo)
 
   // Two seconds later the first ends and the second follows.
-  await expect(bar.getByText(songs[1]?.prompt ?? '')).toBeVisible({ timeout: 6000 })
-  await expect(bar.getByRole('button', { name: `Pause ${songs[1]?.prompt}` })).toBeVisible()
+  await expect(bar.getByText(songs[1]?.title ?? '')).toBeVisible({ timeout: 6000 })
+  await expect(bar.getByRole('button', { name: `Pause ${songs[1]?.title}` })).toBeVisible()
 
   // Autoplay off: the second ends and stays.
   await bar.getByRole('button', { name: 'Autoplay' }).click()
@@ -96,13 +98,13 @@ test('songs play in order in the player at the bottom', async ({ page }, testInf
     'aria-pressed',
     'false',
   )
-  await expect(bar.getByRole('button', { name: `Play ${songs[1]?.prompt}` })).toBeVisible({
+  await expect(bar.getByRole('button', { name: `Play ${songs[1]?.title}` })).toBeVisible({
     timeout: 6000,
   })
   await check(page, 'bar-stopped', testInfo)
 
   // It keeps playing on another page.
-  await bar.getByRole('button', { name: `Play ${songs[1]?.prompt}` }).click()
+  await bar.getByRole('button', { name: `Play ${songs[1]?.title}` }).click()
   await page.getByRole('link', { name: 'Home' }).first().click()
   await expect(page).toHaveURL(/\/$|\/home/)
   await expect(bar).toBeVisible()
@@ -111,7 +113,7 @@ test('songs play in order in the player at the bottom', async ({ page }, testInf
   // Autoplay is kept for the next visit.
   await page.reload({ waitUntil: 'networkidle' })
   await page.goto('/make?mode=music', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: `Play ${songs[0]?.prompt}` }).click()
+  await page.getByRole('button', { name: `Play ${songs[0]?.title}` }).click()
   await expect(bar.getByRole('button', { name: 'Autoplay' })).toHaveAttribute(
     'aria-pressed',
     'false',

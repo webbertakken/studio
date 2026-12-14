@@ -1,6 +1,15 @@
 // A song in Make: Music's list (information-architecture.md, Make: Music): its words, state and plan, Play and
 // Download once it landed, and what can be made from it: a new seed, its settings again, a cover by its score.
-import { Dices, Download, FileMusic, Mic, Pause, Play, SlidersHorizontal } from 'lucide-react'
+import {
+  Dices,
+  Download,
+  FileMusic,
+  Mic,
+  Music2,
+  Pause,
+  Play,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
@@ -69,20 +78,22 @@ const ScoreView = ({ score, name }: { score: string; name: string }) => (
 /** Play or Pause of a landed song, in the player at the bottom. */
 const SongPlay = ({
   song,
+  name,
   playing,
   onPlay,
 }: {
   song: Song
+  name: string
   playing: boolean
   onPlay: (song: Song) => void
 }) => (
   <Pill variant="secondary" icon={playing ? Pause : Play} onClick={() => onPlay(song)}>
-    {playing ? 'Pause' : 'Play'} <span className="visually-hidden">{song.prompt}</span>
+    {playing ? 'Pause' : 'Play'} <span className="visually-hidden">{name}</span>
   </Pill>
 )
 
 /** A landed song's file, named by its id. */
-const SongDownload = ({ song, path }: { song: Song; path: string }) => (
+const SongDownload = ({ song, name, path }: { song: Song; name: string; path: string }) => (
   <a
     className="pill"
     data-variant="quiet"
@@ -91,9 +102,98 @@ const SongDownload = ({ song, path }: { song: Song; path: string }) => (
     title="Download"
   >
     <Download className="pill-icon" aria-hidden="true" />
-    <span className="visually-hidden">Download {song.prompt}</span>
+    <span className="visually-hidden">Download {name}</span>
   </a>
 )
+
+/** A song's name: its title, and its take when its request made several. */
+export const songName = (song: Song): string =>
+  song.take === null ? song.title : `${song.title} · take ${song.take}`
+
+/** The cover drawn for a song, a quiet square while it is drawn or when there is none. */
+export const SongCover = ({ song, size = 'row' }: { song: Song; size?: 'row' | 'bar' }) =>
+  song.coverPath ? (
+    <img className="song-cover-art" data-size={size} src={song.coverPath} alt="" loading="lazy" />
+  ) : (
+    <span
+      className="song-cover-art song-cover-blank"
+      data-size={size}
+      data-waiting={song.coverWaiting || undefined}
+      aria-hidden="true"
+    >
+      <Music2 />
+    </span>
+  )
+
+const SongActions = ({
+  song,
+  name,
+  details,
+  detailsId,
+  onDetails,
+  onAgain,
+  onReuse,
+  onCover,
+}: {
+  song: Song
+  name: string
+  details: boolean
+  detailsId: string
+  onDetails: () => void
+  onAgain: (song: Song) => void
+  onReuse: (song: Song) => void
+  onCover: (song: Song) => void
+}) => {
+  const settled = song.model !== null && song.status !== 'pending' && song.status !== 'processing'
+  const score = song.plan?.score ?? song.settings?.score ?? null
+  return (
+    <>
+      {settled ? (
+        <>
+          <Pill variant="quiet" icon={Dices} title="New seed" onClick={() => onAgain(song)}>
+            <span className="visually-hidden">New seed for {name}</span>
+          </Pill>
+          <Pill
+            variant="quiet"
+            icon={SlidersHorizontal}
+            title="Use its settings"
+            onClick={() => onReuse(song)}
+          >
+            <span className="visually-hidden">Use the settings of {name}</span>
+          </Pill>
+        </>
+      ) : null}
+      {song.model !== null && score ? (
+        <Pill variant="quiet" icon={Mic} title="Make a cover" onClick={() => onCover(song)}>
+          <span className="visually-hidden">Make a cover of {name}</span>
+        </Pill>
+      ) : null}
+      <button
+        type="button"
+        className="pill"
+        data-variant="quiet"
+        title="Details"
+        aria-expanded={details}
+        aria-controls={detailsId}
+        onClick={onDetails}
+      >
+        <FileMusic className="pill-icon" aria-hidden="true" />
+        <span className="visually-hidden">Details of {name}</span>
+      </button>
+    </>
+  )
+}
+
+/** What a song was asked with and what it was written as: its description, and its score when it has one. */
+const SongDetails = ({ song, name, id }: { song: Song; name: string; id: string }) => {
+  const score = song.plan?.score ?? song.settings?.score ?? null
+  return (
+    <div id={id} className="song-score-row song-details">
+      <p className="song-description">{song.prompt}</p>
+      {score ? <ScoreView score={score} name={name} /> : null}
+    </div>
+  )
+}
 
 export const SongRow = ({
   song,
@@ -114,17 +214,17 @@ export const SongRow = ({
   onReuse: (song: Song) => void
   onCover: (song: Song) => void
 }) => {
-  const [scoreOpen, setScoreOpen] = useState(false)
-  const scoreId = useId()
+  const [details, setDetails] = useState(false)
+  const detailsId = useId()
   const path = songPathOf(song)
   const state = stateOf(song)
-  const score = song.plan?.score ?? song.settings?.score ?? null
-  const worker = song.model !== null
+  const name = songName(song)
   const words = planWords(song.plan)
   return (
     <li className="take song" data-current={playing === null ? undefined : 'true'}>
+      <SongCover song={song} />
       <div className="take-words">
-        <p className="take-prompt">{song.prompt}</p>
+        <p className="take-prompt song-title">{name}</p>
         <p className="quiet type-label">
           <StateWord state={state}>{STATE_WORDS[state]}</StateWord>
           {' · '}
@@ -141,48 +241,22 @@ export const SongRow = ({
         ) : null}
       </div>
       <span className="row-actions">
-        {path ? <SongPlay song={song} playing={playing === true} onPlay={onPlay} /> : null}
-        {path ? <SongDownload song={song} path={path} /> : null}
-        {worker && song.status !== 'pending' && song.status !== 'processing' ? (
-          <>
-            <Pill variant="quiet" icon={Dices} title="New seed" onClick={() => onAgain(song)}>
-              <span className="visually-hidden">New seed for {song.prompt}</span>
-            </Pill>
-            <Pill
-              variant="quiet"
-              icon={SlidersHorizontal}
-              title="Use its settings"
-              onClick={() => onReuse(song)}
-            >
-              <span className="visually-hidden">Use the settings of {song.prompt}</span>
-            </Pill>
-          </>
+        {path ? (
+          <SongPlay song={song} name={name} playing={playing === true} onPlay={onPlay} />
         ) : null}
-        {worker && score ? (
-          <>
-            <Pill variant="quiet" icon={Mic} title="Make a cover" onClick={() => onCover(song)}>
-              <span className="visually-hidden">Make a cover of {song.prompt}</span>
-            </Pill>
-            <button
-              type="button"
-              className="pill"
-              data-variant="quiet"
-              title="Score"
-              aria-expanded={scoreOpen}
-              aria-controls={scoreId}
-              onClick={() => setScoreOpen((open) => !open)}
-            >
-              <FileMusic className="pill-icon" aria-hidden="true" />
-              <span className="visually-hidden">Score of {song.prompt}</span>
-            </button>
-          </>
-        ) : null}
+        {path ? <SongDownload song={song} name={name} path={path} /> : null}
+        <SongActions
+          song={song}
+          name={name}
+          details={details}
+          detailsId={detailsId}
+          onDetails={() => setDetails((open) => !open)}
+          onAgain={onAgain}
+          onReuse={onReuse}
+          onCover={onCover}
+        />
       </span>
-      {scoreOpen && score ? (
-        <div id={scoreId} className="song-score-row">
-          <ScoreView score={score} name={song.prompt} />
-        </div>
-      ) : null}
+      {details ? <SongDetails song={song} name={name} id={detailsId} /> : null}
     </li>
   )
 }

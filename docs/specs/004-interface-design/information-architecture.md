@@ -57,6 +57,14 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   the audio player, newest first, in the Playground project (default).
 - Music: with an enabled music model (ACE Music V1 Flash, models-and-profiles.md, "Music model") the songs run as
   rows, newest first; the composer describes the next song, every option with a default (default):
+  - A title comes first (at most 80 characters); left empty, the studio names the song in three words (a language
+    model, Workers AI; without one, three words of the description). Every take of a request shares the title and
+    reads "<title> · take N".
+  - The same call writes the prompt of the song's cover, square album art with no lettering, which the project's
+    `generate` model draws (local or hosted); every take shares it. A song never waits on its title or cover: past
+    10 s the description names it, and a cover that does not draw leaves a quiet note square.
+  - A song's row shows its cover, title, state and plan; its description is folded under Details, with its score
+    when it has one.
   - The description is the prompt; Lyrics opens an editor with a palette of section tags (`[Intro]`, `[Verse]`,
     `[Pre-Chorus]`, `[Chorus]`, `[Bridge]`, `[Instrumental Break]`, `[Guitar Solo]`, `[Outro]`) that put a tag on a
     line of its own at the caret, and a count of description and lyrics against 4096 characters; Instrumental leaves

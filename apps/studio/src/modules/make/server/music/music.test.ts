@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { uploadAsset } from '../../../../server/storage'
+import { putLatestAsset } from '../../../../server/storage/putLatestAsset'
 import type { SongRecord } from '../../../../shared/music/songs'
 import {
   OWNER_EMAIL,
@@ -232,5 +233,90 @@ describe('Suno, when its key is set and no model is named', () => {
     } finally {
       await withKey.dispose()
     }
+  })
+})
+
+describe('a song\u2019s title and cover', () => {
+  const rowOf = (id: string) =>
+    worker.env.STUDIO_DB.prepare(
+      'SELECT title, take, coverPrompt, coverRunId, coverRoute, coverKey, coverError FROM studioMusicJobs WHERE id = ?',
+    )
+      .bind(id)
+      .first<{
+        title: string | null
+        take: number | null
+        coverPrompt: string | null
+        coverRunId: string | null
+        coverRoute: string | null
+        coverKey: string | null
+        coverError: string | null
+      }>()
+
+  it('names a song without a title in three words of its description, and draws its cover', async () => {
+    const response = await generate({
+      prompt: 'Upbeat indie pop, bright female vocal, jangly guitars',
+      variations: 2,
+    })
+    const { ids } = await response.json<{ ids: string[] }>()
+    const [first = '', second = ''] = ids
+    const row = await rowOf(first)
+    expect(row).toMatchObject({
+      title: 'Upbeat Indie Pop',
+      take: 1,
+      coverRoute: 'local',
+      coverError: null,
+    })
+    expect(row?.coverPrompt).toContain('Upbeat indie pop')
+    expect((await rowOf(second))?.take).toBe(2)
+    expect((await rowOf(second))?.coverRunId).toBe(row?.coverRunId)
+    const cover = await queueJob(row?.coverRunId ?? '')
+    expect(cover?.kind).toBe('image')
+    expect(cover?.prompt).toContain('no text')
+  })
+
+  it('keeps the title the maker gave, and serves the cover once it is drawn', async () => {
+    const response = await generate({ prompt: 'calm solo piano', title: '  Harbour   Lights ' })
+    const { id } = await response.json<{ id: string }>()
+    const row = await rowOf(id)
+    expect(row?.title).toBe('Harbour Lights')
+    expect(row?.take).toBeNull()
+    const runId = row?.coverRunId ?? ''
+    await putLatestAsset(worker.env.STUDIO_ASSETS, {
+      game: PROJECT,
+      type: 'image',
+      name: runId,
+      data: new ArrayBuffer(4),
+      contentType: 'image/webp',
+      ext: 'webp',
+    })
+    await createGraphicsDatabase(worker.env.STUDIO_DB)
+      .update(graphicsJobs)
+      .set({ status: 'done' })
+      .where(eq(graphicsJobs.id, runId))
+    const listed = (await songs()).find((song) => song.id === id)
+    expect(listed).toMatchObject({
+      title: 'Harbour Lights',
+      coverPath: `/api/v1/music/jobs/${id}/cover`,
+      coverWaiting: false,
+    })
+    const served = await worker.request(`/api/v1/music/jobs/${id}/cover`, { cookie })
+    expect(served.status).toBe(200)
+    expect(served.headers.get('content-type')).toBe('image/webp')
+  })
+
+  it('says a cover that did not draw, and still lists the song', async () => {
+    const response = await generate({ prompt: 'ambient drones', title: 'Low Tide' })
+    const { id } = await response.json<{ id: string }>()
+    const runId = (await rowOf(id))?.coverRunId ?? ''
+    await createGraphicsDatabase(worker.env.STUDIO_DB)
+      .update(graphicsJobs)
+      .set({ status: 'failed', lastError: 'out of memory' })
+      .where(eq(graphicsJobs.id, runId))
+    expect((await songs()).find((song) => song.id === id)).toMatchObject({
+      title: 'Low Tide',
+      coverPath: null,
+      coverWaiting: false,
+    })
+    expect((await rowOf(id))?.coverError).toBe('out of memory')
   })
 })

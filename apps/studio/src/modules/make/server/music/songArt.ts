@@ -1,0 +1,104 @@
+/**
+ * A song's title and cover (information-architecture.md, Make: Music): the maker's title, or three words a language
+ * model (Workers AI, as Brainstorming's words) names the song with; and a cover drawn by the default picture model
+ * (the `generate` role, local or hosted) from a prompt the same call writes. Neither may hold a song back: without a
+ * model, or past its time, the description names it and makes the prompt; a cover that does not start is noted.
+ */
+import { TEXT_MODEL } from '../../../../shared/brainstorm/limits'
+import { messageOf } from '../../../../shared/kernel'
+import { SongWords, type SongNaming } from '../../../../shared/music/songWords'
+import { telemetry } from '../../../../shared/telemetry'
+import { JobSeed } from '../../../../shared/types/jobSeed'
+import type { WordsModel } from '../../../brainstorm/server/wordsModel'
+import { runRole, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
+
+/** How long the words may take before the description names the song. Safe range 3..=20 s. */
+export const SONG_WORDS_TIMEOUT_MS = 10_000
+
+export type SongArtDependencies = {
+  /** Workers AI; null where the studio has none (development, tests). */
+  readonly words: WordsModel | null
+  readonly roles: RunRoleDependencies
+  readonly timeoutMs?: number
+}
+
+export type SongArt = {
+  readonly title: string
+  readonly coverPrompt: string
+  /** The cover's run, or why it did not start. */
+  readonly cover:
+    | { readonly runId: string; readonly route: 'local' | 'hosted' }
+    | { readonly error: string }
+}
+
+const withinTime = <T>(work: Promise<T>, ms: number): Promise<T> =>
+  Promise.race([
+    work,
+    new Promise<T>((_, reject) => {
+      setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms)
+    }),
+  ])
+
+/** The title and the cover prompt: the model's, else the description's. */
+async function wordsFor(
+  dependencies: SongArtDependencies,
+  song: SongNaming,
+): Promise<{ readonly title: string; readonly coverPrompt: string }> {
+  const fallback = (why: string) => {
+    const title = song.title ?? SongWords.fallbackTitle(song.caption)
+    telemetry.degraded('music', 'a song was named by its description', { why })
+    return { title, coverPrompt: SongWords.fallbackPrompt(title, song.caption) }
+  }
+  if (dependencies.words === null) return fallback('no words model')
+  try {
+    const answer = await withinTime(
+      dependencies.words.run(TEXT_MODEL, {
+        messages: SongWords.messages(song),
+        max_tokens: 400,
+        temperature: 0.8,
+      }),
+      dependencies.timeoutMs ?? SONG_WORDS_TIMEOUT_MS,
+    )
+    const read = SongWords.read(answer)
+    if (read === null) return fallback('the answer did not read')
+    return { title: song.title ?? read.title, coverPrompt: read.imagePrompt }
+  } catch (error) {
+    return fallback(messageOf(error))
+  }
+}
+
+/** Name the song (unless it has a title) and start its cover with the project's default picture model. */
+export async function songArtFor(
+  dependencies: SongArtDependencies,
+  song: SongNaming & {
+    readonly project: string
+    readonly coverRunId: string
+    readonly requestedBy: string
+  },
+): Promise<SongArt> {
+  const { title, coverPrompt } = await wordsFor(dependencies, song)
+  const run = await runRole(dependencies.roles, {
+    role: 'generate',
+    gameId: song.project,
+    modelId: null,
+    runId: song.coverRunId,
+    requestedBy: song.requestedBy,
+    prompt: coverPrompt,
+    seed: JobSeed.fresh(),
+  })
+  if (!run.ok) {
+    telemetry.degraded('music', 'a song\u2019s cover did not start', {
+      runId: song.coverRunId,
+      reason: run.reason,
+      message: run.message,
+    })
+    return { title, coverPrompt, cover: { error: run.message } }
+  }
+  telemetry.trace('music', 'a song was named and its cover started', {
+    runId: song.coverRunId,
+    route: run.run.route,
+    model: run.run.plan.modelId,
+    titled: song.title !== null,
+  })
+  return { title, coverPrompt, cover: { runId: song.coverRunId, route: run.run.route } }
+}

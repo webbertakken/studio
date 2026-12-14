@@ -546,8 +546,23 @@
 }
 
 .now-playing-words {
+  display: flex;
   grid-area: words;
+  align-items: center;
+  gap: var(--space-sm);
   min-width: 0;
+}
+
+.now-playing-text {
+  min-width: 0;
+}
+
+.now-playing-cover {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--rounded-control);
+  object-fit: cover;
 }
 
 .now-playing-title {

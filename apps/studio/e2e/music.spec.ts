@@ -34,6 +34,7 @@ test('a song is composed with lyrics and options and queued for a machine', asyn
   )
   await check(page, 'music-composer', testInfo)
 
+  await page.getByLabel('Title', { exact: true }).fill('Neon Water')
   await page.getByRole('button', { name: 'Synth-pop anthem' }).click()
   await expect(page.getByLabel('Lyrics', { exact: true })).toHaveValue(/\[Chorus/)
   await page.getByLabel('Length', { exact: true }).selectOption('60')
@@ -50,5 +51,6 @@ test('a song is composed with lyrics and options and queued for a machine', asyn
   const response = await answer
   expect(response.status()).toBe(202)
   await expect(page.getByText('Waiting for a machine').first()).toBeVisible()
+  await expect(page.locator('.song-title').first()).toHaveText('Neon Water')
   await check(page, 'music-queued', testInfo)
 })

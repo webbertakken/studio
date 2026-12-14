@@ -4,6 +4,7 @@
  * GET /models: the enabled music models and the longest song each makes
  * GET /jobs: a project's songs, worker songs settled from their queue jobs
  * GET /jobs/:id: one song, settled the same way
+ * GET /jobs/:id/cover: the cover drawn for a song
  * POST /jobs/:id/poll: how a song is doing (Suno is asked; a worker song is settled)
  * POST /jobs/:id/save: keep a landed Suno song in the studio (a worker song is kept as it lands)
  */
@@ -16,8 +17,10 @@ import type { MusicDatabase } from '../../../../../server/db/musicClient'
 import { studioMusicJobs, type StudioMusicJob } from '../../../../../server/db/musicSchema'
 import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
+import { readLatestAsset } from '../../../../../server/shared/readLatestAsset'
 import { uploadAsset } from '../../../../../server/storage'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
+import { SongWords } from '../../../../../shared/music/songWords'
 import {
   MUSIC_MODEL_ID,
   MusicLimits,
@@ -28,25 +31,32 @@ import {
   songSettingsFields,
   type SongSettings,
 } from '../../../../../shared/types/music'
+import { wordsModelOf } from '../../../../brainstorm/server/wordsModel'
+import {
+  runRoleDependenciesOf,
+  type RunRoleEnv,
+} from '../../../../generation/server/roles/dependencies'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { submitGeneration, pollStatus } from '../providers/suno'
+import { songArtFor } from '../songArt'
 import {
   findMusicModel,
   listMusicModels,
   queueSongTakes,
+  artColumnsOf,
   settleSongJob,
   songViewOf,
   type MusicModelRow,
   type SongTake,
 } from '../songTakes'
 
-export type MusicEnv = StudioAuthEnv & {
-  ASSETS: Fetcher
-  STUDIO_DB: D1Database
-  STUDIO_ASSETS: R2Bucket
-  WORKER_CONNECTIONS: DurableObjectNamespace
-  APIFRAME_API_KEY?: string
-}
+export type MusicEnv = StudioAuthEnv &
+  RunRoleEnv & {
+    ASSETS: Fetcher
+    APIFRAME_API_KEY?: string
+    /** Workers AI: a song's title and its cover's prompt; absent in development and tests. */
+    AI?: Ai | undefined
+  }
 
 type MusicRouteEnv = {
   Bindings: MusicEnv
@@ -148,6 +158,29 @@ function songTakesOf(
   }))
 }
 
+/** The role service of this request: the cover's run and its reads. */
+const rolesOf = (c: MusicContext) => runRoleDependenciesOf(c.env, new URL(c.req.url).origin)
+
+/** Name the song (the maker's title, else three words) and start its cover. */
+const artOf = (
+  c: MusicContext,
+  project: string,
+  caption: string,
+  lyrics: string,
+  title: string | undefined,
+) =>
+  songArtFor(
+    { words: wordsModelOf(c.env), roles: rolesOf(c) },
+    {
+      project,
+      caption,
+      lyrics,
+      title: SongWords.givenTitle(title),
+      coverRunId: crypto.randomUUID(),
+      requestedBy: c.get('actor').label,
+    },
+  )
+
 /** Songs a music model makes: a pending row and a queued `music` job per variation. */
 async function generateWithModel(
   c: MusicContext,
@@ -165,11 +198,13 @@ async function generateWithModel(
   }
   const takes = songTakesOf(model, caption, request)
   if (typeof takes === 'string') return c.json({ error: takes }, 400)
+  const art = await artOf(c, project, caption, takes[0]?.settings.lyrics ?? '', request.title)
   const ids = await queueSongTakes(
     c.env,
     c.get('database'),
     { game: project, model: model.id, createdBy: c.get('uid') },
     takes,
+    art,
   )
   return c.json({ id: ids[0], ids, status: 'pending' }, 202)
 }
@@ -227,6 +262,7 @@ async function generateWithSuno(
       duration: request.duration ?? null,
       status: 'pending',
       taskId,
+      ...artColumnsOf(await artOf(c, project, prompt, '', request.title)),
       createdAt: now,
       updatedAt: now,
       createdBy: c.get('uid'),
@@ -334,14 +370,33 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
       .from(studioMusicJobs)
       .where(eq(studioMusicJobs.game, game))
       .orderBy(desc(studioMusicJobs.createdAt))
-    const jobs = await Promise.all(rows.map((row) => settleSongJob(c.env, database, row)))
+    const jobs = await Promise.all(
+      rows.map((row) => settleSongJob(c.env, database, row, rolesOf(c))),
+    )
     return c.json({ jobs: jobs.map(songViewOf) })
   })
 
   .get('/jobs/:id', async (c) => {
     const found = await jobOf(c)
     if (found.refusal) return found.refusal
-    return c.json({ job: songViewOf(await settleSongJob(c.env, c.get('database'), found.row)) })
+    return c.json({
+      job: songViewOf(await settleSongJob(c.env, c.get('database'), found.row, rolesOf(c))),
+    })
+  })
+
+  .get('/jobs/:id/cover', async (c) => {
+    const found = await jobOf(c)
+    if (found.refusal) return found.refusal
+    const key = found.row.coverKey
+    if (key === null) return c.json({ error: 'the song has no cover yet' }, 404)
+    const object = await readLatestAsset(c.env.STUDIO_ASSETS, key)
+    if (!object) return c.json({ error: 'the cover is missing from storage' }, 404)
+    return new Response(object.body, {
+      headers: {
+        'Content-Type': object.httpMetadata?.contentType ?? 'image/webp',
+        'Cache-Control': 'private, max-age=31536000, immutable',
+      },
+    })
   })
 
   .post('/jobs/:id/poll', async (c) => {
@@ -349,7 +404,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (found.refusal) return found.refusal
     const job = found.row
     if (job.model !== null) {
-      const settled = await settleSongJob(c.env, c.get('database'), job)
+      const settled = await settleSongJob(c.env, c.get('database'), job, rolesOf(c))
       return c.json({ status: settled.status, error: settled.error })
     }
     if (job.status === 'done' || job.status === 'failed') {
@@ -363,7 +418,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (found.refusal) return found.refusal
     const job = found.row
     if (job.model === null) return saveSuno(c, job)
-    const settled = songViewOf(await settleSongJob(c.env, c.get('database'), job))
+    const settled = songViewOf(await settleSongJob(c.env, c.get('database'), job, rolesOf(c)))
     if (settled.status !== 'done' || settled.assetKey === null) {
       return c.json({ error: 'The song has not landed yet' }, 400)
     }

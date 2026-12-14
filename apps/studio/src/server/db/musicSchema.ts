@@ -33,6 +33,20 @@ export const studioMusicJobs = sqliteTable(
     settingsJson: text('settingsJson'),
     /** What the model planned for the take (`SongMeta`), kept once it lands; null before, and for Suno. */
     planJson: text('planJson'),
+    /** The maker's title, or the three words the studio named the song with (migration 0012). */
+    title: text('title'),
+    /** Which take of its request this song is, from 1; null for a request of one. */
+    take: integer('take'),
+    /** The prompt its cover was drawn from. */
+    coverPrompt: text('coverPrompt'),
+    /** The cover's run (the default picture model), shared by every take of a request. */
+    coverRunId: text('coverRunId'),
+    /** `local` or `hosted`: where the cover's run went. */
+    coverRoute: text('coverRoute'),
+    /** `{project}/image/{run}` once the cover landed. */
+    coverKey: text('coverKey'),
+    /** Why there is no cover: its run failed or did not start. */
+    coverError: text('coverError'),
   },
   (table) => [
     index('idx_music_jobs_game').on(table.game),

@@ -27,10 +27,12 @@ describe('table names', () => {
 })
 
 describe('studioMusicJobs', () => {
-  it("has 18 columns: a worker song's model, seed, settings and plan beside Suno's", () => {
+  it("has 25 columns: a song's model, seed, settings, plan, title and cover beside Suno's", () => {
     const columns = Object.keys(studioMusicJobs)
-    expect(columns).toHaveLength(18)
-    expect(columns).toEqual(expect.arrayContaining(['model', 'seed', 'settingsJson', 'planJson']))
+    expect(columns).toHaveLength(25)
+    expect(columns).toEqual(
+      expect.arrayContaining(['model', 'seed', 'settingsJson', 'planJson', 'title', 'coverKey']),
+    )
   })
 })
 
