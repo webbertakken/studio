@@ -11,6 +11,7 @@ import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../server/db/graphicsSchema'
 import type { WorkerTaskPayload } from '../../../shared'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../shared/types/languageModels'
+import { UNRESOLVED_SQL } from './jobResolution'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
 import { notifyJobCreated } from './WorkerConnections/doClient'
 
@@ -109,6 +110,7 @@ export async function enqueueGraphicsJobs(
           startedAt: sql`NULL`,
           completedAt: sql`NULL`,
           lastError: sql`NULL`,
+          ...UNRESOLVED_SQL,
           updatedAt: sql`datetime('now')`,
         },
       })

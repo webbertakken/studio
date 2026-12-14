@@ -2,6 +2,7 @@ import type { Command } from '../registry'
 import { authCommands } from './auth'
 import { brainstormCommands } from './brainstorm'
 import { defaultsCommands } from './defaults'
+import { jobCommands } from './jobs'
 import { modelCommands } from './model'
 import { musicPromptCommands } from './musicPrompts'
 import { playgroundCommands } from './playground'
@@ -14,6 +15,7 @@ import { workerCommands } from './workers'
 export const COMMANDS: ReadonlyArray<Command> = [
   ...authCommands,
   ...studioCommands,
+  ...jobCommands,
   ...workerCommands,
   ...defaultsCommands,
   ...sfxCommands,

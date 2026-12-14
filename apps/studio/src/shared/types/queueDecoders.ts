@@ -67,6 +67,9 @@ const decodeGlobalJobView: Decoder<GlobalJobView> = Codec.object({
   lastError: nullableText,
   prompt: nullableText,
   resultPath: nullableText,
+  resolvedAt: nullableText,
+  resolvedBy: nullableText,
+  resolution: nullableText,
 })
 
 /** `GET /jobs/all`: every game's jobs, newest first. */

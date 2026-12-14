@@ -47,6 +47,12 @@ export const graphicsJobs = sqliteTable(
      * studio game sets this per job (e.g. "creature-t2").
      */
     profileKey: text('profileKey').notNull().default('default'),
+    /** When a failed job was marked resolved; the queue's lists leave it out unless asked. */
+    resolvedAt: text('resolvedAt'),
+    /** Who marked it resolved: the actor's label. */
+    resolvedBy: text('resolvedBy'),
+    /** Why: fixed, superseded, or no fault. */
+    resolution: text('resolution'),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.id] })],
 )

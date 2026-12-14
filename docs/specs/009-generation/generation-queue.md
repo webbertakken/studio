@@ -19,6 +19,7 @@ A job row is keyed by `(gameId, id)` and carries:
 | `profileKey`                                                        | Key into per-game settings; `default` when the job sets none        |
 | `vramGbEstimate`                                                    | VRAM the job needs; workers with a lower threshold never get it     |
 | `attempts`, `lastError`, `lastWorkerId`                             | Failure bookkeeping                                                 |
+| `resolvedAt`, `resolvedBy`, `resolution`                            | A failed job marked resolved: when, by whom, why (below)            |
 | `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                |
 | `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results            |
 
@@ -127,7 +128,24 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   per-game activity strip; the global sections show the same across games from `GET /jobs/all` (the
   global activity strip).
 - `GET /jobs/all` reads `graphicsJobs` raw across every game, so ad-hoc, verification and
-  differences jobs are visible in the global Jobs section.
+  differences jobs are visible in the global Jobs section. It leaves resolved failures out;
+  `resolved=include` lists them too and `resolved=only` lists them alone.
+
+## Resolved failures
+
+A failed job stays in the queue as the record of what went wrong. Once its cause is fixed, or it was
+no fault (superseded by a newer run, a model since retired), it is marked resolved, so the failures
+left in the lists are the ones still to look at.
+
+- `POST /jobs/resolve` takes `ids` (1 to 500) and a `reason` (1 to 500 characters) from any member.
+  Each failed job not yet resolved keeps `status: failed` and gains `resolvedAt`, `resolvedBy` (the
+  actor's label) and `resolution` (the reason). The answer names the jobs `resolved` and those
+  `unchanged`: not failed, resolved already, or unknown.
+- Resolving is not a state: `status` still says `failed`. Every way a job is queued again (retry,
+  `POST /jobs/create` or a run with the same id) clears the three fields, so its next failure shows.
+- Nothing is deleted. The Jobs page and Home read `GET /jobs/all`, so they leave resolved failures
+  out; `yarn studio jobs list --resolved include|only` lists them, `yarn studio jobs show` finds
+  them, and `yarn studio jobs resolve <id>... --reason <why>` marks them.
 
 ## Decisions
 

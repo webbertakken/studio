@@ -159,6 +159,10 @@ export type GlobalJobView = {
   readonly prompt: string | null
   /** Where a finished job's file downloads from, when it has one anybody may read. */
   readonly resultPath: string | null
+  /** When a failed job was marked resolved (generation-queue.md, "Resolved failures"). */
+  readonly resolvedAt: string | null
+  readonly resolvedBy: string | null
+  readonly resolution: string | null
 }
 
 // ---------------------------------------------------------------------------

@@ -119,6 +119,9 @@ describe('Library', () => {
     lastError: null,
     prompt: 'A fox',
     resultPath: `/x/${id}`,
+    resolvedAt: null,
+    resolvedBy: null,
+    resolution: null,
     ...overrides,
   })
 
