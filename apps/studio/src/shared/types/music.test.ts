@@ -50,7 +50,7 @@ describe('decodeMusicTask', () => {
     ['an unknown sampler', { sampler: 'dpm' }],
     ['a temperature past its bound', { sampling: { music: { temperature: 3 } } }],
     ['an unknown stage dropped, a bad one refused', { sampling: { abc: { topK: 0 } } }],
-    ['a format other than mp3 or flac', { ext: 'wav' }],
+    ['a format other than mp3 or wav', { ext: 'flac' }],
   ])('refuses %s', (_name, change) => {
     expect(decodeMusicTask({ ...task, ...change }).ok).toBe(false)
   })

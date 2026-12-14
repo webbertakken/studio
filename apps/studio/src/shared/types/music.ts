@@ -15,10 +15,10 @@ export const MUSIC_MODEL_ID = 'ace-music-v1-flash'
 export const MUSIC_EXTENSION = 'mp3'
 
 /**
- * The format a loop is stored in: flac, since mp3 pads its ends and its seam would click (studio-worker
- * `docs/engines/acemusic.md`, Loop). Two minutes of 16-bit flac stay under the upload cap.
+ * The format a loop is stored in: 16-bit wav, since mp3 pads its ends and its seam would click, and game engines loop
+ * wav natively (studio-worker `docs/engines/acemusic.md`, Loop). Two minutes are 23 MB, under the upload cap.
  */
-export const LOOP_EXTENSION = 'flac'
+export const LOOP_EXTENSION = 'wav'
 
 /** The formats a song is asked in. */
 export const SONG_EXTENSIONS = [MUSIC_EXTENSION, LOOP_EXTENSION] as const
@@ -38,7 +38,7 @@ export const ACE_MUSIC_ATTRIBUTION = { name: 'ACE Music', url: 'https://acemusic
 export const MusicLimits = {
   /** The longest song the service makes. */
   maxSeconds: 600,
-  /** The longest loop: the worker cuts it to whole bars and stores it as flac. */
+  /** The longest loop: the worker cuts it to whole bars and writes it as 16-bit wav. */
   maxLoopSeconds: 120,
   /** The shortest song worth asking for. */
   minSeconds: 10,

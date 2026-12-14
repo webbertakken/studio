@@ -200,18 +200,18 @@ describe('a song from a music model', () => {
     expect(Number.isInteger(Reflect.get(Object(task), 'seed'))).toBe(true)
   })
 
-  it('asks a loop of its length as flac, and settles it as a flac take', async () => {
+  it('asks a loop of its length as wav, and settles it as a wav take', async () => {
     const response = await generate({ prompt: 'Dusty drums', duration: 20, loop: true })
     expect(response.status).toBe(202)
     const { id } = await response.json<{ id: string }>()
-    expect(await taskOf(id)).toMatchObject({ kind: 'music', ext: 'flac', loop: true, duration: 20 })
+    expect(await taskOf(id)).toMatchObject({ kind: 'music', ext: 'wav', loop: true, duration: 20 })
     await uploadAsset(worker.env.STUDIO_ASSETS, {
       game: PROJECT,
       type: 'music',
       name: id,
       data: new ArrayBuffer(3),
-      contentType: 'audio/flac',
-      ext: 'flac',
+      contentType: 'audio/wav',
+      ext: 'wav',
       createdBy: 'worker:w1',
     })
     await createGraphicsDatabase(worker.env.STUDIO_DB)
@@ -220,7 +220,7 @@ describe('a song from a music model', () => {
       .where(eq(graphicsJobs.id, id))
     expect((await songs()).find((song) => song.id === id)).toMatchObject({
       status: 'done',
-      assetKey: `${PROJECT}/music/${id}/v1.flac`,
+      assetKey: `${PROJECT}/music/${id}/v1.wav`,
       settings: { duration: 20, loop: true },
     })
   })

@@ -53,7 +53,6 @@ const ALLOWED_UPLOAD_CONTENT_TYPES: Readonly<Record<string, string>> = {
   gif: 'image/gif',
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
-  flac: 'audio/flac',
   ogg: 'audio/ogg',
   mp4: 'video/mp4',
   webm: 'video/webm',
