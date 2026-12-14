@@ -144,14 +144,17 @@ export const NowPlayingBar = ({
         <track kind="captions" label={track.title} />
       </audio>
       <div className="now-playing-words">
-        <p className="now-playing-title">{track.title}</p>
-        {failed ? (
-          <p className="type-label">
-            <StateWord state="failed">Cannot play</StateWord>
-          </p>
-        ) : track.detail ? (
-          <p className="quiet type-label now-playing-detail">{track.detail}</p>
-        ) : null}
+        {track.cover ? <img className="now-playing-cover" src={track.cover} alt="" /> : null}
+        <div className="now-playing-text">
+          <p className="now-playing-title">{track.title}</p>
+          {failed ? (
+            <p className="type-label">
+              <StateWord state="failed">Cannot play</StateWord>
+            </p>
+          ) : track.detail ? (
+            <p className="quiet type-label now-playing-detail">{track.detail}</p>
+          ) : null}
+        </div>
       </div>
       <div className="now-playing-buttons">
         <span className="now-playing-previous">

@@ -34,7 +34,11 @@ const song = (overrides: Partial<Song> = {}): Song => ({
     score: 'X:1\nK:A\nABc|',
   },
   version: 1,
+  take: null,
+  coverPath: null,
+  coverWaiting: false,
   ...overrides,
+  title: overrides.title ?? overrides.prompt ?? 'Synth pop, bright vocal',
 })
 
 const api = () => ({
@@ -130,7 +134,9 @@ describe('Music with a music model', () => {
     expect(screen.getByRole('list', { name: 'Plan' }).textContent).toBe(
       '118 BPMA major4/40:59Englishseed 41',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Score of Synth pop, bright vocal' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Details of Synth pop, bright vocal' }),
+    )
     expect(screen.getByLabelText('Score of Synth pop, bright vocal').textContent).toBe(
       'X:1\nK:A\nABc|',
     )
@@ -140,6 +146,7 @@ describe('Music with a music model', () => {
     expect(calls.composeSongs).toHaveBeenCalledWith({
       prompt: 'Synth pop, bright vocal',
       model: 'ace-music-v1-flash',
+      title: 'Synth pop, bright vocal',
       lyrics: '[Verse]\nneon',
       duration: 60,
     })
@@ -236,5 +243,43 @@ describe('Music and the player at the bottom', () => {
     expect(player.read().current?.id).toBe('c')
     await userEvent.click(screen.getByRole('button', { name: 'Pause Third' }))
     expect(player.read().playing).toBe(false)
+  })
+})
+
+describe('a song by its title', () => {
+  it('lists a song by its title and take with its cover, its description folded into Details', async () => {
+    renderMusic([
+      song({
+        prompt: 'A long description of a cinematic adventure, strings and brass',
+        title: 'Brass Over Mountains',
+        take: 2,
+        coverPath: '/api/v1/music/jobs/song-1/cover',
+      }),
+    ])
+    expect(
+      screen.getByText('Brass Over Mountains · take 2', { selector: '.song-title' }),
+    ).toBeTruthy()
+    expect(screen.queryByText(/A long description/)).toBeNull()
+    expect(document.querySelector('img.song-cover-art')?.getAttribute('src')).toBe(
+      '/api/v1/music/jobs/song-1/cover',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Details of Brass Over Mountains · take 2' }),
+    )
+    expect(screen.getByText(/A long description/)).toBeTruthy()
+  })
+
+  it('asks a song with the title given, first in the composer', async () => {
+    const { calls } = renderMusic([])
+    const fields = screen.getAllByRole('textbox')
+    expect(fields[0]).toBe(screen.getByLabelText('Title'))
+    await userEvent.type(screen.getByLabelText('Title'), '  Harbour   Lights ')
+    await userEvent.type(screen.getByLabelText('Description'), 'calm piano')
+    await userEvent.click(screen.getByRole('button', { name: /Make a song/ }))
+    expect(calls.composeSongs).toHaveBeenCalledWith({
+      prompt: 'calm piano',
+      model: 'ace-music-v1-flash',
+      title: 'Harbour Lights',
+    })
   })
 })

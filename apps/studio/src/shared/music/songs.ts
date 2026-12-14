@@ -29,6 +29,14 @@ export type SongRecord = {
   readonly plan: SongMeta | null
   /** The version `assetKey` names; null before the take is kept. */
   readonly version: number | null
+  /** The maker's title, or three words the studio named it with (a Suno-era song: its description's). */
+  readonly title: string
+  /** Which take of its request, from 1; null for a request of one. */
+  readonly take: number | null
+  /** Where its cover is served once drawn; null before, or without one. */
+  readonly coverPath: string | null
+  /** Whether its cover is still being drawn. */
+  readonly coverWaiting: boolean
 }
 
 const nullableString = Codec.nullable(Codec.string)
@@ -47,6 +55,10 @@ export const decodeSongRecord: Decoder<SongRecord> = Codec.object({
   settings: Codec.withDefault(Codec.nullable(decodeSongSettings), () => null),
   plan: Codec.withDefault(Codec.nullable(decodeSongMeta), () => null),
   version: Codec.withDefault(Codec.nullable(Codec.number), () => null),
+  title: Codec.withDefault(Codec.string, () => ''),
+  take: Codec.withDefault(Codec.nullable(Codec.number), () => null),
+  coverPath: Codec.withDefault(nullableString, () => null),
+  coverWaiting: Codec.withDefault(Codec.boolean, () => false),
 })
 
 /** `GET /jobs`: a project's songs, newest first. */

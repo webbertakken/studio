@@ -737,3 +737,65 @@
 .song[data-current] .take-prompt {
   color: var(--work-light);
 }
+
+/* A song's cover beside its title; a quiet square while it is drawn, or without one. */
+.song-cover-art {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--rounded-control);
+  object-fit: cover;
+  background: var(--room-surface);
+  outline: 1px solid oklch(1 0 0 / 0.06);
+  outline-offset: -1px;
+}
+
+.song-cover-blank {
+  display: grid;
+  place-items: center;
+  color: var(--room-text-quiet);
+}
+
+.song-cover-blank svg {
+  width: 20px;
+  height: 20px;
+  opacity: 0.6;
+}
+
+.song .take-words {
+  flex: 1 1 200px;
+}
+
+.song-title {
+  font-weight: 600;
+}
+
+.song-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.song-description {
+  max-width: 72ch;
+  color: var(--room-text-quiet);
+  overflow-wrap: anywhere;
+}
+
+.song-title-field {
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--space-xs) 0 0;
+  border: 0;
+  background: none;
+  color: var(--room-text);
+  font: inherit;
+  font-size: var(--text-prompt);
+  font-weight: 600;
+  outline: 0;
+}
+
+.song-title-field::placeholder {
+  color: var(--room-text-quiet);
+  font-weight: 400;
+}

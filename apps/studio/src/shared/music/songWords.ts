@@ -1,0 +1,104 @@
+/**
+ * A song's title and its cover's prompt (information-architecture.md, Make: Music): the maker gives a title, or the
+ * studio names the song in three words; either way a language model writes the prompt the default picture model draws
+ * its cover from. The model's answer is untrusted text: read strictly, shown as text. Without a model the description
+ * names the song and makes the prompt.
+ */
+import { firstJsonObject, textOf } from '../brainstorm/wordsAnswer'
+import { isPlainObject } from '../kernel'
+
+/** The longest title kept, in characters. */
+export const SONG_TITLE_MAX = 80
+
+/** The longest cover prompt kept, in characters. */
+const PROMPT_MAX = 600
+
+/** Words a title of the description's own words leaves out. */
+const SMALL_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'of',
+  'with',
+  'in',
+  'on',
+  'for',
+  'to',
+  'by',
+  'at',
+])
+
+const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
+const words = (text: string) =>
+  text
+    .split(/[\s,;:!?.()"'\u201c\u201d]+/u)
+    .map((word) => word.replace(/^[-]+|[-]+$/gu, ''))
+    .filter((word) => word.length > 0)
+
+export type SongNaming = {
+  /** The maker's title, or null to have the studio name the song. */
+  readonly title: string | null
+  readonly caption: string
+  readonly lyrics: string
+}
+
+export type SongWordsAnswer = { readonly title: string; readonly imagePrompt: string }
+
+export const SongWords = {
+  /** The maker's title as typed, spaces folded, or null for none. */
+  givenTitle: (typed: string | undefined): string | null => {
+    const title = (typed ?? '').trim().replaceAll(/\s+/gu, ' ').slice(0, SONG_TITLE_MAX)
+    return title === '' ? null : title
+  },
+
+  /** What the model is asked: one JSON object with a three-word title and a cover prompt. */
+  messages: (song: SongNaming) => {
+    const system =
+      [
+        'You name songs and write the prompt for their cover art.',
+        'Answer with one JSON object only: {"title": "...", "imagePrompt": "..."}.',
+        song.title === null
+          ? 'title: exactly three words, evocative, in title case, no quotes and no punctuation.'
+          : 'title: keep the title you are given, as it is.',
+        'imagePrompt: 40 to 80 words describing square album cover artwork for the song: its subject, setting, style,',
+        'palette and mood, drawn from the song. A picture only: no text, no letters, no words, no logos.',
+      ].join('\n') + ' /no_think'
+    const lyrics = song.lyrics.trim().slice(0, 600)
+    const user = [
+      song.title === null ? null : `Title: ${song.title}`,
+      `Description: ${song.caption.trim()}`,
+      lyrics === '' ? 'An instrumental.' : `Lyrics (opening):\n${lyrics}`,
+    ]
+      .filter((line) => line !== null)
+      .join('\n\n')
+    return [
+      { role: 'system' as const, content: system },
+      { role: 'user' as const, content: user },
+    ]
+  },
+
+  /** The title (its first three words) and prompt of an answer, or null for one that does not read. */
+  read: (answer: unknown): SongWordsAnswer | null => {
+    const value = firstJsonObject(textOf(answer))
+    if (!isPlainObject(value)) return null
+    const { title, imagePrompt } = value
+    if (typeof title !== 'string' || typeof imagePrompt !== 'string') return null
+    const named = words(title).slice(0, 3)
+    const prompt = imagePrompt.trim().slice(0, PROMPT_MAX)
+    if (named.length < 3 || prompt === '') return null
+    return { title: named.join(' '), imagePrompt: prompt }
+  },
+
+  /** Three words of the description in title case, the small words left out; "Untitled Song" from none. */
+  fallbackTitle: (caption: string): string => {
+    const kept = words(caption).filter((word) => !SMALL_WORDS.has(word.toLowerCase()))
+    return kept.length === 0 ? 'Untitled Song' : kept.slice(0, 3).map(capitalise).join(' ')
+  },
+
+  /** A cover prompt of the title and the description, for when no model writes one. */
+  fallbackPrompt: (title: string, caption: string): string =>
+    `Square album cover artwork for the song "${title}": ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour, no text, no letters, no logos.`,
+} as const

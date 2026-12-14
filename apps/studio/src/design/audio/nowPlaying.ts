@@ -10,6 +10,8 @@ export type Track = {
   readonly title: string
   /** Short facts said under the title: tempo, key, length. */
   readonly detail?: string
+  /** Its cover picture, where it has one. */
+  readonly cover?: string | null
 }
 
 export type NowPlaying = {

@@ -4,6 +4,7 @@ import { ListMusic, Mic, Music2, SlidersHorizontal, X } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react'
 import { Chip, type ComposerRefusal, Pill } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
+import { SONG_TITLE_MAX } from '../../../shared/music/songWords'
 import { MusicLimits } from '../../../shared/types/music'
 import { lengthWords, SECTION_TAGS, SONG_LENGTHS, SongDraft, withSectionTag } from './songDraft'
 import { SongOptions } from './songOptions'
@@ -209,6 +210,7 @@ export const SongComposer = ({
   onDraft: (draft: SongDraft) => void
   onCompose: (body: Record<string, unknown>) => Promise<ComposerRefusal | undefined>
 }) => {
+  const titleId = useId()
   const captionId = useId()
   const optionsId = useId()
   const [modelId, setModelId] = useState(models[0]?.id ?? '')
@@ -244,6 +246,18 @@ export const SongComposer = ({
           onStop={() => onDraft({ ...draft, coverOf: null, score: '' })}
         />
       ) : null}
+      <label className="visually-hidden" htmlFor={titleId}>
+        Title
+      </label>
+      <input
+        id={titleId}
+        className="song-title-field"
+        type="text"
+        maxLength={SONG_TITLE_MAX}
+        placeholder="Title (empty: the studio names it)"
+        value={draft.title}
+        onChange={(event) => onDraft({ ...draft, title: event.target.value })}
+      />
       <label className="visually-hidden" htmlFor={captionId}>
         Description
       </label>

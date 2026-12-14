@@ -29,7 +29,11 @@ const song = (overrides: Partial<SongRecord> = {}): SongRecord => ({
     score: 'X:1\nK:A\n',
   },
   version: 1,
+  take: null,
+  coverPath: null,
+  coverWaiting: false,
   ...overrides,
+  title: overrides.title ?? overrides.prompt ?? 'Synth pop, bright vocal',
 })
 
 describe('a song draft', () => {

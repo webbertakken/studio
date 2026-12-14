@@ -341,6 +341,10 @@ describe('Sound and Music', () => {
     settings: null,
     plan: null,
     version: null,
+    title: 'Calm Harbour',
+    take: null,
+    coverPath: null,
+    coverWaiting: false,
     ...overrides,
   })
 

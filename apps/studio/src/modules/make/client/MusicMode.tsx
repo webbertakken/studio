@@ -11,7 +11,7 @@ import { ACE_MUSIC_ATTRIBUTION } from '../../../shared/types/music'
 import { type AudioApi, type Song, songPathOf } from './audioApi'
 import { SongComposer } from './songComposer'
 import { SONG_EXAMPLES, SongDraft } from './songDraft'
-import { planWords, SongRow } from './songRows'
+import { planWords, songName, SongRow } from './songRows'
 
 /** How often a running song is asked for news. */
 export const SONG_POLL_MS = 5000
@@ -123,7 +123,15 @@ export const MusicMode = ({
     const src = songPathOf(song)
     return src === null
       ? []
-      : [{ id: song.id, src, title: song.prompt, detail: planWords(song.plan).join(' · ') }]
+      : [
+          {
+            id: song.id,
+            src,
+            title: songName(song),
+            detail: planWords(song.plan).join(' · '),
+            cover: song.coverPath,
+          },
+        ]
   })
   const play = (song: Song) => {
     if (playingNow.current?.id === song.id) return player.toggle()

@@ -17,6 +17,8 @@ type Typed = string
 export type StageDraft = Readonly<Record<keyof Required<StageSampling>, Typed>>
 
 export type SongDraft = {
+  /** The maker's title; empty, the studio names the song in three words. */
+  readonly title: string
   readonly caption: string
   readonly lyrics: string
   readonly instrumental: boolean
@@ -142,6 +144,7 @@ export const SONG_EXAMPLES: ReadonlyArray<{
 
 export const SongDraft = {
   empty: (): SongDraft => ({
+    title: '',
     caption: '',
     lyrics: '',
     instrumental: false,
@@ -177,6 +180,7 @@ export const SongDraft = {
     }
     return {
       ...SongDraft.empty(),
+      title: song.title,
       caption: song.prompt,
       lyrics: settings.lyrics ?? '',
       instrumental: (settings.lyrics ?? '') === '',
@@ -208,7 +212,7 @@ export const SongDraft = {
       instrumental: lyrics === '',
       seconds: song.plan?.seconds ?? song.settings?.duration ?? null,
       score,
-      coverOf: song.prompt,
+      coverOf: song.title,
     }
   },
 
@@ -231,6 +235,7 @@ export const SongDraft = {
   /** The options back to their defaults, the words and length kept. */
   resetOptions: (draft: SongDraft): SongDraft => ({
     ...SongDraft.empty(),
+    title: draft.title,
     caption: draft.caption,
     lyrics: draft.lyrics,
     instrumental: draft.instrumental,
@@ -306,6 +311,7 @@ export const SongDraft = {
     const put = (key: string, value: unknown) => {
       if (value !== undefined && value !== '' && value !== false) body[key] = value
     }
+    put('title', draft.title.trim().replaceAll(/\s+/gu, ' '))
     put('lyrics', lyrics)
     put('duration', draft.seconds ?? undefined)
     put('variations', draft.variations > 1 ? draft.variations : undefined)
