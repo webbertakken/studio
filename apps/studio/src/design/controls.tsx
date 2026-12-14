@@ -83,7 +83,11 @@ type ComposerProps = {
   /** The price and the wait, said before the press (PRODUCT.md, principles). */
   readonly meta: string
   readonly chips?: ReactNode
+  /** What a chip opened (a run's options), drawn between the prompt and the bar. */
+  readonly panel?: ReactNode
   readonly refusal?: ComposerRefusal | undefined
+  /** The prompt as it is typed, for a composer whose options follow its words. */
+  readonly onPrompt?: (prompt: string) => void
   /** Answers whether the prompt was taken; a taken prompt clears the field. */
   readonly onSubmit: (prompt: string) => void | Promise<boolean>
 }
@@ -93,7 +97,9 @@ export const Composer = ({
   action,
   meta,
   chips,
+  panel,
   refusal,
+  onPrompt,
   onSubmit,
 }: ComposerProps) => {
   const promptId = useId()
@@ -107,7 +113,10 @@ export const Composer = ({
     setBusy(true)
     const taken = await onSubmit(trimmed)
     setBusy(false)
-    if (taken === true) setPrompt('')
+    if (taken === true) {
+      setPrompt('')
+      onPrompt?.('')
+    }
   }
   return (
     <form className="composer" onSubmit={(event) => void submit(event)}>
@@ -121,8 +130,12 @@ export const Composer = ({
         placeholder={placeholder}
         value={prompt}
         aria-describedby={refusal ? refusalId : undefined}
-        onChange={(event) => setPrompt(event.target.value)}
+        onChange={(event) => {
+          setPrompt(event.target.value)
+          onPrompt?.(event.target.value)
+        }}
       />
+      {panel}
       {refusal ? (
         <output className="composer-refusal" id={refusalId}>
           <span>{refusal.message}</span>

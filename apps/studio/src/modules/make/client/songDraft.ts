@@ -1,12 +1,9 @@
 // The song being composed on Make: Music (information-architecture.md, Make: Music): every option has a default, the
 // composer shows only what the maker opens, and a song in the list fills it again (its settings, or a cover of it).
 import type { SongRecord } from '../../../shared/music/songs'
-import {
-  ModelParameters,
-  type ParameterDefault,
-  type ParameterValue,
-} from '../../../shared/types/modelParameters'
+import type { ParameterDefault, ParameterValue } from '../../../shared/types/modelParameters'
 import { MusicLimits, musicTextRefusal, type SongSettings } from '../../../shared/types/music'
+import { TypedParameters } from './typedParameters'
 
 /** A number field as typed: empty means the model's default. */
 type Typed = string
@@ -42,10 +39,6 @@ const typed = (value: number | undefined): Typed => (value === undefined ? '' : 
 /** A parameter's value as the composer types it. */
 const typedParameter = (value: ParameterValue): Typed =>
   typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value)
-
-/** The parameters typed, the empty ones left out. */
-const setParameters = (draft: SongDraft): Array<[string, Typed]> =>
-  Object.entries(draft.parameters).filter(([, text]) => text.trim() !== '')
 
 /** The lengths offered, in seconds; null is the length the lyrics call for. */
 export const SONG_LENGTHS: ReadonlyArray<number | null> = [
@@ -210,7 +203,7 @@ export const SongDraft = {
   /** How many of the options behind Options differ from their default. */
   optionsSet: (draft: SongDraft): number =>
     [draft.seed, draft.bpm, draft.keyscale, draft.timesignature].filter((value) => value !== '')
-      .length + setParameters(draft).length,
+      .length + TypedParameters.count(draft.parameters),
 
   /** The options back to their defaults, the words and length kept. */
   resetOptions: (draft: SongDraft): SongDraft => ({
@@ -274,19 +267,9 @@ export const SongDraft = {
       const refusal = numberRefusal(name, text, bound, whole)
       if (refusal !== null) return { ok: false, message: refusal }
     }
-    const parameters: Record<string, ParameterValue> = {}
-    for (const [key, text] of setParameters(draft)) {
-      const entry = model.parameters.find((candidate) => candidate.parameter.key === key)
-      if (entry === undefined)
-        return {
-          ok: false,
-          message: `This model has no ${key}; send the options back to their defaults.`,
-        }
-      const parsed = ModelParameters.parse(entry.parameter, text)
-      if (!parsed.ok)
-        return { ok: false, message: `${parsed.violation}; leave it empty for the default.` }
-      parameters[key] = parsed.value
-    }
+    const read = TypedParameters.read(model.parameters, draft.parameters)
+    if (!read.ok) return { ok: false, message: read.violation }
+    const parameters = read.value
     const body: Record<string, unknown> = { prompt: caption, model: model.id }
     const put = (key: string, value: unknown) => {
       if (value !== undefined && value !== '' && value !== false) body[key] = value

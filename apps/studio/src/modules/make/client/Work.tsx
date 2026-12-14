@@ -10,6 +10,7 @@ import { listedPriceUsd } from '../../../shared/hosted/prices'
 import { productionRouteOf } from '../../../shared/hosted/routes'
 import { type ModelRole, modeOfRole } from '../../../shared/types/modelRoles'
 import type { PlaygroundImage } from '../../../shared/types/playground'
+import { NO_PICTURE_PARAMETERS, type PictureParameters, usePictureOptions } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
 import { versionNumberOf, type Work } from './thread'
 
@@ -89,6 +90,8 @@ type WorkComposerProps = {
   readonly focus: PlaygroundImage | undefined
   readonly defaults: Readonly<Record<ModelRole, string | null>>
   readonly api: PlaygroundApi
+  /** The parameters of the models the roles run; none (Home): no Options. */
+  readonly parameters?: PictureParameters
   /** After a run starts or a picture is uploaded: the new picture, now in focus. */
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   readonly now: Date
@@ -101,7 +104,15 @@ const refusalOf = (result: ApiResult<unknown>): ComposerRefusal | undefined =>
  * Continues the work in focus with a new version, or starts a new picture: from words, or from a
  * picture of the maker's own.
  */
-export const WorkComposer = ({ work, focus, defaults, api, onStarted, now }: WorkComposerProps) => {
+export const WorkComposer = ({
+  work,
+  focus,
+  defaults,
+  api,
+  parameters = NO_PICTURE_PARAMETERS,
+  onStarted,
+  now,
+}: WorkComposerProps) => {
   const [fresh, setFresh] = useState(false)
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
   const file = useRef<HTMLInputElement>(null)
@@ -112,6 +123,7 @@ export const WorkComposer = ({ work, focus, defaults, api, onStarted, now }: Wor
   const role: ModelRole = continues ? 'change' : 'generate'
   const next = continues ? versionNumberOf(work, work.versions.at(-1)?.id ?? '') + 1 : 1
   const action = continues ? `Make version ${next}` : 'Make a picture'
+  const options = usePictureOptions(defaults[role], parameters)
   const settle = async (result: ApiResult<{ image: PlaygroundImage }>) => {
     setRefusal(refusalOf(result))
     if (!result.ok) return false
@@ -130,9 +142,19 @@ export const WorkComposer = ({ work, focus, defaults, api, onStarted, now }: Wor
       action={action}
       meta={priceWords(defaults[role], role, now.toISOString())}
       refusal={refusal}
-      onSubmit={async (prompt) =>
-        settle(continues && base ? await api.iterate(base.id, prompt) : await api.generate(prompt))
-      }
+      panel={options.panel}
+      onSubmit={async (prompt) => {
+        const asked = options.read()
+        if (!asked.ok) {
+          setRefusal({ message: asked.violation })
+          return false
+        }
+        return settle(
+          continues && base
+            ? await api.iterate(base.id, prompt, asked.value)
+            : await api.generate(prompt, asked.value),
+        )
+      }}
       chips={
         <>
           <Chip icon={ImagePlus} onClick={() => file.current?.click()}>
@@ -157,6 +179,7 @@ export const WorkComposer = ({ work, focus, defaults, api, onStarted, now }: Wor
               New picture
             </Chip>
           ) : null}
+          {options.chip}
         </>
       }
     />

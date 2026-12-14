@@ -9,8 +9,8 @@ import {
   type SongRecord,
 } from '../../../shared/music/songs'
 import { decodeSfxGenerated, decodeSfxJobs, type SfxJobRecord } from '../../../shared/sfx/jobs'
-import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
+import { setParameterDefault } from '../../generation/client/generationApi'
 
 const project = PLAYGROUND_PROJECT_ID
 
@@ -72,12 +72,7 @@ export const audioApi = {
   /** Ask how a running song is doing; the row follows. */
   pollSong: (id: string) => callDecoded(`/music/jobs/${id}/poll`, decodePoll, { method: 'POST' }),
   /** Keep `value` as a music model's default of parameter `key` for the team; null returns to the model's own. */
-  setParameterDefault: (modelId: string, key: string, value: ParameterValue | null) =>
-    callDecoded(
-      `/generation/models/${encodeURIComponent(modelId)}/parameters/${encodeURIComponent(key)}`,
-      Codec.unknown,
-      { method: 'PUT', ...jsonBody({ value }) },
-    ),
+  setParameterDefault,
   /** Keep a landed Suno song in the studio's storage (the provider's link expires). */
   keepSong: (id: string) => callDecoded(`/music/jobs/${id}/save`, decodeKept, { method: 'POST' }),
 } as const

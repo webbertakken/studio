@@ -5,7 +5,7 @@ import { useCallback } from 'react'
 import { useNow } from '../../../client/time'
 import { REFRESH_INTERVAL_MS, useRefresh } from '../../../client/useRefresh'
 import { type MakeMode, MakeModes, type PlaygroundImage } from '../../../shared/types/playground'
-import { loadModelRoles } from '../../generation/client/generationApi'
+import { loadModelRoles, setParameterDefault } from '../../generation/client/generationApi'
 import { audioApi, loadMusicModels, loadSongs, loadSounds } from './audioApi'
 import { SoundMode } from './AudioModes'
 import { useCompositeLanded } from './editing/useCompositeLanded'
@@ -13,6 +13,7 @@ import { EditMode } from './EditMode'
 import { Make } from './Make'
 import { ModeBar } from './ModeBar'
 import { MusicMode } from './MusicMode'
+import { loadPictureParameters, type PictureParameters } from './pictureOptions'
 import { loadDrawings, loadModes, loadThread, playgroundApi } from './playgroundApi'
 import { SvgMode } from './SvgMode'
 import { isRunning } from './thread'
@@ -28,13 +29,25 @@ export const loadMake = async (asked: string | undefined) => {
     loadModes(),
   ])
   const mode = MakeModes.shown(asked, modes)
-  const [drawings, sounds, songs, musicModels] = await Promise.all([
+  const pictures = mode === 'image' || mode === 'edit'
+  const [drawings, sounds, songs, musicModels, pictureParameters] = await Promise.all([
     mode === 'svg' ? loadDrawings() : [],
     mode === 'sound' ? loadSounds() : [],
     mode === 'music' ? loadSongs() : [],
     mode === 'music' ? loadMusicModels() : [],
+    pictures ? loadPictureParameters(defaults) : {},
   ])
-  return { images, defaults, modes, mode, drawings, sounds, songs, musicModels }
+  return {
+    images,
+    defaults,
+    modes,
+    mode,
+    drawings,
+    sounds,
+    songs,
+    musicModels,
+    pictureParameters,
+  }
 }
 
 export type MakeData = Awaited<ReturnType<typeof loadMake>>
@@ -64,7 +77,16 @@ export const MakeScreen = ({
     await reload()
     onPick(image.id)
   }
-  const shared = { images: data.images, chosenId, defaults: data.defaults, now }
+  const parameters: PictureParameters = {
+    byModel: data.pictureParameters,
+    setDefault: async (registryModelId, key, value) => {
+      const result = await setParameterDefault(registryModelId, key, value)
+      if (!result.ok) return result.error.error
+      await reload()
+      return null
+    },
+  }
+  const shared = { images: data.images, chosenId, defaults: data.defaults, parameters, now }
   return (
     <>
       <ModeBar modes={data.modes} shown={data.mode} onPick={onMode} />

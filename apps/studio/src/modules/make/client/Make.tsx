@@ -8,6 +8,7 @@ import { useRoom } from '../../../design/useRoom'
 import type { ModelRole } from '../../../shared/types/modelRoles'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { SendToReview } from '../../review/client/SendToReview'
+import type { PictureParameters } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
 import { titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
 import { priceWords, Versions, WorkComposer } from './Work'
@@ -17,6 +18,8 @@ type MakeProps = {
   readonly chosenId: string | undefined
   readonly defaults: Readonly<Record<ModelRole, string | null>>
   readonly api: PlaygroundApi
+  /** The parameters of the models the roles run, behind the composer's Options. */
+  readonly parameters?: PictureParameters
   readonly onPick: (imageId: string) => void
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   readonly now: Date
@@ -59,7 +62,16 @@ const StageArt = ({ image }: { image: PlaygroundImage | undefined }) => {
   )
 }
 
-export const Make = ({ images, chosenId, defaults, api, onPick, onStarted, now }: MakeProps) => {
+export const Make = ({
+  images,
+  chosenId,
+  defaults,
+  api,
+  parameters,
+  onPick,
+  onStarted,
+  now,
+}: MakeProps) => {
   const work = workInFocus(worksOf(images), chosenId)
   const focus = work ? versionInFocus(work, chosenId) : undefined
   useRoom(focus?.status === 'done' ? focus.picturePath : null)
@@ -123,6 +135,7 @@ export const Make = ({ images, chosenId, defaults, api, onPick, onStarted, now }
           focus={focus}
           defaults={defaults}
           api={api}
+          {...(parameters ? { parameters } : {})}
           onStarted={onStarted}
           now={now}
         />

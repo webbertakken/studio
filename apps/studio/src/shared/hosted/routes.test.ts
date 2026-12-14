@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { FLUX_3_PRICE_CHANGE, listedPriceMicroUsd, listedPriceUsd } from './prices'
-import { hostedRouteOf, needsMask, PRODUCTION_ROUTES, productionRouteOf } from './routes'
+import {
+  hostedRouteOf,
+  localModelOf,
+  needsMask,
+  PRODUCTION_ROUTES,
+  productionRouteOf,
+} from './routes'
 
 describe('production routes', () => {
   it('runs both local Qwen-Image-Edit-2511 editors on the worker queue under their registry ids', () => {
@@ -87,6 +93,13 @@ describe('production routes', () => {
   it('has no route for a model the studio cannot run', () => {
     expect(productionRouteOf('gpt-image-2')).toBeNull()
     expect(productionRouteOf('toString')).toBeNull()
+  })
+
+  it('names the registry model a local route runs, and none for a hosted or unknown one', () => {
+    expect(localModelOf('z-image-turbo')).toBe('z-image-turbo-q4_k_m.gguf')
+    expect(localModelOf('flux-3')).toBeNull()
+    expect(localModelOf('no-such-model')).toBeNull()
+    expect(localModelOf(null)).toBeNull()
   })
 
   it('finds a hosted route only for a mode it takes', () => {

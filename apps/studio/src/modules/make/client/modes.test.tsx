@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
 import type { PlaygroundImage, PlaygroundSvg } from '../../../shared/types/playground'
+import { pictureParameters } from '../../../test/pictureParameters'
 import type { Song } from './audioApi'
 import { audioPathOf, songPathOf, soundPathOf } from './audioApi'
 import { SoundMode } from './AudioModes'
@@ -202,6 +203,37 @@ describe('EditMode', () => {
       mask,
     )
     expect(onStarted).toHaveBeenCalled()
+  })
+
+  it('offers the parameters of the model the prompt runs, and edits with the values typed', async () => {
+    const edits = api()
+    render(
+      <EditMode
+        {...props}
+        images={[image('a')]}
+        api={edits}
+        parameters={{
+          byModel: { 'qwen-image-edit-2511': pictureParameters() },
+          setDefault: vi.fn(async () => null),
+        }}
+        onStarted={vi.fn(async () => {})}
+        renderMask={vi.fn(async () => new Blob(['mask']))}
+      />,
+    )
+    await userEvent.type(screen.getByLabelText('Prompt'), 'remove the boat')
+    expect(screen.queryByRole('button', { name: /^Options/ })).toBeNull()
+    await userEvent.clear(screen.getByLabelText('Prompt'))
+    await userEvent.type(screen.getByLabelText('Prompt'), 'make the boat red')
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    await userEvent.type(screen.getByLabelText('Steps'), '6')
+    screen.getByRole('button', { name: /Draw the shape to edit/ }).focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: /Make version 2/ }))
+    expect(edits.edit).toHaveBeenCalledWith(
+      'a',
+      expect.objectContaining({ role: 'change', parameters: { steps: 6 } }),
+      expect.any(Blob),
+    )
   })
 })
 

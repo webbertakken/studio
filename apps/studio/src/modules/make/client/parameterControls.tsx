@@ -9,9 +9,7 @@ import {
   type ParameterLevel,
   type ParameterValue,
 } from '../../../shared/types/modelParameters'
-
-/** Values as typed, by key: empty or absent is the default; a switch is `on` or `off`. */
-export type TypedParameters = Readonly<Record<string, string>>
+import type { TypedParameters } from './typedParameters'
 
 /** Keep `value` as the parameter's default for everyone, or (null) return to the model's; a refusal, or null. */
 export type SetParameterDefault = (
