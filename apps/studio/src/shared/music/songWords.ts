@@ -75,6 +75,8 @@ export const SongWords = {
       'imagePrompt: 40 to 80 words describing one square painting that evokes the song: its subject, setting, style,',
       'palette and mood. Describe the scene itself, never a record, sleeve, cover, poster or frame, and never name',
       'the song. The picture holds no text, no letters, no words, no logos.',
+      'Example: {"title": "Velvet Midnight Rain", "imagePrompt": "A rain-soaked city street at midnight, neon',
+      'reflections in puddles, a lone saxophonist under a streetlamp, deep blues and amber, moody oil painting"}',
     ].join('\n')
     const lyrics = song.lyrics.trim().slice(0, 600)
     const user = [
@@ -94,7 +96,8 @@ export const SongWords = {
   read: (answer: unknown): SongWordsAnswer | null => {
     const value = firstJsonObject(textOf(answer))
     if (!isPlainObject(value)) return null
-    const { title, imagePrompt } = value
+    const title = value.title
+    const imagePrompt = value.imagePrompt ?? value.image_prompt ?? value.prompt
     if (typeof title !== 'string' || typeof imagePrompt !== 'string') return null
     const named = words(title).slice(0, 3)
     const prompt = imagePrompt.trim().slice(0, PROMPT_MAX)
@@ -112,3 +115,7 @@ export const SongWords = {
   fallbackPrompt: (caption: string): string =>
     `A square painting of the scene and mood this music evokes: ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour. No text, no letters, no words, no logos; not a record, sleeve or poster.`,
 } as const
+
+/** The start of an answer that did not read, for the log: what the model said, as text. */
+export const answerExcerpt = (answer: unknown): string =>
+  textOf(answer).replaceAll(/\s+/gu, ' ').trim().slice(0, 240)

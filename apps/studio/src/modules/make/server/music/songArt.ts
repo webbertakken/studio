@@ -5,7 +5,12 @@
  * model, or past its time, the description names it and makes the prompt; a cover that does not start is noted.
  */
 import { messageOf } from '../../../../shared/kernel'
-import { SONG_WORDS_MODELS, SongWords, type SongNaming } from '../../../../shared/music/songWords'
+import {
+  answerExcerpt,
+  SONG_WORDS_MODELS,
+  SongWords,
+  type SongNaming,
+} from '../../../../shared/music/songWords'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { WordsModel } from '../../../brainstorm/server/wordsModel'
@@ -66,7 +71,7 @@ async function wordsFor(
           })
         return { title: song.title ?? read.title, coverPrompt: read.imagePrompt }
       }
-      misses.push(`${id}: the answer did not read`)
+      misses.push(`${id}: the answer did not read: ${answerExcerpt(answer)}`)
     } catch (error) {
       misses.push(`${id}: ${messageOf(error)}`)
     }

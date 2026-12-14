@@ -1,6 +1,6 @@
 // Rules: information-architecture.md (Make: Music: titles and covers).
 import { describe, expect, it } from 'vitest'
-import { SongWords } from './songWords'
+import { answerExcerpt, SongWords } from './songWords'
 
 const song = { caption: 'Upbeat indie pop, bright female vocal, jangly guitars', lyrics: '' }
 
@@ -61,5 +61,21 @@ describe('a song\u2019s words', () => {
     expect(SongWords.givenTitle('  Harbour   Lights ')).toBe('Harbour Lights')
     expect(SongWords.givenTitle('   ')).toBeNull()
     expect(SongWords.givenTitle(undefined)).toBeNull()
+  })
+})
+
+describe('an answer in another spelling', () => {
+  it('reads the prompt under image_prompt or prompt too', () => {
+    expect(
+      SongWords.read({ response: '{"title": "Velvet Midnight Rain", "image_prompt": "rain"}' }),
+    ).toEqual({ title: 'Velvet Midnight Rain', imagePrompt: 'rain' })
+    expect(
+      SongWords.read({ response: '{"title": "Velvet Midnight Rain", "prompt": "rain"}' })
+        ?.imagePrompt,
+    ).toBe('rain')
+  })
+
+  it('shows the start of an answer that did not read', () => {
+    expect(answerExcerpt({ response: '  {"name":\n "Noir"}  ' })).toBe('{"name": "Noir"}')
   })
 })
