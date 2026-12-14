@@ -8,7 +8,7 @@ import {
 } from './candidateSelection'
 import { ModelRefusals } from './modelRefusals'
 import { parseModelSourceJson } from './parseModelSource'
-import { parseTaskJson } from './parseTask'
+import { readTaskJson } from './parseTask'
 import type { WorkerConnectionsRepository } from './repository'
 import type { CurrentJob, SessionRecord, SessionStore } from './sessionStore'
 import { broadcastToClients, sendFrame } from './workerTransport'
@@ -233,8 +233,23 @@ export class JobDispatch {
     // or a row that pre-dates the registry.  We fail the job loudly
     // rather than silently synthesising a placeholder — see decision
     // D-b (no synthetic fallback) + decision "no legacy".
-    const task = parseTaskJson(candidate.task)
+    const read = readTaskJson(candidate.task)
     const modelSource = parseModelSourceJson(candidate.modelSource)
+    if (!read.ok && read.violation.kind === 'unreadable' && candidate.model && modelSource) {
+      // Present but unreadable: most likely a task shape newer than this build, during a rollout (issue #52). A
+      // counted, retryable failure: the next offer, on the new build, reads it; a row that never reads ends at the cap.
+      await this.repo.failJob({
+        jobId: candidate.id,
+        gameId: candidate.gameId,
+        error: `cannot offer: this build cannot read the task (${read.violation.reason}); another try may, on a newer build`,
+        retryable: true,
+        previousAttempts: candidate.attempts,
+        maxAttempts: this.maxAttempts,
+      })
+      broadcastToClients(this.state, { type: 'jobsChanged', gameId: candidate.gameId })
+      return
+    }
+    const task = read.ok ? read.value : undefined
     if (!candidate.model || !task || !modelSource) {
       const missing = [!candidate.model && 'model', !task && 'task', !modelSource && 'modelSource']
         .filter(Boolean)

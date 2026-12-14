@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { parseTaskJson } from './parseTask'
+import { readTaskJson } from './parseTask'
 
-/** Every kind a worker takes reaches its offer: a task the decoder misses fails as "missing task". */
-describe('parseTaskJson', () => {
+/** Every kind a worker takes reaches its offer; an absent task is told from one this build cannot read (#52). */
+describe('readTaskJson', () => {
   it.each([
     { kind: 'image', prompt: 'a fox' },
     { kind: 'mesh', imageUrl: 'https://studio.test/run/input', seed: 1, ext: 'glb' },
@@ -26,10 +26,21 @@ describe('parseTaskJson', () => {
       ext: 'wav',
     },
   ])('reads a stored $kind task', (task) => {
-    expect(parseTaskJson(JSON.stringify(task))).toEqual(task)
+    expect(readTaskJson(JSON.stringify(task))).toEqual({ ok: true, value: task })
   })
 
-  it.each([null, '', '{', '{"kind":"hologram"}'])('reads %o as no task', (raw) => {
-    expect(parseTaskJson(raw)).toBeUndefined()
+  it.each([null, ''])('reads %o as a missing task', (raw) => {
+    expect(readTaskJson(raw)).toEqual({ ok: false, violation: { kind: 'missing' } })
+  })
+
+  it.each([
+    ['{', 'not JSON'],
+    ['{"kind":"hologram"}', 'No union variant matched'],
+  ])('reads %o as a task it cannot read, saying why', (raw, reason) => {
+    const read = readTaskJson(raw)
+    expect(read.ok).toBe(false)
+    expect(!read.ok && read.violation.kind === 'unreadable' && read.violation.reason).toContain(
+      reason,
+    )
   })
 })
