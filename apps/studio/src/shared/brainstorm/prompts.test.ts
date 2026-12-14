@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fullPromptOf, PICTURE_STYLES, systemPrompt, userPrompt } from './prompts'
+import { fullPromptOf, PICTURE_STYLES, SYSTEM_PROMPT, userPrompt } from './prompts'
 
 const ROOT = {
   root: 'How can a high street live again?',
@@ -78,11 +78,10 @@ describe('userPrompt', () => {
   })
 })
 
-describe('systemPrompt', () => {
-  it('turns thinking off for the first model only, and asks for the query language', () => {
-    expect(systemPrompt(true).endsWith(' /no_think')).toBe(true)
-    expect(systemPrompt(false)).not.toContain('/no_think')
-    expect(systemPrompt(false)).toContain('Write in the language of the query.')
+describe('SYSTEM_PROMPT', () => {
+  it('asks for the query language, with no thinking switch: neither model thinks', () => {
+    expect(SYSTEM_PROMPT).not.toContain('/no_think')
+    expect(SYSTEM_PROMPT).toContain('Write in the language of the query.')
   })
 })
 

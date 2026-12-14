@@ -1,0 +1,10 @@
+# The Brainstorming words bench (README.md): a throwaway Worker that asks Workers AI with the
+# studio's real prompts. It spends neurons; run it by hand only.
+name = "brainstorm-words-bench"
+main = "src/index.ts"
+# The studio's own runtime: the bench is typechecked as part of the studio's program.
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[ai]
+binding = "AI"
