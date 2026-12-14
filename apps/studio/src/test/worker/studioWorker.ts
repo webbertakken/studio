@@ -43,7 +43,8 @@ export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
   const request = (path: string, init: RequestInit & { cookie?: string } = {}) => {
     const headers = new Headers(init.headers)
     if (init.cookie) headers.set('cookie', init.cookie)
-    if (init.body) headers.set('content-type', 'application/json')
+    // A form sets its own multipart type and boundary; a text body is JSON.
+    if (typeof init.body === 'string') headers.set('content-type', 'application/json')
     return app.request(`${TEST_ORIGIN}${path}`, { ...init, headers }, env)
   }
 

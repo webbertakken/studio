@@ -10,7 +10,14 @@ import { uploadAsset } from '../../../../server/storage'
 import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
 import { microUsdOf } from '../../../../shared/hosted/providers'
 import { jsonOrNull } from '../../../../shared/jsonText'
-import { bodyFields, Codec, memberOf, PictureFormat, PictureSize } from '../../../../shared/kernel'
+import {
+  bodyFields,
+  Codec,
+  isPlainObject,
+  memberOf,
+  PictureFormat,
+  PictureSize,
+} from '../../../../shared/kernel'
 import {
   GENERATE_SIZES,
   GenerateSizes,
@@ -50,6 +57,12 @@ const promptOf = (value: unknown): string | null => {
 const modelOf = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 
+/** A run's parameters as asked: absent, or values by key; null when they are neither. */
+const parametersOf = (value: unknown): Readonly<Record<string, unknown>> | undefined | null =>
+  value === undefined ? undefined : isPlainObject(value) ? value : null
+
+const PARAMETERS_REFUSED = 'parameters are values by key'
+
 const EDIT_ROLES = ['change', 'remove'] as const
 
 type EditRequest = {
@@ -57,6 +70,8 @@ type EditRequest = {
   readonly role: 'change' | 'remove'
   readonly modelId: string | null
   readonly shape: EditShape
+  /** Null: asked as something other than values by key. */
+  readonly parameters: Readonly<Record<string, unknown>> | undefined | null
 }
 
 const isUnit = (value: unknown): value is number =>
@@ -74,7 +89,13 @@ const readEdit = (value: File | string | null): EditRequest | null => {
   const shape = decoded.value
   if (!['circle', 'rect', 'freehand'].includes(shape.kind)) return null
   if (![shape.x, shape.y, shape.width, shape.height].every(isUnit)) return null
-  return { prompt, role, modelId: modelOf(body.modelId), shape }
+  return {
+    prompt,
+    role,
+    modelId: modelOf(body.modelId),
+    shape,
+    parameters: parametersOf(body.parameters),
+  }
 }
 
 /** What a removal removes: the prompt after its verb ("remove the red bicycle" names "the red bicycle"). */
@@ -219,23 +240,26 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     return c.json({ image: viewOf(stored) }, 201)
   })
 
-  // Generate a picture from a prompt (JSON: { prompt, modelId? }).
+  // Generate a picture from a prompt (JSON: { prompt, modelId?, size?, parameters? }).
   .post('/images/generate', async (c) => {
-    const { prompt: sentPrompt, modelId: sentModelId, size: sentSize } = await bodyFields(c.req)
-    const prompt = promptOf(sentPrompt)
+    const fields = await bodyFields(c.req)
+    const prompt = promptOf(fields.prompt)
     if (!prompt) return c.json({ error: 'a prompt is required' }, 400)
-    const size = sizeOfRequest(sentSize)
+    const size = sizeOfRequest(fields.size)
     if (size === null) return c.json({ error: `size is ${GenerateSizes.names()}` }, 400)
+    const parameters = parametersOf(fields.parameters)
+    if (parameters === null) return c.json({ error: PARAMETERS_REFUSED }, 400)
     const id = c.get('newId')()
     const result = await runRole(c.get('runRoleDeps'), {
       role: 'generate',
       size,
       gameId: GAME,
-      modelId: modelOf(sentModelId),
+      modelId: modelOf(fields.modelId),
       runId: id,
       requestedBy: c.get('actor').label,
       prompt,
       seed: JobSeed.fresh(),
+      ...(parameters ? { parameters } : {}),
     })
     return recordRun(
       c,
@@ -254,15 +278,17 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     )
   })
 
-  // Iterate on a picture: a whole-picture change (JSON: { prompt, modelId? }).
+  // Iterate on a picture: a whole-picture change (JSON: { prompt, modelId?, parameters? }).
   .post('/images/:id/iterate', async (c) => {
     const parent = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
     if (!parent) return c.json({ error: 'not found' }, 404)
     if (parent.status !== 'done' || !parent.assetKey)
       return c.json({ error: 'the picture is not ready yet' }, 409)
-    const { prompt: sentPrompt, modelId: sentModelId } = await bodyFields(c.req)
-    const prompt = promptOf(sentPrompt)
+    const fields = await bodyFields(c.req)
+    const prompt = promptOf(fields.prompt)
     if (!prompt) return c.json({ error: 'a prompt is required' }, 400)
+    const parameters = parametersOf(fields.parameters)
+    if (parameters === null) return c.json({ error: PARAMETERS_REFUSED }, 400)
     const object = await readLatestAsset(c.env.STUDIO_ASSETS, parent.assetKey)
     if (!object) return c.json({ error: 'the picture is missing from storage' }, 502)
     const bytes = new Uint8Array(await object.arrayBuffer())
@@ -273,7 +299,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     const result = await runRole(c.get('runRoleDeps'), {
       role: 'change',
       gameId: GAME,
-      modelId: modelOf(sentModelId),
+      modelId: modelOf(fields.modelId),
       runId: id,
       requestedBy: c.get('actor').label,
       instruction: prompt,
@@ -284,6 +310,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
         contentType: object.httpMetadata?.contentType ?? 'image/webp',
       },
       seed: JobSeed.fresh(),
+      ...(parameters ? { parameters } : {}),
     })
     return recordRun(
       c,
@@ -304,7 +331,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
 
   /**
    * Edit a shape of a picture (multipart: `mask`, the shape's mask PNG, and `edit`, JSON
-   * `{ prompt, role, shape, modelId? }`): `change` changes it, `remove` removes what the prompt
+   * `{ prompt, role, shape, modelId?, parameters? }`): `change` changes it, `remove` removes what the prompt
    * names after its verb. The run's frame lands, and the page composites it (`/composite`).
    */
   .post('/images/:id/edit', async (c) => {
@@ -318,6 +345,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     if (!edit)
       return c.json({ error: 'an edit needs a prompt, a role (change or remove) and a shape' }, 400)
     if (!(mask instanceof File)) return c.json({ error: "an edit needs the shape's mask" }, 400)
+    if (edit.parameters === null) return c.json({ error: PARAMETERS_REFUSED }, 400)
     const object = await readLatestAsset(c.env.STUDIO_ASSETS, parent.assetKey)
     if (!object) return c.json({ error: 'the picture is missing from storage' }, 502)
     const bytes = new Uint8Array(await object.arrayBuffer())
@@ -341,6 +369,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       mask: { bytes: new Uint8Array(await mask.arrayBuffer()) },
       box: boxOf(edit.shape),
       seed: JobSeed.fresh(),
+      ...(edit.parameters ? { parameters: edit.parameters } : {}),
     })
     return recordRun(
       c,

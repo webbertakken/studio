@@ -43,6 +43,7 @@ import type { StudioActor } from '../../../../shared/agentAccess'
 import type { HostedCall } from '../../../../shared/hosted/calls'
 import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
+import { PICTURE_SCHEMA } from '../../../../test/pictureParameters'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import { PlaygroundRepository } from './repository'
 import { playgroundRoutes, runInputRoutes } from './routes'
@@ -151,6 +152,8 @@ beforeEach(() => {
       advance: vi.fn(async (id: string) => calls.get(id) ?? null),
     },
     readLocalJob: vi.fn(async (jobId: string) => local.get(jobId) ?? null),
+    parameterSchemaOf: async (registryModelId) =>
+      registryModelId === 'lama-removal' ? [] : PICTURE_SCHEMA,
     origin: 'https://studio.minis.gg',
     now: () => '2026-10-07T12:00:00.000Z',
   }
@@ -291,6 +294,45 @@ describe('the Playground thread', () => {
     expect(settled).toMatchObject({ status: 'failed', error: 'moderated', picturePath: null })
   })
 
+  it("generates with the model's parameters asked, as its task's options", async () => {
+    const app = makeApp()
+    const response = await post(app, '/images/generate', {
+      prompt: 'an owl',
+      parameters: { steps: 20, cfg_scale: 3.5 },
+    })
+    expect(response.status).toBe(202)
+    expect(dependencies.enqueueLocal).toHaveBeenCalledWith(
+      objectContaining({ task: objectContaining({ options: { steps: 20, cfg_scale: 3.5 } }) }),
+    )
+  })
+
+  it('refuses parameters that are not values by key, or that the model does not take', async () => {
+    const app = makeApp()
+    const malformed = await post(app, '/images/generate', { prompt: 'an owl', parameters: [20] })
+    expect(malformed.status).toBe(400)
+    expect(await malformed.json()).toEqual({ error: 'parameters are values by key' })
+    const unfit = await post(app, '/images/generate', {
+      prompt: 'an owl',
+      parameters: { steps: 500 },
+    })
+    expect(unfit.status).toBe(409)
+    expect(await unfit.json()).toMatchObject({
+      error: 'Steps (steps) is a whole number from 1 to 150, not 500',
+    })
+    expect(await thread(app)).toEqual([])
+  })
+
+  it('refuses parameters on a hosted change: its provider sets its own', async () => {
+    const app = makeApp()
+    const { image: parent } = await upload(app)
+    const response = await post(app, `/images/${parent.id}/iterate`, {
+      prompt: 'make the sky stormy',
+      parameters: { steps: 4 },
+    })
+    expect(response.status).toBe(409)
+    expect(dependencies.gateway.submit).not.toHaveBeenCalled()
+  })
+
   it('says why a run did not start, and records nothing', async () => {
     const app = makeApp()
     const response = await post(app, '/images/generate', { prompt: 'x', modelId: 'lama' })
@@ -371,6 +413,37 @@ describe('Edit image', () => {
         }),
       }),
     )
+  })
+
+  it("edits on a local model with its parameters asked, and refuses a model's parameters on one that takes none", async () => {
+    const app = makeApp()
+    const { image: parent } = await upload(app)
+    const changed = await edit(app, parent.id, {
+      prompt: 'change the mug to blue',
+      role: 'change',
+      modelId: 'qwen-image-edit-2511',
+      parameters: { sampling_method: 'euler' },
+    })
+    expect(changed.status).toBe(202)
+    expect(dependencies.enqueueLocal).toHaveBeenCalledWith(
+      objectContaining({
+        model: 'qwen-image-edit-2511',
+        task: objectContaining({ options: { sampling_method: 'euler' } }),
+      }),
+    )
+    const removed = await edit(app, parent.id, {
+      prompt: 'remove the mug',
+      role: 'remove',
+      parameters: { steps: 4 },
+    })
+    expect(removed.status).toBe(409)
+    expect(await removed.json()).toMatchObject({ error: stringContaining('it takes none') })
+    const malformed = await edit(app, parent.id, {
+      prompt: 'change the mug to blue',
+      role: 'change',
+      parameters: 'steps=4',
+    })
+    expect(malformed.status).toBe(400)
   })
 
   it('changes through the hosted default with the box, then lands to be composited, and takes the composite once', async () => {

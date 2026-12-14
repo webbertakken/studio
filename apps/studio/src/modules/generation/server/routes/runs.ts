@@ -9,6 +9,7 @@ import { jsonOrNull } from '../../../../shared/jsonText'
 import {
   Codec,
   type Decoder,
+  isPlainObject,
   PictureFormat,
   PictureSize,
   memberOf,
@@ -43,6 +44,8 @@ const decodeRun = Codec.object({
   box: Codec.optional(Codec.object({ left: unit, top: unit, right: unit, bottom: unit })),
   seed: Codec.optional(Codec.number),
   deliverTo: Codec.optional(Codec.object({ app: Codec.string, destination: Codec.string })),
+  /** The local model's parameters by key, checked against its schema when the run is planned. */
+  parameters: Codec.optional(Codec.unknown),
 })
 
 /** A run as its caller asks for it. */
@@ -94,6 +97,8 @@ const readRunForm = async (form: FormData | null): Promise<RunForm> => {
   const run = decoded.value
   if (!PROJECT.test(run.project))
     return refused(400, 'a project is 1 to 64 letters, digits, - or _')
+  if (run.parameters !== undefined && !isPlainObject(run.parameters))
+    return refused(400, 'parameters are values by key')
   const runId = run.runId ?? crypto.randomUUID()
   if (!RUN_ID.test(runId)) return refused(400, 'a run id is 1 to 128 letters, digits, - or _')
   const size = run.size === undefined ? undefined : GenerateSizes.of(run.size)
@@ -132,6 +137,7 @@ export const runRoutes = new Hono<GraphicsApp>()
       ...(picture ? { picture } : {}),
       ...(mask ? { mask: { bytes: mask } } : {}),
       ...(run.box === undefined ? {} : { box: run.box }),
+      ...(isPlainObject(run.parameters) ? { parameters: run.parameters } : {}),
       seed: run.seed ?? JobSeed.fresh(),
     })
     if (!result.ok) {

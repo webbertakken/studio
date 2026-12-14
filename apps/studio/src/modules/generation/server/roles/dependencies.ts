@@ -11,6 +11,7 @@ import { retryableD1 } from '../../../../server/db/withD1Retry'
 import { hostedGatewayOf } from '../../../hosted/server'
 import type { HostedEnv } from '../../../hosted/server/clients'
 import { enqueueGraphicsJob } from '../enqueue'
+import { readModelParameters } from '../modelParameterStore'
 import { ModelRoleRepository } from './modelRoleRepository'
 import type { RunRoleDependencies } from './runRole'
 
@@ -40,6 +41,13 @@ export const runRoleDependenciesOf = (env: RunRoleEnv, origin: string): RunRoleD
         .where(eq(graphicsJobs.id, jobId))
         .get()
       return row ?? null
+    },
+    parameterSchemaOf: async (registryModelId) => {
+      const stored = await readModelParameters(
+        createGraphicsDatabase(env.STUDIO_DB),
+        registryModelId,
+      )
+      return stored?.schema ?? null
     },
     origin,
     now: () => new Date().toISOString(),

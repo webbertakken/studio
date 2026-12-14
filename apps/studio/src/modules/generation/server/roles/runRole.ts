@@ -9,10 +9,15 @@
 import type { HostedCall } from '../../../../shared/hosted/calls'
 import type { HostedBox } from '../../../../shared/hosted/prompts'
 import { productionRouteOf } from '../../../../shared/hosted/routes'
-import { messageOf } from '../../../../shared/kernel'
+import { messageOf, Result } from '../../../../shared/kernel'
 import { GENERATE_SIZES, type GenerateSize } from '../../../../shared/roles/generateSizes'
 import { planRun, type RunPlan } from '../../../../shared/roles/planRun'
 import { telemetry } from '../../../../shared/telemetry'
+import {
+  ModelParameters,
+  type ParameterSchema,
+  type ParameterValues,
+} from '../../../../shared/types/modelParameters'
 import type {
   ModelRole,
   ModelRoleDefaults,
@@ -50,6 +55,11 @@ export type RoleRunInput = {
   /** A shape's bounding box, normalised; absent for a whole-picture change. */
   readonly box?: HostedBox
   readonly seed: number
+  /**
+   * The model's parameters for this run (models-and-profiles.md, "Parameters"), by key: checked against the local
+   * model's schema and carried as its task's `options`; a hosted model takes none.
+   */
+  readonly parameters?: Readonly<Record<string, unknown>>
 }
 
 type RoleRun = {
@@ -86,6 +96,8 @@ export type RunRoleDependencies = {
   readonly putInput: (key: string, bytes: Uint8Array, contentType: string) => Promise<void>
   readonly gateway: Pick<HostedGateway, 'submit' | 'advance'>
   readonly readLocalJob: (jobId: string) => Promise<LocalJob | null>
+  /** The parameter schema of registry model `registryModelId`, or null when the registry has no such model. */
+  readonly parameterSchemaOf: (registryModelId: string) => Promise<ParameterSchema | null>
   /** The studio's own origin, for the input URLs a worker fetches. */
   readonly origin: string
   readonly now: () => string
@@ -154,6 +166,35 @@ const localTask = async (
   })
 }
 
+/** Whether a run asks for any parameter. */
+const asksParameters = (input: RoleRunInput): boolean =>
+  Object.keys(input.parameters ?? {}).length > 0
+
+/**
+ * The run's parameters checked against the local model's schema, or why they cannot run; null when the run asks none.
+ */
+const checkedParameters = async (
+  dependencies: RunRoleDependencies,
+  input: RoleRunInput,
+  registryModelId: string,
+): Promise<Result<ParameterValues | null, string>> => {
+  if (!asksParameters(input)) return Result.ok(null)
+  const schema = await dependencies.parameterSchemaOf(registryModelId)
+  if (schema === null)
+    return Result.fail(`${registryModelId} is not in the model registry, so it takes no parameters`)
+  return ModelParameters.check(schema, input.parameters ?? {})
+}
+
+/** `task` with `parameters` as its `options`; a task of a kind that carries none is refused. */
+const withParameters = (
+  task: WorkerTaskPayload,
+  parameters: ParameterValues | null,
+): Result<WorkerTaskPayload, string> => {
+  if (parameters === null) return Result.ok(task)
+  if (task.kind !== 'image') return Result.fail(`a ${task.kind} task takes no parameters`)
+  return Result.ok({ ...task, options: ModelParameters.options(parameters) })
+}
+
 /**
  * A removal's words for a provider (hosted-models.md, "Requests"): "remove the <object>", whether
  * the name came with its article ("the red bicycle") or not ("tree").
@@ -167,7 +208,17 @@ export const removalInstruction = (name: string): string => `remove the ${object
 function hostedRefusal(
   input: RoleRunInput,
   modelId: string,
-): { readonly reason: 'size' | 'unnamed'; readonly result: RoleRunResult } | null {
+): { readonly reason: 'size' | 'unnamed' | 'parameters'; readonly result: RoleRunResult } | null {
+  if (asksParameters(input)) {
+    return {
+      reason: 'parameters',
+      result: {
+        ok: false,
+        reason: 'invalid-request',
+        message: `${modelId} runs hosted and takes no parameters: pick a model the team runs to set them`,
+      },
+    }
+  }
   if (input.role === 'generate' && (input.size ?? 'landscape') !== 'landscape') {
     return {
       reason: 'size',
@@ -232,13 +283,27 @@ export const runRole = async (
   const route = productionRouteOf(plan.modelId)
   try {
     if (route?.kind === 'local') {
-      const task = await localTask(dependencies, input, route.registryModelId)
+      const parameters = await checkedParameters(dependencies, input, route.registryModelId)
+      const task = parameters.ok
+        ? withParameters(
+            await localTask(dependencies, input, route.registryModelId),
+            parameters.value,
+          )
+        : parameters
+      if (!task.ok) {
+        telemetry.trace('roles', 'run refused before running', {
+          ...fields,
+          reason: 'parameters',
+          error: task.violation,
+        })
+        return { ok: false, reason: 'invalid-request', message: task.violation }
+      }
       await dependencies.enqueueLocal({
         jobId: input.runId,
         gameId: input.gameId,
         model: route.registryModelId,
-        prompt: task.kind === 'image' ? task.prompt : '',
-        task,
+        prompt: task.value.kind === 'image' ? task.value.prompt : '',
+        task: task.value,
       })
       telemetry.trace('roles', 'run queued on the workers', {
         ...fields,
@@ -248,8 +313,11 @@ export const runRole = async (
     }
     const refusal = hostedRefusal(input, plan.modelId)
     if (refusal !== null) {
-      if (refusal.reason === 'size') {
-        telemetry.trace('roles', 'run refused before running', { ...fields, reason: 'size' })
+      if (refusal.reason !== 'unnamed') {
+        telemetry.trace('roles', 'run refused before running', {
+          ...fields,
+          reason: refusal.reason,
+        })
       }
       return refusal.result
     }
