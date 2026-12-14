@@ -7,6 +7,16 @@
 import { firstJsonObject, textOf } from '../brainstorm/wordsAnswer'
 import { isPlainObject } from '../kernel'
 
+/**
+ * The models a song's words are asked of, in turn: Llama 3.3 70B (fast, no reasoning; Brainstorming's second model,
+ * answering in production), then Gemma 4. Workers AI deprecated `@cf/qwen/qwen3-30b-a3b-fp8` on 2026-11-20.
+ */
+export const SONG_WORDS_MODELS = [
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  '@cf/google/gemma-4-26b-a4b-it',
+] as const
+export type SongWordsModelId = (typeof SONG_WORDS_MODELS)[number]
+
 /** The longest title kept, in characters. */
 export const SONG_TITLE_MAX = 80
 
@@ -56,16 +66,16 @@ export const SongWords = {
 
   /** What the model is asked: one JSON object with a three-word title and a cover prompt. */
   messages: (song: SongNaming) => {
-    const system =
-      [
-        'You name songs and write the prompt for their cover art.',
-        'Answer with one JSON object only: {"title": "...", "imagePrompt": "..."}.',
-        song.title === null
-          ? 'title: exactly three words, evocative, in title case, no quotes and no punctuation.'
-          : 'title: keep the title you are given, as it is.',
-        'imagePrompt: 40 to 80 words describing square album cover artwork for the song: its subject, setting, style,',
-        'palette and mood, drawn from the song. A picture only: no text, no letters, no words, no logos.',
-      ].join('\n') + ' /no_think'
+    const system = [
+      'You name songs and write the prompt for their cover art.',
+      'Answer with one JSON object only: {"title": "...", "imagePrompt": "..."}.',
+      song.title === null
+        ? 'title: exactly three words, evocative, in title case, no quotes and no punctuation.'
+        : 'title: keep the title you are given, as it is.',
+      'imagePrompt: 40 to 80 words describing one square painting that evokes the song: its subject, setting, style,',
+      'palette and mood. Describe the scene itself, never a record, sleeve, cover, poster or frame, and never name',
+      'the song. The picture holds no text, no letters, no words, no logos.',
+    ].join('\n')
     const lyrics = song.lyrics.trim().slice(0, 600)
     const user = [
       song.title === null ? null : `Title: ${song.title}`,
@@ -99,6 +109,6 @@ export const SongWords = {
   },
 
   /** A cover prompt of the title and the description, for when no model writes one. */
-  fallbackPrompt: (title: string, caption: string): string =>
-    `Square album cover artwork for the song "${title}": ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour, no text, no letters, no logos.`,
+  fallbackPrompt: (caption: string): string =>
+    `A square painting of the scene and mood this music evokes: ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour. No text, no letters, no words, no logos; not a record, sleeve or poster.`,
 } as const

@@ -10,6 +10,7 @@ describe('a song\u2019s words', () => {
     expect(messages[0]?.role).toBe('system')
     expect(messages[0]?.content).toContain('exactly three words')
     expect(messages[0]?.content).toContain('no text')
+    expect(messages[0]?.content).toContain('never a record, sleeve, cover')
     expect(messages[1]?.content).toContain(song.caption)
     expect(messages[1]?.content).toContain('Golden light')
   })
@@ -48,11 +49,12 @@ describe('a song\u2019s words', () => {
     expect(SongWords.fallbackTitle('...')).toBe('Untitled Song')
   })
 
-  it('draws a cover from the description when the model cannot, never asking for letters', () => {
-    const prompt = SongWords.fallbackPrompt('Harbour Lights', song.caption)
-    expect(prompt).toContain('Harbour Lights')
+  it('draws a cover from the description when the model cannot: a painting, never a sleeve or letters', () => {
+    const prompt = SongWords.fallbackPrompt(song.caption)
     expect(prompt).toContain(song.caption)
-    expect(prompt).toContain('no text')
+    expect(prompt).toContain('No text')
+    expect(prompt).toContain('not a record, sleeve or poster')
+    expect(prompt).not.toContain('album cover')
   })
 
   it('keeps a given title as it was typed, trimmed', () => {
