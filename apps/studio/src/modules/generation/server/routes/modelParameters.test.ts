@@ -124,6 +124,22 @@ describe('a model’s parameters', () => {
     expect((await response.json<{ error: string }>()).error).toContain(says)
   })
 
+  it('keeps both of two overrides set at once', async () => {
+    const [plan, music] = await Promise.all([
+      put('sampling.plan.top_k', { value: 40 }, { cookie: ownerCookie }),
+      put('sampling.music.window', { value: 20 }, { cookie: ownerCookie }),
+    ])
+    expect([plan.status, music.status]).toEqual([200, 200])
+    expect(await entryOf('sampling.plan.top_k')).toMatchObject({ override: 40 })
+    expect(await entryOf('sampling.music.window')).toMatchObject({ override: 20 })
+    await Promise.all([
+      put('sampling.plan.top_k', { value: null }, { cookie: ownerCookie }),
+      put('sampling.music.window', { value: null }, { cookie: ownerCookie }),
+    ])
+    expect(await entryOf('sampling.plan.top_k')).toMatchObject({ override: null })
+    expect(await entryOf('sampling.music.window')).toMatchObject({ override: null })
+  })
+
   it('records nothing when the override does not change', async () => {
     const before = (await audits()).results.length
     const again = await put('cfg_scale', { value: 3 }, { cookie: ownerCookie })

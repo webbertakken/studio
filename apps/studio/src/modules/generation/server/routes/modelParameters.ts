@@ -13,7 +13,7 @@ import { ModelParameters } from '../../../../shared/types/modelParameters'
 import {
   parametersViewOf,
   readModelParameters,
-  writeParameterOverrides,
+  writeParameterOverride,
 } from '../modelParameterStore'
 import type { GraphicsApp } from '../types'
 
@@ -60,9 +60,13 @@ export const modelParameterRoutes = new Hono<GraphicsApp>()
     }
     const from = stored.overrides[key] ?? null
     if (from === value) return c.json({ ...parametersViewOf(stored), changed: false })
-    const { [key]: _cleared, ...kept } = stored.overrides
-    const overrides = value === null ? kept : { ...kept, [key]: value }
-    await writeParameterOverrides(database, modelId, overrides, new Date().toISOString())
+    const overrides = await writeParameterOverride(
+      database,
+      modelId,
+      key,
+      value,
+      new Date().toISOString(),
+    )
     await c.get('auditLog').record({
       actor: c.get('actor'),
       action: 'modelParameterDefaultChanged',

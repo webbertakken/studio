@@ -19,8 +19,13 @@ export type SetParameterDefault = (
   value: ParameterValue | null,
 ) => Promise<string | null>
 
+/** The default as a control shows it: short, `Auto` where the model decides. */
+const shortWords = (entry: ParameterDefault): string =>
+  entry.current === null ? 'Auto' : ModelParameters.words(entry.parameter, entry.current)
+
 const defaultLine = (entry: ParameterDefault): string => {
   const { parameter, original, override, current } = entry
+  if (current === null) return `Default: ${ModelParameters.words(parameter, null)}`
   return override === null
     ? `Default ${ModelParameters.words(parameter, current)}`
     : `Default ${ModelParameters.words(parameter, current)}, set for the team; the model's is ${ModelParameters.words(parameter, original)}`
@@ -50,7 +55,7 @@ const Control = ({
         min={parameter.min}
         max={parameter.max}
         step={parameter.step}
-        placeholder={ModelParameters.words(parameter, current)}
+        placeholder={shortWords(entry)}
         aria-describedby={helpId}
         value={text}
         onChange={(event) => onText(event.target.value)}
@@ -65,7 +70,7 @@ const Control = ({
         value={text}
         onChange={(event) => onText(event.target.value)}
       >
-        <option value="">{`${ModelParameters.words(parameter, current)} (default)`}</option>
+        <option value="">{`${shortWords(entry)} (default)`}</option>
         {parameter.choices.map((choice) => (
           <option key={String(choice)} value={String(choice)}>
             {String(choice)}

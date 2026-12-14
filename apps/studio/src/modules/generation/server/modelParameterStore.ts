@@ -3,7 +3,7 @@
  * defaults, and the owner's overrides apart from it. A stored text that does not read is reported and read as none,
  * so a model still runs on its own defaults.
  */
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
 import { studioModels } from '../../../server/db/graphicsSchema'
 import { jsonOrNull } from '../../../shared/jsonText'
@@ -14,6 +14,7 @@ import {
   ModelParameters,
   type ModelParametersView,
   type ParameterSchema,
+  type ParameterValue,
   type ParameterValues,
 } from '../../../shared/types/modelParameters'
 
@@ -67,15 +68,31 @@ export async function readModelParameters(
   return row === undefined ? null : storedParametersOf(row)
 }
 
-/** Keep `overrides` as model `id`'s overrides; its schema stays as it is. */
-export async function writeParameterOverrides(
+/**
+ * Keep `value` as model `id`'s override of parameter `key`, or (null) clear it; its schema and its other overrides stay
+ * as they are. One statement, so two overrides set at once both hold. Answers the overrides it left.
+ */
+export async function writeParameterOverride(
   database: GraphicsDatabase,
   id: string,
-  overrides: ParameterValues,
+  key: string,
+  value: ParameterValue | null,
   at: string,
-): Promise<void> {
-  await database
+): Promise<ParameterValues> {
+  const path = `$."${key}"`
+  const overrides =
+    value === null
+      ? sql`json_remove(${studioModels.parameterOverridesJson}, ${path})`
+      : sql`json_set(${studioModels.parameterOverridesJson}, ${path}, json(${JSON.stringify(value)}))`
+  const row = await database
     .update(studioModels)
-    .set({ parameterOverridesJson: JSON.stringify(overrides), updatedAt: at })
+    .set({ parameterOverridesJson: overrides, updatedAt: at })
     .where(eq(studioModels.id, id))
+    .returning({
+      id: studioModels.id,
+      parameterOverridesJson: studioModels.parameterOverridesJson,
+      parameterSchemaJson: studioModels.parameterSchemaJson,
+    })
+    .get()
+  return row === undefined ? {} : storedParametersOf(row).overrides
 }
