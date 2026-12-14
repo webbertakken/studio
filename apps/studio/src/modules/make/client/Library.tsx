@@ -5,12 +5,12 @@ import { Link } from '@tanstack/react-router'
 import { Download, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
+import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import { useRoom } from '../../../design/useRoom'
 import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, WorkerView } from '../../../shared/types/worker'
 import { runTitleOf } from '../../generation/client/Jobs'
 import { SendToReview } from '../../review/client/SendToReview'
-import { SoundPlayer } from './SoundPlayer'
 
 export type LibraryKind = 'all' | 'image' | 'svg' | 'sound'
 
@@ -66,7 +66,7 @@ const Panel = ({
       <X aria-hidden="true" className="inline-icon" />
     </Link>
     {job.kind === 'sound' ? (
-      <SoundPlayer src={job.resultPath ?? ''} words={runTitleOf(job)} />
+      <AudioPlayer src={job.resultPath ?? ''} title={runTitleOf(job)} />
     ) : (
       <img className="library-panel-art" src={job.resultPath ?? ''} alt={job.prompt ?? ''} />
     )}

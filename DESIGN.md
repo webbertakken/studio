@@ -224,6 +224,12 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 - **Style:** pill search fields; the composer is a 26 px rounded well with the prompt at 1 rem.
 - **Focus:** the whole composer takes the work-light ring, 3 px offset.
 
+### Audio player
+- **Style:** a Play pill, then a 4 px scrubber and volume whose played part is the work light, with a 14 px room-text
+  thumb; the time in label size with tabular figures.
+- **States:** in a row a Play pill until played; the mute icon in room text while pressed; "Cannot play" as a failed
+  state word.
+
 ### Navigation
 - **Style:** a 220 px rail in room chrome; 18 px line icons at 1.75 stroke, labels always visible.
 - **States:** current is raised surface and 620 weight; counts are work-light pills.

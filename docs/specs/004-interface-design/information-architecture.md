@@ -54,7 +54,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - SVG: the composer turns the version in focus, or a picture of the maker's own, into a drawing; the drawings run as
   the versions strip and the one in focus sits on the stage, with Download (default).
 - Sound: the composer describes a sound and its length in seconds (0.5 to 30, default 2); the takes run as rows with
-  a Play pill, newest first, in the Playground project (default).
+  the audio player, newest first, in the Playground project (default).
 - Music: with an enabled music model (ACE Music V1 Flash, models-and-profiles.md, "Music model") the songs run as
   rows, newest first; the composer describes the next song, every option with a default (default):
   - The description is the prompt; Lyrics opens an editor with a palette of section tags (`[Intro]`, `[Verse]`,
@@ -79,6 +79,21 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   with a Play pill and their state, a running song is asked for news every 5 s until it lands, and a landed song is
   kept in the studio at once (default).
 - 3D joins as a mode when a mesh model is registered; until then it is not listed (default).
+
+## Audio player
+
+- Every sound and song plays in one player: Play or Pause, a scrubber, the time played and the length (`0:12 / 1:05`),
+  and a volume with a mute.
+- In a row (Make: Sound, Make: Music) it starts as a Play pill; once played it takes a line of its own under the row's
+  words, Play first, then the scrubber, the time and the volume. On a stage (the Library's panel, Review) it shows all
+  of them from the start.
+- One volume for the whole studio: a change in one player is heard in all, and it is kept for the next visit (default
+  80 %); raising it unmutes. A device that keeps the volume to its own buttons (iOS) shows the mute alone.
+- One take plays at a time: starting one pauses the other. A player that leaves the page stops.
+- Below 760 px Play and the volume share a line and the scrubber takes the next.
+- A take that cannot be played says "Cannot play" in place of the time.
+- Every control is reachable by keyboard and named for what it plays ("Play Harbour song", "Position in Harbour song",
+  "Volume"), the scrubber's value read as "0:30 of 1:00", the volume's as "40 %".
 
 ## Brainstorm
 
@@ -110,7 +125,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Selecting a tile opens a side panel: the picture, maker, model and machine, versions, where it was sent, the prompt,
   and Use as start, Send again, Download.
 - Library lists the team's finished runs with a readable file (local runs; a run stores its file's extension for this);
-  the panel shows the prompt, project, model, machine and when, with Download; a sound plays by a Play pill (default).
+  the panel shows the prompt, project, model, machine and when, with Download; a sound plays in the audio player
+  (default).
   Mine, Favourites, Waiting for review, Sent to an app and the panel's versions and sends join with Review and Destinations.
 
 ## Review
