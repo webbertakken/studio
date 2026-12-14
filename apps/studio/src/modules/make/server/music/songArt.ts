@@ -4,16 +4,15 @@
  * (the `generate` role, local or hosted) from a prompt the same call writes. Neither may hold a song back: without a
  * model, or past its time, the description names it and makes the prompt; a cover that does not start is noted.
  */
-import { TEXT_MODEL } from '../../../../shared/brainstorm/limits'
 import { messageOf } from '../../../../shared/kernel'
-import { SongWords, type SongNaming } from '../../../../shared/music/songWords'
+import { SONG_WORDS_MODELS, SongWords, type SongNaming } from '../../../../shared/music/songWords'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { WordsModel } from '../../../brainstorm/server/wordsModel'
 import { runRole, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
 
-/** How long the words may take before the description names the song. Safe range 3..=20 s. */
-export const SONG_WORDS_TIMEOUT_MS = 10_000
+/** How long each model may take before the next is asked. Safe range 3..=20 s. */
+export const SONG_WORDS_TIMEOUT_MS = 8_000
 
 export type SongArtDependencies = {
   /** Workers AI; null where the studio has none (development, tests). */
@@ -39,7 +38,7 @@ const withinTime = <T>(work: Promise<T>, ms: number): Promise<T> =>
     }),
   ])
 
-/** The title and the cover prompt: the model's, else the description's. */
+/** The title and the cover prompt: the first model whose answer reads, else the description's. */
 async function wordsFor(
   dependencies: SongArtDependencies,
   song: SongNaming,
@@ -49,22 +48,30 @@ async function wordsFor(
     telemetry.degraded('music', 'a song was named by its description', { why })
     return { title, coverPrompt: SongWords.fallbackPrompt(title, song.caption) }
   }
-  if (dependencies.words === null) return fallback('no words model')
-  try {
-    const answer = await withinTime(
-      dependencies.words.run(TEXT_MODEL, {
-        messages: SongWords.messages(song),
-        max_tokens: 400,
-        temperature: 0.8,
-      }),
-      dependencies.timeoutMs ?? SONG_WORDS_TIMEOUT_MS,
-    )
-    const read = SongWords.read(answer)
-    if (read === null) return fallback('the answer did not read')
-    return { title: song.title ?? read.title, coverPrompt: read.imagePrompt }
-  } catch (error) {
-    return fallback(messageOf(error))
+  const model = dependencies.words
+  if (model === null) return fallback('no words model')
+  const misses: string[] = []
+  for (const id of SONG_WORDS_MODELS) {
+    try {
+      const answer = await withinTime(
+        model.run(id, { messages: SongWords.messages(song), max_tokens: 400, temperature: 0.8 }),
+        dependencies.timeoutMs ?? SONG_WORDS_TIMEOUT_MS,
+      )
+      const read = SongWords.read(answer)
+      if (read !== null) {
+        if (misses.length > 0)
+          telemetry.degraded('music', 'a song\u2019s words came from a later model', {
+            model: id,
+            misses,
+          })
+        return { title: song.title ?? read.title, coverPrompt: read.imagePrompt }
+      }
+      misses.push(`${id}: the answer did not read`)
+    } catch (error) {
+      misses.push(`${id}: ${messageOf(error)}`)
+    }
   }
+  return fallback(misses.join('; '))
 }
 
 /** Name the song (unless it has a title) and start its cover with the project's default picture model. */

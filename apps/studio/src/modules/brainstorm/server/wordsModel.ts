@@ -4,9 +4,10 @@
  * only. Tests give `Words` a fake model; a local studio has none and writes fixed words.
  */
 import type { SECOND_TEXT_MODEL, TEXT_MODEL } from '../../../shared/brainstorm/limits'
+import type { SongWordsModelId } from '../../../shared/music/songWords'
 
 /** The models Brainstorming asks, first and second. */
-export type WordsModelId = typeof TEXT_MODEL | typeof SECOND_TEXT_MODEL
+export type WordsModelId = typeof TEXT_MODEL | typeof SECOND_TEXT_MODEL | SongWordsModelId
 
 type WordsInput = {
   readonly messages: ReadonlyArray<{ readonly role: 'system' | 'user'; readonly content: string }>
