@@ -183,9 +183,8 @@ A worker reporting the job it holds keeps it, however long it runs.
 
 A worker can also be slow to answer an offer while heartbeating idle: PCWebber took 88 seconds to
 refuse one while it loaded a model. The studio has released that offer by then, so the late `reject`
-is ignored with a `degraded` log ("late reject ignored"); the
-socket and the slot's current offer stay. Any other frame naming a job the session does not hold
-stays a protocol violation.
+is ignored with a `degraded` log ("late reject ignored"); the socket and the slot's current offer
+stay. Any other frame naming a job the session does not hold stays a protocol violation.
 
 `insufficient_memory` is a worker refusing a job that does not fit next to the models it holds
 loaded (the worker's memory admission). The job is not at fault, so it waits for a worker with room.
