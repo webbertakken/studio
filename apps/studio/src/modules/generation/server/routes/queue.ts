@@ -25,6 +25,7 @@ import { deliveryWorld } from '../../../apps/server/routes'
 import { UNRESOLVED, UNRESOLVED_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
+import { withRunInputsAt } from '../roles/runRole'
 import type { GraphicsApp } from '../types'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
 import { defer, extractPromptFromTask } from './queueTasks'
@@ -292,6 +293,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .update(graphicsJobs)
       .set({
         status: 'queued',
+        // A run's inputs come from the studio as it is now: a job queued before a move of the studio
+        // names its old origin.
+        task: withRunInputsAt(row.task, c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin),
         attempts: 0,
         lastError: null,
         claimedBy: null,

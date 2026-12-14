@@ -65,7 +65,9 @@ All routes are under `/graphics/api` behind the studio auth (`routes/queue.ts`).
   persists the row as `queued`. `game` defaults to `game-of-elements`.
 - **Ad-hoc jobs.** `POST /jobs/create` accepts `model` plus a structured `task` of any kind and
   queues it directly (`gameId` defaults to `adhoc`). An unknown or disabled model answers `400`.
-- **Retry and regenerate.** Retry re-bakes the task with the current per-game settings before
+- **Retry and regenerate.** Retry points a run's input URLs (`imageUrl`, `maskUrl`, `initImageUrl` on the
+  run-input route) at the studio's current origin (`withRunInputsAt`), so a job queued before the studio moved
+  fetches its picture from where it lives now. Retry re-bakes the task with the current per-game settings before
   queuing, so operators see their latest overrides. Regenerate returns jobs to `pending` for a new
   promote. Retry, cancel and regenerate look jobs up in a game's manifest job store (`game` defaults
   to `game-of-elements`), so they answer `404` or skip for ad-hoc, verification and differences

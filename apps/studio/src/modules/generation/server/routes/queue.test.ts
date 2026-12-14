@@ -5,6 +5,7 @@ import {
   OWNER_EMAIL,
   type StudioWorker,
   startStudioWorker,
+  TEST_ORIGIN,
 } from '../../../../test/worker/studioWorker'
 
 const JOBS = '/api/v1/generation/jobs'
@@ -149,5 +150,29 @@ describe('resolved failures', () => {
     for (const job of jobs) {
       expect(job).toMatchObject({ resolvedAt: null, resolvedBy: null, resolution: null })
     }
+  })
+})
+
+describe('retry', () => {
+  it("points a run's inputs at the studio's current origin", async () => {
+    const id = 'f3a78c01-2595-42a7-8c4b-650c2a4ba1ae'
+    const stale = `https://studio.minis.gg/playground/api/run-input/${id}/picture`
+    await worker.env.STUDIO_DB.prepare(
+      `INSERT INTO graphicsJobs (id, gameId, status, model, kind, task, modelSource, lastError)
+       VALUES (?, '__prototype__', 'failed', 'unlimited-svg', 'svg', ?, '{}', 'x')`,
+    )
+      .bind(id, JSON.stringify({ kind: 'svg', imageUrl: stale, temperature: 0, ext: 'svg' }))
+      .run()
+
+    await worker.request(`${JOBS}/${id}/retry`, { method: 'POST', cookie })
+
+    const shown = await worker.request(`${JOBS}/${id}`, { cookie })
+    const { task } = await shown.json<{ task: string }>()
+    expect(JSON.parse(task)).toEqual({
+      kind: 'svg',
+      imageUrl: `${TEST_ORIGIN}/api/v1/playground/run-input/${id}/picture`,
+      temperature: 0,
+      ext: 'svg',
+    })
   })
 })

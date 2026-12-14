@@ -323,3 +323,36 @@ export const readRun = async (
     assetName: runAssetName(job.gameId, run.runId),
   }
 }
+
+/** The task fields that carry a run input's URL. */
+const RUN_INPUT_FIELDS = ['imageUrl', 'maskUrl', 'initImageUrl'] as const
+const RUN_INPUT_PATH = /\/run-input\/([^/?#]+)\/(picture|mask)$/
+
+/**
+ * A stored task with each run-input URL pointed at `origin`: a job queued again (a retry) fetches its inputs
+ * from the studio as it is now, not from the origin it was first queued under. Other URLs, and a task that
+ * is not JSON, stay as they are.
+ */
+export const withRunInputsAt = (task: string | null, origin: string): string | null => {
+  if (task === null) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(task)
+  } catch {
+    return task
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return task
+  const fields: Record<string, unknown> = { ...parsed }
+  let changed = false
+  for (const field of RUN_INPUT_FIELDS) {
+    const value = fields[field]
+    const found = typeof value === 'string' ? RUN_INPUT_PATH.exec(value) : null
+    if (!found?.[1] || (found[2] !== 'picture' && found[2] !== 'mask')) continue
+    const current = runInputUrl(origin, found[1], found[2])
+    if (current !== value) {
+      fields[field] = current
+      changed = true
+    }
+  }
+  return changed ? JSON.stringify(fields) : task
+}
