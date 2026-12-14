@@ -5,6 +5,7 @@
 import { Check, ChevronRight, X } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
+import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import { Pill } from '../../../design/controls'
 import { useRoom } from '../../../design/useRoom'
 import type { AppView } from '../../../shared/apps'
@@ -52,9 +53,9 @@ const ItemFace = ({ item }: { item: ReviewItem }) => {
     return <p className="stage-art stage-empty">Its file is missing; reject it or skip.</p>
   if (item.kind === 'sound')
     return (
-      <audio className="review-audio" controls src={item.url}>
-        <track kind="captions" label={item.title} />
-      </audio>
+      <span className="review-audio">
+        <AudioPlayer src={item.url} title={item.title} />
+      </span>
     )
   return <img className="stage-art" src={item.url} alt={item.title} />
 }

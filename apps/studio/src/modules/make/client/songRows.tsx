@@ -3,11 +3,11 @@
 import { Dices, Download, FileMusic, Mic, SlidersHorizontal } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
+import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
 import type { SongMeta } from '../../../shared/types/music'
 import { type Song, songPathOf } from './audioApi'
 import { lengthWords } from './songDraft'
-import { SoundPlayer } from './SoundPlayer'
 
 /** A worker song waits for a machine before it is made; a Suno song is made from the start. */
 const stateOf = (song: Song): RunState =>
@@ -67,6 +67,20 @@ const ScoreView = ({ score, name }: { score: string; name: string }) => (
   </div>
 )
 
+/** A landed song's file, named by its id. */
+const SongDownload = ({ song, path }: { song: Song; path: string }) => (
+  <a
+    className="pill"
+    data-variant="quiet"
+    href={path}
+    download={`${song.id}.${song.assetKey?.split('.').at(-1) ?? 'mp3'}`}
+    title="Download"
+  >
+    <Download className="pill-icon" aria-hidden="true" />
+    <span className="visually-hidden">Download {song.prompt}</span>
+  </a>
+)
+
 export const SongRow = ({
   song,
   now,
@@ -106,22 +120,9 @@ export const SongRow = ({
           </ul>
         ) : null}
       </div>
+      {path ? <AudioPlayer src={path} title={song.prompt} compact /> : null}
       <span className="row-actions">
-        {path ? (
-          <>
-            <SoundPlayer src={path} words={song.prompt} variant="secondary" />
-            <a
-              className="pill"
-              data-variant="quiet"
-              href={path}
-              download={`${song.id}.${song.assetKey?.split('.').at(-1) ?? 'mp3'}`}
-              title="Download"
-            >
-              <Download className="pill-icon" aria-hidden="true" />
-              <span className="visually-hidden">Download {song.prompt}</span>
-            </a>
-          </>
-        ) : null}
+        {path ? <SongDownload song={song} path={path} /> : null}
         {worker && song.status !== 'pending' && song.status !== 'processing' ? (
           <>
             <Pill variant="quiet" icon={Dices} title="New seed" onClick={() => onAgain(song)}>

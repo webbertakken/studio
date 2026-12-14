@@ -4,11 +4,11 @@ import { Download } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago } from '../../../client/time'
+import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import { Composer, type ComposerRefusal, type RunState, StateWord } from '../../../design/controls'
 import type { AudioJobStatus } from '../../../shared/audioJobStatus'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
 import { type AudioApi, soundPathOf } from './audioApi'
-import { SoundPlayer } from './SoundPlayer'
 
 /** A sound's length in seconds: 0.5 to 30, 2 unless the maker says otherwise. */
 export const SOUND_SECONDS = { min: 0.5, max: 30, default: 2 } as const
@@ -61,9 +61,9 @@ const Takes = ({
               {take.status === 'failed' && take.error ? ` · ${take.error}` : null}
             </p>
           </div>
+          {take.path ? <AudioPlayer src={take.path} title={take.prompt} compact /> : null}
           {take.path ? (
             <span className="row-actions">
-              <SoundPlayer src={take.path} words={take.prompt} variant="secondary" />
               <a
                 className="pill"
                 data-variant="quiet"
