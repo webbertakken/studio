@@ -4,6 +4,7 @@ import { brainstormCommands } from './brainstorm'
 import { defaultsCommands } from './defaults'
 import { jobCommands } from './jobs'
 import { modelCommands } from './model'
+import { modelParameterCommands } from './modelParameters'
 import { musicPromptCommands } from './musicPrompts'
 import { playgroundCommands } from './playground'
 import { playgroundSvgCommands } from './playgroundSvg'
@@ -24,4 +25,5 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...playgroundSvgCommands,
   ...brainstormCommands,
   ...modelCommands,
+  ...modelParameterCommands,
 ]

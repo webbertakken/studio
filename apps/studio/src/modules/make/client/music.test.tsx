@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createNowPlaying } from '../../../design/audio/nowPlaying'
+import { musicParameters } from '../../../test/musicParameters'
 import type { Song } from './audioApi'
 import { MusicMode } from './MusicMode'
 import { planWords } from './songRows'
@@ -14,7 +15,14 @@ beforeAll(() => {
 
 const now = new Date('2026-12-13T12:00:00Z')
 const ok = <Value,>(value: Value) => ({ ok: true as const, value })
-const models = [{ id: 'ace-music-v1-flash', displayName: 'ACE Music V1 Flash', maxSeconds: 600 }]
+const models = [
+  {
+    id: 'ace-music-v1-flash',
+    displayName: 'ACE Music V1 Flash',
+    maxSeconds: 600,
+    parameters: musicParameters({ cfg_scale: 3 }),
+  },
+]
 
 const song = (overrides: Partial<Song> = {}): Song => ({
   id: 'song-1',
@@ -47,6 +55,7 @@ const api = () => ({
   composeSongs: vi.fn(async () => ok({ id: 'n', ids: ['n'], status: 'pending' })),
   pollSong: vi.fn(async () => ok({ status: 'pending' })),
   keepSong: vi.fn(async () => ok({ assetKey: 'k' })),
+  setParameterDefault: vi.fn(async () => ok({})),
 })
 
 const renderMusic = (songs: Song[], calls = api(), withModels = models) => {
@@ -94,21 +103,42 @@ describe('Music with a music model', () => {
     expect(screen.getByLabelText('Seed').getAttribute('placeholder')).toBe('Random')
     await userEvent.type(screen.getByLabelText('Tempo'), '96')
     await userEvent.selectOptions(screen.getByLabelText('Key'), 'B♭ minor')
-    await userEvent.click(screen.getByRole('button', { name: 'Write a score first' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Write a score first' }))
     expect(screen.getByRole('button', { name: 'Options · 3' })).toBeTruthy()
-    await userEvent.click(screen.getByText('Sampling'))
-    const music = screen.getByRole('group', { name: 'Music' })
-    expect(within(music).getByLabelText('temperature').getAttribute('placeholder')).toBe('1')
-    await userEvent.type(within(music).getByLabelText('temperature'), '0.8')
+    await userEvent.click(screen.getByText('Model settings'))
+    const plan = screen.getByRole('group', { name: 'Plan' })
+    expect(within(plan).getByLabelText('Temperature').getAttribute('placeholder')).toBe('1')
+    await userEvent.type(within(plan).getByLabelText('Temperature'), '0.8')
+    expect(screen.getByText('Model settings · 1')).toBeTruthy()
+    // The team's guidance, 3, is the default; the model's own, 1, is said beside it.
+    expect(screen.getByLabelText('Guidance').getAttribute('placeholder')).toBe('3')
+    expect(screen.getByText("Default 3, set for the team; the model's is 1")).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: /Make a song/ }))
     expect(calls.composeSongs).toHaveBeenCalledWith({
       prompt: 'jazz trio',
       model: 'ace-music-v1-flash',
       bpm: 96,
       keyscale: 'B♭ minor',
-      abc: true,
-      sampling: { music: { temperature: 0.8 } },
+      parameters: { abc: false, 'sampling.plan.temperature': 0.8 },
     })
+  })
+
+  it('keeps a value as the team’s default, and resets it to the model’s', async () => {
+    const { calls, onStarted } = renderMusic([])
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    await userEvent.click(screen.getByText('Model settings'))
+    await userEvent.selectOptions(screen.getByLabelText('Sampler'), 'euler50')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Make euler50 the default for Sampler' }),
+    )
+    expect(calls.setParameterDefault).toHaveBeenCalledWith(
+      'ace-music-v1-flash',
+      'sampler',
+      'euler50',
+    )
+    expect(onStarted).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset Guidance to 1' }))
+    expect(calls.setParameterDefault).toHaveBeenCalledWith('ace-music-v1-flash', 'cfg_scale', null)
   })
 
   it('says why a draft cannot be made, in the composer', async () => {

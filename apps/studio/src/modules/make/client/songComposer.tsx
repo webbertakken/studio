@@ -5,6 +5,7 @@ import { type FormEvent, type RefObject, useId, useRef, useState } from 'react'
 import { Chip, type ComposerRefusal, Pill } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
 import { SONG_TITLE_MAX } from '../../../shared/music/songWords'
+import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { MusicLimits } from '../../../shared/types/music'
 import { lengthWords, SECTION_TAGS, SongDraft, songLengths, withSectionTag } from './songDraft'
 import { SongOptions } from './songOptions'
@@ -210,12 +211,19 @@ export const SongComposer = ({
   captionRef,
   onDraft,
   onCompose,
+  onSetDefault,
 }: {
   draft: SongDraft
   models: ReadonlyArray<MusicModel>
   captionRef: RefObject<HTMLTextAreaElement | null>
   onDraft: (draft: SongDraft) => void
   onCompose: (body: Record<string, unknown>) => Promise<ComposerRefusal | undefined>
+  /** Keep a parameter's default for the team on model `modelId`; a refusal, or null. */
+  onSetDefault: (
+    modelId: string,
+    key: string,
+    value: ParameterValue | null,
+  ) => Promise<string | null>
 }) => {
   const titleId = useId()
   const captionId = useId()
@@ -297,6 +305,7 @@ export const SongComposer = ({
             modelId={model?.id ?? ''}
             onDraft={onDraft}
             onModel={setModelId}
+            onSetDefault={(key, value) => onSetDefault(model?.id ?? '', key, value)}
           />
         </div>
       ) : null}

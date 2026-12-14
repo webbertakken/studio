@@ -74,10 +74,14 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
     and stored as 16-bit wav (studio-worker `docs/engines/acemusic.md`, Loop).
   - Chips set the length (Auto, the plan's, or 0:30 to the model's longest) and the takes (1 to 4 songs, each with
     the next seed); the primary pill says "Make a song" or "Make N songs" with "free · about N min".
-  - Options discloses the tempo, key, metre and seed (each Auto or Random while empty), Write a score first, Follow a
-    score (ABC), and, one disclosure further, Sampling: temperature, top k, top p, repetition penalty and penalty
-    window for the plan, the score and the music, and the audio's sampler, steps and guidance, every default shown as
-    its placeholder; the chip counts the options set, and "Back to the defaults" clears them.
+  - Options discloses the tempo, key, metre and seed (each Auto or Random while empty), the model's basic parameters
+    (Write a score first), Follow a score (ABC), and, one disclosure further, Model settings: the model's advanced
+    parameters in their groups (Audio: sampler, steps, guidance, seam overlap, precision, streaming, fixed windows,
+    score bars; Plan, Score and Music: temperature, top k, top p, repetition penalty and penalty window), all drawn
+    from its schema (models-and-profiles.md, "Parameters"). Each control is tagged "default" while it is at its
+    default, shows that default as its placeholder, and says it ("Default 1"); a team default says the model's
+    beside it ("Default 3, set for the team; the model's is 1") with Reset, and a value typed over the default offers
+    Make default. The chip counts the options set, and "Back to the defaults" clears them.
   - While the description is empty, examples (lo-fi, synth-pop, folk, orchestral, chiptune) fill it, with lyrics for a
     sung one. "Songs are made with ACE Music on the studio's machines", ACE Music linked to https://acemusic.ai,
     closes the composer (its licence asks it where its music is made or played).

@@ -4,6 +4,7 @@
  * verification job and the page all read through these decoders, so they never drift.
  */
 import { Codec, type Decoder } from '../kernel'
+import { decodeParameterValues, type ParameterValues } from './modelParameters'
 
 /** The registry's seeded music model, ACE Music V1 Flash (migration 0010). */
 export const MUSIC_MODEL_ID = 'ace-music-v1-flash'
@@ -33,7 +34,8 @@ export const ACE_MUSIC_ATTRIBUTION = { name: 'ACE Music', url: 'https://acemusic
 
 /**
  * Bounds of a music task. Provenance: ACE Music's HTTP API (studio-worker `docs/engines/acemusic.md`); a model's
- * longest song is its `cliDefaults.maxSeconds`, checked where the model is known.
+ * longest song is its `cliDefaults.maxSeconds`, checked where the model is known. How the model runs (its score,
+ * sampling and audio solver) is its parameters' (`modelParameters.ts`), ranged as its service ranges them.
  */
 export const MusicLimits = {
   /** The longest song the service makes. */
@@ -52,46 +54,9 @@ export const MusicLimits = {
   bpm: { min: 30, max: 300 },
   /** Beats per bar. */
   timesignature: { min: 1, max: 12 },
-  /** DiT steps. */
-  steps: { min: 1, max: 100 },
-  /** DiT guidance. */
-  cfgScale: { min: 0, max: 10 },
-  /** Language-model sampling. */
-  temperature: { min: 0, max: 2 },
-  topK: { min: 1, max: 1000 },
-  topP: { min: 0, max: 1 },
-  penalty: { min: 0.5, max: 2 },
-  window: { min: 0, max: 1000 },
   /** A score to follow. */
   maxScoreChars: 64_000,
 } as const
-
-/** The DiT's solvers. */
-export const MUSIC_SAMPLERS = ['ab3', 'euler16'] as const
-export type MusicSampler = (typeof MUSIC_SAMPLERS)[number]
-
-/** One language-model stage's sampling; a field left out keeps the stage's evaluated default. */
-export type StageSampling = {
-  readonly temperature?: number
-  readonly topK?: number
-  readonly topP?: number
-  readonly penalty?: number
-  readonly window?: number
-}
-
-/** The stages a song is written in: its plan, its score and its music. */
-export const MUSIC_STAGES = ['plan', 'abc', 'music'] as const
-export type MusicStage = (typeof MUSIC_STAGES)[number]
-
-/** The service's evaluated sampling per stage (`GET /api/info`'s `sampling_defaults`), shown as placeholders. */
-export const STAGE_SAMPLING_DEFAULTS: Readonly<Record<MusicStage, Required<StageSampling>>> = {
-  plan: { temperature: 1, topK: 30, topP: 0.9, penalty: 1, window: 0 },
-  abc: { temperature: 0.7, topK: 30, topP: 0.9, penalty: 1.005, window: 100 },
-  music: { temperature: 1, topK: 100, topP: 0.95, penalty: 1.2, window: 50 },
-}
-
-/** The DiT's evaluated recipe, shown as placeholders. */
-export const DIT_DEFAULTS = { sampler: 'ab3', steps: 15, cfgScale: 1 } as const
 
 /** Text-to-song task: everything but the caption has a default the service picks. */
 export type WorkerMusicTaskPayload = {
@@ -101,8 +66,6 @@ export type WorkerMusicTaskPayload = {
   /** Seconds; the plan picks one from the lyrics when absent. */
   readonly duration?: number
   readonly seed?: number
-  /** Write a score before the music. */
-  readonly abc?: boolean
   /** An ABC score to follow: a cover of the song it came from. */
   readonly score?: string
   readonly bpm?: number
@@ -110,31 +73,17 @@ export type WorkerMusicTaskPayload = {
   readonly keyscale?: string
   /** Beats per bar. */
   readonly timesignature?: number
-  readonly sampling?: Partial<Record<MusicStage, StageSampling>>
-  readonly sampler?: MusicSampler
-  readonly steps?: number
-  readonly cfgScale?: number
   /** Its end runs into its start: made longer, crossfaded and cut to whole bars by the worker. */
   readonly loop?: boolean
   readonly ext?: SongExtension
+  /** The model's parameters, passed to it untouched (`ModelParameters.options`). */
+  readonly options?: Readonly<Record<string, unknown>>
 }
 
 const words = Codec.parsed(
   (value) => (typeof value === 'string' && value.trim().length > 0 ? value : null),
   'words that are not blank',
 )
-
-const between = (bound: { readonly min: number; readonly max: number }, what: string) =>
-  Codec.parsed(
-    (value) =>
-      typeof value === 'number' &&
-      Number.isFinite(value) &&
-      value >= bound.min &&
-      value <= bound.max
-        ? value
-        : null,
-    `${what} from ${bound.min} to ${bound.max}`,
-  )
 
 const whole = (bound: { readonly min: number; readonly max: number }, what: string) =>
   Codec.wholeNumber(
@@ -154,17 +103,6 @@ const positiveSeconds = Codec.parsed(
   `seconds above 0 and at most ${MusicLimits.maxSeconds}`,
 )
 
-const decodeStageSampling: Decoder<StageSampling> = Codec.object({
-  temperature: Codec.optional(between(MusicLimits.temperature, 'a temperature')),
-  topK: Codec.optional(whole(MusicLimits.topK, 'top k')),
-  topP: Codec.optional(between(MusicLimits.topP, 'top p')),
-  penalty: Codec.optional(between(MusicLimits.penalty, 'a repetition penalty')),
-  window: Codec.optional(whole(MusicLimits.window, 'a penalty window')),
-})
-
-/** A song's sampling, per stage. */
-export const decodeMusicSampling = Codec.keyedPartial(MUSIC_STAGES, decodeStageSampling)
-
 const shortText = (max: number, what: string) =>
   Codec.parsed(
     (value) => (typeof value === 'string' && value.length <= max ? value : null),
@@ -175,21 +113,24 @@ const shortText = (max: number, what: string) =>
 export const songSettingsFields = {
   lyrics: Codec.optional(shortText(MusicLimits.maxTextChars, 'lyrics')),
   duration: Codec.optional(positiveSeconds),
-  abc: Codec.optional(Codec.boolean),
   score: Codec.optional(words),
   bpm: Codec.optional(whole(MusicLimits.bpm, 'a tempo')),
   keyscale: Codec.optional(words),
   timesignature: Codec.optional(whole(MusicLimits.timesignature, 'beats per bar')),
-  sampling: Codec.optional(decodeMusicSampling),
-  sampler: Codec.optional(Codec.oneOf(MUSIC_SAMPLERS)),
-  steps: Codec.optional(whole(MusicLimits.steps, 'steps')),
-  cfgScale: Codec.optional(between(MusicLimits.cfgScale, 'guidance')),
   loop: Codec.optional(Codec.boolean),
+  /** The model's parameters as asked, checked against its schema where the model is known. */
+  parameters: Codec.optional(decodeParameterValues),
 }
 
 /** A take's settings, as a request names them and a row keeps them. */
 export const decodeSongSettings = Codec.object(songSettingsFields)
-export type SongSettings = Omit<WorkerMusicTaskPayload, 'kind' | 'caption' | 'seed' | 'ext'>
+export type SongSettings = Omit<
+  WorkerMusicTaskPayload,
+  'kind' | 'caption' | 'seed' | 'ext' | 'options'
+> & {
+  /** The parameters the take was made with: the owner's overrides, the asked values over them. */
+  readonly parameters?: ParameterValues
+}
 
 /** A music task, as it is queued and offered. */
 export const decodeMusicTask: Decoder<WorkerMusicTaskPayload> = Codec.object({
@@ -197,7 +138,14 @@ export const decodeMusicTask: Decoder<WorkerMusicTaskPayload> = Codec.object({
   caption: words,
   seed: Codec.optional(whole({ min: 0, max: MusicLimits.maxSeed }, 'a seed')),
   ext: Codec.optional(Codec.oneOf(SONG_EXTENSIONS)),
-  ...songSettingsFields,
+  lyrics: songSettingsFields.lyrics,
+  duration: songSettingsFields.duration,
+  score: songSettingsFields.score,
+  bpm: songSettingsFields.bpm,
+  keyscale: songSettingsFields.keyscale,
+  timesignature: songSettingsFields.timesignature,
+  loop: songSettingsFields.loop,
+  options: Codec.optional(Codec.record(Codec.unknown)),
 })
 
 /** Why description and lyrics together are refused, or null when they fit. */

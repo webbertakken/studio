@@ -24,6 +24,18 @@ const FULL_INPUT: ModelInput = {
   supportedFields: ['prompt', 'width'],
   exposedFields: ['prompt'],
   defaultSettings: { width: 512 },
+  parameterSchema: [
+    {
+      key: 'scheduler',
+      label: 'Scheduler',
+      help: 'The sigma schedule.',
+      level: 'advanced',
+      group: 'Sampling',
+      type: 'choice',
+      default: null,
+      choices: ['discrete', 'karras'],
+    },
+  ],
   enabled: false,
 }
 
@@ -31,6 +43,7 @@ const FULL_INPUT: ModelInput = {
 const rowOf = (input: ModelInput): ModelRow => ({
   id: input.id,
   ...storedModelColumns(input, STATIC_CHECK),
+  parameterOverridesJson: '{}',
   liveCheckJson: null,
   addedBy: null,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -65,6 +78,7 @@ describe('storedModelColumns', () => {
       supportedFieldsJson: '[]',
       exposedFieldsJson: '[]',
       defaultSettingsJson: '{}',
+      parameterSchemaJson: '[]',
       staticCheckJson: JSON.stringify(STATIC_CHECK),
       enabled: 1,
     })

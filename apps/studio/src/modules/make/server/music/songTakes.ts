@@ -16,6 +16,7 @@ import type { SongRecord } from '../../../../shared/music/songs'
 import { SongWords } from '../../../../shared/music/songWords'
 import { storedRecord } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
+import { type ParameterDefault, ModelParameters } from '../../../../shared/types/modelParameters'
 import {
   decodeSongMeta,
   decodeSongSettings,
@@ -25,6 +26,7 @@ import {
   type WorkerMusicTaskPayload,
 } from '../../../../shared/types/music'
 import { enqueueGraphicsJobs } from '../../../generation/server/enqueue'
+import { storedParametersOf } from '../../../generation/server/modelParameterStore'
 import { readRun, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import type { SongArt } from './songArt'
 
@@ -37,11 +39,12 @@ export type SongTakeEnv = {
   readonly WORKER_CONNECTIONS: DurableObjectNamespace
 }
 
-/** A registry model a music job may name: enabled, of kind `music`, with its longest song. */
+/** A registry model a music job may name: enabled, of kind `music`, with its longest song and its parameters. */
 export type MusicModelRow = {
   readonly id: string
   readonly displayName: string
   readonly maxSeconds: number
+  readonly parameters: ReadonlyArray<ParameterDefault>
 }
 
 const maxSecondsOf = (cliDefaultsJson: string): number | null => {
@@ -51,13 +54,15 @@ const maxSecondsOf = (cliDefaultsJson: string): number | null => {
     : null
 }
 
-/** Every enabled `music` model with its longest song, by id. */
+/** Every enabled `music` model with its longest song and its parameters, by id. */
 export async function listMusicModels(env: SongTakeEnv): Promise<MusicModelRow[]> {
   const rows = await createGraphicsDatabase(env.STUDIO_DB)
     .select({
       id: studioModels.id,
       displayName: studioModels.displayName,
       cliDefaultsJson: studioModels.cliDefaultsJson,
+      parameterSchemaJson: studioModels.parameterSchemaJson,
+      parameterOverridesJson: studioModels.parameterOverridesJson,
     })
     .from(studioModels)
     .where(and(eq(studioModels.kind, 'music'), eq(studioModels.enabled, 1)))
@@ -65,7 +70,16 @@ export async function listMusicModels(env: SongTakeEnv): Promise<MusicModelRow[]
     .all()
   return rows.flatMap((row) => {
     const maxSeconds = maxSecondsOf(row.cliDefaultsJson)
-    return maxSeconds === null ? [] : [{ id: row.id, displayName: row.displayName, maxSeconds }]
+    if (maxSeconds === null) return []
+    const stored = storedParametersOf(row)
+    return [
+      {
+        id: row.id,
+        displayName: row.displayName,
+        maxSeconds,
+        parameters: ModelParameters.defaults(stored.schema, stored.overrides),
+      },
+    ]
   })
 }
 
@@ -81,14 +95,22 @@ export type SongTake = {
   readonly settings: SongSettings
 }
 
-/** The worker task of a take: only what is set, so the model's evaluated defaults apply to the rest. */
-export const songTask = (take: SongTake): WorkerMusicTaskPayload => ({
-  kind: 'music',
-  caption: take.caption,
-  seed: take.seed,
-  ext: songExtensionOf(take.settings),
-  ...take.settings,
-})
+/**
+ * The worker task of a take: only what is set, so the model's evaluated defaults apply to the rest; its parameters
+ * as the model's options.
+ */
+export const songTask = (take: SongTake): WorkerMusicTaskPayload => {
+  const { parameters, ...settings } = take.settings
+  const options = ModelParameters.options(parameters ?? {})
+  return {
+    kind: 'music',
+    caption: take.caption,
+    seed: take.seed,
+    ext: songExtensionOf(take.settings),
+    ...settings,
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+  }
+}
 
 /** A pending row for each take, and its `music` job queued; all in one batch. */
 export async function queueSongTakes(

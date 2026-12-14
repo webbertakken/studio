@@ -9,7 +9,11 @@ import { drizzle } from 'drizzle-orm/d1'
 import { Hono } from 'hono'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { graphicsJobs, studioTaskProfiles } from '../../../../server/db/graphicsSchema'
+import {
+  graphicsJobs,
+  studioModels,
+  studioTaskProfiles,
+} from '../../../../server/db/graphicsSchema'
 import { decodedBody } from '../../../../shared/kernel'
 import { aPlayerUid, stringMatching } from '../../../../shared/kernel/testing'
 import {
@@ -103,6 +107,8 @@ function makeDatabase(): DB {
       supportedFieldsJson TEXT NOT NULL DEFAULT '[]',
       exposedFieldsJson   TEXT NOT NULL DEFAULT '[]',
       defaultSettingsJson TEXT NOT NULL DEFAULT '{}',
+      parameterSchemaJson TEXT NOT NULL DEFAULT '[]',
+      parameterOverridesJson TEXT NOT NULL DEFAULT '{}',
       staticCheckJson     TEXT,
       liveCheckJson       TEXT,
       enabled             INTEGER NOT NULL DEFAULT 1,
@@ -780,6 +786,45 @@ describe('PATCH /models/:id', () => {
     const view = await patch.json<Record<string, unknown>>()
     expect(view.description).toBe('Updated description')
     expect(view.id).toBe('flux1-dev')
+  })
+
+  it('keeps the parameter schema and the overrides a patch does not name', async () => {
+    const database = makeDatabase()
+    const app = makeApp(database)
+    const schema = [
+      {
+        key: 'scheduler',
+        label: 'Scheduler',
+        help: 'The sigma schedule.',
+        level: 'advanced',
+        group: 'Sampling',
+        type: 'choice',
+        default: null,
+        choices: ['discrete', 'karras'],
+      },
+    ]
+    await app.request('/models', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...VALID_SD_CPP_MODEL, parameterSchema: schema }),
+    })
+    await database
+      .update(studioModels)
+      .set({ parameterOverridesJson: '{"scheduler":"karras"}' })
+      .where(eq(studioModels.id, 'flux1-dev'))
+    const patch = await app.request('/models/flux1-dev', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ description: 'Updated description' }),
+    })
+    expect(patch.status).toBe(200)
+    expect((await patch.json<{ parameterSchema: unknown }>()).parameterSchema).toEqual(schema)
+    const row = await database
+      .select()
+      .from(studioModels)
+      .where(eq(studioModels.id, 'flux1-dev'))
+      .get()
+    expect(row?.parameterOverridesJson).toBe('{"scheduler":"karras"}')
   })
 
   it('rejects a patch that breaks the exposed ⊆ supported invariant', async () => {

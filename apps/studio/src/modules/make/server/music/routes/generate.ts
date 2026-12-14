@@ -21,6 +21,7 @@ import { readLatestAsset } from '../../../../../server/shared/readLatestAsset'
 import { uploadAsset } from '../../../../../server/storage'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { SongWords } from '../../../../../shared/music/songWords'
+import { ModelParameters } from '../../../../../shared/types/modelParameters'
 import {
   MUSIC_MODEL_ID,
   MusicLimits,
@@ -96,13 +97,27 @@ const decodeGenerate = Codec.object({
 type GenerateRequest = Decoded<typeof decodeGenerate>
 
 /**
- * The settings of a worker take, from the request: lyrics dropped for an instrumental. The request's fields were
- * decoded by these same decoders, so reading them again keeps exactly the set ones.
+ * The settings of a worker take, from the request: lyrics dropped for an instrumental, and the parameters checked
+ * against the model's schema, its owner's overrides under the asked values; or why they are refused. The request's
+ * fields were decoded by these same decoders, so reading them again keeps exactly the set ones.
  */
-const settingsOf = (request: GenerateRequest): SongSettings => {
+const settingsOf = (model: MusicModelRow, request: GenerateRequest): SongSettings | string => {
   const sung =
     request.makeInstrumental === true || !request.lyrics?.trim() ? undefined : request.lyrics
-  const settings = decodeSongSettings({ ...request, lyrics: sung })
+  const asked = ModelParameters.check(
+    ModelParameters.schemaOf(model.parameters),
+    request.parameters ?? {},
+  )
+  if (!asked.ok) return asked.violation
+  const parameters = ModelParameters.forTask(
+    ModelParameters.overridesOf(model.parameters),
+    asked.value,
+  )
+  const settings = decodeSongSettings({
+    ...request,
+    lyrics: sung,
+    parameters: Object.keys(parameters).length > 0 ? parameters : undefined,
+  })
   return settings.ok ? settings.value : {}
 }
 
@@ -111,16 +126,12 @@ const WORKER_ONLY = [
   'seed',
   'variations',
   'lyrics',
-  'abc',
   'score',
   'bpm',
   'keyscale',
   'timesignature',
-  'sampling',
-  'sampler',
-  'steps',
-  'cfgScale',
   'loop',
+  'parameters',
 ] as const
 
 const seedRefusal = (seed: number): string | null =>
@@ -142,7 +153,8 @@ function songTakesOf(
   caption: string,
   request: GenerateRequest,
 ): SongTake[] | string {
-  const settings = settingsOf(request)
+  const settings = settingsOf(model, request)
+  if (typeof settings === 'string') return settings
   const variations = request.variations ?? 1
   const refusal =
     musicTextRefusal(caption, settings.lyrics ?? '') ??

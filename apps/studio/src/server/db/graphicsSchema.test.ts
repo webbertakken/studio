@@ -63,9 +63,9 @@ describe('studio-graphics schema', () => {
       expect(Object.keys(columns)).toHaveLength(7)
     })
 
-    it('defines 17 columns on studioModels', () => {
+    it('defines 19 columns on studioModels', () => {
       const columns = getTableColumns(studioModels)
-      expect(Object.keys(columns)).toHaveLength(17)
+      expect(Object.keys(columns)).toHaveLength(19)
     })
 
     it('defines 11 columns on studioTaskProfiles', () => {

@@ -35,6 +35,9 @@ Everything the UI does goes through the public API, so agents and connected apps
 - A run is the one way to run a model (the minis "run a role" service): the studio picks the route, local or hosted.
 - A run's price is known before it runs: `GET /generation/model-roles/projects/:project` answers each role's
   override, resolved model and `plan`, `{ ok: true, modelId, route, provider, estimateUsd }` or `{ ok: false, message }`.
+- `GET /generation/models/:id/parameters` answers a model's parameters, each with its `original`, `override` and
+  `current` default; `PUT /generation/models/:id/parameters/:key` `{ value, reason? }` sets the team's override
+  (`value: null` clears it), any member or their agent, audited (models-and-profiles.md, "Parameters").
 - `GET /generation/model-roles` answers the global defaults, each with its `records` entry (`modelId`, `since`, `by`), and
   every project's override; only the owner sets a default, a member a project's override.
 - `POST /generation/runs` is multipart: `run` (JSON: role, project, runId?, modelId?, prompt?, size?, instruction?, box?,

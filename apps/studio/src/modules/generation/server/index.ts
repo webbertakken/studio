@@ -11,6 +11,7 @@ import { clientLogRoutes } from './routes/clientLog'
 import { favouriteRoutes } from './routes/favourites'
 import { logsRoutes } from './routes/logs'
 import { modelConversionRoutes } from './routes/modelConversions'
+import { modelParameterRoutes } from './routes/modelParameters'
 import { modelRoleRoutes } from './routes/modelRoles'
 import { modelsRoutes } from './routes/models'
 import { profilesRoutes } from './routes/profiles'
@@ -39,6 +40,7 @@ export default studioModule<GraphicsApp>({
       .route('/', logsRoutes)
       .route('/', clientLogRoutes)
       .route('/', modelsRoutes)
+      .route('/', modelParameterRoutes)
       .route('/', modelRoleRoutes)
       .route('/', profilesRoutes)
       .route('/', queueRoutes)

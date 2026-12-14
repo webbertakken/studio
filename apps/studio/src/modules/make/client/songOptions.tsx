@@ -1,18 +1,11 @@
 // The options behind Make: Music's Options chip (information-architecture.md, Make: Music): the plan's tempo, key and
-// metre, the seed, a score to write or follow, and, one disclosure further, the model's sampling; every one shows its
-// default and is left to the model while empty.
-import { FileMusic, RotateCcw } from 'lucide-react'
+// metre, the seed, a score to follow, the model's basic parameters, and, one disclosure further, its advanced ones
+// (models-and-profiles.md, "Parameters"); every one shows its default and is left to the model while empty.
+import { RotateCcw } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
-import { Chip } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
-import {
-  DIT_DEFAULTS,
-  MUSIC_SAMPLERS,
-  MUSIC_STAGES,
-  type MusicStage,
-  STAGE_SAMPLING_DEFAULTS,
-} from '../../../shared/types/music'
-import { FIELD_WORDS, SONG_KEYS, SongDraft, STAGE_WORDS, type StageDraft } from './songDraft'
+import { ParameterControls, type SetParameterDefault } from './parameterControls'
+import { SONG_KEYS, SongDraft } from './songDraft'
 import { metreWords } from './songRows'
 
 const Field = ({
@@ -65,48 +58,36 @@ const NumberField = ({
   </Field>
 )
 
-const SamplingStage = ({
-  stage,
-  value,
-  onChange,
-}: {
-  stage: MusicStage
-  value: StageDraft
-  onChange: (value: StageDraft) => void
-}) => {
-  const defaults = STAGE_SAMPLING_DEFAULTS[stage]
-  const fields = ['temperature', 'topK', 'topP', 'penalty', 'window'] as const
-  return (
-    <fieldset className="song-stage">
-      <legend className="type-label">{STAGE_WORDS[stage]}</legend>
-      {fields.map((field) => (
-        <NumberField
-          key={field}
-          label={FIELD_WORDS[field]}
-          value={value[field]}
-          placeholder={String(defaults[field])}
-          step={field === 'topK' || field === 'window' ? 1 : 0.01}
-          onChange={(typed) => onChange({ ...value, [field]: typed })}
-        />
-      ))}
-    </fieldset>
-  )
-}
-
 export const SongOptions = ({
   draft,
   models,
   modelId,
   onDraft,
   onModel,
+  onSetDefault,
 }: {
   draft: SongDraft
   models: ReadonlyArray<MusicModel>
   modelId: string
   onDraft: (draft: SongDraft) => void
   onModel: (id: string) => void
+  onSetDefault: SetParameterDefault
 }) => {
   const set = (change: Partial<SongDraft>) => onDraft({ ...draft, ...change })
+  const parameters = models.find((model) => model.id === modelId)?.parameters ?? []
+  const advanced = parameters.filter((entry) => entry.parameter.level === 'advanced')
+  const advancedSet = advanced.filter(
+    (entry) => (draft.parameters[entry.parameter.key] ?? '').trim() !== '',
+  ).length
+  const controls = (level: 'basic' | 'advanced') => (
+    <ParameterControls
+      parameters={parameters}
+      level={level}
+      values={draft.parameters}
+      onValues={(values) => set({ parameters: values })}
+      onSetDefault={onSetDefault}
+    />
+  )
   return (
     <div className="song-options">
       <div className="song-fields">
@@ -175,16 +156,7 @@ export const SongOptions = ({
           </Field>
         ) : null}
       </div>
-      <p className="song-check">
-        <Chip
-          icon={FileMusic}
-          aria-pressed={draft.abc ? 'true' : 'false'}
-          onClick={() => set({ abc: !draft.abc })}
-        >
-          Write a score first
-        </Chip>
-        <span className="quiet type-label">to read it, or to cover the song later</span>
-      </p>
+      {controls('basic')}
       <Field label="Follow a score" hint="ABC notation; its melody, tempo and key lead the song">
         {(id) => (
           <textarea
@@ -197,65 +169,18 @@ export const SongOptions = ({
           />
         )}
       </Field>
-      <details className="song-advanced">
-        <summary className="type-label">Sampling</summary>
-        <p className="quiet type-label">
-          The defaults are the model&apos;s evaluated recipe. Lower music temperature plays safer;
-          higher brings variety and mistakes.
-        </p>
-        <div className="song-stages">
-          {MUSIC_STAGES.map((stage) => (
-            <SamplingStage
-              key={stage}
-              stage={stage}
-              value={draft.sampling[stage]}
-              onChange={(value) => set({ sampling: { ...draft.sampling, [stage]: value } })}
-            />
-          ))}
-          <fieldset className="song-stage">
-            <legend className="type-label">Audio</legend>
-            <Field label="sampler">
-              {(id) => (
-                <select
-                  id={id}
-                  className="field"
-                  value={draft.sampler}
-                  onChange={(event) =>
-                    set({
-                      sampler:
-                        event.target.value === 'euler16'
-                          ? 'euler16'
-                          : event.target.value === 'ab3'
-                            ? 'ab3'
-                            : '',
-                    })
-                  }
-                >
-                  <option value="">{DIT_DEFAULTS.sampler} (default)</option>
-                  {MUSIC_SAMPLERS.map((sampler) => (
-                    <option key={sampler} value={sampler}>
-                      {sampler}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <NumberField
-              label="steps"
-              value={draft.steps}
-              placeholder={String(DIT_DEFAULTS.steps)}
-              onChange={(steps) => set({ steps })}
-            />
-            <NumberField
-              label="guidance"
-              value={draft.cfgScale}
-              placeholder={String(DIT_DEFAULTS.cfgScale)}
-              step={0.1}
-              onChange={(cfgScale) => set({ cfgScale })}
-            />
-          </fieldset>
-        </div>
-      </details>
+      {advanced.length > 0 ? (
+        <details className="song-advanced" open={advancedSet > 0 ? true : undefined}>
+          <summary className="type-label">
+            {advancedSet > 0 ? `Model settings · ${advancedSet}` : 'Model settings'}
+          </summary>
+          <p className="quiet type-label">
+            How the model runs. Each default is the model&apos;s own until the team sets another; an
+            empty field keeps the default.
+          </p>
+          {controls('advanced')}
+        </details>
+      ) : null}
       {SongDraft.optionsSet(draft) > 0 ? (
         <button
           type="button"

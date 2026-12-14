@@ -1,5 +1,6 @@
 import { decodeAudioJobStatus, type AudioJobStatus } from '../audioJobStatus'
 import { Codec, type Decoder } from '../kernel'
+import { decodeParameterDefault, type ParameterDefault } from '../types/modelParameters'
 import {
   decodeSongMeta,
   decodeSongSettings,
@@ -73,15 +74,21 @@ export const decodeSongsQueued = Codec.object({
   status: Codec.string,
 })
 
-/** `GET /models`: the enabled music models, and the longest song each makes. */
+/** `GET /models`: the enabled music models, the longest song each makes, and its parameters with their defaults. */
 export type MusicModel = {
   readonly id: string
   readonly displayName: string
   readonly maxSeconds: number
+  readonly parameters: ReadonlyArray<ParameterDefault>
 }
 
 export const decodeMusicModels: Decoder<{ models: MusicModel[] }> = Codec.object({
   models: Codec.array(
-    Codec.object({ id: Codec.string, displayName: Codec.string, maxSeconds: Codec.number }),
+    Codec.object({
+      id: Codec.string,
+      displayName: Codec.string,
+      maxSeconds: Codec.number,
+      parameters: Codec.array(decodeParameterDefault),
+    }),
   ),
 })

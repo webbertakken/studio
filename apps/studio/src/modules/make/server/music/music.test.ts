@@ -53,10 +53,21 @@ afterAll(async () => {
 })
 
 describe('the music models', () => {
-  it('lists the seeded ACE Music V1 Flash with its longest song', async () => {
+  it('lists the seeded ACE Music V1 Flash with its longest song and its parameters', async () => {
     const response = await worker.request('/api/v1/music/models', { cookie })
-    expect(await response.json()).toEqual({
-      models: [{ id: 'ace-music-v1-flash', displayName: 'ACE Music V1 Flash', maxSeconds: 600 }],
+    const { models } = await response.json<{ models: Array<Record<string, unknown>> }>()
+    expect(models).toHaveLength(1)
+    expect(models[0]).toMatchObject({
+      id: 'ace-music-v1-flash',
+      displayName: 'ACE Music V1 Flash',
+      maxSeconds: 600,
+    })
+    const parameters = (models[0]?.parameters ?? []) as Array<{ parameter: { key: string } }>
+    expect(parameters.find((entry) => entry.parameter.key === 'cfg_scale')).toMatchObject({
+      parameter: { key: 'cfg_scale', min: 1, max: 20 },
+      original: 1,
+      override: null,
+      current: 1,
     })
   })
 
@@ -80,11 +91,14 @@ describe('a song from a music model', () => {
       bpm: 120,
       keyscale: 'D major',
       timesignature: 4,
-      abc: true,
-      sampling: { music: { temperature: 0.9, topK: 80 } },
-      sampler: 'euler16',
-      steps: 20,
-      cfgScale: 1.5,
+      parameters: {
+        abc: true,
+        'sampling.music.temperature': 0.9,
+        'sampling.music.top_k': 80,
+        sampler: 'euler16',
+        steps: 20,
+        cfg_scale: 15,
+      },
     })
     expect(response.status).toBe(202)
     const answer = await response.json<{ id: string; ids: string[]; status: string }>()
@@ -101,14 +115,16 @@ describe('a song from a music model', () => {
         ext: 'mp3',
         lyrics: '[Verse]\nMorning light',
         duration: 60,
-        abc: true,
         bpm: 120,
         keyscale: 'D major',
         timesignature: 4,
-        sampling: { music: { temperature: 0.9, topK: 80 } },
-        sampler: 'euler16',
-        steps: 20,
-        cfgScale: 1.5,
+        options: {
+          abc: true,
+          sampling: { music: { temperature: 0.9, top_k: 80 } },
+          sampler: 'euler16',
+          steps: 20,
+          cfg_scale: 15,
+        },
       })),
     )
     const queued = await queueJob(ids[0] ?? '')
@@ -128,7 +144,12 @@ describe('a song from a music model', () => {
       status: 'pending',
       model: 'ace-music-v1-flash',
       seed: 41,
-      settings: { lyrics: '[Verse]\nMorning light', duration: 60, bpm: 120, abc: true },
+      settings: {
+        lyrics: '[Verse]\nMorning light',
+        duration: 60,
+        bpm: 120,
+        parameters: { abc: true, cfg_scale: 15 },
+      },
       plan: null,
       assetKey: null,
     })
@@ -225,6 +246,25 @@ describe('a song from a music model', () => {
     })
   })
 
+  it('makes a song with its owner’s overrides, the asked values over them', async () => {
+    const override = (key: string, value: unknown) =>
+      worker.request(`/api/v1/generation/models/ace-music-v1-flash/parameters/${key}`, {
+        method: 'PUT',
+        cookie,
+        body: JSON.stringify({ value }),
+      })
+    expect((await override('redo', 32)).status).toBe(200)
+    expect((await override('cfg_scale', 3)).status).toBe(200)
+    try {
+      const response = await generate({ prompt: 'jazz', parameters: { cfg_scale: 2 } })
+      const { id } = await response.json<{ id: string }>()
+      expect(await taskOf(id)).toMatchObject({ options: { redo: 32, cfg_scale: 2 } })
+    } finally {
+      await override('redo', null)
+      await override('cfg_scale', null)
+    }
+  })
+
   it.each([
     ['a loop of no asked length', { loop: true }, 'loop needs a length'],
     ['a loop past two minutes', { loop: true, duration: 121 }, 'at most 120'],
@@ -234,7 +274,18 @@ describe('a song from a music model', () => {
     ['five variations', { variations: 5 }, 'variations'],
     ['an unknown model', { model: 'nope' }, 'no enabled music model'],
     ['text past the limit', { lyrics: 'la '.repeat(1400) }, '4096'],
-    ['an unknown sampler', { sampler: 'dpm' }, 'sampler'],
+    ['an unknown sampler', { parameters: { sampler: 'dpm' } }, 'Sampler (sampler) is one of'],
+    ['guidance under its service’s floor', { parameters: { cfg_scale: 0.5 } }, 'from 1 to 20'],
+    [
+      'a repetition penalty under 1',
+      { parameters: { 'sampling.music.penalty': 0.5 } },
+      'from 1 to 2',
+    ],
+    [
+      'a parameter the model lacks',
+      { parameters: { concurrency: 2 } },
+      'concurrency is no parameter',
+    ],
     ['a tempo past the plan', { bpm: 400 }, 'tempo'],
   ])('refuses %s', async (_name, change, says) => {
     const response = await generate({ prompt: 'jazz', ...change })

@@ -9,6 +9,7 @@
  */
 
 import { Codec, Tolerant, type Decoder, isOneOf } from '../kernel'
+import { decodeParameterSchema, type ParameterSchema } from '../types/modelParameters'
 import { WORKER_TASK_KINDS, type WorkerModelFile, type WorkerTaskKind } from '../types/worker'
 import { decodeWorkerModelFile } from '../workerModelFile'
 
@@ -57,6 +58,8 @@ export type ModelView = {
   readonly supportedFields: readonly string[]
   readonly exposedFields: readonly string[]
   readonly defaultSettings: Readonly<Record<string, unknown>>
+  /** The model's parameters with their original defaults (`modelParameters.ts`). */
+  readonly parameterSchema: ParameterSchema
   readonly staticCheck: ModelStaticCheck | null
   readonly liveCheck: ModelLiveCheck | null
   readonly enabled: boolean
@@ -122,6 +125,7 @@ export const decodeModelView: Decoder<ModelView> = Codec.object({
   supportedFields: strings,
   exposedFields: strings,
   defaultSettings: settingsRecord,
+  parameterSchema: decodeParameterSchema,
   staticCheck: Codec.nullable(decodeStaticCheck),
   liveCheck: Codec.nullable(decodeLiveCheck),
   enabled: Codec.boolean,
