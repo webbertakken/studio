@@ -51,6 +51,11 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   happens inside it, and a prompt that starts with "remove" or "delete" takes the thing away (default).
 - An edit becomes the next version of the work; when its run lands, the page clips the frame to the shape, blends it
   onto the picture and stores the result, once (default).
+- Image and Edit: when the model the run would use runs on the team's machines and declares parameters, an Options
+  chip discloses them: the basic ones up front and, one disclosure further, Model settings with the advanced ones in
+  their groups, each saying its default, with Make default, Reset and Back to the defaults as in Music
+  (models-and-profiles.md, "Parameters"). Edit's options follow its words: a removal shows the Remove model's, any
+  other edit the Change model's. A hosted model offers none (default).
 - SVG: the composer turns the version in focus, or a picture of the maker's own, into a drawing; the drawings run as
   the versions strip and the one in focus sits on the stage, with Download (default).
 - Sound: the composer describes a sound and its length in seconds (0.5 to 30, default 2); the takes run as rows with
