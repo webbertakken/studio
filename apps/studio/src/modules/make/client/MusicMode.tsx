@@ -2,15 +2,16 @@
 // plan and what can be made from it; the composer below describes the next song. With a music model on the studio's
 // machines every option of the model is one disclosure away, each with its default; without one, Suno takes words.
 import { Music2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ApiResult } from '../../../client/api'
+import { nowPlaying, type NowPlayingStore } from '../../../design/audio/nowPlaying'
 import { Chip, Composer, type ComposerRefusal } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
 import { ACE_MUSIC_ATTRIBUTION } from '../../../shared/types/music'
-import type { AudioApi, Song } from './audioApi'
+import { type AudioApi, type Song, songPathOf } from './audioApi'
 import { SongComposer } from './songComposer'
 import { SONG_EXAMPLES, SongDraft } from './songDraft'
-import { SongRow } from './songRows'
+import { planWords, SongRow } from './songRows'
 
 /** How often a running song is asked for news. */
 export const SONG_POLL_MS = 5000
@@ -105,14 +106,32 @@ export const MusicMode = ({
   api,
   onStarted,
   now,
+  player = nowPlaying,
 }: {
   songs: ReadonlyArray<Song>
   models: ReadonlyArray<MusicModel>
   api: AudioApi
   onStarted: () => Promise<void>
   now: Date
+  /** The player at the bottom the songs play in. */
+  player?: NowPlayingStore
 }) => {
   useSongNews(songs, api, onStarted)
+  const playingNow = useSyncExternalStore(player.subscribe, player.read, player.read)
+  // The landed songs, in the order they are listed: what Play hands the player, the rest following in turn.
+  const tracks = songs.flatMap((song) => {
+    const src = songPathOf(song)
+    return src === null
+      ? []
+      : [{ id: song.id, src, title: song.prompt, detail: planWords(song.plan).join(' · ') }]
+  })
+  const play = (song: Song) => {
+    if (playingNow.current?.id === song.id) return player.toggle()
+    player.play(
+      tracks,
+      tracks.findIndex((track) => track.id === song.id),
+    )
+  }
   const [draft, setDraft] = useState(SongDraft.empty)
   // A song in the list that fills the composer remounts it, so it opens on what that song set.
   const [fills, setFills] = useState(0)
@@ -176,6 +195,8 @@ export const MusicMode = ({
                   const cover = SongDraft.coverOf(picked)
                   if (cover) fill(cover)
                 }}
+                playing={playingNow.current?.id === song.id ? playingNow.playing : null}
+                onPlay={play}
               />
             ))}
           </ol>

@@ -1,9 +1,8 @@
 // A song in Make: Music's list (information-architecture.md, Make: Music): its words, state and plan, Play and
 // Download once it landed, and what can be made from it: a new seed, its settings again, a cover by its score.
-import { Dices, Download, FileMusic, Mic, SlidersHorizontal } from 'lucide-react'
+import { Dices, Download, FileMusic, Mic, Pause, Play, SlidersHorizontal } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
-import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
 import type { SongMeta } from '../../../shared/types/music'
 import { type Song, songPathOf } from './audioApi'
@@ -67,6 +66,21 @@ const ScoreView = ({ score, name }: { score: string; name: string }) => (
   </div>
 )
 
+/** Play or Pause of a landed song, in the player at the bottom. */
+const SongPlay = ({
+  song,
+  playing,
+  onPlay,
+}: {
+  song: Song
+  playing: boolean
+  onPlay: (song: Song) => void
+}) => (
+  <Pill variant="secondary" icon={playing ? Pause : Play} onClick={() => onPlay(song)}>
+    {playing ? 'Pause' : 'Play'} <span className="visually-hidden">{song.prompt}</span>
+  </Pill>
+)
+
 /** A landed song's file, named by its id. */
 const SongDownload = ({ song, path }: { song: Song; path: string }) => (
   <a
@@ -87,9 +101,15 @@ export const SongRow = ({
   onAgain,
   onReuse,
   onCover,
+  playing,
+  onPlay,
 }: {
   song: Song
   now: Date
+  /** Whether this song is in the player at the bottom: null when it is not, else whether it sounds. */
+  playing: boolean | null
+  /** Hand this song to the player at the bottom, or pause or resume it there. */
+  onPlay: (song: Song) => void
   onAgain: (song: Song) => void
   onReuse: (song: Song) => void
   onCover: (song: Song) => void
@@ -102,7 +122,7 @@ export const SongRow = ({
   const worker = song.model !== null
   const words = planWords(song.plan)
   return (
-    <li className="take song">
+    <li className="take song" data-current={playing === null ? undefined : 'true'}>
       <div className="take-words">
         <p className="take-prompt">{song.prompt}</p>
         <p className="quiet type-label">
@@ -120,8 +140,8 @@ export const SongRow = ({
           </ul>
         ) : null}
       </div>
-      {path ? <AudioPlayer src={path} title={song.prompt} compact /> : null}
       <span className="row-actions">
+        {path ? <SongPlay song={song} playing={playing === true} onPlay={onPlay} /> : null}
         {path ? <SongDownload song={song} path={path} /> : null}
         {worker && song.status !== 'pending' && song.status !== 'processing' ? (
           <>

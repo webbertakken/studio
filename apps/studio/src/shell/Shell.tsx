@@ -1,8 +1,9 @@
-// The shell (information-architecture.md, Navigation): a slim rail on desktop; a top bar and a
-// bottom bar on phones. The page title comes from the current route's static data.
 import { Link, useMatches, useRouterState } from '@tanstack/react-router'
 import { Ellipsis } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+// The shell (information-architecture.md, Navigation): a slim rail on desktop; a top bar and a
+// bottom bar on phones. The page title comes from the current route's static data.
+import { NowPlayingBar } from '../design/audio/NowPlayingBar'
 import type { AppView } from '../shared/apps'
 import {
   type AppNavGroup,
@@ -174,6 +175,7 @@ export const Shell = ({
         <div className="page" data-bleed={bleed || undefined}>
           {children}
         </div>
+        <NowPlayingBar />
       </main>
       <BottomBar hasApps={appNavGroups(apps).length > 0} />
     </div>

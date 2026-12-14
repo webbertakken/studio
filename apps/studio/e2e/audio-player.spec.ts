@@ -1,17 +1,18 @@
-// The audio player end to end (information-architecture.md, Audio player): a landed song plays in its row, opens its
-// scrubber and volume, and the volume is kept for the next visit; probes pass at every viewport.
+// The audio players end to end (information-architecture.md, Audio player): a song plays in the player at the bottom,
+// the next follows with Autoplay, and it keeps playing on another page; a sound effect plays where it is listed. Probes
+// pass at every viewport.
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
 
-/** Two seconds of a quiet 440 Hz tone as a 16-bit mono WAV. */
-const toneWav = (): Buffer => {
+/** `seconds` of a quiet tone as a 16-bit mono WAV. */
+const toneWav = (seconds: number, hz: number): Buffer => {
   const rate = 8000
-  const frames = rate * 2
+  const frames = rate * seconds
   const data = Buffer.alloc(frames * 2)
   for (let n = 0; n < frames; n += 1)
-    data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * n) / rate) * 3000), n * 2)
+    data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * n) / rate) * 3000), n * 2)
   const header = Buffer.alloc(44)
   header.write('RIFF', 0)
   header.writeUInt32LE(36 + data.length, 4)
@@ -28,12 +29,12 @@ const toneWav = (): Buffer => {
   return Buffer.concat([header, data])
 }
 
-const song = {
-  id: 'song-1',
-  prompt: 'Upbeat indie pop, bright female vocal, jangly guitars',
+const song = (id: string, prompt: string) => ({
+  id,
+  prompt,
   status: 'done',
   audioUrl: null,
-  assetKey: '__prototype__/music/song-1/v1.wav',
+  assetKey: `__prototype__/music/${id}/v1.wav`,
   error: null,
   createdAt: new Date().toISOString(),
   model: 'ace-music-v1-flash',
@@ -41,12 +42,17 @@ const song = {
   settings: { duration: 60 },
   plan: {
     seed: 41,
-    seconds: 59.9,
+    seconds: 2,
     plan: { bpm: 120, keyscale: 'D major', timesignature: '4' },
     score: null,
   },
   version: 1,
-}
+})
+
+const songs = [
+  song('one', 'Upbeat indie pop, bright female vocal, jangly guitars'),
+  song('two', 'Warm lo-fi hip hop, dusty piano chords'),
+]
 
 const check = async (page: Page, name: string, testInfo: TestInfo) => {
   const touch = testInfo.project.use.hasTouch ?? false
@@ -60,40 +66,88 @@ test.beforeEach(async ({ page }) => {
     data: { email: OWNER_EMAIL },
   })
   expect(response.ok()).toBe(true)
-  await page.route('**/api/v1/music/jobs?**', (route) => route.fulfill({ json: { jobs: [song] } }))
+  await page.route('**/api/v1/music/jobs?**', (route) => route.fulfill({ json: { jobs: songs } }))
   await page.route('**/api/v1/music/assets/**', (route) =>
-    route.fulfill({ body: toneWav(), contentType: 'audio/wav' }),
+    route.fulfill({ body: toneWav(2, 440), contentType: 'audio/wav' }),
   )
 })
 
-test('a song plays in its row, with a scrubber and the kept volume', async ({ page }, testInfo) => {
+test('songs play in order in the player at the bottom', async ({ page }, testInfo) => {
   await page.goto('/make?mode=music', { waitUntil: 'networkidle' })
-  const play = page.getByRole('button', { name: `Play ${song.prompt}` })
-  await play.click()
-  await expect(page.getByRole('button', { name: `Pause ${song.prompt}` })).toBeVisible()
-  await expect(page.getByText('0:01 / 0:02')).toBeVisible({ timeout: 5000 })
-  const volume = page.getByRole('slider', { name: 'Volume' })
-  await volume.fill('0.4')
-  await expect(volume).toHaveAttribute('aria-valuetext', '40 %')
-  await check(page, 'player-playing', testInfo)
+  const bar = page.getByRole('region', { name: 'Now playing' })
+  await expect(bar).toHaveCount(0)
+  await expect(page.locator('li.song audio')).toHaveCount(0)
+  await page.getByRole('button', { name: `Play ${songs[0]?.prompt}` }).click()
+  await expect(bar).toBeVisible()
+  await expect(bar.getByText(songs[0]?.prompt ?? '')).toBeVisible()
+  await expect(bar.getByText('120 BPM')).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: `Pause ${songs[0]?.prompt}` }).first(),
+  ).toBeVisible()
+  await check(page, 'bar-playing', testInfo)
 
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: `Play ${song.prompt}` }).click()
-  await expect(page.getByRole('slider', { name: 'Volume' })).toHaveAttribute(
-    'aria-valuetext',
-    '40 %',
+  // Two seconds later the first ends and the second follows.
+  await expect(bar.getByText(songs[1]?.prompt ?? '')).toBeVisible({ timeout: 6000 })
+  await expect(bar.getByRole('button', { name: `Pause ${songs[1]?.prompt}` })).toBeVisible()
+
+  // Autoplay off: the second ends and stays.
+  await bar.getByRole('button', { name: 'Autoplay' }).click()
+  await expect(bar.getByRole('button', { name: 'Autoplay' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
   )
-  const level = await page
-    .locator('audio')
-    .first()
-    .evaluate((element: HTMLAudioElement) => element.volume)
-  expect(level).toBeCloseTo(0.4)
-  await page.getByRole('button', { name: `Mute ${song.prompt}` }).click()
-  expect(
-    await page
-      .locator('audio')
-      .first()
-      .evaluate((element: HTMLAudioElement) => element.muted),
-  ).toBe(true)
-  await check(page, 'player-muted', testInfo)
+  await expect(bar.getByRole('button', { name: `Play ${songs[1]?.prompt}` })).toBeVisible({
+    timeout: 6000,
+  })
+  await check(page, 'bar-stopped', testInfo)
+
+  // It keeps playing on another page.
+  await bar.getByRole('button', { name: `Play ${songs[1]?.prompt}` }).click()
+  await page.getByRole('link', { name: 'Home' }).first().click()
+  await expect(page).toHaveURL(/\/$|\/home/)
+  await expect(bar).toBeVisible()
+  await check(page, 'bar-home', testInfo)
+
+  // Autoplay is kept for the next visit.
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.goto('/make?mode=music', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: `Play ${songs[0]?.prompt}` }).click()
+  await expect(bar.getByRole('button', { name: 'Autoplay' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  await bar.getByRole('button', { name: 'Close the player' }).click()
+  await expect(bar).toHaveCount(0)
+})
+
+test('a sound effect plays where it is listed', async ({ page }) => {
+  const sound = {
+    id: 'snd',
+    game: '__prototype__',
+    prompt: 'a coin landing on a wooden table',
+    duration: 2,
+    status: 'done',
+    assetKey: '__prototype__/sound/snd/v1.wav',
+    audioUrl: null,
+    error: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    createdBy: 'u',
+    model: 'stable-audio-3-small-sfx',
+    seed: 1,
+    loop: false,
+    version: 1,
+  }
+  await page.route('**/api/v1/sfx/jobs?**', (route) => route.fulfill({ json: { jobs: [sound] } }))
+  await page.route('**/api/v1/sfx/assets/**', (route) =>
+    route.fulfill({ body: toneWav(2, 660), contentType: 'audio/wav' }),
+  )
+  const modes = (await (await page.request.get('/api/v1/playground/modes')).json()) as {
+    ready: string[]
+  }
+  test.skip(!modes.ready.includes('sound'), 'Sound cannot run here')
+  await page.goto('/make?mode=sound', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: `Play ${sound.prompt}` }).click()
+  await expect(page.getByRole('slider', { name: `Position in ${sound.prompt}` })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Now playing' })).toHaveCount(0)
 })

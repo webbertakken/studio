@@ -732,3 +732,8 @@
 .song-bar {
   flex-wrap: wrap;
 }
+
+/* The song in the player at the bottom reads in the work light. */
+.song[data-current] .take-prompt {
+  color: var(--work-light);
+}
