@@ -133,6 +133,9 @@ function makeDatabase(): DB {
       resultExt      TEXT,
       modelSource    TEXT,
       profileKey     TEXT NOT NULL DEFAULT 'default',
+      resolvedAt     TEXT,
+      resolvedBy     TEXT,
+      resolution     TEXT,
       PRIMARY KEY (gameId, id)
     );
   `)

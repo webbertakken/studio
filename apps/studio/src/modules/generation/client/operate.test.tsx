@@ -26,6 +26,9 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   lastError: null,
   prompt: 'A misty harbour',
   resultPath: null,
+  resolvedAt: null,
+  resolvedBy: null,
+  resolution: null,
   ...overrides,
 })
 

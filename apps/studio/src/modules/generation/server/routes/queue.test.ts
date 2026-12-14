@@ -1,4 +1,5 @@
-// Rules: public-api.md (Shape, Jobs): a job is filed under its project.
+// Rules: public-api.md (Shape, Jobs): a job is filed under its project. generation-queue.md
+// (Resolved failures): a failed job marked resolved keeps who, when and why, and leaves the list.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   OWNER_EMAIL,
@@ -47,5 +48,106 @@ describe('the queue', () => {
   it('refuses a model the registry does not hold', async () => {
     const created = await create({ model: 'nope', task: { kind: 'image', prompt: 'x' } })
     expect(created.status).toBe(400)
+  })
+})
+
+type ListedJob = {
+  id: string
+  status: string
+  resolvedAt: string | null
+  resolvedBy: string | null
+  resolution: string | null
+}
+
+const listed = async (query: string): Promise<ListedJob[]> => {
+  const response = await worker.request(`${JOBS}/all?${query}`, { cookie })
+  return (await response.json<{ jobs: ListedJob[] }>()).jobs
+}
+
+const failedJob = async (project: string): Promise<string> => {
+  const created = await create({
+    projectId: project,
+    model: MODEL,
+    task: { kind: 'image', prompt: 'a chip' },
+  })
+  const { id } = await created.json<{ id: string }>()
+  await worker.request(`${JOBS}/${id}/cancel`, { method: 'POST', cookie })
+  return id
+}
+
+const resolve = (body: unknown) =>
+  worker.request(`${JOBS}/resolve`, { method: 'POST', cookie, body: JSON.stringify(body) })
+
+describe('resolved failures', () => {
+  it('marks a failed job resolved with who, when and why, and hides it from the list', async () => {
+    const id = await failedJob('resolving')
+
+    const answer = await resolve({ ids: [id], reason: 'superseded by a newer run' })
+
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual({ resolved: [id], unchanged: [] })
+    expect(await listed('project=resolving')).toEqual([])
+    const [job] = await listed('project=resolving&resolved=only')
+    expect(job).toMatchObject({ id, status: 'failed', resolution: 'superseded by a newer run' })
+    expect(job?.resolvedBy).toContain('owner')
+    expect(Date.parse(job?.resolvedAt ?? '')).not.toBeNaN()
+  })
+
+  it('lists resolved and open failures together when asked', async () => {
+    const resolved = await failedJob('mixed')
+    const open = await failedJob('mixed')
+    await resolve({ ids: [resolved], reason: 'fixed' })
+
+    const jobs = await listed('project=mixed&resolved=include')
+
+    expect(jobs.map((job) => job.id).toSorted()).toEqual([resolved, open].toSorted())
+  })
+
+  it('leaves a job that has not failed, or is already resolved, unchanged', async () => {
+    const created = await create({
+      projectId: 'busy',
+      model: MODEL,
+      task: { kind: 'image', prompt: 'a queued chip' },
+    })
+    const { id: queued } = await created.json<{ id: string }>()
+    const failed = await failedJob('busy')
+    await resolve({ ids: [failed], reason: 'first' })
+
+    const answer = await resolve({ ids: [queued, failed, 'no-such-job'], reason: 'second' })
+
+    expect(await answer.json()).toEqual({
+      resolved: [],
+      unchanged: [queued, failed, 'no-such-job'],
+    })
+    const [job] = await listed('project=busy&resolved=only')
+    expect(job?.resolution).toBe('first')
+  })
+
+  it('refuses a resolution without a reason or without jobs', async () => {
+    const id = await failedJob('refused')
+
+    expect((await resolve({ ids: [id], reason: '  ' })).status).toBe(400)
+    expect((await resolve({ ids: [], reason: 'fixed' })).status).toBe(400)
+    expect(await listed('project=refused')).toHaveLength(1)
+  })
+
+  it('opens a resolved failure again when it is retried or queued anew', async () => {
+    const retried = await failedJob('again')
+    const requeued = await failedJob('again')
+    await resolve({ ids: [retried, requeued], reason: 'fixed' })
+
+    await worker.request(`${JOBS}/${retried}/retry`, { method: 'POST', cookie })
+    await create({
+      id: requeued,
+      projectId: 'again',
+      model: MODEL,
+      task: { kind: 'image', prompt: 'a chip' },
+    })
+
+    const jobs = await listed('project=again')
+    expect(jobs.map((job) => job.id).toSorted()).toEqual([retried, requeued].toSorted())
+    for (const job of jobs) {
+      expect(job).toMatchObject({ resolvedAt: null, resolvedBy: null, resolution: null })
+    }
   })
 })

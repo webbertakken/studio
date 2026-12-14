@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
@@ -13,6 +13,7 @@ import { moduleApi } from '../../../../shared/apiPaths'
  * The worker-facing upload lives in `queueWorkerRoutes.ts`.
  */
 import { Codec, decodedBody } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
 import { decodeWorkerTaskPayload } from '../../../../shared/types/workerDecoders'
 import {
@@ -21,6 +22,7 @@ import {
   rememberDeliverTo,
 } from '../../../apps/server/jobDeliveries'
 import { deliveryWorld } from '../../../apps/server/routes'
+import { UNRESOLVED, UNRESOLVED_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
@@ -32,6 +34,24 @@ import { nowIso } from './timestamps'
 const CANCELLABLE = ['pending', 'queued'] as const
 const RETRYABLE = ['failed', 'completed', 'pending'] as const
 
+/** How `GET /jobs/all` treats resolved failures: left out (absent), listed too, or listed alone. */
+const RESOLVED_FILTERS = ['include', 'only'] as const
+/** Most jobs one resolution marks, and the longest reason it keeps. */
+const RESOLVE_MAX_JOBS = 500
+const RESOLUTION_MAX_LENGTH = 500
+/** Ids per statement: D1 binds at most 100 parameters, and the update binds three besides. */
+const RESOLVE_IDS_PER_STATEMENT = 90
+
+const ResolveBody = Codec.object({
+  ids: Codec.array(Codec.string),
+  reason: Codec.string,
+})
+
+const chunked = <T>(items: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  )
+
 export const queueRoutes = new Hono<GraphicsApp>()
 
   .get('/jobs/all', async (c) => {
@@ -40,6 +60,12 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const status = c.req.query('status')
     const worker = c.req.query('worker')
     const model = c.req.query('model')
+    const resolved = c.req.query('resolved')
+    if (resolved !== undefined && !RESOLVED_FILTERS.some((filter) => filter === resolved)) {
+      return c.json({ error: `resolved is ${RESOLVED_FILTERS.join(' or ')}` }, 400)
+    }
+    if (resolved === undefined) conditions.push(isNull(graphicsJobs.resolvedAt))
+    if (resolved === 'only') conditions.push(isNotNull(graphicsJobs.resolvedAt))
     if (game) conditions.push(eq(graphicsJobs.gameId, game))
     if (status) conditions.push(eq(graphicsJobs.status, status))
     if (worker) conditions.push(eq(graphicsJobs.claimedBy, worker))
@@ -63,6 +89,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
         lastError: graphicsJobs.lastError,
         prompt: graphicsJobs.prompt,
         resultExt: graphicsJobs.resultExt,
+        resolvedAt: graphicsJobs.resolvedAt,
+        resolvedBy: graphicsJobs.resolvedBy,
+        resolution: graphicsJobs.resolution,
       })
       .from(graphicsJobs)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
@@ -86,8 +115,56 @@ export const queueRoutes = new Hono<GraphicsApp>()
       lastError: row.lastError,
       prompt: row.prompt,
       resultPath: resultPathOf(row),
+      resolvedAt: row.resolvedAt,
+      resolvedBy: row.resolvedBy,
+      resolution: row.resolution,
     }))
     return c.json({ jobs })
+  })
+
+  // Marks failed jobs resolved (generation-queue.md, "Resolved failures"): each stays failed, with
+  // who, when and why, and leaves the lists. A job not failed, already resolved or unknown is
+  // answered unchanged.
+  .post('/jobs/resolve', async (c) => {
+    const decoded = await decodedBody(c.req, ResolveBody)
+    if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
+    const ids = [...new Set(decoded.value.ids)]
+    const reason = decoded.value.reason.trim()
+    if (ids.length === 0 || ids.length > RESOLVE_MAX_JOBS) {
+      return c.json({ error: `name 1 to ${RESOLVE_MAX_JOBS} jobs` }, 400)
+    }
+    if (reason === '' || reason.length > RESOLUTION_MAX_LENGTH) {
+      return c.json({ error: `a reason of 1 to ${RESOLUTION_MAX_LENGTH} characters` }, 400)
+    }
+    const database = c.get('database')
+    const resolvedAt = nowIso()
+    const resolvedBy = c.get('actor').label
+    const changed = await Promise.all(
+      chunked(ids, RESOLVE_IDS_PER_STATEMENT).map((part) =>
+        database
+          .update(graphicsJobs)
+          .set({ resolvedAt, resolvedBy, resolution: reason })
+          .where(
+            and(
+              inArray(graphicsJobs.id, part),
+              eq(graphicsJobs.status, 'failed'),
+              isNull(graphicsJobs.resolvedAt),
+            ),
+          )
+          .returning({ id: graphicsJobs.id })
+          .all(),
+      ),
+    )
+    const resolvedIds = new Set(changed.flat().map((row) => row.id))
+    const resolved = ids.filter((id) => resolvedIds.has(id))
+    const unchanged = ids.filter((id) => !resolvedIds.has(id))
+    telemetry.trace('queue', 'failed jobs resolved', {
+      resolved: resolved.length,
+      unchanged: unchanged.length,
+      by: resolvedBy,
+      reason,
+    })
+    return c.json({ resolved, unchanged })
   })
 
   .get('/jobs/:id', async (c) => {
@@ -173,6 +250,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
           claimedAt: sql`NULL`,
           startedAt: sql`NULL`,
           completedAt: sql`NULL`,
+          ...UNRESOLVED_SQL,
           lastError: sql`NULL`,
           updatedAt: nowIso(),
         },
@@ -220,6 +298,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         claimedAt: null,
         startedAt: null,
         completedAt: null,
+        ...UNRESOLVED,
         updatedAt: nowIso(),
       })
       .where(and(eq(graphicsJobs.gameId, row.gameId), eq(graphicsJobs.id, row.id)))
