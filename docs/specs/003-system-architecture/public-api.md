@@ -57,6 +57,9 @@ Everything the UI does goes through the public API, so agents and connected apps
   its uploader gives. Nothing secret goes under a name a caller chose.
 - Released studio-workers fetch job inputs (init, mask and reference pictures) by URL without a credential;
   member-only downloads would break every released worker, so downloads stay capability reads.
+- A download answers one byte range (`Range: bytes=a-b`, `a-`, `-n`) with `206` and its `Content-Range`, so a
+  player seeks in a song without fetching it from the start; a range past the end is `416`, several ranges or a
+  malformed header get the whole file. Every download says `Accept-Ranges: bytes`.
 - Listings, versions, metadata and uploads need a member, an agent or an app token.
 - Keys under a private-asset policy (Brainstorming pictures, benchmark sources) are never served by the public
   download; their owners read them through an authenticated route.
