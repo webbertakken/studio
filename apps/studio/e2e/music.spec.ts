@@ -54,3 +54,25 @@ test('a song is composed with lyrics and options and queued for a machine', asyn
   await expect(page.locator('.song-title').first()).toHaveText('Neon Water')
   await check(page, 'music-queued', testInfo)
 })
+
+test('a loop is asked with a length it can loop', async ({ page }, testInfo) => {
+  const models = (await (await page.request.get('/api/v1/music/models')).json()) as {
+    models: unknown[]
+  }
+  test.skip(models.models.length === 0, 'no music model is enabled')
+  await page.goto('/make?mode=music')
+  await page.getByRole('button', { name: 'Lo-fi study beat' }).click()
+  const loopable = page.getByRole('button', { name: 'Loopable' })
+  await loopable.click()
+  await expect(loopable).toHaveAttribute('aria-pressed', 'true')
+  const length = page.getByLabel('Length', { exact: true })
+  await expect(length).toHaveValue('30')
+  await expect(length.locator('option')).toHaveText(['0:30', '1:00', '1:30', '2:00'])
+  await check(page, 'music-loop', testInfo)
+
+  const answer = page.waitForResponse((response) => response.url().endsWith('/music/generate'))
+  await page.getByRole('button', { name: /Make a song/ }).click()
+  const response = await answer
+  expect(response.status()).toBe(202)
+  expect(response.request().postDataJSON()).toMatchObject({ loop: true, duration: 30 })
+})

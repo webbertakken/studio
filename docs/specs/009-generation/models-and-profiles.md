@@ -63,7 +63,8 @@ states what the registry is and the rules it keeps.
   12 GiB card at most), with `cfgScale`, `steps`, `width` and `height` 0 for the worker's parser;
   `vramGbEstimate` is 11 (6.4 GiB held warm, 10 GiB at a song's peak on an RTX 4090). Its capabilities are
   `caption`, `lyrics`, `duration`, `seed`, `abc`, `score`, `bpm`, `keyscale`, `timesignature`, `sampling`,
-  `sampler`, `steps`, `cfgScale` and `ext` (`WorkerMusicTaskPayload`, `shared/types/music.ts`). The worker reports
+  `sampler`, `steps`, `cfgScale`, `loop` and `ext` (`WorkerMusicTaskPayload`, `shared/types/music.ts`; `loop`
+  from migration 0013). A song is stored as mp3; a loop (at most 120 s) as flac, since mp3 pads its ends. The worker reports
   what the model planned (seed, length, tempo, key, metre, language, score) as the job's `generationMeta`.
   Licence: ACE Music v1 Flash Community License: commercial use is free under US$500k yearly revenue, and a product
   others use shows "ACE Music", linked to https://acemusic.ai, where its music is made or played (Make: Music does);

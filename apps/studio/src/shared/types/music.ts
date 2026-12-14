@@ -14,6 +14,20 @@ export const MUSIC_MODEL_ID = 'ace-music-v1-flash'
  */
 export const MUSIC_EXTENSION = 'mp3'
 
+/**
+ * The format a loop is stored in: flac, since mp3 pads its ends and its seam would click (studio-worker
+ * `docs/engines/acemusic.md`, Loop). Two minutes of 16-bit flac stay under the upload cap.
+ */
+export const LOOP_EXTENSION = 'flac'
+
+/** The formats a song is asked in. */
+export const SONG_EXTENSIONS = [MUSIC_EXTENSION, LOOP_EXTENSION] as const
+export type SongExtension = (typeof SONG_EXTENSIONS)[number]
+
+/** The format a take with `settings` is asked and stored in. */
+export const songExtensionOf = (settings: { readonly loop?: boolean }): SongExtension =>
+  settings.loop === true ? LOOP_EXTENSION : MUSIC_EXTENSION
+
 /** Where the model comes from, linked wherever its music is made or played (its licence asks it). */
 export const ACE_MUSIC_ATTRIBUTION = { name: 'ACE Music', url: 'https://acemusic.ai' } as const
 
@@ -24,6 +38,8 @@ export const ACE_MUSIC_ATTRIBUTION = { name: 'ACE Music', url: 'https://acemusic
 export const MusicLimits = {
   /** The longest song the service makes. */
   maxSeconds: 600,
+  /** The longest loop: the worker cuts it to whole bars and stores it as flac. */
+  maxLoopSeconds: 120,
   /** The shortest song worth asking for. */
   minSeconds: 10,
   /** Description and lyrics together. */
@@ -98,7 +114,9 @@ export type WorkerMusicTaskPayload = {
   readonly sampler?: MusicSampler
   readonly steps?: number
   readonly cfgScale?: number
-  readonly ext?: typeof MUSIC_EXTENSION
+  /** Its end runs into its start: made longer, crossfaded and cut to whole bars by the worker. */
+  readonly loop?: boolean
+  readonly ext?: SongExtension
 }
 
 const words = Codec.parsed(
@@ -166,6 +184,7 @@ export const songSettingsFields = {
   sampler: Codec.optional(Codec.oneOf(MUSIC_SAMPLERS)),
   steps: Codec.optional(whole(MusicLimits.steps, 'steps')),
   cfgScale: Codec.optional(between(MusicLimits.cfgScale, 'guidance')),
+  loop: Codec.optional(Codec.boolean),
 }
 
 /** A take's settings, as a request names them and a row keeps them. */
@@ -177,7 +196,7 @@ export const decodeMusicTask: Decoder<WorkerMusicTaskPayload> = Codec.object({
   kind: Codec.literal('music'),
   caption: words,
   seed: Codec.optional(whole({ min: 0, max: MusicLimits.maxSeed }, 'a seed')),
-  ext: Codec.optional(Codec.literal(MUSIC_EXTENSION)),
+  ext: Codec.optional(Codec.oneOf(SONG_EXTENSIONS)),
   ...songSettingsFields,
 })
 
@@ -194,6 +213,14 @@ export const musicSecondsRefusal = (seconds: number, maxSeconds: number): string
   Number.isFinite(seconds) && seconds > 0 && seconds <= maxSeconds
     ? null
     : `duration must be above 0 and at most ${maxSeconds} seconds for this model, not ${seconds}`
+
+/** Why a loop of `seconds` is refused (it needs a length, of at most two minutes), or null when it fits. */
+export const loopSecondsRefusal = (seconds: number | undefined): string | null =>
+  seconds === undefined
+    ? 'a loop needs a length: set its duration'
+    : seconds <= MusicLimits.maxLoopSeconds
+      ? null
+      : `a loop lasts at most ${MusicLimits.maxLoopSeconds} seconds, not ${seconds}`
 
 /** A random seed for a song, so every song is reproducible from its row. */
 export const randomMusicSeed = (random: () => number = Math.random): number =>

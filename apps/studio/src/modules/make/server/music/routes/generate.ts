@@ -25,6 +25,7 @@ import {
   MUSIC_MODEL_ID,
   MusicLimits,
   musicSecondsRefusal,
+  loopSecondsRefusal,
   musicTextRefusal,
   decodeSongSettings,
   randomMusicSeed,
@@ -119,6 +120,7 @@ const WORKER_ONLY = [
   'sampler',
   'steps',
   'cfgScale',
+  'loop',
 ] as const
 
 const seedRefusal = (seed: number): string | null =>
@@ -147,6 +149,7 @@ function songTakesOf(
     (settings.duration === undefined
       ? null
       : musicSecondsRefusal(settings.duration, model.maxSeconds)) ??
+    (settings.loop === true ? loopSecondsRefusal(settings.duration) : null) ??
     (request.seed === undefined ? null : seedRefusal(request.seed)) ??
     variationsRefusal(variations)
   if (refusal !== null) return refusal

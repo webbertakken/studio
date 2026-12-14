@@ -69,6 +69,9 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
     `[Pre-Chorus]`, `[Chorus]`, `[Bridge]`, `[Instrumental Break]`, `[Guitar Solo]`, `[Outro]`) that put a tag on a
     line of its own at the caret, and a count of description and lyrics against 4096 characters; Instrumental leaves
     the lyrics out.
+  - Loopable makes a loop: its end runs into its start, so it repeats without a seam. The length then offers 0:30
+    to 2:00 (0:30 when none of those was set), and the worker cuts the loop to the whole bars nearest it, crossfaded
+    and stored as flac (studio-worker `docs/engines/acemusic.md`, Loop).
   - Chips set the length (Auto, the plan's, or 0:30 to the model's longest) and the takes (1 to 4 songs, each with
     the next seed); the primary pill says "Make a song" or "Make N songs" with "free · about N min".
   - Options discloses the tempo, key, metre and seed (each Auto or Random while empty), Write a score first, Follow a

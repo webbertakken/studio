@@ -22,6 +22,8 @@ export type SongDraft = {
   readonly caption: string
   readonly lyrics: string
   readonly instrumental: boolean
+  /** Its end runs into its start, so it can repeat without a seam: it needs a length of at most two minutes. */
+  readonly loop: boolean
   /** Seconds, or null for the length the lyrics call for. */
   readonly seconds: number | null
   readonly variations: number
@@ -66,6 +68,17 @@ export const SONG_LENGTHS: ReadonlyArray<number | null> = [
   300,
   600,
 ]
+
+/** The lengths the composer offers a draft: a loop's are set and at most two minutes, a song's fit the model. */
+export const songLengths = (draft: SongDraft, maxSeconds: number): ReadonlyArray<number | null> =>
+  SONG_LENGTHS.filter((seconds) =>
+    draft.loop
+      ? seconds !== null && seconds <= Math.min(maxSeconds, MusicLimits.maxLoopSeconds)
+      : seconds === null || seconds <= maxSeconds,
+  )
+
+/** The length a loop starts with when its draft has none it can loop. */
+const LOOP_FIRST_SECONDS = 30
 
 /** `1:30`, or `Auto` for the length the lyrics call for. */
 export const lengthWords = (seconds: number | null): string => {
@@ -148,6 +161,7 @@ export const SongDraft = {
     caption: '',
     lyrics: '',
     instrumental: false,
+    loop: false,
     seconds: null,
     variations: 1,
     seed: '',
@@ -184,6 +198,7 @@ export const SongDraft = {
       caption: song.prompt,
       lyrics: settings.lyrics ?? '',
       instrumental: (settings.lyrics ?? '') === '',
+      loop: settings.loop ?? false,
       seconds: settings.duration ?? null,
       seed: typed(song.seed ?? undefined),
       bpm: typed(settings.bpm),
@@ -239,11 +254,19 @@ export const SongDraft = {
     caption: draft.caption,
     lyrics: draft.lyrics,
     instrumental: draft.instrumental,
+    loop: draft.loop,
     seconds: draft.seconds,
     variations: draft.variations,
     score: draft.score,
     coverOf: draft.coverOf,
   }),
+
+  /** The draft made a loop, or a song again: a loop keeps a length it can loop, else starts at 30 seconds. */
+  withLoop: (draft: SongDraft, loop: boolean): SongDraft => {
+    if (!loop) return { ...draft, loop }
+    const fits = draft.seconds !== null && draft.seconds <= MusicLimits.maxLoopSeconds
+    return { ...draft, loop, seconds: fits ? draft.seconds : LOOP_FIRST_SECONDS }
+  },
 
   /** About how long the song takes on a warm machine, said before the press. */
   waitWords: (draft: SongDraft): string => {
@@ -264,6 +287,8 @@ export const SongDraft = {
     const lyrics = draft.instrumental ? '' : draft.lyrics.trim()
     const tooLong = musicTextRefusal(caption, lyrics)
     if (tooLong !== null) return { ok: false, message: `The ${tooLong}.` }
+    const unloopable = loopRefusal(draft)
+    if (unloopable !== null) return { ok: false, message: unloopable }
     if (draft.seconds !== null && draft.seconds > model.maxSeconds) {
       return {
         ok: false,
@@ -314,6 +339,7 @@ export const SongDraft = {
     put('title', draft.title.trim().replaceAll(/\s+/gu, ' '))
     put('lyrics', lyrics)
     put('duration', draft.seconds ?? undefined)
+    put('loop', draft.loop)
     put('variations', draft.variations > 1 ? draft.variations : undefined)
     put('seed', numberOf(draft.seed))
     put('bpm', numberOf(draft.bpm))
@@ -343,6 +369,15 @@ export const FIELD_WORDS: Readonly<Record<keyof StageSampling, string>> = {
   topP: 'top p',
   penalty: 'repetition penalty',
   window: 'penalty window',
+}
+
+/** Why a loop cannot be made as drafted (it needs a length of at most two minutes), or null. */
+const loopRefusal = (draft: SongDraft): string | null => {
+  if (!draft.loop) return null
+  if (draft.seconds === null) return 'A loop needs a length: pick one under Length.'
+  return draft.seconds > MusicLimits.maxLoopSeconds
+    ? `A loop lasts at most ${lengthWords(MusicLimits.maxLoopSeconds)}.`
+    : null
 }
 
 const numberOf = (text: Typed): number | undefined =>

@@ -1,12 +1,12 @@
 // Make: Music's composer for a music model (information-architecture.md, Make: Music): the description first; lyrics
 // with a palette of section tags, Instrumental, the length and the takes as chips; everything else behind Options.
-import { ListMusic, Mic, Music2, SlidersHorizontal, X } from 'lucide-react'
+import { ListMusic, Mic, Music2, Repeat, SlidersHorizontal, X } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react'
 import { Chip, type ComposerRefusal, Pill } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
 import { SONG_TITLE_MAX } from '../../../shared/music/songWords'
 import { MusicLimits } from '../../../shared/types/music'
-import { lengthWords, SECTION_TAGS, SONG_LENGTHS, SongDraft, withSectionTag } from './songDraft'
+import { lengthWords, SECTION_TAGS, SongDraft, songLengths, withSectionTag } from './songDraft'
 import { SongOptions } from './songOptions'
 
 const LyricsEditor = ({
@@ -135,7 +135,7 @@ const ComposerBar = ({
 }) => {
   const set = (change: Partial<SongDraft>) => onDraft({ ...draft, ...change })
   const optionsSet = SongDraft.optionsSet(draft) + (draft.score.trim() === '' ? 0 : 1)
-  const lengths = SONG_LENGTHS.filter((seconds) => seconds === null || seconds <= maxSeconds)
+  const lengths = songLengths(draft, maxSeconds)
   return (
     <div className="composer-bar song-bar">
       <Chip
@@ -152,6 +152,13 @@ const ComposerBar = ({
         onClick={() => set({ instrumental: !draft.instrumental })}
       >
         Instrumental
+      </Chip>
+      <Chip
+        icon={Repeat}
+        aria-pressed={draft.loop ? 'true' : 'false'}
+        onClick={() => onDraft(SongDraft.withLoop(draft, !draft.loop))}
+      >
+        Loopable
       </Chip>
       <SelectChip
         label="Length"
