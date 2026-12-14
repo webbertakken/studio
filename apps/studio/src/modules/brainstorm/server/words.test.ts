@@ -6,7 +6,11 @@ import {
   TEXT_MODEL,
   WORD_CALLS_PER_MINUTE,
 } from '../../../shared/brainstorm/limits'
-import type { WordsContext, WordsRequest } from '../../../shared/brainstorm/prompts'
+import {
+  SYSTEM_PROMPT,
+  type WordsContext,
+  type WordsRequest,
+} from '../../../shared/brainstorm/prompts'
 import type { PlayerUid } from '../../../shared/kernel'
 import { aPlayerUid } from '../../../shared/kernel/testing'
 import { installTelemetrySink } from '../../../test/telemetrySink'
@@ -131,7 +135,7 @@ describe('Words.write', () => {
     expect(model.run).toHaveBeenCalledTimes(1)
     const [modelId, input] = model.run.mock.calls[0]!
     expect(modelId).toBe(TEXT_MODEL)
-    expect(input.messages[0]?.content.endsWith('/no_think')).toBe(true)
+    expect(input.messages[0]?.content).toBe(SYSTEM_PROMPT)
     expect(input).toMatchObject({ max_tokens: 900, temperature: 0.9 })
     expect(await rows()).toEqual([{ model: TEXT_MODEL, ok: 1, neurons: 5 }])
     sink.expectTelemetry({
@@ -156,7 +160,7 @@ describe('Words.write', () => {
       TEXT_MODEL,
       SECOND_TEXT_MODEL,
     ])
-    expect(model.run.mock.calls[2]?.[1].messages[0]?.content).not.toContain('/no_think')
+    expect(model.run.mock.calls[2]?.[1].messages[0]?.content).toBe(SYSTEM_PROMPT)
     expect(await rows()).toEqual([
       { model: TEXT_MODEL, ok: 0, neurons: 3 },
       { model: TEXT_MODEL, ok: 0, neurons: 0 },

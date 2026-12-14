@@ -9,10 +9,11 @@ import { memberOf } from '../kernel'
 export const BRAINSTORM_GAME_ID = 'brainstorm'
 
 /**
- * The words model on Workers AI, with thinking off. Bench of 2026-11-14: 0.7 to 2.7 s a call,
- * 4 to 8 neurons a call, 19 of 21 answers valid (spec, Words).
+ * The words model on Workers AI: Mistral Small 3.1, which does not think. Bench of 2026-12-14 (spec, Words): 2.1 to
+ * 5.2 s a call, 15 to 20 neurons a call, 23 of 25 answers valid. It replaced Qwen3 30B, which Workers AI deprecated on
+ * 2026-11-20.
  */
-export const TEXT_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8'
+export const TEXT_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct'
 
 /**
  * The model asked when `TEXT_MODEL`'s answer does not read twice. Bench: 1.9 to 5.1 s a call,
@@ -20,8 +21,11 @@ export const TEXT_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8'
  */
 export const SECOND_TEXT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
 
-/** How long one words call may take: three times the slowest measured call; 8 000 to 30 000. */
-export const WORDS_TIMEOUT_MS = 15_000
+/**
+ * How long one words call may take: twice the slowest measured call, an `angles` batch of 14.2 s on Mistral Small 3.1;
+ * 8 000 to 30 000.
+ */
+export const WORDS_TIMEOUT_MS = 30_000
 
 /**
  * The neurons a day's (UTC) words calls may spend, under Workers AI's free 10 000 a day

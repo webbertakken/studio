@@ -71,8 +71,8 @@ const SYSTEM =
   'Answer with one JSON object only, exactly in the shape asked, no prose and no code fence. ' +
   'Write in the language of the query. Be concrete and varied.'
 
-/** The system prompt; thinking is turned off for the models that think (`/no_think`). */
-export const systemPrompt = (noThink: boolean): string => (noThink ? `${SYSTEM} /no_think` : SYSTEM)
+/** The system prompt of every words call: neither words model thinks, so it carries no thinking switch. */
+export const SYSTEM_PROMPT = SYSTEM
 
 const ENGLISH_PICTURES = 'Write every picture prompt in English.'
 

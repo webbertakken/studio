@@ -19,7 +19,7 @@ import {
   WORDS_TIMEOUT_MS,
 } from '../../../shared/brainstorm/limits'
 import {
-  systemPrompt,
+  SYSTEM_PROMPT,
   userPrompt,
   type WordsContext,
   type WordsRequest,
@@ -134,7 +134,7 @@ const attempt = async (
     answer = await withTimeout(
       dependencies.model.run(model, {
         messages: [
-          { role: 'system', content: systemPrompt(model === TEXT_MODEL) },
+          { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userPrompt(request, context) },
         ],
         max_tokens: WORDS_MAX_TOKENS[request.call],

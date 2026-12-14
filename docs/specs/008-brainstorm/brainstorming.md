@@ -116,7 +116,9 @@ solution pictures stay as they are, and the Gallery's pictures are its own (Webb
 - Measured on the words bench (`--galleries`, 10 Galleries of four batches, 18 November 2026): every Gallery's names
   are distinct; 31 of 40 batches read at the first attempt (the rest mostly wrote one angle), 1.4 to 4.3 s a call
   (median 2.3 s), 11.8 neurons a call, so about 47 neurons for 32 angles. The second model read 15 of 16 batches at
-  3.7 to 8.5 s and 60 neurons a call.
+  3.7 to 8.5 s and 60 neurons a call. Mistral Small 3.1 (14 December 2026, 2 Galleries): every name distinct, 6 of 8
+  batches read at the first attempt, 7.4 to 14.2 s a call (median 8.9 s), 38.6 neurons a call, so about 154 neurons
+  for 32 angles.
 - Every prompt follows the picture prompts' rules (Pictures: Prompts) and gets the picture style.
 - A failed call fails its part in place with **Retry**; the other parts are unaffected.
 
@@ -174,13 +176,24 @@ The words are written by a language model on Workers AI, called by the studio Wo
 `AI` binding (production and preview only). The studio workers run no text-only model
 ([language models](./models-and-profiles.md#language-models)).
 
-- **Model**: `@cf/qwen/qwen3-30b-a3b-fp8`, with thinking off (`/no_think` in the system prompt).
-  Measured on 15 November 2026 with the studio's own prompts and reader
-  (`apps/studio/scripts/brainstorm-words-bench/`, two runs): directions in 0.5 to 1.3 s (20 of 20
-  valid, 4.6 neurons a call), six picture prompts in 0.8 to 1.8 s (8 of 10 valid, 7.0 neurons),
-  three ideas in 1.2 to 2.3 s (10 of 10 valid, 7.4 neurons). Picture prompts that invite lettering
-  (numbers, signs, banners, quoted words): 30 of 138 before the rule named everything written, 7 of 144
-  after (20 picture and 10 ideas calls each, the same day; validity unchanged).
+- **Model**: `@cf/mistralai/mistral-small-3.1-24b-instruct`, which does not think. Measured on 14 December 2026
+  with the studio's own prompts and reader (`apps/studio/scripts/brainstorm-words-bench/`): directions in 2.1 to
+  3.8 s (10 of 10 valid, 15.5 neurons a call), six picture prompts in 3.3 to 5.2 s (9 of 10 valid, 19.4 neurons),
+  three ideas in 3.7 to 4.9 s (4 of 5 valid, 20.4 neurons); 5 of 66 picture prompts invite lettering.
+- It replaced `@cf/qwen/qwen3-30b-a3b-fp8` (0.5 to 2.3 s, 4.6 to 7.4 neurons), which Workers AI deprecated on
+  20 November 2026 (error 5028). The same bench, the same day, ruled out the other current models:
+
+  | Model                       | Valid    | Median a call | Slowest | Neurons a call |
+  | --------------------------- | -------- | ------------- | ------- | -------------- |
+  | Mistral Small 3.1 (chosen)  | 23 of 25 | 2.4 to 4.3 s  | 5.2 s   | 15.5 to 20.4   |
+  | Gemma 4 26B, thinking off   | 24 of 25 | 5.3 to 6.8 s  | 37.9 s  | 8.3 to 10.1    |
+  | Llama 4 Scout               | 25 of 25 | 3.6 to 12.1 s | 16.5 s  | 15.9 to 25.5   |
+  | GLM 4.7 Flash, thinking off | 22 of 25 | 6.3 to 10.3 s | 41.3 s  | 5.9 to 11.0    |
+  | Granite 4.0 Micro           | 21 of 25 | 5.2 to 8.7 s  | 10.6 s  | 2.1 to 3.4     |
+
+  Gemma 4 and GLM 4.7 Flash think unless `chat_template_kwargs.enable_thinking` is false, and then spend every
+  token on it; Granite invites lettering in 12 of 54 picture prompts.
+
 - **Second model**: `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (1.9 to 5.1 s a call, every answer
   valid), used when the first model's answer does not read twice in a row.
 - The Gallery adds a fourth call, `angles` (Gallery view).
@@ -198,8 +211,8 @@ The words are written by a language model on Workers AI, called by the studio Wo
   part fails (`wordsUnreadable`).
 - **Budget**: every call records the neurons Workers AI reports for it. A day's calls (UTC) may
   spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
-  (`wordsBudgetSpent`) until the next day, and the top bar says so. An expansion costs about 47
-  neurons, so the budget is about 190 expansions a day.
+  (`wordsBudgetSpent`) until the next day, and the top bar says so. An expansion (directions, two
+  lenses, four ideas) costs about 136 neurons, so the budget is about 66 expansions a day.
 - **Rate**: an operator may make 60 calls a minute; the next is refused (`wordsTooFast`).
 - **Development and tests** never call Workers AI: a local studio (`MODE=development`, no `AI`
   binding) writes fixed words that name the query, and tests give the service a fake model.

@@ -8,12 +8,12 @@ import { firstJsonObject, textOf } from '../brainstorm/wordsAnswer'
 import { isPlainObject } from '../kernel'
 
 /**
- * The models a song's words are asked of, in turn: Llama 3.3 70B (fast, no reasoning; Brainstorming's second model,
- * answering in production), then Gemma 4. Workers AI deprecated `@cf/qwen/qwen3-30b-a3b-fp8` on 2026-11-20.
+ * The models a song's words are asked of, in turn: Llama 3.3 70B, then Mistral Small 3.1 (Brainstorming's second and
+ * first models). Neither thinks: Gemma 4 thinks by default and spent the whole 8 s timeout doing it.
  */
 export const SONG_WORDS_MODELS = [
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/mistralai/mistral-small-3.1-24b-instruct',
 ] as const
 export type SongWordsModelId = (typeof SONG_WORDS_MODELS)[number]
 
