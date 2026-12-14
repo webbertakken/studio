@@ -48,6 +48,7 @@ export type ImageCapability =
   | 'seed'
   | 'widthHeight'
   | 'ext'
+  | 'options'
 
 export type LlmCapability =
   | 'messages'
@@ -153,6 +154,7 @@ export const ALL_IMAGE_CAPABILITIES = [
   'seed',
   'widthHeight',
   'ext',
+  'options',
 ] as const satisfies readonly ImageCapability[]
 
 export const ALL_LLM_CAPABILITIES = [

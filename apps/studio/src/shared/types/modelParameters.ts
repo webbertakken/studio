@@ -136,6 +136,18 @@ const options = (values: ParameterValues): Record<string, unknown> => {
   return out
 }
 
+/** A task's `options` with dotted keys again (`ModelParameters.options` undone); a leaf that is no value is left out. */
+const flatten = (nested: Readonly<Record<string, unknown>>, prefix = ''): ParameterValues =>
+  Object.fromEntries(
+    Object.entries(nested).flatMap(([key, value]): Array<[string, ParameterValue]> => {
+      const path = prefix === '' ? key : `${prefix}.${key}`
+      if (isPlainObject(value)) return Object.entries(flatten(value, path))
+      return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean'
+        ? [[path, value]]
+        : []
+    }),
+  )
+
 /** Each parameter's defaults; an override the schema no longer allows is none. */
 const defaults = (
   schema: ParameterSchema,
@@ -215,6 +227,7 @@ export const ModelParameters = {
   refusal,
   check,
   options,
+  flatten,
   defaults,
   forTask,
   parse,

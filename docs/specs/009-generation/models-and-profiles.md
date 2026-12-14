@@ -116,6 +116,10 @@ states what the registry is and the rules it keeps.
   as ComfyUI's widgets are drawn from a node's declared inputs; a stored schema is checked on save (each default
   fits, each key once). The defaults and ranges are the model's own: ACE Music's come from its service's
   `validate_options`, `SAMPLING_DEFAULTS` and `SAMPLING_RANGES`.
+- **Picture models** (migration 0015): every `sd-cpp` image model declares steps and guidance (basic), and the
+  sampler, scheduler, noise (eta), clip skip, random numbers, picture guidance and skip-layer guidance (advanced);
+  Flux models add their distilled guidance. Steps, guidance and sampler default to the model's own CLI defaults, the
+  rest to `sd-cli`'s. An option beyond steps, guidance and sampler runs the picture without a warm model.
 - **Overrides** (`parameterOverridesJson`): the team's own default of a parameter, kept apart from the schema, so the
   original stays visible beside it and clearing an override returns to it. A model save never writes them.
   `GET /generation/models/:id/parameters` answers each parameter with `original`, `override` and `current`;
@@ -123,6 +127,8 @@ states what the registry is and the rules it keeps.
   sets one, and so their agent (`yarn studio model params`, `model param set`, `model param clear`); the value is
   checked against the schema, and every change is audited (`modelParameterDefaultChanged`, with its key, from, to,
   original and reason).
+- **Every job of a model** carries its team defaults: queueing lays them under the task's own `options`, for picture
+  and music tasks, whichever route queued it.
 - **A task's options**: a request names the parameters it sets (`parameters`, by key), checked against the model's
   schema before anything is queued (a key it lacks or a value outside its range is refused with `400`, naming it);
   the overrides lie under the asked values, and the take keeps the result. The task carries them as `options`,

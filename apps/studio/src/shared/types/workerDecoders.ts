@@ -142,6 +142,7 @@ export const decodeWorkerTaskPayload: Decoder<WorkerTaskPayload> = Codec.union(
     height: optionalNumber,
     steps: optionalNumber,
     ext: optionalString,
+    options: Codec.optional(Codec.record(Codec.unknown)),
   }),
   Codec.object({
     kind: Codec.literal('llm'),

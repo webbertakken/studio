@@ -262,6 +262,8 @@ export type WorkerImageTaskPayload = {
   readonly height?: number
   readonly steps?: number
   readonly ext?: string
+  /** The model's parameters, passed to `sd-cli` as flags (`ModelParameters.options`); a key wins over a field above. */
+  readonly options?: Readonly<Record<string, unknown>>
 }
 
 /** LLM chat-completion task. */

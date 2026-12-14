@@ -119,6 +119,7 @@ describe('per-kind contents', () => {
       'seed',
       'widthHeight',
       'ext',
+      'options',
     ])
   })
 

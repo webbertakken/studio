@@ -81,3 +81,70 @@ describe('the model parameters migration', () => {
     expect(schema.map((entry) => entry.key)).not.toContain('music')
   })
 })
+
+type ImageRow = {
+  id: string
+  cliDefaultsJson: string
+  parameterSchemaJson: string
+  exposedFieldsJson: string
+}
+
+const imageRows = (): ImageRow[] =>
+  migratedDatabase()
+    .sqlite.prepare(
+      "SELECT id, cliDefaultsJson, parameterSchemaJson, exposedFieldsJson FROM studioModels WHERE engine = 'sd-cpp' AND kind = 'image'",
+    )
+    .all() as ImageRow[]
+
+describe('the image model parameters migration', () => {
+  it('gives every sd-cpp picture model its own steps, guidance and sampler as defaults', () => {
+    expect(imageRows().length).toBeGreaterThan(0)
+    for (const row of imageRows()) {
+      const schema = schemaOf(row.id)
+      const cli = JSON.parse(row.cliDefaultsJson) as Record<string, unknown>
+      expect({
+        id: row.id,
+        steps: parameterOf(schema, 'steps').default,
+        guidance: parameterOf(schema, 'cfg_scale').default,
+        sampler: parameterOf(schema, 'sampling_method').default,
+        options: (JSON.parse(row.exposedFieldsJson) as string[]).includes('options'),
+      }).toEqual({
+        id: row.id,
+        steps: cli['steps'],
+        guidance: cli['cfgScale'],
+        sampler: cli['samplingMethod'] ?? null,
+        options: true,
+      })
+    }
+  })
+
+  it('offers only keys the worker maps to sd-cli flags', () => {
+    const takes = [
+      'steps',
+      'cfg_scale',
+      'sampling_method',
+      'scheduler',
+      'eta',
+      'clip_skip',
+      'rng',
+      'img_cfg_scale',
+      'slg_scale',
+      'skip_layer_start',
+      'skip_layer_end',
+      'guidance',
+    ]
+    for (const row of imageRows()) {
+      for (const parameter of schemaOf(row.id)) expect(takes).toContain(parameter.key)
+    }
+  })
+
+  it('gives distilled guidance to the Flux models only', () => {
+    for (const row of imageRows()) {
+      const keys = schemaOf(row.id).map((parameter) => parameter.key)
+      expect({ id: row.id, guidance: keys.includes('guidance') }).toEqual({
+        id: row.id,
+        guidance: row.id.startsWith('flux'),
+      })
+    }
+  })
+})

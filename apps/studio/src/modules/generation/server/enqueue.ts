@@ -11,7 +11,9 @@ import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../server/db/graphicsSchema'
 import type { WorkerTaskPayload } from '../../../shared'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../shared/types/languageModels'
+import { ModelParameters, type ParameterValues } from '../../../shared/types/modelParameters'
 import { UNRESOLVED_SQL } from './jobResolution'
+import { storedParametersOf } from './modelParameterStore'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
 import { notifyJobCreated } from './WorkerConnections/doClient'
 
@@ -38,6 +40,22 @@ export async function enqueueGraphicsJob(env: QueueEnv, input: EnqueueInput): Pr
  * Brainstorming lens, docs/specs/015-studio/generation-queue.md) is queued together. Each model's
  * source and VRAM estimate are resolved once.
  */
+/**
+ * `task` with its model's team defaults (models-and-profiles.md, "Parameters") under its own options, for the kinds
+ * that carry options; unchanged without overrides.
+ */
+const withTeamDefaults = (
+  task: WorkerTaskPayload,
+  overrides: ParameterValues,
+): WorkerTaskPayload => {
+  if (Object.keys(overrides).length === 0) return task
+  if (task.kind !== 'image' && task.kind !== 'music') return task
+  const options = ModelParameters.options(
+    ModelParameters.forTask(overrides, ModelParameters.flatten(task.options ?? {})),
+  )
+  return { ...task, options }
+}
+
 export async function enqueueGraphicsJobs(
   env: QueueEnv,
   inputs: ReadonlyArray<EnqueueInput>,
@@ -51,14 +69,22 @@ export async function enqueueGraphicsJobs(
   // Main's orchestrator ships the `modelSource` stored on the row (resolved from the D1 model
   // registry at create time) and refuses any offer that lacks it, so resolve and store it here,
   // exactly like `POST /jobs/create`.
-  const models = new Map<string, { modelSourceJson: string; vram: number }>()
+  const models = new Map<
+    string,
+    { modelSourceJson: string; vram: number; overrides: ParameterValues }
+  >()
   for (const model of new Set(inputs.map((input) => input.model))) {
     // VRAM gates which workers may claim the job: the caller's override, else the model's
     // registry estimate, else 0 (claimable by any worker). Both reads go together.
     const [modelSource, vramRow] = await Promise.all([
       resolveModelSourceFromDatabase(database, model),
       database
-        .select({ vram: studioModels.vramGbEstimate })
+        .select({
+          id: studioModels.id,
+          vram: studioModels.vramGbEstimate,
+          parameterSchemaJson: studioModels.parameterSchemaJson,
+          parameterOverridesJson: studioModels.parameterOverridesJson,
+        })
         .from(studioModels)
         .where(eq(studioModels.id, model))
         .get(),
@@ -68,7 +94,11 @@ export async function enqueueGraphicsJobs(
         `model "${model}" is not in the studio registry (studioModels): cannot enqueue`,
       )
     }
-    models.set(model, { modelSourceJson: JSON.stringify(modelSource), vram: vramRow?.vram ?? 0 })
+    models.set(model, {
+      modelSourceJson: JSON.stringify(modelSource),
+      vram: vramRow?.vram ?? 0,
+      overrides: vramRow === undefined ? {} : storedParametersOf(vramRow).overrides,
+    })
   }
   const rowOf = (input: EnqueueInput) => {
     const model = models.get(input.model)
@@ -91,7 +121,9 @@ export async function enqueueGraphicsJobs(
         attempts: 0,
         prompt: input.prompt,
         kind: input.task.kind,
-        task: JSON.stringify(input.task),
+        task: JSON.stringify(
+          withTeamDefaults(input.task, models.get(input.model)?.overrides ?? {}),
+        ),
         modelSource: row.modelSource,
       })
       .onConflictDoUpdate({

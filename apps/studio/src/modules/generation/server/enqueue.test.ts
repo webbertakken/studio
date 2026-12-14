@@ -54,3 +54,47 @@ describe('enqueueGraphicsJob', () => {
     expect(jobs).toMatchObject([{ id, resolvedAt: null }])
   })
 })
+
+describe("a job's model options", () => {
+  const taskOf = async (id: string) => {
+    const row = await worker.env.STUDIO_DB.prepare('SELECT task FROM graphicsJobs WHERE id = ?')
+      .bind(id)
+      .first<{ task: string }>()
+    return JSON.parse(row?.task ?? '{}') as Record<string, unknown>
+  }
+  const override = (key: string, value: unknown) =>
+    worker.request(`/api/v1/generation/models/${MODEL}/parameters/${key}`, {
+      method: 'PUT',
+      cookie,
+      body: JSON.stringify({ value }),
+    })
+
+  it("carries the team's overrides, the task's own options over them", async () => {
+    await override('steps', 6)
+    await override('scheduler', 'karras')
+    try {
+      await enqueueGraphicsJob(worker.env, {
+        jobId: 'with-options',
+        gameId: 'runs',
+        model: MODEL,
+        prompt: 'a',
+        task: { kind: 'image', prompt: 'a', options: { steps: 10 } },
+      })
+      expect((await taskOf('with-options'))['options']).toEqual({ steps: 10, scheduler: 'karras' })
+    } finally {
+      await override('steps', null)
+      await override('scheduler', null)
+    }
+  })
+
+  it('adds no options without overrides', async () => {
+    await enqueueGraphicsJob(worker.env, {
+      jobId: 'without-options',
+      gameId: 'runs',
+      model: MODEL,
+      prompt: 'a',
+      task: { kind: 'image', prompt: 'a' },
+    })
+    expect(await taskOf('without-options')).toEqual({ kind: 'image', prompt: 'a' })
+  })
+})

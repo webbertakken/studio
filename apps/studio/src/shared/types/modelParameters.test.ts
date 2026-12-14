@@ -249,3 +249,14 @@ describe('ModelParameters.atDefault', () => {
     expect(ModelParameters.atDefault(entry, 'lots')).toBe(false)
   })
 })
+
+describe('ModelParameters.flatten', () => {
+  it('undoes options: nested keys dotted again', () => {
+    const values = { redo: 32, 'sampling.music.top_k': 40, 'sampling.plan.temperature': 0.8 }
+    expect(ModelParameters.flatten(ModelParameters.options(values))).toEqual(values)
+  })
+
+  it('leaves out a leaf that is no value', () => {
+    expect(ModelParameters.flatten({ a: [1], b: null, c: true })).toEqual({ c: true })
+  })
+})
