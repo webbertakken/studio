@@ -70,7 +70,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   - While the description is empty, examples (lo-fi, synth-pop, folk, orchestral, chiptune) fill it, with lyrics for a
     sung one. "Songs are made with ACE Music on the studio's machines", ACE Music linked to https://acemusic.ai,
     closes the composer (its licence asks it where its music is made or played).
-  - A song waits for a machine, then is made; it lands with Play, Download, its plan (tempo, key, metre, length,
+  - A song waits for a machine, then is made; it lands with Play (in the player at the bottom), Download, its plan (tempo, key, metre, length,
     language) and seed, and four quiet actions: New seed (the same song again, a new seed), Use its settings (fills
     the composer), Make a cover (when it has a score: its score, lyrics and length, the new style described) and
     Score (the ABC, with Copy and Download). A failed song says why and offers New seed.
@@ -82,18 +82,26 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Audio player
 
-- Every sound and song plays in one player: Play or Pause, a scrubber, the time played and the length (`0:12 / 1:05`),
-  and a volume with a mute.
-- In a row (Make: Sound, Make: Music) it starts as a Play pill; once played it takes a line of its own under the row's
-  words, Play first, then the scrubber, the time and the volume. On a stage (the Library's panel, Review) it shows all
-  of them from the start.
+- Songs play in the player at the bottom, never in their row; sound effects play where they are listed (Make: Sound,
+  the Library's panel, Review).
+- The player at the bottom is absent until a song is played. It is pinned under every page, so a song keeps playing
+  while the maker moves on: the song's description and plan (tempo, key, metre, length), Previous, Play or Pause,
+  Next, a scrubber with the time played and the length, the volume, Autoplay and Close.
+- A song's row has Play (Pause while it sounds) and reads in the work light while it is in the player. Play hands the
+  player the landed songs in the order they are listed, starting at that song.
+- Autoplay (on by default, kept for the next visit): when a song ends the next one follows; off, the song ends and
+  stays. After the last song the player stops.
+- Below 1180 px the scrubber takes a line of its own; below 760 px the player sits above the bottom bar, Previous and
+  the volume slider give way to the phone's own buttons (the mute stays), and the page keeps clear of it.
+- Media keys and the system's now-playing panel play, pause and step through the songs where the browser offers them.
+- A sound effect's own player: in a row it starts as a Play pill and, once played, takes a line under the row with its
+  scrubber, the time and the volume; on a stage it shows them from the start.
 - One volume for the whole studio: a change in one player is heard in all, and it is kept for the next visit (default
   80 %); raising it unmutes. A device that keeps the volume to its own buttons (iOS) shows the mute alone.
-- One take plays at a time: starting one pauses the other. A player that leaves the page stops.
-- Below 760 px Play and the volume share a line and the scrubber takes the next.
-- A take that cannot be played says "Cannot play" in place of the time.
+- One take sounds at a time: starting a song pauses a sound effect, and the other way round.
+- A take that cannot be played says "Cannot play".
 - Every control is reachable by keyboard and named for what it plays ("Play Harbour song", "Position in Harbour song",
-  "Volume"), the scrubber's value read as "0:30 of 1:00", the volume's as "40 %".
+  "Volume", "Next song", "Autoplay" with its pressed state).
 
 ## Brainstorm
 

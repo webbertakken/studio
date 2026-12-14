@@ -225,7 +225,9 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 - **Focus:** the whole composer takes the work-light ring, 3 px offset.
 
 ### Audio player
-- **Style:** a Play pill, then a 4 px scrubber and volume whose played part is the work light, with a 14 px room-text
+- **The player at the bottom:** a room-chrome band under the page, a hairline above it and a soft upward shadow;
+  the title in 600, the plan in label size, Play as a 40 px work-light disc between Previous and Next.
+- **A sound effect's player:** a Play pill, then a 4 px scrubber and volume whose played part is the work light, with a 14 px room-text
   thumb; the time in label size with tabular figures.
 - **States:** in a row a Play pill until played; the mute icon in room text while pressed; "Cannot play" as a failed
   state word.

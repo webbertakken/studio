@@ -1,7 +1,8 @@
 // Rules: information-architecture.md (Make: Music).
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { createNowPlaying } from '../../../design/audio/nowPlaying'
 import type { Song } from './audioApi'
 import { MusicMode } from './MusicMode'
 import { planWords } from './songRows'
@@ -204,5 +205,36 @@ describe('a song’s plan', () => {
       }),
     ).toEqual(['79 BPM', 'B minor', '6/8', '0:30'])
     expect(planWords(null)).toEqual([])
+  })
+})
+
+describe('Music and the player at the bottom', () => {
+  it('plays a song in the player at the bottom, the landed songs following in their order', async () => {
+    const player = createNowPlaying(null)
+    const songs = [
+      song({ id: 'a', prompt: 'First' }),
+      song({ id: 'b', prompt: 'Waiting', status: 'pending', assetKey: null }),
+      song({ id: 'c', prompt: 'Third' }),
+    ]
+    render(
+      <MusicMode
+        songs={songs}
+        models={models}
+        api={api()}
+        onStarted={vi.fn(async () => {})}
+        now={now}
+        player={player}
+      />,
+    )
+    expect(document.querySelector('audio')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Play First' }))
+    expect(player.read()).toMatchObject({ playing: true, hasNext: true })
+    expect(player.read().current).toMatchObject({ id: 'a', title: 'First' })
+    expect(player.read().current?.detail).toContain('118 BPM')
+    expect(screen.getByRole('button', { name: 'Pause First' })).toBeTruthy()
+    act(() => player.next())
+    expect(player.read().current?.id).toBe('c')
+    await userEvent.click(screen.getByRole('button', { name: 'Pause Third' }))
+    expect(player.read().playing).toBe(false)
   })
 })
