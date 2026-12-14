@@ -200,7 +200,34 @@ describe('a song from a music model', () => {
     expect(Number.isInteger(Reflect.get(Object(task), 'seed'))).toBe(true)
   })
 
+  it('asks a loop of its length as wav, and settles it as a wav take', async () => {
+    const response = await generate({ prompt: 'Dusty drums', duration: 20, loop: true })
+    expect(response.status).toBe(202)
+    const { id } = await response.json<{ id: string }>()
+    expect(await taskOf(id)).toMatchObject({ kind: 'music', ext: 'wav', loop: true, duration: 20 })
+    await uploadAsset(worker.env.STUDIO_ASSETS, {
+      game: PROJECT,
+      type: 'music',
+      name: id,
+      data: new ArrayBuffer(3),
+      contentType: 'audio/wav',
+      ext: 'wav',
+      createdBy: 'worker:w1',
+    })
+    await createGraphicsDatabase(worker.env.STUDIO_DB)
+      .update(graphicsJobs)
+      .set({ status: 'done', generationMeta: JSON.stringify({ seed: 1, seconds: 20.24 }) })
+      .where(eq(graphicsJobs.id, id))
+    expect((await songs()).find((song) => song.id === id)).toMatchObject({
+      status: 'done',
+      assetKey: `${PROJECT}/music/${id}/v1.wav`,
+      settings: { duration: 20, loop: true },
+    })
+  })
+
   it.each([
+    ['a loop of no asked length', { loop: true }, 'loop needs a length'],
+    ['a loop past two minutes', { loop: true, duration: 121 }, 'at most 120'],
     ['a song past the model', { duration: 601 }, 'at most 600'],
     ['a song of no length', { duration: 0 }, 'above 0'],
     ['a negative seed', { seed: -1 }, 'seed'],
@@ -224,11 +251,17 @@ describe('Suno, when its key is set and no model is named', () => {
       const response = await withKey.request('/api/v1/music/generate', {
         method: 'POST',
         cookie: signedIn,
-        body: JSON.stringify({ project: PROJECT, prompt: 'jazz', seed: 3, lyrics: 'la' }),
+        body: JSON.stringify({
+          project: PROJECT,
+          prompt: 'jazz',
+          seed: 3,
+          lyrics: 'la',
+          loop: true,
+        }),
       })
       expect(response.status).toBe(400)
       expect((await response.json<{ error: string }>()).error).toBe(
-        'seed, lyrics need a music model: Suno takes words, tags and a length',
+        'seed, lyrics, loop need a music model: Suno takes words, tags and a length',
       )
     } finally {
       await withKey.dispose()

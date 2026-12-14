@@ -19,7 +19,7 @@ import { telemetry } from '../../../../shared/telemetry'
 import {
   decodeSongMeta,
   decodeSongSettings,
-  MUSIC_EXTENSION,
+  songExtensionOf,
   MusicLimits,
   type SongSettings,
   type WorkerMusicTaskPayload,
@@ -86,7 +86,7 @@ export const songTask = (take: SongTake): WorkerMusicTaskPayload => ({
   kind: 'music',
   caption: take.caption,
   seed: take.seed,
-  ext: MUSIC_EXTENSION,
+  ext: songExtensionOf(take.settings),
   ...take.settings,
 })
 
@@ -140,7 +140,13 @@ export async function queueSongTakes(
 
 /** The versioned key of a music job's take. */
 const takeKey = (job: StudioMusicJob, version: number): string =>
-  buildVersionedKey(job.game, MUSIC_ASSET_TYPE, job.id, version, MUSIC_EXTENSION)
+  buildVersionedKey(
+    job.game,
+    MUSIC_ASSET_TYPE,
+    job.id,
+    version,
+    songExtensionOf(settingsOfRow(job) ?? {}),
+  )
 
 type Settled = Pick<StudioMusicJob, 'status' | 'assetKey' | 'error' | 'planJson'>
 
@@ -265,9 +271,14 @@ const versionOf = (assetKey: string | null): number | null => {
 }
 
 /** A row as the routes answer it: what it was asked with and what was planned, read back. */
+/** The settings a row was asked with, or null when it kept none or they no longer read. */
+const settingsOfRow = (job: StudioMusicJob): SongSettings | null => {
+  if (job.settingsJson === null) return null
+  const settings = decodeSongSettings(storedRecord(job.settingsJson))
+  return settings.ok ? settings.value : null
+}
+
 export function songViewOf(job: StudioMusicJob): SongRecord {
-  const settings =
-    job.settingsJson === null ? null : decodeSongSettings(storedRecord(job.settingsJson))
   const parsedPlan = job.planJson === null ? null : Json.parse(job.planJson)
   const plan = parsedPlan?.ok === true ? decodeSongMeta(parsedPlan.value) : null
   return {
@@ -283,7 +294,7 @@ export function songViewOf(job: StudioMusicJob): SongRecord {
     createdAt: job.createdAt,
     model: job.model,
     seed: job.seed,
-    settings: settings?.ok === true ? settings.value : null,
+    settings: settingsOfRow(job),
     plan: plan?.ok === true ? plan.value : null,
     version: versionOf(job.assetKey),
     title: job.title ?? SongWords.fallbackTitle(job.prompt),

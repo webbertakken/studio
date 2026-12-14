@@ -1,7 +1,7 @@
 // Rules: information-architecture.md (Make: Music).
 import { describe, expect, it } from 'vitest'
 import type { SongRecord } from '../../../shared/music/songs'
-import { lengthWords, SongDraft, withSectionTag } from './songDraft'
+import { lengthWords, SongDraft, songLengths, withSectionTag } from './songDraft'
 
 const model = { id: 'ace-music-v1-flash', maxSeconds: 600 }
 
@@ -95,7 +95,29 @@ describe('a song draft', () => {
     expect(request.ok && request.body).not.toHaveProperty('lyrics')
   })
 
+  it('asks a loop of its length, and a loop takes a length it can loop', () => {
+    const looped = SongDraft.withLoop({ ...SongDraft.empty(), caption: 'drums' }, true)
+    expect(looped).toMatchObject({ loop: true, seconds: 30 })
+    expect(SongDraft.request(looped, model)).toEqual({
+      ok: true,
+      body: { prompt: 'drums', model: 'ace-music-v1-flash', duration: 30, loop: true },
+    })
+    const kept = SongDraft.withLoop({ ...SongDraft.empty(), seconds: 90 }, true)
+    expect(kept.seconds).toBe(90)
+    expect(SongDraft.withLoop({ ...SongDraft.empty(), seconds: 600 }, true).seconds).toBe(30)
+    expect(SongDraft.withLoop(kept, false)).toMatchObject({ loop: false, seconds: 90 })
+    expect(SongDraft.fromSong(song({ settings: { duration: 20, loop: true } })).loop).toBe(true)
+    expect(SongDraft.resetOptions(looped).loop).toBe(true)
+  })
+
+  it('offers a loop the lengths it can loop', () => {
+    expect(songLengths({ ...SongDraft.empty(), loop: true }, 600)).toEqual([30, 60, 90, 120])
+    expect(songLengths(SongDraft.empty(), 90)).toEqual([null, 30, 60, 90])
+  })
+
   it.each([
+    ['a loop of no length', { caption: 'x', loop: true }, 'A loop needs a length'],
+    ['a loop past two minutes', { caption: 'x', loop: true, seconds: 180 }, 'at most 2:00'],
     ['no description', {}, 'Describe the song'],
     ['too much text', { caption: 'x', lyrics: 'la '.repeat(1400) }, 'at most 4096'],
     ['a song past the model', { caption: 'x', seconds: 900 }, 'at most 10:00'],
