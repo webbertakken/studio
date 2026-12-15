@@ -13,12 +13,31 @@ const BASE = '/generation'
 
 const decodeAnything = Codec.unknown
 
-/** Every project's runs, newest first; resolved failures too when `withResolved`. */
-export const loadJobs = async (withResolved = false) => {
-  const query = withResolved ? '?resolved=include' : ''
+type Changed = { readonly id: string; readonly updatedAt: string | null }
+
+/** Two lists of runs as one, newest change first, each run once; a run never changed goes last. */
+export const newestFirst = <Job extends Changed>(
+  open: ReadonlyArray<Job>,
+  resolved: ReadonlyArray<Job>,
+): ReadonlyArray<Job> => {
+  const byId = new Map([...open, ...resolved].map((job) => [job.id, job]))
+  return [...byId.values()].toSorted((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+}
+
+const loadJobsWhere = async (query: string) => {
   const result = await callDecoded(`${BASE}/jobs/all${query}`, decodeGlobalJobs)
   if (!result.ok) throw new Error(result.error.error)
   return result.value.jobs
+}
+
+/**
+ * Every project's newest runs; with `withResolved`, the newest resolved failures among them too, read on their own
+ * since they are older than the newest runs as a rule.
+ */
+export const loadJobs = async (withResolved = false) => {
+  if (!withResolved) return loadJobsWhere('')
+  const [open, resolved] = await Promise.all([loadJobsWhere(''), loadJobsWhere('?resolved=only')])
+  return newestFirst(open, resolved)
 }
 
 export const loadMachines = async (owner: boolean) => {
