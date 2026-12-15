@@ -1,6 +1,7 @@
 // Jobs (information-architecture.md, Jobs): every run, newest first, filtered by state and project;
 // each state a word with a shape; details disclosed per run; a failed run names its reason and
-// offers Run again, a waiting one Cancel.
+// offers Run again, a waiting one Cancel. Resolved failures show only when asked, with who resolved
+// them, when and why.
 import { useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
@@ -46,7 +47,16 @@ type JobsProps = {
   readonly api: Pick<GenerationApi, 'retry' | 'cancel'>
   readonly onChanged: () => Promise<void>
   readonly now?: Date
+  /** Whether `jobs` holds resolved failures too (generation-queue.md, "Resolved failures"). */
+  readonly showResolved: boolean
+  readonly onShowResolved: (show: boolean) => void
 }
+
+/** Who resolved a failure, when and why, as one line. */
+const resolutionLine = (job: GlobalJobView, now: Date): string | undefined =>
+  job.resolvedAt
+    ? `Resolved by ${job.resolvedBy ?? 'someone'} ${ago(job.resolvedAt, now)}: ${job.resolution ?? ''}`
+    : undefined
 
 const JobRow = ({
   job,
@@ -70,6 +80,7 @@ const JobRow = ({
     if (result.ok) await onChanged()
   }
   const when = job.updatedAt ?? job.completedAt ?? job.startedAt ?? job.claimedAt
+  const resolved = resolutionLine(job, now)
   const meta = [
     projectName(job.gameId),
     job.model,
@@ -83,8 +94,9 @@ const JobRow = ({
         <span className="job-title">{runTitleOf(job)}</span>
         <span className="quiet type-label">{meta.join(' · ')}</span>
         {state === 'failed' && job.lastError ? (
-          <span className="job-reason">{job.lastError}</span>
+          <span className={resolved ? 'job-reason quiet' : 'job-reason'}>{job.lastError}</span>
         ) : null}
+        {resolved ? <span className="quiet job-resolution">{resolved}</span> : null}
       </span>
       <span className="row-actions">
         {state === 'failed' ? (
@@ -136,11 +148,20 @@ const JobRow = ({
   )
 }
 
-export const Jobs = ({ jobs, machines, api, onChanged, now: givenNow }: JobsProps) => {
+export const Jobs = ({
+  jobs,
+  machines,
+  api,
+  onChanged,
+  now: givenNow,
+  showResolved,
+  onShowResolved,
+}: JobsProps) => {
   const now = useNow(givenNow)
   const [filter, setFilter] = useState<JobFilter>('all')
   const [project, setProject] = useState('')
   const projectId = useId()
+  const resolvedId = useId()
   const projects = [...new Set(jobs.map((job) => job.gameId))].toSorted()
   const names = new Map(machines.map((machine) => [machine.id, machine.machineName]))
   const shown = jobs.filter(
@@ -189,6 +210,18 @@ export const Jobs = ({ jobs, machines, api, onChanged, now: givenNow }: JobsProp
             </select>
           </>
         ) : null}
+        <span className="jobs-resolved">
+          <input
+            id={resolvedId}
+            className="jobs-resolved-switch"
+            type="checkbox"
+            role="switch"
+            aria-checked={showResolved}
+            checked={showResolved}
+            onChange={(event) => onShowResolved(event.target.checked)}
+          />
+          <label htmlFor={resolvedId}>Show resolved failures</label>
+        </span>
       </div>
       {jobs.length === 0 ? (
         <p className="empty-line">No runs yet. Everything the team makes runs here.</p>
