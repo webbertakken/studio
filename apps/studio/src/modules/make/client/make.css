@@ -511,7 +511,8 @@
 }
 
 .song-lyrics,
-.song-options {
+.song-options,
+.model-options {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -638,13 +639,15 @@
   margin: 0;
 }
 
-.song-advanced > summary {
+.song-advanced > summary,
+.model-settings > summary {
   min-height: var(--target-min);
   color: var(--room-text-quiet);
   cursor: pointer;
 }
 
-.song-advanced[open] > summary {
+.song-advanced[open] > summary,
+.model-settings[open] > summary {
   color: var(--room-text);
   margin-bottom: var(--space-xs);
 }
@@ -755,7 +758,8 @@
 }
 
 .chip-select option,
-.song-options select option {
+.song-options select option,
+.model-options select option {
   background: var(--room-surface);
   color: var(--room-text);
 }

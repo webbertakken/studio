@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ParameterLevel, ParameterValues } from '../../../shared/types/modelParameters'
 import { musicParameters } from '../../../test/musicParameters'
 import { ParameterControls } from './parameterControls'
+import { TypedParameters } from './typedParameters'
 
 const renderControls = (level: ParameterLevel, overrides: ParameterValues = {}) => {
   const onSetDefault = vi.fn(async () => null)
@@ -99,5 +100,29 @@ describe('ParameterControls', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Make 5 the default for Guidance' }))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'only a member may')
+  })
+})
+
+describe('TypedParameters', () => {
+  it('counts the values set, an empty one left to its default', () => {
+    expect(TypedParameters.count({ cfg_scale: '5', sampler: ' ', abc: 'off' })).toBe(2)
+  })
+
+  it('reads the set values for the model, each as it takes it', () => {
+    expect(
+      TypedParameters.read(musicParameters(), { cfg_scale: '5', abc: 'off', sampler: '' }),
+    ).toEqual({ ok: true, value: { cfg_scale: 5, abc: false } })
+  })
+
+  it('says why a value does not fit, or names one the model does not take', () => {
+    expect(TypedParameters.read(musicParameters(), { cfg_scale: '50' })).toEqual({
+      ok: false,
+      violation:
+        'Guidance (cfg_scale) is a number from 1 to 20, not 50; leave it empty for the default.',
+    })
+    expect(TypedParameters.read(musicParameters(), { steps: '8' })).toEqual({
+      ok: false,
+      violation: 'This model has no steps; send the options back to their defaults.',
+    })
   })
 })

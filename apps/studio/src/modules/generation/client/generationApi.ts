@@ -1,6 +1,10 @@
 // The generation module's calls from the app: runs (jobs), machines (workers) and their joins.
 import { callDecoded, jsonBody } from '../../../client/api'
 import { Codec } from '../../../shared/kernel'
+import {
+  decodeModelParametersView,
+  type ParameterValue,
+} from '../../../shared/types/modelParameters'
 import { decodeModelRolesView, type ModelRole } from '../../../shared/types/modelRoles'
 import { decodeGlobalJobs } from '../../../shared/types/queueDecoders'
 import { decodePendingWorkers, decodeWorkerList } from '../../../shared/types/workerDecoders'
@@ -62,3 +66,22 @@ export const setRoleDefault = (role: ModelRole, modelId: string) =>
     method: 'PUT',
     ...jsonBody({ modelId }),
   })
+
+/** A registry model's parameters with their defaults (models-and-profiles.md, "Parameters"). */
+export const loadModelParameters = (registryModelId: string) =>
+  callDecoded(
+    `${BASE}/models/${encodeURIComponent(registryModelId)}/parameters`,
+    decodeModelParametersView,
+  )
+
+/** Keep `value` as a model's default of parameter `key` for the team; null returns to the model's own. */
+export const setParameterDefault = (
+  registryModelId: string,
+  key: string,
+  value: ParameterValue | null,
+) =>
+  callDecoded(
+    `${BASE}/models/${encodeURIComponent(registryModelId)}/parameters/${encodeURIComponent(key)}`,
+    decodeAnything,
+    { method: 'PUT', ...jsonBody({ value }) },
+  )

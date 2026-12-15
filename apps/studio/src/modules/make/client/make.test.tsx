@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { needsOf } from '../../../client/screens/Home'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import type { GlobalJobView } from '../../../shared/types/worker'
+import { pictureParameters } from '../../../test/pictureParameters'
 import { libraryItemsOf } from './Library'
 import { Make } from './Make'
 import type { PlaygroundApi } from './playgroundApi'
@@ -167,7 +168,7 @@ describe('Make', () => {
     expect(screen.getByText(/Version 3 of 3/)).toBeDefined()
     await userEvent.type(screen.getByLabelText('Prompt'), 'more fog')
     await userEvent.click(screen.getByRole('button', { name: /Make version 4 free/ }))
-    expect(calls.iterate).toHaveBeenCalledWith('d', 'more fog')
+    expect(calls.iterate).toHaveBeenCalledWith('d', 'more fog', {})
     expect(onStarted).toHaveBeenCalled()
     expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt').value).toBe('')
   })
@@ -212,5 +213,91 @@ describe('Make', () => {
       />,
     )
     expect(screen.getByText('Out of memory')).toBeDefined()
+  })
+})
+
+describe('Make: picture options', () => {
+  const api = (): PlaygroundApi => ({
+    generate: vi.fn(async () => ({ ok: true as const, value: { image: image('n') } })),
+    iterate: vi.fn(async () => ({ ok: true as const, value: { image: image('n') } })),
+    upload: vi.fn(),
+    edit: vi.fn(),
+    composite: vi.fn(),
+    draw: vi.fn(),
+  })
+  const defaults = { generate: 'z-image-turbo', change: 'flux-3', remove: null }
+  const parametersWith = (overrides = {}) => ({
+    byModel: { 'z-image-turbo-q4_k_m.gguf': pictureParameters(overrides) },
+    setDefault: vi.fn(async () => null),
+  })
+
+  const renderMake = (
+    over: { images?: PlaygroundImage[]; parameters?: ReturnType<typeof parametersWith> } = {},
+  ) => {
+    const calls = api()
+    const parameters = over.parameters ?? parametersWith()
+    render(
+      <Make
+        images={over.images ?? []}
+        chosenId={undefined}
+        defaults={defaults}
+        api={calls}
+        parameters={parameters}
+        onPick={vi.fn()}
+        onStarted={vi.fn(async () => undefined)}
+        now={now}
+      />,
+    )
+    return { calls, parameters }
+  }
+
+  it("keeps the model's parameters behind Options, basic ones up front and the rest behind Model settings", async () => {
+    renderMake()
+    expect(screen.queryByLabelText('Steps')).toBeNull()
+    const options = screen.getByRole('button', { name: 'Options' })
+    expect(options.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.click(options)
+    expect(options.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Steps')).toBeDefined()
+    expect(screen.getByLabelText('Guidance')).toBeDefined()
+    const settings = screen.getByText('Model settings').closest('details')
+    expect(settings?.open).toBe(false)
+    expect(settings?.contains(screen.getByLabelText('Sampler'))).toBe(true)
+  })
+
+  it('makes a picture with the values typed, and counts them on Options', async () => {
+    const { calls } = renderMake()
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    await userEvent.type(screen.getByLabelText('Steps'), '20')
+    expect(screen.getByRole('button', { name: 'Options · 1' })).toBeDefined()
+    await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
+    await userEvent.click(screen.getByRole('button', { name: /Make a picture/ }))
+    expect(calls.generate).toHaveBeenCalledWith('A lighthouse', { steps: 20 })
+  })
+
+  it('lets the field refuse a value out of its range, and asks nothing', async () => {
+    const { calls } = renderMake()
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    await userEvent.type(screen.getByLabelText('Steps'), '500')
+    await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
+    await userEvent.click(screen.getByRole('button', { name: /Make a picture/ }))
+    expect(screen.getByLabelText<HTMLInputElement>('Steps').validity.rangeOverflow).toBe(true)
+    expect(calls.generate).not.toHaveBeenCalled()
+  })
+
+  it("keeps a typed value as the team's default, and sends the options back to their defaults", async () => {
+    const { parameters } = renderMake()
+    await userEvent.click(screen.getByRole('button', { name: 'Options' }))
+    await userEvent.type(screen.getByLabelText('Steps'), '20')
+    await userEvent.click(screen.getByRole('button', { name: 'Make 20 the default for Steps' }))
+    expect(parameters.setDefault).toHaveBeenCalledWith('z-image-turbo-q4_k_m.gguf', 'steps', 20)
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the defaults' }))
+    expect(screen.getByLabelText<HTMLInputElement>('Steps').value).toBe('')
+    expect(screen.getByRole('button', { name: 'Options' })).toBeDefined()
+  })
+
+  it('offers no Options for a model that takes no parameters, such as a hosted one', () => {
+    renderMake({ images: thread })
+    expect(screen.queryByRole('button', { name: /^Options/ })).toBeNull()
   })
 })

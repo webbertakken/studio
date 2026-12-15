@@ -14,6 +14,7 @@ const roles = (): RunRoleDependencies => ({
   putInput: vi.fn(async () => {}),
   gateway: { submit: vi.fn(), advance: vi.fn() },
   readLocalJob: vi.fn(async () => null),
+  parameterSchemaOf: async () => [],
   now: () => '2026-12-14T00:00:00Z',
   origin: 'https://studio.test',
 })

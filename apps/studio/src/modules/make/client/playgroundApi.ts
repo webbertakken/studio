@@ -2,6 +2,7 @@
 // that can run, edits by shape and drawings.
 import { callDecoded, jsonBody } from '../../../client/api'
 import type { EditOperation, EditShape } from '../../../shared/types/editShape'
+import type { ParameterValues } from '../../../shared/types/modelParameters'
 import { MakeModes, PlaygroundAnswer } from '../../../shared/types/playground'
 
 const BASE = '/playground'
@@ -24,6 +25,10 @@ export const loadDrawings = async () => {
   return result.value.svgs
 }
 
+/** A run's parameters as its request carries them: none when none are asked, so the model's defaults apply. */
+const askedParameters = (parameters: ParameterValues) =>
+  Object.keys(parameters).length > 0 ? { parameters } : {}
+
 const form = (fields: Readonly<Record<string, Blob | string>>) => {
   const body = new FormData()
   for (const [name, value] of Object.entries(fields)) body.set(name, value)
@@ -31,15 +36,17 @@ const form = (fields: Readonly<Record<string, Blob | string>>) => {
 }
 
 export const playgroundApi = {
-  generate: (prompt: string) =>
+  /** A new picture from words, with the model's parameters asked (none: its defaults). */
+  generate: (prompt: string, parameters: ParameterValues = {}) =>
     callDecoded(`${BASE}/images/generate`, PlaygroundAnswer.image, {
       method: 'POST',
-      ...jsonBody({ prompt, size: 'landscape' }),
+      ...jsonBody({ prompt, size: 'landscape', ...askedParameters(parameters) }),
     }),
-  iterate: (imageId: string, prompt: string) =>
+  /** The next version of a picture, changed as the words say. */
+  iterate: (imageId: string, prompt: string, parameters: ParameterValues = {}) =>
     callDecoded(`${BASE}/images/${imageId}/iterate`, PlaygroundAnswer.image, {
       method: 'POST',
-      ...jsonBody({ prompt }),
+      ...jsonBody({ prompt, ...askedParameters(parameters) }),
     }),
   upload: async (file: File) =>
     callDecoded(`${BASE}/images`, PlaygroundAnswer.image, {
@@ -49,12 +56,25 @@ export const playgroundApi = {
   /** Edit a shape of a picture: `remove` takes the thing away, `change` changes it. */
   edit: (
     imageId: string,
-    edit: { readonly prompt: string; readonly role: EditOperation; readonly shape: EditShape },
+    edit: {
+      readonly prompt: string
+      readonly role: EditOperation
+      readonly shape: EditShape
+      readonly parameters?: ParameterValues
+    },
     mask: Blob,
   ) =>
     callDecoded(`${BASE}/images/${imageId}/edit`, PlaygroundAnswer.image, {
       method: 'POST',
-      body: form({ mask, edit: JSON.stringify(edit) }),
+      body: form({
+        mask,
+        edit: JSON.stringify({
+          prompt: edit.prompt,
+          role: edit.role,
+          shape: edit.shape,
+          ...askedParameters(edit.parameters ?? {}),
+        }),
+      }),
     }),
   /** Store a landed edit's composite; the edit is then done. */
   composite: (imageId: string, picture: Blob) =>

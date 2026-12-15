@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { HostedCall } from '../../../../shared/hosted/calls'
 import { anyInstanceOf, objectContaining } from '../../../../shared/kernel/testing'
+import { PICTURE_SCHEMA } from '../../../../test/pictureParameters'
 import {
   readRun,
   removalInstruction,
@@ -31,6 +32,8 @@ const dependenciesWith = (over: Partial<RunRoleDependencies> = {}) => {
       advance: vi.fn(async () => call()),
     },
     readLocalJob: vi.fn(async () => null),
+    parameterSchemaOf: async (registryModelId) =>
+      registryModelId === 'z-image-turbo-q4_k_m.gguf' ? PICTURE_SCHEMA : [],
     origin: 'https://studio.minis.gg',
     now: () => '2026-10-07T12:00:00.000Z',
     ...over,
@@ -233,6 +236,90 @@ describe('runRole', () => {
       }),
     ).toMatchObject({ ok: false, reason: 'wrong-mode' })
     expect(dependencies.enqueueLocal).not.toHaveBeenCalled()
+  })
+})
+
+describe('runRole with parameters', () => {
+  const generate = {
+    role: 'generate',
+    gameId: '__prototype__',
+    modelId: null,
+    runId: 'run-1',
+    requestedBy: 'Webber',
+    prompt: 'an owl',
+    seed: 1,
+  } as const
+
+  it("carries the asked parameters as the task's options, checked against the model's schema", async () => {
+    const dependencies = dependenciesWith()
+    const result = await runRole(dependencies, {
+      ...generate,
+      parameters: { steps: 12, sampling_method: 'euler_a' },
+    })
+    expect(result).toMatchObject({ ok: true, run: { route: 'local' } })
+    const [queued] = vi.mocked(dependencies.enqueueLocal).mock.calls[0] ?? []
+    expect(queued?.task).toMatchObject({
+      kind: 'image',
+      options: { steps: 12, sampling_method: 'euler_a' },
+    })
+  })
+
+  it('leaves the options off a task asked with none, so the team defaults alone apply', async () => {
+    const dependencies = dependenciesWith()
+    await runRole(dependencies, { ...generate, parameters: {} })
+    await runRole(dependencies, { ...generate, runId: 'run-2' })
+    const tasks = vi.mocked(dependencies.enqueueLocal).mock.calls.map(([call]) => call.task)
+    expect(tasks[0]).not.toHaveProperty('options')
+    expect(tasks[1]).not.toHaveProperty('options')
+  })
+
+  it.each([
+    [{ seed_mode: 'fixed' }, 'seed_mode is no parameter of this model'],
+    [{ steps: 0 }, 'Steps (steps) is a whole number from 1 to 150, not 0'],
+    [{ steps: 'many' }, 'Steps (steps) is a whole number from 1 to 150, not "many"'],
+  ])('refuses %j before queueing anything: %s', async (parameters, message) => {
+    const dependencies = dependenciesWith()
+    const result = await runRole(dependencies, { ...generate, parameters })
+    expect(result).toMatchObject({ ok: false, reason: 'invalid-request' })
+    expect(result.ok ? '' : result.message).toContain(message)
+    expect(dependencies.enqueueLocal).not.toHaveBeenCalled()
+  })
+
+  it('refuses parameters for a model that takes none', async () => {
+    const dependencies = dependenciesWith()
+    const result = await runRole(dependencies, {
+      ...generate,
+      modelId: 'qwen-image-2512',
+      parameters: { steps: 4 },
+    })
+    expect(result).toMatchObject({ ok: false, reason: 'invalid-request' })
+    expect(result.ok ? '' : result.message).toContain('it takes none')
+    expect(dependencies.enqueueLocal).not.toHaveBeenCalled()
+  })
+
+  it('refuses parameters for a model missing from the registry', async () => {
+    const dependencies = dependenciesWith({ parameterSchemaOf: async () => null })
+    const result = await runRole(dependencies, { ...generate, parameters: { steps: 4 } })
+    expect(result).toEqual({
+      ok: false,
+      reason: 'invalid-request',
+      message: 'z-image-turbo-q4_k_m.gguf is not in the model registry, so it takes no parameters',
+    })
+  })
+
+  it("refuses parameters on a hosted route: its provider's settings are not the studio's", async () => {
+    const dependencies = dependenciesWith()
+    const result = await runRole(dependencies, {
+      ...generate,
+      modelId: 'flux-3',
+      parameters: { steps: 4 },
+    })
+    expect(result).toEqual({
+      ok: false,
+      reason: 'invalid-request',
+      message: 'flux-3 runs hosted and takes no parameters: pick a model the team runs to set them',
+    })
+    expect(dependencies.gateway.submit).not.toHaveBeenCalled()
   })
 })
 

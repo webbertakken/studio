@@ -1,5 +1,6 @@
 // Rules: connected-apps.md (Destinations: job deliveries); public-api.md (Runs).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stringContaining } from '../../../shared/kernel/testing'
 import {
   OWNER_EMAIL,
   type StudioWorker,
@@ -146,6 +147,43 @@ describe('runs', () => {
       body: new FormData(),
     })
     expect(response.status).toBe(400)
+  })
+
+  const startRun = (run: Record<string, unknown>) => {
+    const body = new FormData()
+    body.set('run', JSON.stringify({ role: 'generate', project: 'gameOfElements', ...run }))
+    return studio.request('/api/v1/generation/runs', { method: 'POST', cookie: owner, body })
+  }
+
+  it("carries a local run's parameters, checked against its model, as its task's options", async () => {
+    const response = await startRun({
+      runId: 'run-steps',
+      modelId: 'z-image-turbo',
+      prompt: 'a golem of stone',
+      parameters: { steps: 12, sampling_method: 'euler_a' },
+    })
+    expect(response.status).toBe(201)
+    const job = await studio.env.STUDIO_DB.prepare(`SELECT task FROM graphicsJobs WHERE id = ?`)
+      .bind('run-steps')
+      .first<{ task: string }>()
+    expect(JSON.parse(job?.task ?? '{}')).toMatchObject({
+      options: { steps: 12, sampling_method: 'euler_a' },
+    })
+  })
+
+  it('refuses parameters that are not values by key, or that the model does not take', async () => {
+    const malformed = await startRun({ modelId: 'z-image-turbo', prompt: 'x', parameters: 'x' })
+    expect(malformed.status).toBe(400)
+    expect(await malformed.json()).toEqual({ error: 'parameters are values by key' })
+    const unknown = await startRun({
+      modelId: 'z-image-turbo',
+      prompt: 'x',
+      parameters: { strength: 0.5 },
+    })
+    expect(unknown.status).toBe(409)
+    expect(await unknown.json()).toMatchObject({
+      error: stringContaining('strength is no parameter of this model'),
+    })
   })
 
   it('reads a run by its route and refuses an unknown route', async () => {

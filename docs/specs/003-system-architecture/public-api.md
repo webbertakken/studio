@@ -41,9 +41,12 @@ Everything the UI does goes through the public API, so agents and connected apps
 - `GET /generation/model-roles` answers the global defaults, each with its `records` entry (`modelId`, `since`, `by`), and
   every project's override; only the owner sets a default, a member a project's override.
 - `POST /generation/runs` is multipart: `run` (JSON: role, project, runId?, modelId?, prompt?, size?, instruction?, box?,
-  seed?, deliverTo?) and the `picture` and `mask` files (8 MiB each at most); it answers
+  seed?, deliverTo?, parameters?) and the `picture` and `mask` files (8 MiB each at most); it answers
   `201 { run: { runId, route, status, asset, model, estimateUsd } }`, or `409 { error, reason }` when no route can
   run it. `GET /generation/runs/:id?route=` reads it.
+- A run's `parameters` (by key) are checked against the local registry model its route runs and carried as its task's
+  `options`; a key the model lacks or a value outside its range is refused with `409`, and a hosted route takes none.
+  The Playground's `/images/generate`, `/images/:id/iterate` and `/images/:id/edit` take them the same way.
 
 ## Projects
 

@@ -134,6 +134,9 @@ states what the registry is and the rules it keeps.
   the overrides lie under the asked values, and the take keeps the result. The task carries them as `options`,
   nested as the model spells them, and the worker passes them to the model untouched, refusing for good any key
   outside its engine's short allowlist (studio-worker `docs/local-api.md`, Model options).
+- **A picture run's options** (`runRole`): a run of a role names its parameters too; they are checked against the
+  schema of the registry model its local route runs (`localModelOf`) and carried as the task's `options`, the team
+  defaults laid under them on queueing. A hosted route refuses them: its provider sets its own.
 
 ## Offer composition
 

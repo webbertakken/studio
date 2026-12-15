@@ -11,6 +11,7 @@ import type { EditOperation, EditShape } from '../../../shared/types/editShape'
 import type { ModelRole } from '../../../shared/types/modelRoles'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { renderEditMask } from './editing/browser'
+import { NO_PICTURE_PARAMETERS, type PictureParameters, usePictureOptions } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
 import { titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
 import { priceWords, Versions } from './Work'
@@ -157,6 +158,8 @@ type EditModeProps = {
   readonly chosenId: string | undefined
   readonly defaults: Readonly<Record<ModelRole, string | null>>
   readonly api: PlaygroundApi
+  /** The parameters of the models the roles run, behind the composer's Options. */
+  readonly parameters?: PictureParameters
   readonly onPick: (imageId: string) => void
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   readonly now: Date
@@ -172,6 +175,7 @@ export const EditMode = ({
   chosenId,
   defaults,
   api,
+  parameters = NO_PICTURE_PARAMETERS,
   onPick,
   onStarted,
   now,
@@ -184,6 +188,9 @@ export const EditMode = ({
     focus?.status === 'done' ? focus : work?.versions.findLast((each) => each.status === 'done')
   const [box, setBox] = useState<Box | null>(null)
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
+  // The options follow the words: a removal runs the Remove model, any other edit the Change one.
+  const [role, setRole] = useState<EditOperation>('change')
+  const options = usePictureOptions(defaults[role], parameters)
   useRoom(base?.picturePath ?? null)
   if (!work || !base?.picturePath || base.width === null || base.height === null) {
     return (
@@ -205,10 +212,18 @@ export const EditMode = ({
       setRefusal({ message: 'Draw a shape on the picture first: drag or tap where to edit.' })
       return false
     }
-    const role = roleOfEdit(prompt)
+    const asked = options.read()
+    if (!asked.ok) {
+      setRefusal({ message: asked.violation })
+      return false
+    }
     const shape = editShapeOf(box, prompt)
     const mask = await renderMask(shape, base.width ?? 0, base.height ?? 0)
-    const result = await api.edit(base.id, { prompt, role, shape }, mask)
+    const result = await api.edit(
+      base.id,
+      { prompt, role: roleOfEdit(prompt), shape, parameters: asked.value },
+      mask,
+    )
     setRefusal(refusalOf(result))
     if (!result.ok) return false
     setBox(null)
@@ -257,15 +272,20 @@ export const EditMode = ({
               : 'Drag or tap on the picture to draw the shape, then say what happens inside it'
           }
           action={`Make version ${next}`}
-          meta={priceWords(defaults.change, 'change', now.toISOString())}
+          meta={priceWords(defaults[role], role, now.toISOString())}
           refusal={refusal}
+          panel={options.panel}
+          onPrompt={(prompt) => setRole(roleOfEdit(prompt))}
           onSubmit={submit}
           chips={
-            box ? (
-              <Chip icon={Eraser} onClick={() => setBox(null)}>
-                Clear shape
-              </Chip>
-            ) : null
+            <>
+              {box ? (
+                <Chip icon={Eraser} onClick={() => setBox(null)}>
+                  Clear shape
+                </Chip>
+              ) : null}
+              {options.chip}
+            </>
           }
         />
       </div>
