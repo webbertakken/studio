@@ -75,6 +75,8 @@ describe('Jobs', () => {
         api={api}
         onChanged={onChanged}
         now={now}
+        showResolved={false}
+        onShowResolved={vi.fn()}
       />,
     )
     expect(screen.getByText('Out of memory')).toBeDefined()
@@ -95,6 +97,8 @@ describe('Jobs', () => {
         api={{ retry: vi.fn(), cancel: vi.fn(async () => ok) }}
         onChanged={vi.fn(async () => undefined)}
         now={now}
+        showResolved={false}
+        onShowResolved={vi.fn()}
       />,
     )
     await userEvent.click(screen.getByRole('radio', { name: /Waiting/ }))
@@ -105,6 +109,51 @@ describe('Jobs', () => {
     expect(screen.getByText(/No runs match/)).toBeDefined()
   })
 
+  it('hides resolved failures behind a switch', async () => {
+    const onShowResolved = vi.fn()
+    render(
+      <Jobs
+        jobs={[]}
+        machines={[]}
+        api={{ retry: vi.fn(), cancel: vi.fn() }}
+        onChanged={vi.fn()}
+        showResolved={false}
+        onShowResolved={onShowResolved}
+      />,
+    )
+    const toggle = screen.getByRole('switch', { name: 'Show resolved failures' })
+    expect(toggle).toHaveProperty('checked', false)
+    await userEvent.click(toggle)
+    expect(onShowResolved).toHaveBeenCalledWith(true)
+  })
+
+  it('says who resolved a shown failure, when and why', () => {
+    render(
+      <Jobs
+        jobs={[
+          job({
+            status: 'failed',
+            lastError: 'no SVG in the output',
+            resolvedAt: '2026-12-12T10:00:00Z',
+            resolvedBy: 'Webber',
+            resolution: 'Fixed: sampled again',
+          }),
+        ]}
+        machines={[]}
+        api={{ retry: vi.fn(), cancel: vi.fn() }}
+        onChanged={vi.fn()}
+        now={now}
+        showResolved
+        onShowResolved={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('switch', { name: 'Show resolved failures' })).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByText('Resolved by Webber 2 h ago: Fixed: sampled again')).toBeDefined()
+  })
+
   it('teaches the next step when there are no runs', () => {
     render(
       <Jobs
@@ -112,6 +161,8 @@ describe('Jobs', () => {
         machines={[]}
         api={{ retry: vi.fn(), cancel: vi.fn() }}
         onChanged={vi.fn()}
+        showResolved={false}
+        onShowResolved={vi.fn()}
       />,
     )
     expect(screen.getByText(/No runs yet/)).toBeDefined()

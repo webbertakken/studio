@@ -176,6 +176,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   memory, attempts) expand.
 - A run records no maker yet, so Jobs has no Mine filter until runs carry one (default).
 - A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
+- Resolved failures stay hidden until the "Show resolved failures" switch is on; each then says who resolved it, when
+  and why.
 - Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per
   machine with what it does now, its GPU, warm models, runs today and whom it served today.
 - Models lists each role with its default model, price and speed; other models are disclosed per role.

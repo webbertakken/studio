@@ -13,8 +13,10 @@ const BASE = '/generation'
 
 const decodeAnything = Codec.unknown
 
-export const loadJobs = async () => {
-  const result = await callDecoded(`${BASE}/jobs/all`, decodeGlobalJobs)
+/** Every project's runs, newest first; resolved failures too when `withResolved`. */
+export const loadJobs = async (withResolved = false) => {
+  const query = withResolved ? '?resolved=include' : ''
+  const result = await callDecoded(`${BASE}/jobs/all${query}`, decodeGlobalJobs)
   if (!result.ok) throw new Error(result.error.error)
   return result.value.jobs
 }

@@ -384,20 +384,28 @@ const jobsRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/jobs',
   staticData: { title: 'Jobs' },
-  loader: async () => {
-    const [jobs, machines] = await Promise.all([loadJobs(), loadMachines(false)])
+  validateSearch: z.object({ resolved: z.boolean().optional() }),
+  loaderDeps: ({ search }) => ({ resolved: search.resolved === true }),
+  loader: async ({ deps }) => {
+    const [jobs, machines] = await Promise.all([loadJobs(deps.resolved), loadMachines(false)])
     return { jobs, machines: machines.workers }
   },
   component: function JobsRoute() {
     const router = useRouter()
+    const navigate = useNavigate()
     useRefresh()
     const { jobs, machines } = jobsRoute.useLoaderData()
+    const showResolved = jobsRoute.useSearch().resolved === true
     return (
       <Jobs
         jobs={jobs}
         machines={machines}
         api={generationApi}
         onChanged={() => router.invalidate()}
+        showResolved={showResolved}
+        onShowResolved={(show) =>
+          void navigate({ to: '/jobs', search: show ? { resolved: true } : {} })
+        }
       />
     )
   },

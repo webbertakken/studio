@@ -19,6 +19,35 @@
   color: var(--state-failed-text);
 }
 
+.job-reason.quiet {
+  color: var(--room-text-quiet);
+}
+
+/* Resolved failures: shown only when asked for, beside the state filter. */
+.jobs-resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.jobs-resolved > label {
+  cursor: pointer;
+}
+
+.jobs-resolved-switch {
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  accent-color: var(--work-light);
+  cursor: pointer;
+}
+
+.jobs-resolved-switch:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
 .job-details {
   flex-basis: 100%;
   padding-left: calc(92px + var(--space-sm));
