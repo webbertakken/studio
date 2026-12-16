@@ -8,6 +8,7 @@ import type { Scope } from '../../../shared/scopes'
 import { telemetry } from '../../../shared/telemetry'
 import { recordAudit } from '../../team/server/team'
 import { signatureHolds } from './appSignature'
+import { appPeople, type StorePerson } from './installs'
 import { type AppManifest, isAppOrigin, MANIFEST_PATH, parseManifest } from './manifest'
 import { type AppStatus, connectedApp } from './schema'
 
@@ -55,6 +56,10 @@ export type AppView = {
   readonly pendingScopes: ReadonlyArray<Scope>
   readonly readAt: string
   readonly readErrors: ReadonlyArray<string> | null
+  /** Whether the person reading installed it (connected-apps.md, App store). */
+  readonly installed: boolean
+  /** The people the owner allowed it, for the owner; null for everyone else. */
+  readonly allowedMembers: ReadonlyArray<string> | null
 }
 
 type AppRow = typeof connectedApp.$inferSelect
@@ -71,6 +76,8 @@ const viewOf = (row: AppRow): AppView => ({
   pendingScopes: row.manifest.scopes.filter((scope) => !row.approvedScopes.includes(scope)),
   readAt: row.readAt.toISOString(),
   readErrors: row.readErrors,
+  installed: false,
+  allowedMembers: null,
 })
 
 export type AppRefusal =
@@ -92,14 +99,35 @@ const notFound = (id: string): AppOutcome<never> => ({
 const rowOf = (db: Database, id: string) =>
   db.select().from(connectedApp).where(eq(connectedApp.id, id)).get()
 
+/**
+ * The apps `viewer` sees (connected-apps.md, App store): every app, with the people it is allowed, for the owner; the
+ * approved apps the owner allowed them, for everyone else. Each says whether `viewer` installed it.
+ */
 export const listApps = async (
   db: Database,
-  options: { readonly approvedOnly: boolean },
+  viewer: StorePerson,
 ): Promise<ReadonlyArray<AppView>> => {
-  const rows = await db.select().from(connectedApp).orderBy(connectedApp.id).all()
-  return rows
-    .filter((row) => !options.approvedOnly || row.status === 'approved')
-    .map((row) => viewOf(row))
+  const [rows, people] = await Promise.all([
+    db.select().from(connectedApp).orderBy(connectedApp.id).all(),
+    appPeople(db),
+  ])
+  const owner = viewer.role === 'owner'
+  return rows.flatMap((row) => {
+    const appPeopleOf = people.get(row.id) ?? []
+    const mine = appPeopleOf.find((person) => person.memberId === viewer.id)
+    if (!owner && (row.status !== 'approved' || mine === undefined)) return []
+    return [
+      {
+        ...viewOf(row),
+        installed: row.status === 'approved' && (mine?.installed ?? false),
+        allowedMembers: owner
+          ? appPeopleOf
+              .filter((person) => person.allowedBy !== person.memberId)
+              .map((person) => person.memberId)
+          : null,
+      },
+    ]
+  })
 }
 
 /** Add an app by its origin: its manifest is read and must be valid; it waits for approval. */

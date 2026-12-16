@@ -22,7 +22,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - The owner adds an app by its origin under Settings → Apps; the studio fetches and validates the manifest.
 - The owner sees the scopes and destinations and approves them; the studio then issues the app a signing secret,
   shown once and kept sealed (AES-GCM under a key derived from the studio's secret).
-- An added app waits as `pending`, hidden from members; an approved one shows; a `disabled` one hides again.
+- An added app waits as `pending`, hidden from members; an approved one is offered in the App store; a `disabled` one
+  hides again.
 - The studio re-reads every manifest daily (the 03:00 UTC cron) and on demand; a change of scopes needs the owner's approval again: new
   scopes wait as `pendingScopes`, dropped ones are withdrawn at once.
 - A re-read that fails keeps the last good manifest and records why (`readErrors`).
@@ -30,10 +31,26 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - Approving new scopes keeps the signing secret; the owner replaces a lost one with `POST /api/v1/apps/:id/secret`,
   shown once, and the old one stops verifying at once.
 
+## App store
+
+- The owner offers an approved app to people, each by name, under Settings → Apps ("Who may install it"):
+  `PUT /api/v1/apps/:id/members/:memberId`; `DELETE` withdraws the offer and the install with it. The owner needs no
+  offer.
+- Each person installs an offered app themselves on the Apps page (`/apps`): `POST /api/v1/apps/:id/install`, and
+  removes it with `DELETE`; only a person in the studio does, never an agent or an app (`403`). One not offered is
+  refused `403 app_not_allowed`; an app not approved `404`.
+- `GET /api/v1/apps` answers each app with `installed` for the person asking; the owner reads every app and, for each,
+  `allowedMembers`; everyone else reads only the approved apps offered to them.
+- The Apps entry shows in the rail foot and in More only while an app is offered; each change is audited
+  (`app.member_allowed`, `app.member_withdrawn`, `app.installed`, `app.uninstalled`).
+- When the app store came, each owner kept the apps approved so far, installed (migration 0017); everyone else waits
+  for an offer.
+
 ## In the shell
 
 - Each entry appears in the navigation under the app's name, with its icon.
-- Only approved apps show; on desktop each is a group below a hairline in the rail, on phones a group in More.
+- Only approved apps the person installed show; on desktop each is a group below a hairline in the rail, on phones a
+  group in More.
 - An entry with a `section` is listed under that section label within its app.
 - An entry opens at `/apps/<appId>/<entryId>/<rest>` and renders the app in a full-height iframe.
 - The iframe is sandboxed: `allow-scripts allow-same-origin allow-forms allow-downloads allow-popups`.
@@ -50,7 +67,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
   15 minutes long.
 - The app asks for a fresh one with `app:token` before expiry; the studio answers with `studio:session`.
 - The app's backend verifies tokens against `https://<studio>/.well-known/jwks.json` and calls the public API with it.
-- The studio mints one with `POST /api/v1/apps/:id/token`, for a member's own session only: its scopes are those
+- The studio mints one with `POST /api/v1/apps/:id/token`, for a member's own session only, once they installed the app
+  (`403 app_not_installed`; the owner needs no install): its scopes are those
   approved for the app that the member holds too, never `team:write`; an app acts as a member, never as the owner.
 - The signing key is Ed25519, derived from the studio's secret, so nothing is stored and every isolate signs alike.
 - An app's backend gets a token of its own for work no member asks for in the moment (a queue it keeps, a read in
@@ -59,7 +77,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - That token acts for the studio's owner with the member role and the app's approved scopes, 15 minutes long like a
   handed one; the backend asks again before it expires, and nothing else needs storing on either side.
 - An unknown or unapproved app, or a wrong, stale or missing signature, is refused alike: `401 app_signature_invalid`.
-- A token stops working the moment its app is disabled or removed, its scopes are withdrawn, or its member leaves.
+- A token stops working the moment its app is disabled or removed, its scopes are withdrawn, its member leaves, or its
+  member (not the owner) removes the app or loses the offer.
 - Both sides check `event.origin` and `event.source` on every message; anything else is dropped and logged.
 - A job an app queues, with either token, takes the app's own model parameter overrides in place of a member's
   (models-and-profiles.md, "Parameters"); an app sets them with its own token, or a member sets them for it.

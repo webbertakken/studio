@@ -52,7 +52,7 @@ const NavLink = ({ entry, compact }: { entry: NavEntry; compact?: boolean }) => 
     <Link
       to={entry.to}
       className={compact ? 'nav-link nav-link-compact' : 'nav-link'}
-      activeOptions={{ exact: entry.to === '/' }}
+      activeOptions={{ exact: entry.to === '/' || entry.exact === true }}
     >
       <Icon className="nav-icon" aria-hidden="true" />
       <span className="nav-label">{entry.label}</span>
@@ -108,7 +108,7 @@ const Rail = ({ profile, apps }: { profile: ReactNode; apps: ReadonlyArray<AppVi
       <AppGroup key={group.appId} group={group} />
     ))}
     <div className="rail-group rail-foot">
-      {railEntries('foot').map((entry) => (
+      {railEntries('foot', apps).map((entry) => (
         <NavLink key={entry.id} entry={entry} />
       ))}
       {profile}
@@ -123,19 +123,19 @@ const PhoneBar = ({ title }: { title: string }) => (
   </header>
 )
 
-const BottomBar = ({ hasApps }: { hasApps: boolean }) => {
+const BottomBar = ({ apps }: { apps: ReadonlyArray<AppView> }) => {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   // More stays current on every page it holds (information-architecture.md, Navigation).
   const inMore =
     pathname === '/more' ||
     isAppPath(pathname) ||
-    moreEntries().some((entry) => pathname.startsWith(entry.to))
+    moreEntries(apps).some((entry) => pathname.startsWith(entry.to))
   return (
     <nav className="bottom-bar" aria-label="Main">
       {phoneBarEntries().map((entry) => (
         <NavLink key={entry.id} entry={entry} compact />
       ))}
-      {moreEntries().length > 0 || hasApps ? (
+      {moreEntries(apps).length > 0 || appNavGroups(apps).length > 0 ? (
         <Link
           to="/more"
           className="nav-link nav-link-compact"
@@ -177,7 +177,7 @@ export const Shell = ({
         </div>
         <NowPlayingBar />
       </main>
-      <BottomBar hasApps={appNavGroups(apps).length > 0} />
+      <BottomBar apps={apps} />
     </div>
   )
 }

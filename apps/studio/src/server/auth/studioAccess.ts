@@ -2,6 +2,7 @@
 // realtime socket: a member's session cookie, or an agent token a member approved. An agent acts
 // for its member but never with the owner's role, and stops working the moment its member leaves.
 import { eq } from 'drizzle-orm'
+import { hasInstalled } from '../../modules/apps/server/installs'
 import { connectedApp } from '../../modules/apps/server/schema'
 import { AGENT_ACCESS_TOKEN_PREFIX, StudioActor } from '../../shared/agentAccess'
 import { PlayerUid } from '../../shared/kernel'
@@ -105,7 +106,8 @@ const resolveAgent = async (
 /**
  * A connected app's token (connected-apps.md, Session handoff): signed by this studio, for an app
  * that is still approved, within the scopes still approved for it, for a member who is still on the
- * team. Disabling or removing the app stops its tokens at once.
+ * team and has the app installed (connected-apps.md, App store; the owner needs no install). Disabling or removing the
+ * app, or its person removing it, stops its tokens at once.
  */
 const resolveApp = async (env: StudioEnv, token: string): Promise<StudioAccess> => {
   const claims = env.STUDIO_ORIGIN
@@ -130,6 +132,16 @@ const resolveApp = async (env: StudioEnv, token: string): Promise<StudioAccess> 
     telemetry.trace('access', 'app token refused', {
       appId: claims.appId,
       reason: app?.status === 'approved' ? 'member left' : 'app not approved',
+    })
+    return APP_REFUSED
+  }
+  if (
+    member.role !== 'owner' &&
+    !(await hasInstalled(database(env.STUDIO_DB), claims.appId, member.id))
+  ) {
+    telemetry.trace('access', 'app token refused', {
+      appId: claims.appId,
+      reason: 'app not installed',
     })
     return APP_REFUSED
   }

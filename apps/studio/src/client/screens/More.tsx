@@ -12,7 +12,7 @@ export const More = ({ apps }: { apps: ReadonlyArray<AppView> }) => {
   return (
     <>
       <ul className="rows" aria-label="More">
-        {moreEntries().map((entry) => {
+        {moreEntries(apps).map((entry) => {
           const Icon = entry.icon
           return (
             <li key={entry.id}>

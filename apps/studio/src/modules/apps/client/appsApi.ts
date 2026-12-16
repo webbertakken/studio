@@ -33,6 +33,13 @@ export const appsApi = {
   remove: (appId: string) => commandApi(`/apps/${appId}`, { method: 'DELETE' }),
   handToken: (appId: string) =>
     callApi(`/apps/${appId}/token`, handedTokenSchema, { method: 'POST' }),
+  // The app store (connected-apps.md, App store): a person installs or removes an app; the owner offers it.
+  install: (appId: string) => commandApi(`/apps/${appId}/install`, { method: 'POST' }),
+  uninstall: (appId: string) => commandApi(`/apps/${appId}/install`, { method: 'DELETE' }),
+  allow: (appId: string, memberId: string) =>
+    commandApi(`/apps/${appId}/members/${memberId}`, { method: 'PUT' }),
+  withdraw: (appId: string, memberId: string) =>
+    commandApi(`/apps/${appId}/members/${memberId}`, { method: 'DELETE' }),
 } as const
 
 export type AppsApi = typeof appsApi

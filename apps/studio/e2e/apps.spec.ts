@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test, type TestInfo } from '@playwright/test'
 // A connected app in the shell end to end (connected-apps.md: In the shell, Session handoff,
 // Messages): the owner adds and approves a loopback app; its entry opens it in the frame, the
 // session is handed over, its navigation shows in the address bar and its notes as toasts.
 import { createServer, type Server } from 'node:http'
+import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
 const APP_PORT = 5491
@@ -42,6 +43,14 @@ const page = (studioOrigin: string) => `<!doctype html><meta charset="utf-8"><ti
 
 let server: Server
 
+const check = async (page: Page, name: string, testInfo: TestInfo) => {
+  await page.waitForLoadState('networkidle')
+  const touch = testInfo.project.use.hasTouch ?? false
+  const findings = await probePage(page, touch, page.viewportSize()?.width ?? 0)
+  await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true })
+  expect(findings, `${name} probes`).toEqual([])
+}
+
 test.beforeAll(async ({ baseURL }) => {
   const studioOrigin = new URL(baseURL ?? '').origin
   server = createServer((request, response) => {
@@ -70,7 +79,9 @@ test.afterAll(async () => {
   await new Promise((resolve) => server.close(resolve))
 })
 
-test('a connected app opens in the shell with the member handed over', async ({ page: studio }) => {
+test('a connected app installed from the store opens in the shell with the member handed over', async ({
+  page: studio,
+}, testInfo) => {
   await studio.request.post('/api/v1/development/sign-in', { data: { email: OWNER_EMAIL } })
   await studio.request.delete(`/api/v1/apps/${manifest.id}`)
 
@@ -80,9 +91,24 @@ test('a connected app opens in the shell with the member handed over', async ({ 
   await expect(studio.getByText(/Waiting for approval/)).toBeVisible()
   await studio.getByRole('button', { name: 'Approve' }).click()
   await expect(studio.locator('.app-secret-value')).toHaveText(/^[0-9a-f]{64}$/)
+  await expect(studio.getByRole('link', { name: 'Bench' })).toHaveCount(0)
 
-  const menu = studio.locator('.rail, .page')
-  await menu.getByRole('link', { name: 'Bench' }).first().click()
+  // The store (connected-apps.md, App store): approved, the app waits there until its person installs it.
+  await studio.goto('/apps')
+  await expect(studio.getByRole('button', { name: 'Install Workbench' })).toBeVisible()
+  await check(studio, 'store-offered', testInfo)
+  await studio.getByRole('button', { name: 'Install Workbench' }).click()
+  await expect(studio.getByText('Installed')).toBeVisible()
+  await check(studio, 'store-installed', testInfo)
+
+  // The installed app joins the navigation: the rail on a desktop, More on a phone.
+  const phone = !(await studio.locator('.rail').isVisible())
+  if (phone) {
+    await studio.getByRole('link', { name: 'More' }).click()
+    await check(studio, 'more-installed', testInfo)
+  }
+  const menu = studio.locator(phone ? '.page' : '.rail')
+  await menu.getByRole('link', { name: 'Bench' }).click()
   await expect(studio).toHaveURL(/\/apps\/e2e-app\/bench$/)
   const app = studio.frameLocator('iframe[title="Workbench: Bench"]')
   await expect(app.locator('#who')).toHaveText('Signed in as owner')

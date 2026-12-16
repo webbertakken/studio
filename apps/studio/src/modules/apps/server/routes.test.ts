@@ -64,6 +64,13 @@ const call = (method: string, path: string, cookie: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
 
+/** The owner offers the member the app, and the member installs it (connected-apps.md, App store). */
+const offerToMember = async () => {
+  const { id } = await (await call('GET', '/me', member)).json<{ id: string }>()
+  await call('PUT', `/apps/minis/members/${id}`, owner)
+  await call('POST', '/apps/minis/install', member)
+}
+
 const listedIds = async (cookie: string) =>
   (await (await call('GET', '/apps', cookie)).json<{ items: { id: string }[] }>()).items.map(
     (app) => app.id,
@@ -91,7 +98,7 @@ describe('connected apps', () => {
     expect(await listedIds(owner)).toEqual([])
   })
 
-  it('adds an app waiting for approval, hidden from members until approved', async () => {
+  it('adds an app waiting for approval, hidden from members until approved and offered', async () => {
     const added = await call('POST', '/apps', owner, { origin: `${ORIGIN}/` })
     expect(added.status).toBe(201)
     expect(await added.json()).toMatchObject({
@@ -111,6 +118,8 @@ describe('connected apps', () => {
     }>()
     expect(app).toMatchObject({ status: 'approved', approvedScopes: ['jobs:run', 'assets:read'] })
     expect(secret).toMatch(/^[0-9a-f]{64}$/)
+    expect(await listedIds(member)).toEqual([])
+    await offerToMember()
     expect(await listedIds(member)).toEqual(['minis'])
     const listed = await (await call('GET', '/apps', owner)).text()
     expect(listed).not.toContain(secret)
@@ -176,6 +185,7 @@ describe('the session handoff', () => {
     served = manifest()
     await call('POST', '/apps', owner, { origin: ORIGIN })
     await call('POST', '/apps/minis/approve', owner)
+    await offerToMember()
   }
 
   const tokenFor = async (cookie: string) =>
