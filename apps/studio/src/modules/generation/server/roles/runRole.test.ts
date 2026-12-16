@@ -264,7 +264,7 @@ describe('runRole with parameters', () => {
     })
   })
 
-  it('leaves the options off a task asked with none, so the team defaults alone apply', async () => {
+  it("leaves the options off a task asked with none, so the caller's defaults alone apply", async () => {
     const dependencies = dependenciesWith()
     await runRole(dependencies, { ...generate, parameters: {} })
     await runRole(dependencies, { ...generate, runId: 'run-2' })

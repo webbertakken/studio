@@ -1,8 +1,9 @@
 /**
  * A model's parameters (models-and-profiles.md, "Parameters"): each input a model takes, declared with its type,
  * original default, range or choices, help and level, so the studio draws its controls from them. The worker passes
- * the chosen values to the model untouched (studio-worker `docs/local-api.md`, Model options). An owner's override of
- * a default is kept apart from the schema, so the original stays visible and a reset returns to it.
+ * the chosen values to the model untouched (studio-worker `docs/local-api.md`, Model options). Overrides of a default
+ * are kept apart from the schema, in two layers: the team's, and the caller's own (a member's, or a connected app's)
+ * over it; the original stays visible and clearing both returns to it.
  */
 import { Codec, type Decoder, isPlainObject, Result } from '../kernel'
 
@@ -50,19 +51,37 @@ export type ToggleParameter = ParameterBase & {
 export type ModelParameter = NumberParameter | ChoiceParameter | ToggleParameter
 export type ParameterSchema = ReadonlyArray<ModelParameter>
 
-/** One parameter's defaults: the model's original, the owner's override, and the one that applies. */
+/**
+ * One parameter's defaults: the model's original, the team's override, the caller's own override (a member's, or a
+ * connected app's inside it), and the one that applies: their own, else the team's, else the original.
+ */
 export type ParameterDefault = {
   readonly parameter: ModelParameter
   readonly original: ParameterValue | null
-  readonly override: ParameterValue | null
+  readonly team: ParameterValue | null
+  readonly own: ParameterValue | null
   readonly current: ParameterValue | null
 }
 
-/** A model's parameters with their defaults, as the studio answers them. */
+/** Whose own overrides a view or a job takes: the caller's (`mine`: a member's, their agents' too) or an app's. */
+export type OwnOverrides = 'mine' | `app:${string}`
+
+/** A model's parameters with their defaults, as the studio answers them for one caller or app. */
 export type ModelParametersView = {
   readonly modelId: string
+  readonly own: OwnOverrides
   readonly parameters: ReadonlyArray<ParameterDefault>
 }
+
+/** A model's overrides by layer: the team's, and the caller's own over them. */
+export type OverrideLayers = {
+  readonly team: ParameterValues
+  readonly own: ParameterValues
+}
+
+export const OverrideLayers = {
+  none: { team: {}, own: {} } as OverrideLayers,
+} as const
 
 const quoted = (value: unknown): string =>
   typeof value === 'string' ? JSON.stringify(value) : String(value)
@@ -148,23 +167,30 @@ const flatten = (nested: Readonly<Record<string, unknown>>, prefix = ''): Parame
     }),
   )
 
+/** `values`' value of `parameter`, or null when it sets none or one the schema no longer allows. */
+const allowed = (parameter: ModelParameter, values: ParameterValues): ParameterValue | null => {
+  const value = values[parameter.key]
+  return value !== undefined && refusal(parameter, value) === null ? value : null
+}
+
 /** Each parameter's defaults; an override the schema no longer allows is none. */
 const defaults = (
   schema: ParameterSchema,
-  overrides: ParameterValues,
+  layers: OverrideLayers,
 ): ReadonlyArray<ParameterDefault> =>
   schema.map((parameter) => {
-    const asked = overrides[parameter.key]
-    const override = asked !== undefined && refusal(parameter, asked) === null ? asked : null
+    const team = allowed(parameter, layers.team)
+    const own = allowed(parameter, layers.own)
     return {
       parameter,
       original: parameter.default,
-      override,
-      current: override ?? parameter.default,
+      team,
+      own,
+      current: own ?? team ?? parameter.default,
     }
   })
 
-/** The values a task is made with: the owner's overrides, the asked values over them. */
+/** The values a task is made with: the overrides, the asked values over them. */
 const forTask = (overrides: ParameterValues, asked: ParameterValues): ParameterValues => ({
   ...overrides,
   ...asked,
@@ -215,12 +241,13 @@ const atDefault = (entry: ParameterDefault, text: string): boolean => {
 const schemaOf = (entries: ReadonlyArray<ParameterDefault>): ParameterSchema =>
   entries.map((entry) => entry.parameter)
 
-/** The overrides among a list of defaults. */
+/** The overridden values among a list of defaults: the caller's own over the team's. */
 const overridesOf = (entries: ReadonlyArray<ParameterDefault>): ParameterValues =>
   Object.fromEntries(
-    entries.flatMap((entry) =>
-      entry.override === null ? [] : [[entry.parameter.key, entry.override] as const],
-    ),
+    entries.flatMap((entry) => {
+      const value = entry.own ?? entry.team
+      return value === null ? [] : [[entry.parameter.key, value] as const]
+    }),
   )
 
 export const ModelParameters = {
@@ -299,11 +326,22 @@ export const decodeParameterValues: Decoder<ParameterValues> = Codec.record(
 export const decodeParameterDefault: Decoder<ParameterDefault> = Codec.object({
   parameter,
   original: Codec.nullable(Codec.union(Codec.number, Codec.string, Codec.boolean)),
-  override: Codec.nullable(Codec.union(Codec.number, Codec.string, Codec.boolean)),
+  team: Codec.nullable(Codec.union(Codec.number, Codec.string, Codec.boolean)),
+  own: Codec.nullable(Codec.union(Codec.number, Codec.string, Codec.boolean)),
   current: Codec.nullable(Codec.union(Codec.number, Codec.string, Codec.boolean)),
 })
 
+const isOwnOverrides = (value: unknown): value is OwnOverrides =>
+  value === 'mine' || (typeof value === 'string' && /^app:[a-z][a-z0-9-]{0,39}$/u.test(value))
+
+/** `mine`, or `app:<id>`. */
+export const decodeOwnOverrides: Decoder<OwnOverrides> = Codec.parsed(
+  (value) => (isOwnOverrides(value) ? value : null),
+  'mine, or app:<id>',
+)
+
 export const decodeModelParametersView: Decoder<ModelParametersView> = Codec.object({
   modelId: Codec.string,
+  own: decodeOwnOverrides,
   parameters: Codec.array(decodeParameterDefault),
 })

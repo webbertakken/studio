@@ -79,8 +79,8 @@ export const MakeScreen = ({
   }
   const parameters: PictureParameters = {
     byModel: data.pictureParameters,
-    setDefault: async (registryModelId, key, value) => {
-      const result = await setParameterDefault(registryModelId, key, value)
+    setDefault: async (registryModelId, key, value, holder) => {
+      const result = await setParameterDefault(registryModelId, key, value, holder)
       if (!result.ok) return result.error.error
       await reload()
       return null

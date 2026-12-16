@@ -43,7 +43,6 @@ const FULL_INPUT: ModelInput = {
 const rowOf = (input: ModelInput): ModelRow => ({
   id: input.id,
   ...storedModelColumns(input, STATIC_CHECK),
-  parameterOverridesJson: '{}',
   liveCheckJson: null,
   addedBy: null,
   createdAt: '2026-01-01T00:00:00.000Z',

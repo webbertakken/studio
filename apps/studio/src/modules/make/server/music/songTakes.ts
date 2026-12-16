@@ -16,7 +16,11 @@ import type { SongRecord } from '../../../../shared/music/songs'
 import { SongWords } from '../../../../shared/music/songWords'
 import { storedRecord } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
-import { type ParameterDefault, ModelParameters } from '../../../../shared/types/modelParameters'
+import {
+  type ParameterDefault,
+  ModelParameters,
+  OverrideLayers,
+} from '../../../../shared/types/modelParameters'
 import {
   decodeSongMeta,
   decodeSongSettings,
@@ -26,7 +30,11 @@ import {
   type WorkerMusicTaskPayload,
 } from '../../../../shared/types/music'
 import { enqueueGraphicsJobs } from '../../../generation/server/enqueue'
-import { storedParametersOf } from '../../../generation/server/modelParameterStore'
+import {
+  type OwnHolder,
+  parameterSchemaOf,
+  readOverrideLayers,
+} from '../../../generation/server/modelParameterStore'
 import { readRun, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import type { SongArt } from './songArt'
 
@@ -54,38 +62,49 @@ const maxSecondsOf = (cliDefaultsJson: string): number | null => {
     : null
 }
 
-/** Every enabled `music` model with its longest song and its parameters, by id. */
-export async function listMusicModels(env: SongTakeEnv): Promise<MusicModelRow[]> {
-  const rows = await createGraphicsDatabase(env.STUDIO_DB)
+/** Every enabled `music` model with its longest song and its parameters (`own`'s overrides over the team's), by id. */
+export async function listMusicModels(env: SongTakeEnv, own: OwnHolder): Promise<MusicModelRow[]> {
+  const database = createGraphicsDatabase(env.STUDIO_DB)
+  const rows = await database
     .select({
       id: studioModels.id,
       displayName: studioModels.displayName,
       cliDefaultsJson: studioModels.cliDefaultsJson,
       parameterSchemaJson: studioModels.parameterSchemaJson,
-      parameterOverridesJson: studioModels.parameterOverridesJson,
     })
     .from(studioModels)
     .where(and(eq(studioModels.kind, 'music'), eq(studioModels.enabled, 1)))
     .orderBy(asc(studioModels.id))
     .all()
+  const layers = await readOverrideLayers(
+    database,
+    rows.map((row) => row.id),
+    own,
+  )
   return rows.flatMap((row) => {
     const maxSeconds = maxSecondsOf(row.cliDefaultsJson)
     if (maxSeconds === null) return []
-    const stored = storedParametersOf(row)
     return [
       {
         id: row.id,
         displayName: row.displayName,
         maxSeconds,
-        parameters: ModelParameters.defaults(stored.schema, stored.overrides),
+        parameters: ModelParameters.defaults(
+          parameterSchemaOf(row.id, row.parameterSchemaJson),
+          layers.get(row.id) ?? OverrideLayers.none,
+        ),
       },
     ]
   })
 }
 
 /** The enabled `music` model of this id, or null when there is none. */
-export async function findMusicModel(env: SongTakeEnv, id: string): Promise<MusicModelRow | null> {
-  return (await listMusicModels(env)).find((model) => model.id === id) ?? null
+export async function findMusicModel(
+  env: SongTakeEnv,
+  id: string,
+  own: OwnHolder,
+): Promise<MusicModelRow | null> {
+  return (await listMusicModels(env, own)).find((model) => model.id === id) ?? null
 }
 
 /** One take: its description, seed and settings. */
@@ -116,7 +135,13 @@ export const songTask = (take: SongTake): WorkerMusicTaskPayload => {
 export async function queueSongTakes(
   env: SongTakeEnv,
   database: MusicDatabase,
-  job: { readonly game: string; readonly model: string; readonly createdBy: string },
+  job: {
+    readonly game: string
+    readonly model: string
+    readonly createdBy: string
+    /** Whose parameter overrides the takes are made with, over the team's. */
+    readonly own: OwnHolder
+  },
   takes: ReadonlyArray<SongTake>,
   art: SongArt,
 ): Promise<string[]> {
@@ -148,6 +173,7 @@ export async function queueSongTakes(
       prompt: take.caption,
       task: songTask(take),
     })),
+    job.own,
   )
   telemetry.trace('music', 'song takes queued', {
     ids: queued.map(({ id }) => id),

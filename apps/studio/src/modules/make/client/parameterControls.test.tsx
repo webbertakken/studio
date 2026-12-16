@@ -1,22 +1,22 @@
 // Rules: models-and-profiles.md ("Parameters"): controls drawn from a model's schema, each marked at its default and
-// saying it, an override beside the original, set and reset from the control.
+// saying it, the caller's own override and the team's beside the original, set and reset from the control.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ParameterLevel, ParameterValues } from '../../../shared/types/modelParameters'
+import type { OverrideLayers, ParameterLevel } from '../../../shared/types/modelParameters'
 import { musicParameters } from '../../../test/musicParameters'
 import { ParameterControls } from './parameterControls'
 import { TypedParameters } from './typedParameters'
 
-const renderControls = (level: ParameterLevel, overrides: ParameterValues = {}) => {
+const renderControls = (level: ParameterLevel, layers: Partial<OverrideLayers> = {}) => {
   const onSetDefault = vi.fn(async () => null)
   const seen: Array<Readonly<Record<string, string>>> = []
   const Harness = () => {
     const [values, setValues] = useState<Readonly<Record<string, string>>>({})
     return (
       <ParameterControls
-        parameters={musicParameters(overrides)}
+        parameters={musicParameters(layers)}
         level={level}
         values={values}
         onValues={(next) => {
@@ -58,23 +58,53 @@ describe('ParameterControls', () => {
     expect(screen.queryByLabelText('Write a score first')).toBeNull()
   })
 
-  it('drops the default mark for another value, and makes it the default when asked', async () => {
+  it('drops the default mark for another value, and makes it your default when asked', async () => {
     const { onSetDefault, seen } = renderControls('advanced')
     await userEvent.type(screen.getByLabelText('Guidance'), '5')
     expect(seen.at(-1)).toEqual({ cfg_scale: '5' })
     expect(within(fieldOf('Guidance')).queryByText('default')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Make 5 the default for Guidance' }))
-    expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', 5)
+    await userEvent.click(screen.getByRole('button', { name: 'Make 5 your default for Guidance' }))
+    expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', 5, 'mine')
   })
 
-  it('shows an override beside the original default, and resets it', async () => {
-    const { onSetDefault } = renderControls('advanced', { cfg_scale: 3 })
+  it("makes another value the team's default when asked", async () => {
+    const { onSetDefault } = renderControls('advanced')
+    await userEvent.type(screen.getByLabelText('Guidance'), '5')
+    await userEvent.click(
+      screen.getByRole('button', { name: "Make 5 the team's default for Guidance" }),
+    )
+    expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', 5, 'team')
+  })
+
+  it("shows the team's override beside the original default, and resets it", async () => {
+    const { onSetDefault } = renderControls('advanced', { team: { cfg_scale: 3 } })
     const field = fieldOf('Guidance')
     expect(screen.getByLabelText<HTMLInputElement>('Guidance').placeholder).toBe('3')
     expect(within(field).getByText('default')).toBeTruthy()
-    expect(within(field).getByText("Default 3, set for the team; the model's is 1")).toBeTruthy()
-    await userEvent.click(within(field).getByRole('button', { name: 'Reset Guidance to 1' }))
-    expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', null)
+    expect(within(field).getByText("Default 3, the team's; the model's is 1")).toBeTruthy()
+    await userEvent.click(
+      within(field).getByRole('button', { name: "Reset the team's Guidance to 1" }),
+    )
+    expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', null, 'team')
+  })
+
+  it("shows your own override over the team's and the original, and resets yours", async () => {
+    const { onSetDefault } = renderControls('advanced', {
+      team: { cfg_scale: 3 },
+      own: { cfg_scale: 5 },
+    })
+    const field = fieldOf('Guidance')
+    expect(screen.getByLabelText<HTMLInputElement>('Guidance').placeholder).toBe('5')
+    expect(within(field).getByText("Default 5, yours; the team's is 3, the model's 1")).toBeTruthy()
+    expect(within(field).queryByRole('button', { name: /team's Guidance/ })).toBeNull()
+    await userEvent.click(within(field).getByRole('button', { name: 'Reset your Guidance to 3' }))
+    expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', null, 'mine')
+  })
+
+  it('shows your own override where the team has none', () => {
+    renderControls('advanced', { own: { cfg_scale: 5 } })
+    expect(within(fieldOf('Guidance')).getByText("Default 5, yours; the model's is 1")).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Reset your Guidance to 1' })).toBeTruthy()
   })
 
   it('switches a toggle off from its default on', async () => {
@@ -98,7 +128,7 @@ describe('ParameterControls', () => {
         onSetDefault={onSetDefault}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Make 5 the default for Guidance' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Make 5 your default for Guidance' }))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'only a member may')
   })
 })

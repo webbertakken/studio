@@ -61,6 +61,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - An unknown or unapproved app, or a wrong, stale or missing signature, is refused alike: `401 app_signature_invalid`.
 - A token stops working the moment its app is disabled or removed, its scopes are withdrawn, or its member leaves.
 - Both sides check `event.origin` and `event.source` on every message; anything else is dropped and logged.
+- A job an app queues, with either token, takes the app's own model parameter overrides in place of a member's
+  (models-and-profiles.md, "Parameters"); an app sets them with its own token, or a member sets them for it.
 
 ## Messages
 

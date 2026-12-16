@@ -8,11 +8,11 @@ import {
 } from '../../shared/types/modelParameters'
 import { migratedDatabase } from '../test/migratedDatabase'
 
-type Row = { id: string; parameterSchemaJson: string; parameterOverridesJson: string }
+type Row = { id: string; parameterSchemaJson: string }
 
 const rows = (): Row[] =>
   migratedDatabase()
-    .sqlite.prepare('SELECT id, parameterSchemaJson, parameterOverridesJson FROM studioModels')
+    .sqlite.prepare('SELECT id, parameterSchemaJson FROM studioModels')
     .all() as Row[]
 
 const schemaOf = (id: string): ParameterSchema => {
@@ -34,9 +34,14 @@ describe('the model parameters migration', () => {
       expect({
         id: row.id,
         decodes: decodeParameterSchema(JSON.parse(row.parameterSchemaJson)).ok,
-        overrides: row.parameterOverridesJson,
-      }).toEqual({ id: row.id, decodes: true, overrides: '{}' })
+      }).toEqual({
+        id: row.id,
+        decodes: true,
+      })
     }
+    expect(migratedDatabase().sqlite.prepare('SELECT * FROM modelParameterOverride').all()).toEqual(
+      [],
+    )
   })
 
   it("takes ACE Music's guidance range from its service: 1 to 20, default 1", () => {

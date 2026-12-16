@@ -13,7 +13,7 @@ import type { WorkerTaskPayload } from '../../../shared'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../shared/types/languageModels'
 import { ModelParameters, type ParameterValues } from '../../../shared/types/modelParameters'
 import { UNRESOLVED_SQL } from './jobResolution'
-import { storedParametersOf } from './modelParameterStore'
+import { type OwnHolder, readJobOverrides } from './modelParameterStore'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
 import { notifyJobCreated } from './WorkerConnections/doClient'
 
@@ -30,21 +30,23 @@ export type EnqueueInput = {
 
 type QueueEnv = { STUDIO_DB: D1Database; WORKER_CONNECTIONS: DurableObjectNamespace }
 
-/** Insert a queued job of its task's kind + notify the DO so a connected worker is offered it. */
-export async function enqueueGraphicsJob(env: QueueEnv, input: EnqueueInput): Promise<void> {
-  await enqueueGraphicsJobs(env, [input])
+/**
+ * Insert a queued job of its task's kind + notify the DO so a connected worker is offered it. `own` is whose own
+ * parameter overrides the job takes over the team's: the queueing member's, or the app's when an app queued it.
+ */
+export async function enqueueGraphicsJob(
+  env: QueueEnv,
+  input: EnqueueInput,
+  own: OwnHolder,
+): Promise<void> {
+  await enqueueGraphicsJobs(env, [input], own)
 }
 
 /**
- * Insert queued jobs in one D1 batch, then notify the DO of each, so a set of pictures (a
- * Brainstorming lens, docs/specs/015-studio/generation-queue.md) is queued together. Each model's
- * source and VRAM estimate are resolved once.
+ * `task` with its model's overrides (models-and-profiles.md, "Parameters": the caller's own over the team's) under its
+ * own options, for the kinds that carry options; unchanged without overrides.
  */
-/**
- * `task` with its model's team defaults (models-and-profiles.md, "Parameters") under its own options, for the kinds
- * that carry options; unchanged without overrides.
- */
-const withTeamDefaults = (
+export const withParameterDefaults = (
   task: WorkerTaskPayload,
   overrides: ParameterValues,
 ): WorkerTaskPayload => {
@@ -56,9 +58,15 @@ const withTeamDefaults = (
   return { ...task, options }
 }
 
+/**
+ * Insert queued jobs in one D1 batch, then notify the DO of each, so a set of pictures (a
+ * Brainstorming lens, docs/specs/015-studio/generation-queue.md) is queued together. Each model's
+ * source and VRAM estimate are resolved once.
+ */
 export async function enqueueGraphicsJobs(
   env: QueueEnv,
   inputs: ReadonlyArray<EnqueueInput>,
+  own: OwnHolder,
 ): Promise<void> {
   // Text-only language models are forbidden in the studio for now (models-and-profiles.md).
   for (const input of inputs)
@@ -69,26 +77,28 @@ export async function enqueueGraphicsJobs(
   // Main's orchestrator ships the `modelSource` stored on the row (resolved from the D1 model
   // registry at create time) and refuses any offer that lacks it, so resolve and store it here,
   // exactly like `POST /jobs/create`.
+  const modelIds = [...new Set(inputs.map((input) => input.model))]
+  // VRAM gates which workers may claim the job: the caller's override, else the model's registry estimate, else 0
+  // (claimable by any worker). Every read goes together: each model's source and estimate, and the overrides.
+  const [overrides, ...resolved] = await Promise.all([
+    readJobOverrides(database, modelIds, own),
+    ...modelIds.map((model) =>
+      Promise.all([
+        resolveModelSourceFromDatabase(database, model),
+        database
+          .select({ vram: studioModels.vramGbEstimate })
+          .from(studioModels)
+          .where(eq(studioModels.id, model))
+          .get(),
+      ]),
+    ),
+  ])
   const models = new Map<
     string,
     { modelSourceJson: string; vram: number; overrides: ParameterValues }
   >()
-  for (const model of new Set(inputs.map((input) => input.model))) {
-    // VRAM gates which workers may claim the job: the caller's override, else the model's
-    // registry estimate, else 0 (claimable by any worker). Both reads go together.
-    const [modelSource, vramRow] = await Promise.all([
-      resolveModelSourceFromDatabase(database, model),
-      database
-        .select({
-          id: studioModels.id,
-          vram: studioModels.vramGbEstimate,
-          parameterSchemaJson: studioModels.parameterSchemaJson,
-          parameterOverridesJson: studioModels.parameterOverridesJson,
-        })
-        .from(studioModels)
-        .where(eq(studioModels.id, model))
-        .get(),
-    ])
+  for (const [index, model] of modelIds.entries()) {
+    const [modelSource, vramRow] = resolved[index] ?? []
     if (!modelSource) {
       throw new Error(
         `model "${model}" is not in the studio registry (studioModels): cannot enqueue`,
@@ -97,7 +107,7 @@ export async function enqueueGraphicsJobs(
     models.set(model, {
       modelSourceJson: JSON.stringify(modelSource),
       vram: vramRow?.vram ?? 0,
-      overrides: vramRow === undefined ? {} : storedParametersOf(vramRow).overrides,
+      overrides: overrides.get(model) ?? {},
     })
   }
   const rowOf = (input: EnqueueInput) => {
@@ -122,7 +132,7 @@ export async function enqueueGraphicsJobs(
         prompt: input.prompt,
         kind: input.task.kind,
         task: JSON.stringify(
-          withTeamDefaults(input.task, models.get(input.model)?.overrides ?? {}),
+          withParameterDefaults(input.task, models.get(input.model)?.overrides ?? {}),
         ),
         modelSource: row.modelSource,
       })

@@ -27,6 +27,7 @@ const makeApp = () =>
       c.set('brainstormRepository', new BrainstormRepository(database))
       c.set('newId', () => String((ids += 1)))
       c.set('uid', WEBBER)
+      c.set('app', null)
       c.set('role', 'member')
       await next()
     })

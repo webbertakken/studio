@@ -1,8 +1,8 @@
 import type { StudioActor } from '../../shared/agentAccess'
 import type { PlayerUid } from '../../shared/kernel'
 import type { Role } from '../../shared/roles'
-import type { Scope } from '../../shared/scopes'
 import type { StudioEnv } from '../env'
+import type { AppCaller } from './studioAccess'
 
 /** Environment bindings required by the studio auth middleware */
 export type StudioAuthEnv = StudioEnv
@@ -19,7 +19,7 @@ export type StudioAuthContext = {
     actor: StudioActor
     /** Set by a route that audited its own change, so the agent-write record is not doubled. */
     audited: boolean
-    /** A connected app's approved scopes when an app token called; null for members and agents. */
-    appScopes: ReadonlyArray<Scope> | null
+    /** The connected app and its approved scopes when an app token called; null for members and agents. */
+    app: AppCaller | null
   }
 }

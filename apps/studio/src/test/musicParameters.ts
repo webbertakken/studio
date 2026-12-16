@@ -2,7 +2,7 @@
 import {
   ModelParameters,
   type ModelParameter,
-  type ParameterValues,
+  OverrideLayers,
 } from '../shared/types/modelParameters'
 
 const SCHEMA: ReadonlyArray<ModelParameter> = [
@@ -53,6 +53,6 @@ const SCHEMA: ReadonlyArray<ModelParameter> = [
   },
 ]
 
-/** ACE Music's parameters with `overrides` set. */
-export const musicParameters = (overrides: ParameterValues = {}) =>
-  ModelParameters.defaults(SCHEMA, overrides)
+/** ACE Music's parameters with the team's and the caller's own overrides set. */
+export const musicParameters = (layers: Partial<OverrideLayers> = {}) =>
+  ModelParameters.defaults(SCHEMA, { ...OverrideLayers.none, ...layers })

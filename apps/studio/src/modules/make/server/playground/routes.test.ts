@@ -92,6 +92,7 @@ const makeApp = (role: Role = 'owner') =>
       c.set('now', () => `2026-10-07T12:00:0${ids}.000Z`)
       c.set('newId', () => `img-${(ids += 1)}`)
       c.set('uid', WEBBER.uid)
+      c.set('app', null)
       c.set('actor', WEBBER)
       c.set('role', role)
       await next()

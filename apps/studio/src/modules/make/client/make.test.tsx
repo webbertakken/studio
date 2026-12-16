@@ -285,12 +285,17 @@ describe('Make: picture options', () => {
     expect(calls.generate).not.toHaveBeenCalled()
   })
 
-  it("keeps a typed value as the team's default, and sends the options back to their defaults", async () => {
+  it("keeps a typed value as the member's own default, and sends the options back to their defaults", async () => {
     const { parameters } = renderMake()
     await userEvent.click(screen.getByRole('button', { name: 'Options' }))
     await userEvent.type(screen.getByLabelText('Steps'), '20')
-    await userEvent.click(screen.getByRole('button', { name: 'Make 20 the default for Steps' }))
-    expect(parameters.setDefault).toHaveBeenCalledWith('z-image-turbo-q4_k_m.gguf', 'steps', 20)
+    await userEvent.click(screen.getByRole('button', { name: 'Make 20 your default for Steps' }))
+    expect(parameters.setDefault).toHaveBeenCalledWith(
+      'z-image-turbo-q4_k_m.gguf',
+      'steps',
+      20,
+      'mine',
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Back to the defaults' }))
     expect(screen.getByLabelText<HTMLInputElement>('Steps').value).toBe('')
     expect(screen.getByRole('button', { name: 'Options' })).toBeDefined()

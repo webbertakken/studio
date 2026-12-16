@@ -15,6 +15,7 @@ import {
 } from '../../../shared/brainstorm/limits'
 import { telemetry } from '../../../shared/telemetry'
 import { enqueueGraphicsJobs, type EnqueueInput } from '../../generation/server/enqueue'
+import { OverrideHolder } from '../../generation/server/modelParameterStore'
 import type { BrainstormApp } from './types'
 
 /** One warm-up job: a picture the size Brainstorming paints, of a fixed prompt. */
@@ -47,7 +48,7 @@ export const warmUpRoutes = new Hono<BrainstormApp>().post('/warm', async (c) =>
   }
   const newId = c.get('newId')
   const jobs = Array.from({ length: WARM_UP_JOBS }, () => warmUpJobOf(`warm-${newId()}`, model))
-  await enqueueGraphicsJobs(c.env, jobs)
+  await enqueueGraphicsJobs(c.env, jobs, OverrideHolder.ownOf(c.get('uid'), c.get('app')))
   telemetry.trace('brainstorm', 'warm-up queued', { count: jobs.length, model })
   return c.json({ queued: jobs.length }, 202)
 })

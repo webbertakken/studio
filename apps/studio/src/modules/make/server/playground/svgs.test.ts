@@ -73,6 +73,7 @@ const makeApp = (svgRepository = repository(), actor = WEBBER, role = 'owner' as
       c.set('now', () => `2026-12-06T12:00:0${ids}.000Z`)
       c.set('newId', () => `svg-${(ids += 1)}`)
       c.set('uid', actor.uid)
+      c.set('app', null)
       c.set('actor', actor)
       c.set('role', role)
       await next()

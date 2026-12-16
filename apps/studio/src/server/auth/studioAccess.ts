@@ -16,6 +16,9 @@ import { looksLikeAppToken, verifyAppToken } from './appTokens'
 import { authSecret, authServer } from './authServer'
 import { user } from './schema'
 
+/** A connected app calling with its token: its id and the scopes still approved for it. */
+export type AppCaller = { readonly id: string; readonly scopes: ReadonlyArray<Scope> }
+
 export type StudioAccess =
   | {
       readonly ok: true
@@ -24,8 +27,8 @@ export type StudioAccess =
       readonly displayName: string
       readonly role: Role
       readonly actor: StudioActor
-      /** A connected app's approved scopes, when an app token called (connected-apps.md). */
-      readonly appScopes?: ReadonlyArray<Scope>
+      /** The connected app and its approved scopes, when an app token called (connected-apps.md). */
+      readonly app?: AppCaller
     }
   | {
       readonly ok: false
@@ -142,7 +145,10 @@ const resolveApp = async (env: StudioEnv, token: string): Promise<StudioAccess> 
     displayName: actor.label,
     role: 'member',
     actor,
-    appScopes: claims.scopes.filter((scope) => app.approvedScopes.includes(scope)),
+    app: {
+      id: claims.appId,
+      scopes: claims.scopes.filter((scope) => app.approvedScopes.includes(scope)),
+    },
   }
 }
 

@@ -120,23 +120,32 @@ states what the registry is and the rules it keeps.
   sampler, scheduler, noise (eta), clip skip, random numbers, picture guidance and skip-layer guidance (advanced);
   Flux models add their distilled guidance. Steps, guidance and sampler default to the model's own CLI defaults, the
   rest to `sd-cli`'s. An option beyond steps, guidance and sampler runs the picture without a warm model.
-- **Overrides** (`parameterOverridesJson`): the team's own default of a parameter, kept apart from the schema, so the
-  original stays visible beside it and clearing an override returns to it. A model save never writes them.
-  `GET /generation/models/:id/parameters` answers each parameter with `original`, `override` and `current`;
-  `PUT /generation/models/:id/parameters/:key` `{ value, reason? }` sets one, `value: null` clears it. Any member
-  sets one, and so their agent (`yarn studio model params`, `model param set`, `model param clear`); the value is
-  checked against the schema, and every change is audited (`modelParameterDefaultChanged`, with its key, from, to,
-  original and reason).
-- **Every job of a model** carries its team defaults: queueing lays them under the task's own `options`, for picture
-  and music tasks, whichever route queued it.
+- **Overrides** (`modelParameterOverride`, migration 0016): a default of a parameter kept apart from the schema, so
+  the original stays visible beside it and clearing an override returns to it, in three layers: the team's, each
+  member's own and each connected app's own. A model save never writes them; removing a model removes them.
+- **Precedence**: in the studio a job takes the member's own override, else the team's, else the model's original; a
+  job a connected app queues (its handed token or its server token) takes the app's own instead of a member's. A
+  value the request asks for wins over all three. An agent's own overrides are its member's.
+- **Reading and setting**: `GET /generation/models/:id/parameters[?for=app:<id>]` answers each parameter with
+  `original`, `team`, `own` (the caller's, or that app's) and `current`, and names whose `own` is (`mine` or
+  `app:<id>`); `PUT /generation/models/:id/parameters/:key` `{ value, for?, reason? }` sets one for `for`: `mine`
+  (the default: the caller's own, an app's when an app calls), `team` or `app:<id>` of an app there is; `value:
+  null` clears it. Any member sets the team's, their own or any app's, and so their agent (`yarn studio model
+  params`, `model param set`, `model param clear`, each with `--for`); an app sets and reads only its own (`403`).
+  The value is checked against the schema, and every change is audited (`modelParameterDefaultChanged`, with whose
+  override it is as `for`: `team`, `member:<id>` or `app:<id>`, and its key, from, to, original and reason).
+- **In the composer** each control says its default and whose it is (yours, the team's, the model's); a value typed
+  in can be made your default or the team's, and the nearest override reset: yours, else the team's.
+- **Every job of a model** carries its caller's defaults: queueing lays them under the task's own `options`, for picture
+  and music tasks, whichever route queued it (`POST /generation/jobs/create` included).
 - **A task's options**: a request names the parameters it sets (`parameters`, by key), checked against the model's
   schema before anything is queued (a key it lacks or a value outside its range is refused with `400`, naming it);
   the overrides lie under the asked values, and the take keeps the result. The task carries them as `options`,
   nested as the model spells them, and the worker passes them to the model untouched, refusing for good any key
   outside its engine's short allowlist (studio-worker `docs/local-api.md`, Model options).
 - **A picture run's options** (`runRole`): a run of a role names its parameters too; they are checked against the
-  schema of the registry model its local route runs (`localModelOf`) and carried as the task's `options`, the team
-  defaults laid under them on queueing. A hosted route refuses them: its provider sets its own.
+  schema of the registry model its local route runs (`localModelOf`) and carried as the task's `options`, the
+  caller's defaults laid under them on queueing. A hosted route refuses them: its provider sets its own.
 
 ## Offer composition
 

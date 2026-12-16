@@ -20,7 +20,7 @@ const models = [
     id: 'ace-music-v1-flash',
     displayName: 'ACE Music V1 Flash',
     maxSeconds: 600,
-    parameters: musicParameters({ cfg_scale: 3 }),
+    parameters: musicParameters({ team: { cfg_scale: 3 } }),
   },
 ]
 
@@ -112,7 +112,7 @@ describe('Music with a music model', () => {
     expect(screen.getByText('Model settings · 1')).toBeTruthy()
     // The team's guidance, 3, is the default; the model's own, 1, is said beside it.
     expect(screen.getByLabelText('Guidance').getAttribute('placeholder')).toBe('3')
-    expect(screen.getByText("Default 3, set for the team; the model's is 1")).toBeTruthy()
+    expect(screen.getByText("Default 3, the team's; the model's is 1")).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: /Make a song/ }))
     expect(calls.composeSongs).toHaveBeenCalledWith({
       prompt: 'jazz trio',
@@ -123,22 +123,28 @@ describe('Music with a music model', () => {
     })
   })
 
-  it('keeps a value as the team’s default, and resets it to the model’s', async () => {
+  it('keeps a value as the team’s default, and resets the team’s to the model’s', async () => {
     const { calls, onStarted } = renderMusic([])
     await userEvent.click(screen.getByRole('button', { name: 'Options' }))
     await userEvent.click(screen.getByText('Model settings'))
     await userEvent.selectOptions(screen.getByLabelText('Sampler'), 'euler50')
     await userEvent.click(
-      screen.getByRole('button', { name: 'Make euler50 the default for Sampler' }),
+      screen.getByRole('button', { name: "Make euler50 the team's default for Sampler" }),
     )
     expect(calls.setParameterDefault).toHaveBeenCalledWith(
       'ace-music-v1-flash',
       'sampler',
       'euler50',
+      'team',
     )
     expect(onStarted).toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset Guidance to 1' }))
-    expect(calls.setParameterDefault).toHaveBeenCalledWith('ace-music-v1-flash', 'cfg_scale', null)
+    await userEvent.click(screen.getByRole('button', { name: "Reset the team's Guidance to 1" }))
+    expect(calls.setParameterDefault).toHaveBeenCalledWith(
+      'ace-music-v1-flash',
+      'cfg_scale',
+      null,
+      'team',
+    )
   })
 
   it('says why a draft cannot be made, in the composer', async () => {

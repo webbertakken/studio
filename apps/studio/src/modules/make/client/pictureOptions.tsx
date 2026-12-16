@@ -13,18 +13,23 @@ import type {
 } from '../../../shared/types/modelParameters'
 import type { ModelRole } from '../../../shared/types/modelRoles'
 import { loadModelParameters } from '../../generation/client/generationApi'
-import { ParameterControls } from './parameterControls'
+import {
+  type DefaultHolder,
+  ParameterControls,
+  type SetParameterDefault,
+} from './parameterControls'
 import { TypedParameters } from './typedParameters'
 
 /** The parameters of the picture models a role runs locally, and how one's default is kept for the team. */
 export type PictureParameters = {
   /** Each registry model's parameters with their defaults, by its id. */
   readonly byModel: Readonly<Record<string, ReadonlyArray<ParameterDefault>>>
-  /** Keep `value` as model `registryModelId`'s default of `key` for the team (null: the model's own); a refusal, or null. */
+  /** Keep `value` as model `registryModelId`'s default of `key` for `holder` (null clears theirs); a refusal, or null. */
   readonly setDefault: (
     registryModelId: string,
     key: string,
     value: ParameterValue | null,
+    holder: DefaultHolder,
   ) => Promise<string | null>
 }
 
@@ -54,7 +59,7 @@ const OptionsPanel = ({
   parameters: ReadonlyArray<ParameterDefault>
   values: TypedParameters
   onValues: (values: TypedParameters) => void
-  onSetDefault: (key: string, value: ParameterValue | null) => Promise<string | null>
+  onSetDefault: SetParameterDefault
 }) => {
   const advanced = parameters.filter((entry) => entry.parameter.level === 'advanced')
   const advancedSet = TypedParameters.count(
@@ -128,7 +133,9 @@ export const usePictureOptions = (
         parameters={parameters}
         values={values}
         onValues={(next) => setValuesByModel((all) => ({ ...all, [registryModelId]: next }))}
-        onSetDefault={(key, value) => pictureParameters.setDefault(registryModelId, key, value)}
+        onSetDefault={(key, value, holder) =>
+          pictureParameters.setDefault(registryModelId, key, value, holder)
+        }
       />
     ) : null,
     read: () => TypedParameters.read(parameters, values),

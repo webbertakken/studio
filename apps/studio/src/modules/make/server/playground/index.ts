@@ -6,6 +6,7 @@
 
 import { retryableD1 } from '../../../../server/db/withD1Retry'
 import { studioModule } from '../../../../server/shared/studioModule'
+import { OverrideHolder } from '../../../generation/server/modelParameterStore'
 import { runRoleDependenciesOf } from '../../../generation/server/roles/dependencies'
 import { meshRoutes } from './meshes'
 import { MeshRepository } from './meshRepository'
@@ -22,12 +23,14 @@ export default studioModule<PlaygroundApp>({
   scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     const origin = new URL(c.req.url).origin
+    // Read when a job is queued, after the studio's auth has named the caller.
+    const own = () => OverrideHolder.ownOf(c.get('uid'), c.get('app'))
     c.set('playgroundRepository', new PlaygroundRepository(retryableD1(c.env.STUDIO_DB)))
-    c.set('runRoleDeps', runRoleDependenciesOf(c.env, origin))
+    c.set('runRoleDeps', runRoleDependenciesOf(c.env, origin, own))
     c.set('meshRepository', new MeshRepository(retryableD1(c.env.STUDIO_DB)))
-    c.set('meshDependencies', pictureRunDependenciesOf(c.env, origin, 'mesh'))
+    c.set('meshDependencies', pictureRunDependenciesOf(c.env, origin, 'mesh', own))
     c.set('svgRepository', new SvgRepository(retryableD1(c.env.STUDIO_DB)))
-    c.set('svgDependencies', pictureRunDependenciesOf(c.env, origin, 'svg'))
+    c.set('svgDependencies', pictureRunDependenciesOf(c.env, origin, 'svg', own))
     c.set('now', () => new Date().toISOString())
     c.set('newId', () => crypto.randomUUID())
     await next()

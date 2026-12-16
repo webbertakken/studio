@@ -14,6 +14,8 @@ export type Caller = {
    */
   readonly kind: 'member' | 'agent' | 'app'
   readonly userId: string
+  /** The connected app calling, for kind `app`; null otherwise. */
+  readonly appId: string | null
   readonly role: Role
   readonly scopes: ReadonlySet<Scope>
 }
@@ -26,10 +28,11 @@ export const resolveCaller = createMiddleware<CallerContext>(async (context, nex
     'caller',
     access.ok
       ? {
-          kind: access.appScopes ? 'app' : access.actor.kind === 'agent' ? 'agent' : 'member',
+          kind: access.app ? 'app' : access.actor.kind === 'agent' ? 'agent' : 'member',
           userId: access.uid,
+          appId: access.app?.id ?? null,
           role: access.role,
-          scopes: access.appScopes ? new Set(access.appScopes) : sessionScopes(access.role),
+          scopes: access.app ? new Set(access.app.scopes) : sessionScopes(access.role),
         }
       : null,
   )

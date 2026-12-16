@@ -87,8 +87,6 @@ export const studioModels = sqliteTable('studioModels', {
   defaultSettingsJson: text('defaultSettingsJson').notNull().default('{}'),
   /** JSON `ParameterSchema`: the model's parameters with their original defaults (migration 0014). */
   parameterSchemaJson: text('parameterSchemaJson').notNull().default('[]'),
-  /** JSON `ParameterValues`: the owner's overrides of those defaults, kept apart from the schema. */
-  parameterOverridesJson: text('parameterOverridesJson').notNull().default('{}'),
   /** Result of the most recent static check (HEAD + capability sanity). */
   staticCheckJson: text('staticCheckJson'),
   /** Result of the most recent live check (real verification job). */
@@ -109,6 +107,32 @@ export const studioModels = sqliteTable('studioModels', {
  * MUST support to be compatible, plus the profile-level default
  * settings the orchestrator layers under per-game overrides.
  */
+/** Whose override a row is (migration 0016): the team's, a member's own, or a connected app's own. */
+export const overrideHolderKinds = ['team', 'member', 'app'] as const
+
+/**
+ * One override of one model parameter's default, in one layer (models-and-profiles.md, "Parameters"; migration 0016),
+ * kept apart from the model's schema so its original stays visible.
+ */
+export const modelParameterOverrides = sqliteTable(
+  'modelParameterOverride',
+  {
+    modelId: text('modelId')
+      .notNull()
+      .references(() => studioModels.id, { onDelete: 'cascade' }),
+    holderKind: text('holderKind').$type<(typeof overrideHolderKinds)[number]>().notNull(),
+    /** The member's or the app's id; '' for the team. */
+    holderId: text('holderId').notNull(),
+    key: text('key').notNull(),
+    /** The value as JSON: a number, a string or a boolean. */
+    valueJson: text('valueJson').notNull(),
+    updatedAt: text('updatedAt').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.modelId, table.holderKind, table.holderId, table.key] }),
+  ],
+)
+
 export const studioTaskProfiles = sqliteTable('studioTaskProfiles', {
   id: text('id').primaryKey(),
   displayName: text('displayName').notNull(),

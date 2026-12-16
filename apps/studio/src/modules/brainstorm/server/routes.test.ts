@@ -36,6 +36,7 @@ const makeApp = (uid = WEBBER) =>
       c.set('newId', () => `id-${(ids += 1)}`)
       c.set('background', (task) => background.push(task))
       c.set('uid', uid)
+      c.set('app', null)
       c.set('actor', actorOf(uid))
       c.set('role', 'member')
       await next()
