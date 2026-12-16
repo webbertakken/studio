@@ -39,7 +39,7 @@ export type ModelInput = {
   readonly supportedFields?: readonly string[] | undefined
   readonly exposedFields?: readonly string[] | undefined
   readonly defaultSettings?: Readonly<Record<string, unknown>> | undefined
-  /** The model's parameters with their original defaults; an owner's overrides are never part of a save. */
+  /** The model's parameters with their original defaults; overrides are kept apart and never part of a save. */
   readonly parameterSchema?: ParameterSchema | undefined
   readonly enabled?: boolean | undefined
 }
@@ -69,7 +69,7 @@ type ModelRow = typeof studioModels.$inferSelect
 /** The columns a save writes: every field the input carries, and the static check it ran. */
 export type StoredModelColumns = Omit<
   ModelRow,
-  'id' | 'liveCheckJson' | 'addedBy' | 'createdAt' | 'updatedAt' | 'parameterOverridesJson'
+  'id' | 'liveCheckJson' | 'addedBy' | 'createdAt' | 'updatedAt'
 >
 
 /** A save's input as the `studioModels` columns hold it; `storedModelInput` reads it back. */

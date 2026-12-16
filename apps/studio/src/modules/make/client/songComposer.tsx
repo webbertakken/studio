@@ -1,5 +1,3 @@
-// Make: Music's composer for a music model (information-architecture.md, Make: Music): the description first; lyrics
-// with a palette of section tags, Instrumental, the length and the takes as chips; everything else behind Options.
 import { ListMusic, Mic, Music2, Repeat, SlidersHorizontal, X } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react'
 import { Chip, type ComposerRefusal, Pill } from '../../../design/controls'
@@ -7,6 +5,9 @@ import type { MusicModel } from '../../../shared/music/songs'
 import { SONG_TITLE_MAX } from '../../../shared/music/songWords'
 import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { MusicLimits } from '../../../shared/types/music'
+// Make: Music's composer for a music model (information-architecture.md, Make: Music): the description first; lyrics
+// with a palette of section tags, Instrumental, the length and the takes as chips; everything else behind Options.
+import type { DefaultHolder } from './parameterControls'
 import { lengthWords, SECTION_TAGS, SongDraft, songLengths, withSectionTag } from './songDraft'
 import { SongOptions } from './songOptions'
 
@@ -218,11 +219,12 @@ export const SongComposer = ({
   captionRef: RefObject<HTMLTextAreaElement | null>
   onDraft: (draft: SongDraft) => void
   onCompose: (body: Record<string, unknown>) => Promise<ComposerRefusal | undefined>
-  /** Keep a parameter's default for the team on model `modelId`; a refusal, or null. */
+  /** Keep a parameter's default for `holder` on model `modelId`; a refusal, or null. */
   onSetDefault: (
     modelId: string,
     key: string,
     value: ParameterValue | null,
+    holder: DefaultHolder,
   ) => Promise<string | null>
 }) => {
   const titleId = useId()
@@ -305,7 +307,7 @@ export const SongComposer = ({
             modelId={model?.id ?? ''}
             onDraft={onDraft}
             onModel={setModelId}
-            onSetDefault={(key, value) => onSetDefault(model?.id ?? '', key, value)}
+            onSetDefault={(key, value, holder) => onSetDefault(model?.id ?? '', key, value, holder)}
           />
         </div>
       ) : null}

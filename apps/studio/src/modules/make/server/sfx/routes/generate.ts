@@ -23,6 +23,7 @@ import {
   soundSecondsRefusal,
   SOUND_MODEL_ID,
 } from '../../../../../shared/types/sound'
+import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { generateSoundEffect } from '../providers/elevenlabs'
 import {
@@ -183,7 +184,16 @@ async function generateWithModel(
       updatedAt: now,
       createdBy: c.get('uid'),
     })
-  await queueSoundTake(c.env, { id: job.id, game: job.game, model: model.id }, take)
+  await queueSoundTake(
+    c.env,
+    {
+      id: job.id,
+      game: job.game,
+      model: model.id,
+      own: OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+    },
+    take,
+  )
   return c.json({ id: job.id, status: 'pending' }, 202)
 }
 
@@ -249,7 +259,16 @@ async function regenerateWithModel(
       updatedAt: new Date().toISOString(),
     })
     .where(eq(studioSfxJobs.id, stored.id))
-  await queueSoundTake(c.env, { id: stored.id, game: stored.game, model: model.id }, take)
+  await queueSoundTake(
+    c.env,
+    {
+      id: stored.id,
+      game: stored.game,
+      model: model.id,
+      own: OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+    },
+    take,
+  )
   return c.json({ id: stored.id, status: 'pending' }, 202)
 }
 

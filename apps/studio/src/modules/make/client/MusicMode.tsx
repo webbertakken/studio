@@ -1,6 +1,3 @@
-// Make's Music mode (information-architecture.md, Make: Music): songs run as rows, newest first, each with Play, its
-// plan and what can be made from it; the composer below describes the next song. With a music model on the studio's
-// machines every option of the model is one disclosure away, each with its default; without one, Suno takes words.
 import { Music2 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ApiResult } from '../../../client/api'
@@ -10,6 +7,10 @@ import type { MusicModel } from '../../../shared/music/songs'
 import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { ACE_MUSIC_ATTRIBUTION } from '../../../shared/types/music'
 import { type AudioApi, type Song, songPathOf } from './audioApi'
+// Make's Music mode (information-architecture.md, Make: Music): songs run as rows, newest first, each with Play, its
+// plan and what can be made from it; the composer below describes the next song. With a music model on the studio's
+// machines every option of the model is one disclosure away, each with its default; without one, Suno takes words.
+import type { DefaultHolder } from './parameterControls'
 import { SongComposer } from './songComposer'
 import { SONG_EXAMPLES, SongDraft } from './songDraft'
 import { planWords, songName, SongRow } from './songRows'
@@ -152,8 +153,13 @@ export const MusicMode = ({
     if (result.ok) await onStarted()
     return refusalOf(result)
   }
-  const setDefault = async (modelId: string, key: string, value: ParameterValue | null) => {
-    const result = await api.setParameterDefault(modelId, key, value)
+  const setDefault = async (
+    modelId: string,
+    key: string,
+    value: ParameterValue | null,
+    holder: DefaultHolder,
+  ) => {
+    const result = await api.setParameterDefault(modelId, key, value, holder)
     if (!result.ok) return result.error.error
     await onStarted()
     return null

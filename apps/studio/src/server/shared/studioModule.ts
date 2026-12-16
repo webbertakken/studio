@@ -35,7 +35,7 @@ const requireModuleScope =
     Variables: StudioAuthContext['Variables']
   }> =>
   async (c, next) => {
-    const granted = c.get('appScopes')
+    const granted = c.get('app')?.scopes
     const needed = READ_METHODS.has(c.req.method) ? scopes.read : scopes.write
     if (granted && !granted.includes(needed))
       return refuse(403, 'scope_missing', `This needs ${needed}`, needed)

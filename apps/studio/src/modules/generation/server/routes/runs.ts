@@ -1,8 +1,3 @@
-/**
- * Runs (public-api.md, Runs): the one way for a caller to run a role; the studio picks the route, local or hosted.
- * `POST /runs` is multipart: `run`, the run as JSON, and the `picture` and `mask` files a change or a removal works
- * on. `GET /runs/:id?route=` reads its state; a done run whose caller named a destination starts its delivery.
- */
 import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { jsonOrNull } from '../../../../shared/jsonText'
@@ -24,6 +19,12 @@ import {
   rememberDeliverTo,
 } from '../../../apps/server/jobDeliveries'
 import { deliveryWorld } from '../../../apps/server/routes'
+/**
+ * Runs (public-api.md, Runs): the one way for a caller to run a role; the studio picks the route, local or hosted.
+ * `POST /runs` is multipart: `run`, the run as JSON, and the `picture` and `mask` files a change or a removal works
+ * on. `GET /runs/:id?route=` reads its state; a done run whose caller named a destination starts its delivery.
+ */
+import { OverrideHolder } from '../modelParameterStore'
 import { runRoleDependenciesOf } from '../roles/dependencies'
 import { readRun, runRole } from '../roles/runRole'
 import type { GraphicsApp } from '../types'
@@ -125,21 +126,24 @@ export const runRoutes = new Hono<GraphicsApp>()
       if (!checked.ok) return c.json({ error: checked.reason, code: 'bad_deliver_to' }, 400)
     }
     const origin = new URL(c.req.url).origin
-    const result = await runRole(runRoleDependenciesOf(c.env, origin), {
-      role: run.role,
-      gameId: run.project,
-      modelId: run.modelId ?? null,
-      runId,
-      requestedBy: c.get('actor').label,
-      ...(run.prompt === undefined ? {} : { prompt: run.prompt }),
-      ...(size === undefined ? {} : { size }),
-      ...(run.instruction === undefined ? {} : { instruction: run.instruction }),
-      ...(picture ? { picture } : {}),
-      ...(mask ? { mask: { bytes: mask } } : {}),
-      ...(run.box === undefined ? {} : { box: run.box }),
-      ...(isPlainObject(run.parameters) ? { parameters: run.parameters } : {}),
-      seed: run.seed ?? JobSeed.fresh(),
-    })
+    const result = await runRole(
+      runRoleDependenciesOf(c.env, origin, () => OverrideHolder.ownOf(c.get('uid'), c.get('app'))),
+      {
+        role: run.role,
+        gameId: run.project,
+        modelId: run.modelId ?? null,
+        runId,
+        requestedBy: c.get('actor').label,
+        ...(run.prompt === undefined ? {} : { prompt: run.prompt }),
+        ...(size === undefined ? {} : { size }),
+        ...(run.instruction === undefined ? {} : { instruction: run.instruction }),
+        ...(picture ? { picture } : {}),
+        ...(mask ? { mask: { bytes: mask } } : {}),
+        ...(run.box === undefined ? {} : { box: run.box }),
+        ...(isPlainObject(run.parameters) ? { parameters: run.parameters } : {}),
+        seed: run.seed ?? JobSeed.fresh(),
+      },
+    )
     if (!result.ok) {
       telemetry.trace('generation', 'run refused', { project: run.project, reason: result.reason })
       return c.json({ error: result.message, reason: result.reason }, 409)
@@ -175,10 +179,15 @@ export const runRoutes = new Hono<GraphicsApp>()
     const route = memberOf(['local', 'hosted'] as const, c.req.query('route'))
     if (route === null) return c.json({ error: 'route must be local or hosted' }, 400)
     const runId = c.req.param('id')
-    const state = await readRun(runRoleDependenciesOf(c.env, new URL(c.req.url).origin), {
-      runId,
-      route,
-    })
+    const state = await readRun(
+      runRoleDependenciesOf(c.env, new URL(c.req.url).origin, () =>
+        OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+      ),
+      {
+        runId,
+        route,
+      },
+    )
     if (state.status === 'done')
       defer(
         c,

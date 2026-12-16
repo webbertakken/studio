@@ -4,6 +4,7 @@ import {
   decodeParameterValues,
   type ModelParameter,
   ModelParameters,
+  OverrideLayers,
   type ParameterSchema,
 } from './modelParameters'
 
@@ -143,26 +144,71 @@ describe('ModelParameters.options', () => {
 })
 
 describe('ModelParameters.defaults', () => {
-  it('keeps the original default beside an override, the override current', () => {
-    const defaults = ModelParameters.defaults(schema, { cfg_scale: 3 })
-    expect(defaults.find((entry) => entry.parameter.key === 'cfg_scale')).toEqual({
+  const entryOf = (layers: OverrideLayers, key: string) =>
+    ModelParameters.defaults(schema, layers).find((entry) => entry.parameter.key === key)
+
+  it("keeps the model's original beside the team's and the caller's own, the own one current", () => {
+    expect(entryOf({ team: { cfg_scale: 3 }, own: { cfg_scale: 5 } }, 'cfg_scale')).toEqual({
       parameter: guidance,
       original: 1,
-      override: 3,
+      team: 3,
+      own: 5,
+      current: 5,
+    })
+  })
+
+  it("takes the team's over the original when the caller has none of their own", () => {
+    expect(entryOf({ team: { cfg_scale: 3 }, own: {} }, 'cfg_scale')).toMatchObject({
+      team: 3,
+      own: null,
       current: 3,
     })
-    expect(defaults.find((entry) => entry.parameter.key === 'sampler')).toEqual({
+  })
+
+  it("takes the caller's own over the original when the team has none", () => {
+    expect(entryOf({ team: {}, own: { sampler: 'euler' } }, 'sampler')).toMatchObject({
+      original: 'ab3',
+      team: null,
+      own: 'euler',
+      current: 'euler',
+    })
+  })
+
+  it('keeps the original current without any override', () => {
+    expect(entryOf(OverrideLayers.none, 'sampler')).toEqual({
       parameter: sampler,
       original: 'ab3',
-      override: null,
+      team: null,
+      own: null,
       current: 'ab3',
     })
   })
 
   it('drops an override the schema no longer allows', () => {
-    const defaults = ModelParameters.defaults(schema, { cfg_scale: 50, gone: 1 })
-    expect(defaults.find((entry) => entry.parameter.key === 'cfg_scale')?.override).toBeNull()
+    const defaults = ModelParameters.defaults(schema, {
+      team: { cfg_scale: 50, gone: 1 },
+      own: { cfg_scale: 0 },
+    })
+    expect(defaults.find((entry) => entry.parameter.key === 'cfg_scale')).toMatchObject({
+      team: null,
+      own: null,
+      current: 1,
+    })
     expect(defaults).toHaveLength(schema.length)
+  })
+})
+
+describe('ModelParameters.overridesOf', () => {
+  it("names each overridden parameter's value: the caller's own over the team's", () => {
+    const defaults = ModelParameters.defaults(schema, {
+      team: { cfg_scale: 3, redo: 32 },
+      own: { cfg_scale: 5, sampler: 'euler' },
+    })
+    expect(ModelParameters.overridesOf(defaults)).toEqual({
+      cfg_scale: 5,
+      redo: 32,
+      sampler: 'euler',
+    })
   })
 })
 
@@ -235,7 +281,7 @@ describe('decodeParameterValues', () => {
 })
 
 describe('ModelParameters.atDefault', () => {
-  const [entry] = ModelParameters.defaults([guidance], { cfg_scale: 3 })
+  const [entry] = ModelParameters.defaults([guidance], { team: { cfg_scale: 3 }, own: {} })
 
   it('holds for an empty field and for the current default typed out', () => {
     if (entry === undefined) throw new Error('no entry')

@@ -15,6 +15,7 @@ import { storedRecord } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import { SOUND_EXTENSION, type WorkerSoundTaskPayload } from '../../../../shared/types/sound'
 import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
+import type { OwnHolder } from '../../../generation/server/modelParameterStore'
 
 /** The queue's folder for a sound job's takes: its kind (generation-queue.md, "Completion"). */
 const SOUND_ASSET_TYPE = 'sound'
@@ -63,7 +64,13 @@ export type SoundTake = {
 /** Queue (or requeue) the job's `sound` job with this take's task. */
 export async function queueSoundTake(
   env: SoundTakeEnv,
-  job: { readonly id: string; readonly game: string; readonly model: string },
+  job: {
+    readonly id: string
+    readonly game: string
+    readonly model: string
+    /** Whose parameter overrides the take is made with, over the team's. */
+    readonly own: OwnHolder
+  },
   take: SoundTake,
 ): Promise<void> {
   const task: WorkerSoundTaskPayload = {
@@ -74,13 +81,17 @@ export async function queueSoundTake(
     loop: take.loop,
     ext: SOUND_EXTENSION,
   }
-  await enqueueGraphicsJob(env, {
-    jobId: job.id,
-    gameId: job.game,
-    model: job.model,
-    prompt: take.prompt,
-    task,
-  })
+  await enqueueGraphicsJob(
+    env,
+    {
+      jobId: job.id,
+      gameId: job.game,
+      model: job.model,
+      prompt: take.prompt,
+      task,
+    },
+    job.own,
+  )
   telemetry.trace('sfx', 'sound take queued', {
     jobId: job.id,
     game: job.game,

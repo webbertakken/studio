@@ -66,7 +66,8 @@ describe('the music models', () => {
     expect(parameters.find((entry) => entry.parameter.key === 'cfg_scale')).toMatchObject({
       parameter: { key: 'cfg_scale', min: 1, max: 20 },
       original: 1,
-      override: null,
+      team: null,
+      own: null,
       current: 1,
     })
   })

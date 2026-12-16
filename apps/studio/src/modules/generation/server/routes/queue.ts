@@ -22,8 +22,10 @@ import {
   rememberDeliverTo,
 } from '../../../apps/server/jobDeliveries'
 import { deliveryWorld } from '../../../apps/server/routes'
+import { withParameterDefaults } from '../enqueue'
 import { UNRESOLVED, UNRESOLVED_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
+import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import { withRunInputsAt } from '../roles/runRole'
 import type { GraphicsApp } from '../types'
@@ -222,6 +224,11 @@ export const queueRoutes = new Hono<GraphicsApp>()
       if (!checked.ok) return c.json({ error: checked.reason, code: 'bad_deliver_to' }, 400)
     }
     const modelSourceJson = JSON.stringify(modelSource)
+    const overrides = await readJobOverrides(
+      database,
+      [body.model],
+      OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+    )
     await database
       .insert(graphicsJobs)
       .values({
@@ -234,7 +241,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         attempts: 0,
         prompt,
         kind: body.task.kind,
-        task: JSON.stringify(body.task),
+        task: JSON.stringify(withParameterDefaults(body.task, overrides.get(body.model) ?? {})),
       })
       .onConflictDoUpdate({
         target: [graphicsJobs.gameId, graphicsJobs.id],

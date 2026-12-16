@@ -95,14 +95,18 @@ export const loadModelParameters = (registryModelId: string) =>
     decodeModelParametersView,
   )
 
-/** Keep `value` as a model's default of parameter `key` for the team; null returns to the model's own. */
+/**
+ * Keep `value` as a model's default of parameter `key` for `holder` (`mine`: the member's own, or `team`); null clears
+ * theirs.
+ */
 export const setParameterDefault = (
   registryModelId: string,
   key: string,
   value: ParameterValue | null,
+  holder: 'mine' | 'team',
 ) =>
   callDecoded(
     `${BASE}/models/${encodeURIComponent(registryModelId)}/parameters/${encodeURIComponent(key)}`,
     decodeAnything,
-    { method: 'PUT', ...jsonBody({ value }) },
+    { method: 'PUT', ...jsonBody({ value, for: holder }) },
   )

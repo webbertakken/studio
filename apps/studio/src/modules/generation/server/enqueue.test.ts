@@ -1,4 +1,5 @@
 // Rules: generation-queue.md (Resolved failures): every way a job is queued again opens its failure.
+// models-and-profiles.md ("Parameters"): a job carries its caller's own overrides over the team's, the asked over both.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   OWNER_EMAIL,
@@ -12,10 +13,19 @@ const MODEL = 'z-image-turbo-q4_k_m.gguf'
 
 let worker: StudioWorker
 let cookie: string
+let ownerId: string
+
+const taskOf = async (id: string) => {
+  const row = await worker.env.STUDIO_DB.prepare('SELECT task FROM graphicsJobs WHERE id = ?')
+    .bind(id)
+    .first<{ task: string }>()
+  return JSON.parse(row?.task ?? '{}') as Record<string, unknown>
+}
 
 beforeAll(async () => {
   worker = await startStudioWorker()
   cookie = await worker.signIn(OWNER_EMAIL)
+  ownerId = (await (await worker.request('/api/v1/me', { cookie })).json<{ id: string }>()).id
 })
 
 afterAll(async () => {
@@ -41,13 +51,17 @@ describe('enqueueGraphicsJob', () => {
       body: JSON.stringify({ ids: [id], reason: 'fixed' }),
     })
 
-    await enqueueGraphicsJob(worker.env, {
-      jobId: id,
-      gameId: 'runs',
-      model: MODEL,
-      prompt: 'a',
-      task: { kind: 'image', prompt: 'a' },
-    })
+    await enqueueGraphicsJob(
+      worker.env,
+      {
+        jobId: id,
+        gameId: 'runs',
+        model: MODEL,
+        prompt: 'a',
+        task: { kind: 'image', prompt: 'a' },
+      },
+      { kind: 'member', id: ownerId },
+    )
 
     const listed = await worker.request(`${JOBS}/all?project=runs`, { cookie })
     const { jobs } = await listed.json<{ jobs: { id: string; resolvedAt: string | null }[] }>()
@@ -56,45 +70,94 @@ describe('enqueueGraphicsJob', () => {
 })
 
 describe("a job's model options", () => {
-  const taskOf = async (id: string) => {
-    const row = await worker.env.STUDIO_DB.prepare('SELECT task FROM graphicsJobs WHERE id = ?')
-      .bind(id)
-      .first<{ task: string }>()
-    return JSON.parse(row?.task ?? '{}') as Record<string, unknown>
-  }
-  const override = (key: string, value: unknown) =>
+  const override = (key: string, value: unknown, holder = 'mine') =>
     worker.request(`/api/v1/generation/models/${MODEL}/parameters/${key}`, {
       method: 'PUT',
       cookie,
-      body: JSON.stringify({ value }),
+      body: JSON.stringify({ value, for: holder }),
     })
+  const picture = (jobId: string, options?: Record<string, unknown>) => ({
+    jobId,
+    gameId: 'runs',
+    model: MODEL,
+    prompt: 'a',
+    task: { kind: 'image' as const, prompt: 'a', ...(options === undefined ? {} : { options }) },
+  })
+  const optionsOf = async (jobId: string) => (await taskOf(jobId))['options']
 
-  it("carries the team's overrides, the task's own options over them", async () => {
-    await override('steps', 6)
-    await override('scheduler', 'karras')
-    try {
-      await enqueueGraphicsJob(worker.env, {
-        jobId: 'with-options',
+  beforeAll(async () => {
+    await worker.env.STUDIO_DB.prepare(
+      `INSERT INTO connectedApp (id, origin, manifest, status, approvedScopes, addedBy, addedAt, readAt)
+       VALUES ('minis', 'https://studio-app.minis.gg', '{}', 'approved', '[]', ?, 0, 0)`,
+    )
+      .bind(ownerId)
+      .run()
+    const set = [
+      await override('steps', 6, 'team'),
+      await override('scheduler', 'karras', 'team'),
+      await override('steps', 12),
+      await override('sampling_method', 'heun', 'app:minis'),
+    ]
+    const refused = set.filter((response) => response.status !== 200)
+    if (refused.length > 0) throw new Error(`${refused.length} overrides were refused`)
+  })
+
+  afterAll(async () => {
+    await worker.env.STUDIO_DB.prepare('DELETE FROM modelParameterOverride').run()
+  })
+
+  it("carries the member's own overrides over the team's, the task's own options over both", async () => {
+    await enqueueGraphicsJob(worker.env, picture('mine'), { kind: 'member', id: ownerId })
+    expect(await optionsOf('mine')).toEqual({ steps: 12, scheduler: 'karras' })
+    await enqueueGraphicsJob(worker.env, picture('asked', { steps: 10 }), {
+      kind: 'member',
+      id: ownerId,
+    })
+    expect(await optionsOf('asked')).toEqual({ steps: 10, scheduler: 'karras' })
+  })
+
+  it("carries only the team's for a member without overrides of their own", async () => {
+    await enqueueGraphicsJob(worker.env, picture('theirs'), { kind: 'member', id: 'someone' })
+    expect(await optionsOf('theirs')).toEqual({ steps: 6, scheduler: 'karras' })
+  })
+
+  it("carries an app's own overrides instead of its member's", async () => {
+    await enqueueGraphicsJob(worker.env, picture('app'), { kind: 'app', id: 'minis' })
+    expect(await optionsOf('app')).toEqual({
+      steps: 6,
+      scheduler: 'karras',
+      sampling_method: 'heun',
+    })
+  })
+
+  it("lays the caller's defaults under a job created through the API", async () => {
+    const created = await worker.request(`${JOBS}/create`, {
+      method: 'POST',
+      cookie,
+      body: JSON.stringify({
+        projectId: 'runs',
+        model: MODEL,
+        task: { kind: 'image', prompt: 'a' },
+      }),
+    })
+    const { id } = await created.json<{ id: string }>()
+    expect(await optionsOf(id)).toEqual({ steps: 12, scheduler: 'karras' })
+  })
+})
+
+describe('a job without overrides', () => {
+  it('adds no options', async () => {
+    await enqueueGraphicsJob(
+      worker.env,
+      {
+        jobId: 'without-options',
         gameId: 'runs',
         model: MODEL,
         prompt: 'a',
-        task: { kind: 'image', prompt: 'a', options: { steps: 10 } },
-      })
-      expect((await taskOf('with-options'))['options']).toEqual({ steps: 10, scheduler: 'karras' })
-    } finally {
-      await override('steps', null)
-      await override('scheduler', null)
-    }
-  })
-
-  it('adds no options without overrides', async () => {
-    await enqueueGraphicsJob(worker.env, {
-      jobId: 'without-options',
-      gameId: 'runs',
-      model: MODEL,
-      prompt: 'a',
-      task: { kind: 'image', prompt: 'a' },
-    })
+        task: { kind: 'image', prompt: 'a' },
+      },
+      { kind: 'member', id: ownerId },
+    )
     expect(await taskOf('without-options')).toEqual({ kind: 'image', prompt: 'a' })
   })
 })

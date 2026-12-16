@@ -2,7 +2,7 @@
 import {
   ModelParameters,
   type ModelParameter,
-  type ParameterValues,
+  OverrideLayers,
 } from '../shared/types/modelParameters'
 
 export const PICTURE_SCHEMA: ReadonlyArray<ModelParameter> = [
@@ -45,6 +45,6 @@ export const PICTURE_SCHEMA: ReadonlyArray<ModelParameter> = [
   },
 ]
 
-/** The sd-cpp picture parameters with `overrides` set. */
-export const pictureParameters = (overrides: ParameterValues = {}) =>
-  ModelParameters.defaults(PICTURE_SCHEMA, overrides)
+/** The sd-cpp picture parameters with the team's and the caller's own overrides set. */
+export const pictureParameters = (layers: Partial<OverrideLayers> = {}) =>
+  ModelParameters.defaults(PICTURE_SCHEMA, { ...OverrideLayers.none, ...layers })

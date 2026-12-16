@@ -1,6 +1,6 @@
 // A model's parameters as controls (models-and-profiles.md, "Parameters"): drawn from its schema, one level at a
-// time (basic up front, advanced behind Options), each marked while it is at its default and saying that default, an
-// override beside the model's original, made or reset from the control itself.
+// time (basic up front, advanced behind Options), each marked while it is at its default and saying that default: the
+// member's own override over the team's over the model's original, each made or reset from the control itself.
 import { RotateCcw } from 'lucide-react'
 import { useId, useState } from 'react'
 import {
@@ -11,10 +11,14 @@ import {
 } from '../../../shared/types/modelParameters'
 import type { TypedParameters } from './typedParameters'
 
-/** Keep `value` as the parameter's default for everyone, or (null) return to the model's; a refusal, or null. */
+/** Whose default a control keeps: the member's own, or the team's. */
+export type DefaultHolder = 'mine' | 'team'
+
+/** Keep `value` as the parameter's default for `holder`, or (null) clear theirs; a refusal, or null. */
 export type SetParameterDefault = (
   key: string,
   value: ParameterValue | null,
+  holder: DefaultHolder,
 ) => Promise<string | null>
 
 /** The default as a control shows it: short, `Auto` where the model decides. */
@@ -22,11 +26,17 @@ const shortWords = (entry: ParameterDefault): string =>
   entry.current === null ? 'Auto' : ModelParameters.words(entry.parameter, entry.current)
 
 const defaultLine = (entry: ParameterDefault): string => {
-  const { parameter, original, override, current } = entry
-  if (current === null) return `Default: ${ModelParameters.words(parameter, null)}`
-  return override === null
-    ? `Default ${ModelParameters.words(parameter, current)}`
-    : `Default ${ModelParameters.words(parameter, current)}, set for the team; the model's is ${ModelParameters.words(parameter, original)}`
+  const { parameter, original, team, own, current } = entry
+  const said = (value: ParameterValue | null) => ModelParameters.words(parameter, value)
+  if (current === null) return `Default: ${said(null)}`
+  if (own !== null) {
+    return team === null
+      ? `Default ${said(own)}, yours; the model's is ${said(original)}`
+      : `Default ${said(own)}, yours; the team's is ${said(team)}, the model's ${said(original)}`
+  }
+  return team === null
+    ? `Default ${said(current)}`
+    : `Default ${said(team)}, the team's; the model's is ${said(original)}`
 }
 
 const Control = ({
@@ -106,12 +116,13 @@ const ParameterField = ({
   const helpId = `${id}-help`
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const { parameter, original, override } = entry
+  const { parameter, original, team, own } = entry
   const atDefault = ModelParameters.atDefault(entry, text)
   const typed = text.trim() === '' ? null : ModelParameters.parse(parameter, text)
-  const keep = async (value: ParameterValue | null) => {
+  const said = (value: ParameterValue | null) => ModelParameters.words(parameter, value)
+  const keep = async (value: ParameterValue | null, holder: DefaultHolder) => {
     setBusy(true)
-    const refused = await onSetDefault(parameter.key, value)
+    const refused = await onSetDefault(parameter.key, value, holder)
     setBusy(false)
     setRefusal(refused)
   }
@@ -130,28 +141,50 @@ const ParameterField = ({
       <p className="quiet type-label parameter-default">
         <span>{defaultLine(entry)}</span>
         {typed?.ok === true && !atDefault ? (
-          <button
-            type="button"
-            className="text-link"
-            disabled={busy}
-            aria-label={`Make ${ModelParameters.words(parameter, typed.value)} the default for ${parameter.label}`}
-            onClick={() => void keep(typed.value)}
-          >
-            Make default
-          </button>
+          <>
+            <button
+              type="button"
+              className="text-link"
+              disabled={busy}
+              aria-label={`Make ${said(typed.value)} your default for ${parameter.label}`}
+              onClick={() => void keep(typed.value, 'mine')}
+            >
+              Make default
+            </button>
+            <button
+              type="button"
+              className="text-link"
+              disabled={busy}
+              aria-label={`Make ${said(typed.value)} the team's default for ${parameter.label}`}
+              onClick={() => void keep(typed.value, 'team')}
+            >
+              For the team
+            </button>
+          </>
         ) : null}
-        {override === null ? null : (
+        {own !== null ? (
           <button
             type="button"
             className="text-link"
             disabled={busy}
-            aria-label={`Reset ${parameter.label} to ${ModelParameters.words(parameter, original)}`}
-            onClick={() => void keep(null)}
+            aria-label={`Reset your ${parameter.label} to ${said(team ?? original)}`}
+            onClick={() => void keep(null, 'mine')}
           >
             <RotateCcw className="inline-icon" aria-hidden="true" />
             Reset
           </button>
-        )}
+        ) : team !== null ? (
+          <button
+            type="button"
+            className="text-link"
+            disabled={busy}
+            aria-label={`Reset the team's ${parameter.label} to ${said(original)}`}
+            onClick={() => void keep(null, 'team')}
+          >
+            <RotateCcw className="inline-icon" aria-hidden="true" />
+            Reset the team's
+          </button>
+        ) : null}
       </p>
       {refusal === null ? null : (
         <p className="row-refusal type-label" role="alert">

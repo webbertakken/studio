@@ -85,3 +85,29 @@ test('Edit offers the options of the model its words run', async ({ page }, test
   await expect(page.getByLabel('Steps', { exact: true })).toBeVisible()
   await check(page, 'picture-options-edit', testInfo)
 })
+
+test("a typed value becomes your default over the team's, and each resets", async ({
+  page,
+}, testInfo) => {
+  await page.goto('/make')
+  await expect(page.getByLabel('Prompt')).toBeVisible()
+  const fresh = page.getByRole('button', { name: 'New picture' })
+  if ((await fresh.count()) > 0) await fresh.click()
+  await page.getByRole('button', { name: 'Options' }).click()
+  const steps = page.getByLabel('Steps', { exact: true })
+  const field = page.locator('.parameter-field').filter({ has: steps })
+
+  await steps.fill('14')
+  await page.getByRole('button', { name: "Make 14 the team's default for Steps" }).click()
+  await expect(field.getByText(/^Default 14, the team's; the model's is/)).toBeVisible()
+  await steps.fill('11')
+  await page.getByRole('button', { name: 'Make 11 your default for Steps' }).click()
+  await expect(field.getByText(/^Default 11, yours; the team's is 14, the model's/)).toBeVisible()
+  await steps.fill('')
+  await check(page, 'picture-own-default', testInfo)
+
+  await page.getByRole('button', { name: 'Reset your Steps to 14' }).click()
+  await expect(field.getByText(/^Default 14, the team's/)).toBeVisible()
+  await page.getByRole('button', { name: /^Reset the team's Steps to/ }).click()
+  await expect(field.getByText(/^Default \d+$/)).toBeVisible()
+})

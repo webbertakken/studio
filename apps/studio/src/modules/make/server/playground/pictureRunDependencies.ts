@@ -1,13 +1,14 @@
 /**
  * A picture run kind's dependencies as the Worker builds them per request (playground.md, "3D" and "SVG"): the
  * model registry's enabled models of that kind, the graphics queue, run inputs in R2, and a run's job as the
- * worker completed it.
+ * worker completed it. A job takes `own()`'s parameter overrides over the team's, read when it is queued.
  */
 
 import { and, asc, eq } from 'drizzle-orm'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
 import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
+import type { OwnHolder } from '../../../generation/server/modelParameterStore'
 import type { PictureRunDependencies } from './pictureRuns'
 
 type PictureRunEnv = {
@@ -20,6 +21,7 @@ export const pictureRunDependenciesOf = (
   env: PictureRunEnv,
   origin: string,
   kind: 'mesh' | 'svg',
+  own: () => OwnHolder,
 ): PictureRunDependencies => {
   const database = createGraphicsDatabase(env.STUDIO_DB)
   return {
@@ -30,7 +32,7 @@ export const pictureRunDependenciesOf = (
         .where(and(eq(studioModels.kind, kind), eq(studioModels.enabled, 1)))
         .orderBy(asc(studioModels.displayName))
         .all(),
-    enqueue: (input) => enqueueGraphicsJob(env, input),
+    enqueue: (input) => enqueueGraphicsJob(env, input, own()),
     readJob: async (jobId) => {
       const row = await database
         .select({ status: graphicsJobs.status, lastError: graphicsJobs.lastError })

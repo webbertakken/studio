@@ -34,6 +34,7 @@ import {
   type SongSettings,
 } from '../../../../../shared/types/music'
 import { wordsModelOf } from '../../../../brainstorm/server/wordsModel'
+import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
 import {
   runRoleDependenciesOf,
   type RunRoleEnv,
@@ -174,7 +175,11 @@ function songTakesOf(
 }
 
 /** The role service of this request: the cover's run and its reads. */
-const rolesOf = (c: MusicContext) => runRoleDependenciesOf(c.env, new URL(c.req.url).origin)
+const rolesOf = (c: MusicContext) =>
+  runRoleDependenciesOf(c.env, new URL(c.req.url).origin, () => ownOf(c))
+
+/** Whose parameter overrides this request's songs take over the team's: the caller's, or the app's. */
+const ownOf = (c: MusicContext) => OverrideHolder.ownOf(c.get('uid'), c.get('app'))
 
 /** Name the song (the maker's title, else three words) and start its cover. */
 const artOf = (
@@ -204,7 +209,7 @@ async function generateWithModel(
   modelId: string,
   request: GenerateRequest,
 ) {
-  const model = await findMusicModel(c.env, modelId)
+  const model = await findMusicModel(c.env, modelId, ownOf(c))
   if (model === null) {
     return c.json(
       { error: `${modelId} is no enabled music model (try ${MUSIC_MODEL_ID}, or leave model out)` },
@@ -217,7 +222,7 @@ async function generateWithModel(
   const ids = await queueSongTakes(
     c.env,
     c.get('database'),
-    { game: project, model: model.id, createdBy: c.get('uid') },
+    { game: project, model: model.id, createdBy: c.get('uid'), own: ownOf(c) },
     takes,
     art,
   )
@@ -366,13 +371,13 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     // No model named: Suno when its key is set, else the first enabled music model (IA, Make: Music).
     const chosen =
       request.model ??
-      (c.env.APIFRAME_API_KEY?.trim() ? undefined : (await listMusicModels(c.env))[0]?.id)
+      (c.env.APIFRAME_API_KEY?.trim() ? undefined : (await listMusicModels(c.env, ownOf(c)))[0]?.id)
     return chosen === undefined
       ? generateWithSuno(c, project, prompt, request)
       : generateWithModel(c, project, prompt, chosen, request)
   })
 
-  .get('/models', async (c) => c.json({ models: await listMusicModels(c.env) }))
+  .get('/models', async (c) => c.json({ models: await listMusicModels(c.env, ownOf(c)) }))
 
   .get('/jobs', async (c) => {
     const game = c.req.query('project')

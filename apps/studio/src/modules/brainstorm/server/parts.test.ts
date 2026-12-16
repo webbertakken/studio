@@ -58,6 +58,7 @@ const makeApp = () =>
       c.set('newId', () => `id-${String((ids += 1)).padStart(4, '0')}`)
       c.set('background', (task) => background.push(task))
       c.set('uid', WEBBER)
+      c.set('app', null)
       c.set('actor', { kind: 'person', uid: WEBBER, label: 'Webber', tokenId: null })
       c.set('role', 'member')
       await next()

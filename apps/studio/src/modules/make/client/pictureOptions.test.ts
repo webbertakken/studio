@@ -9,7 +9,11 @@ describe('loadPictureParameters', () => {
       registryModelId === 'z-image-turbo-q4_k_m.gguf'
         ? {
             ok: true as const,
-            value: { modelId: registryModelId, parameters: pictureParameters() },
+            value: {
+              modelId: registryModelId,
+              own: 'mine' as const,
+              parameters: pictureParameters(),
+            },
           }
         : {
             ok: false as const,

@@ -18,6 +18,7 @@ import { telemetry } from '../../../shared/telemetry'
 import type { PictureSlot, PictureStyle } from '../../../shared/types/brainstorm'
 import { JobSeed } from '../../../shared/types/jobSeed'
 import { enqueueGraphicsJobs, type EnqueueInput } from '../../generation/server/enqueue'
+import { OverrideHolder } from '../../generation/server/modelParameterStore'
 import { pictureModelOf, refuse, type BrainstormContext } from './http'
 import type { BrainstormRepository } from './repository'
 import type { StoredPicture } from './rows'
@@ -91,7 +92,11 @@ export const queuePictures = async (
 ): Promise<void> => {
   const [first] = pictures
   if (first === undefined) return
-  await enqueueGraphicsJobs(c.env, pictures.map(pictureJobOf))
+  await enqueueGraphicsJobs(
+    c.env,
+    pictures.map(pictureJobOf),
+    OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+  )
   telemetry.trace('brainstorm', 'pictures queued', {
     count: pictures.length,
     model: first.modelId,
@@ -119,7 +124,11 @@ export const pictureRoutes = new Hono<BrainstormApp>()
     if (!(await pictureRoomFor(repository, uid, 1))) return refuse(c, 'pictureLimit')
     const picture: StoredPicture = { ...row, modelId, seed: JobSeed.fresh() }
     await repository.pictures.requeuePicture(uid, picture.id, picture.seed, modelId)
-    await enqueueGraphicsJobs(c.env, [pictureJobOf(picture)])
+    await enqueueGraphicsJobs(
+      c.env,
+      [pictureJobOf(picture)],
+      OverrideHolder.ownOf(uid, c.get('app')),
+    )
     telemetry.trace('brainstorm', 'picture retried', { model: modelId, slot: row.slot })
     const stored = await repository.pictures.getPicture(uid, picture.id)
     return stored === null
