@@ -5,6 +5,7 @@ import {
   House,
   Images,
   Inbox,
+  LayoutGrid,
   Lightbulb,
   ListChecks,
   type LucideIcon,
@@ -25,7 +26,15 @@ export type NavEntry = {
   readonly place: NavPlace
   /** Kept in the phone's bottom bar; everything else is under More. */
   readonly onPhoneBar: boolean
+  /** Shown only while this holds for the apps the person sees; always shown without it. */
+  readonly shownWhen?: (apps: ReadonlyArray<AppView>) => boolean
+  /** Current only on its own path, not on the paths below it. */
+  readonly exact?: boolean
 }
+
+/** The approved apps the person may install or has installed: what the app store offers. */
+export const storeApps = (apps: ReadonlyArray<AppView>): ReadonlyArray<AppView> =>
+  apps.filter((app) => app.status === 'approved')
 
 export const navigation: ReadonlyArray<NavEntry> = [
   { id: 'home', label: 'Home', to: '/', icon: House, place: 'primary', onPhoneBar: true },
@@ -65,6 +74,16 @@ export const navigation: ReadonlyArray<NavEntry> = [
     onPhoneBar: false,
   },
   {
+    id: 'apps',
+    label: 'Apps',
+    to: '/apps',
+    icon: LayoutGrid,
+    place: 'foot',
+    onPhoneBar: false,
+    shownWhen: (apps) => storeApps(apps).length > 0,
+    exact: true,
+  },
+  {
     id: 'settings',
     label: 'Settings',
     to: '/settings',
@@ -77,19 +96,25 @@ export const navigation: ReadonlyArray<NavEntry> = [
 /** The bottom bar holds at most this many entries before More (Home, Make, Library, Review). */
 export const PHONE_BAR_ENTRIES_MAX = 4
 
-export const railEntries = (place: NavPlace): ReadonlyArray<NavEntry> =>
-  navigation.filter((entry) => entry.place === place)
+const shown = (entry: NavEntry, apps: ReadonlyArray<AppView>): boolean =>
+  entry.shownWhen?.(apps) ?? true
+
+export const railEntries = (
+  place: NavPlace,
+  apps: ReadonlyArray<AppView> = [],
+): ReadonlyArray<NavEntry> =>
+  navigation.filter((entry) => entry.place === place && shown(entry, apps))
 
 export const phoneBarEntries = (): ReadonlyArray<NavEntry> =>
   navigation.filter((entry) => entry.onPhoneBar).slice(0, PHONE_BAR_ENTRIES_MAX)
 
 /** What More lists on a phone: every entry the bottom bar leaves out. */
-export const moreEntries = (): ReadonlyArray<NavEntry> => {
+export const moreEntries = (apps: ReadonlyArray<AppView>): ReadonlyArray<NavEntry> => {
   const onBar = new Set(phoneBarEntries().map((entry) => entry.id))
-  return navigation.filter((entry) => !onBar.has(entry.id))
+  return navigation.filter((entry) => !onBar.has(entry.id) && shown(entry, apps))
 }
 
-/** A connected app's menu group (connected-apps.md, In the shell): approved apps only, in order. */
+/** A connected app's menu group (connected-apps.md, In the shell): approved apps the person installed, in order. */
 export type AppNavGroup = {
   readonly appId: string
   readonly name: string
@@ -104,7 +129,7 @@ export type AppNavGroup = {
 
 export const appNavGroups = (apps: ReadonlyArray<AppView>): ReadonlyArray<AppNavGroup> =>
   apps
-    .filter((app) => app.status === 'approved')
+    .filter((app) => app.status === 'approved' && app.installed)
     .map((app) => ({
       appId: app.id,
       name: app.name,

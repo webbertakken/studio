@@ -1,5 +1,5 @@
 // The connected apps (connected-apps.md, Registration): one row per app, its manifest as read.
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Scope } from '../../../shared/scopes'
 import type { AppManifest } from './manifest'
@@ -78,3 +78,23 @@ export const jobDeliveryTarget = sqliteTable('jobDeliveryTarget', {
   deliveryId: text('deliveryId'),
   createdAt: integer('createdAt', { mode: 'timestamp_ms' }).notNull(),
 })
+
+/**
+ * A person's place in an app (connected-apps.md, App store): allowed by the owner while the row exists, installed by
+ * themselves while `installedAt` is set. The owner needs no row to install an approved app.
+ */
+export const appMember = sqliteTable(
+  'appMember',
+  {
+    appId: text('appId')
+      .notNull()
+      .references(() => connectedApp.id, { onDelete: 'cascade' }),
+    memberId: text('memberId')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    allowedBy: text('allowedBy').notNull(),
+    allowedAt: integer('allowedAt', { mode: 'timestamp_ms' }).notNull(),
+    installedAt: integer('installedAt', { mode: 'timestamp_ms' }),
+  },
+  (table) => [primaryKey({ columns: [table.appId, table.memberId] })],
+)

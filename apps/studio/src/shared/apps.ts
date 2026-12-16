@@ -34,6 +34,9 @@ export const appViewSchema = z.object({
   pendingScopes: z.array(z.enum(scopes)),
   readAt: z.string(),
   readErrors: z.array(z.string()).nullable(),
+  // Whether the person reading installed it; the people the owner allowed it, for the owner only.
+  installed: z.boolean(),
+  allowedMembers: z.array(z.string()).nullable(),
 })
 
 export type AppView = z.infer<typeof appViewSchema>

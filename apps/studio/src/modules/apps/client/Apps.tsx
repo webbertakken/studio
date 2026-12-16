@@ -5,7 +5,7 @@ import { type FormEvent, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { Pill, SectionHeading } from '../../../design/controls'
 import type { AppView } from '../../../shared/apps'
-import type { Me } from '../../../shared/team'
+import type { Me, Member } from '../../../shared/team'
 import type { AppsApi } from './appsApi'
 
 const statusWords: Record<AppView['status'], string> = {
@@ -34,6 +34,8 @@ export const appRefusalWords = (result: ApiResult<unknown>): string | undefined 
 
 type AppsProps = {
   readonly me: Me
+  /** The team, for the owner to choose who may install an app. */
+  readonly members: ReadonlyArray<Member>
   readonly apps: ReadonlyArray<AppView>
   readonly api: AppsApi
   readonly onChanged: () => Promise<void>
@@ -68,12 +70,49 @@ const SecretOnce = ({ secret, onDone }: { secret: string; onDone: () => void }) 
   )
 }
 
+/** The owner offers an approved app to people, one switch each; the owner needs no offer. */
+const WhoMayInstall = ({
+  app,
+  members,
+  busy,
+  onChange,
+}: {
+  app: AppView
+  members: AppsProps['members']
+  busy: boolean
+  onChange: (memberId: string, allowed: boolean) => void
+}) => {
+  const people = members.filter((person) => person.role !== 'owner')
+  const allowed = new Set(app.allowedMembers ?? [])
+  return (
+    <fieldset className="app-people" aria-label={`Who may install ${app.name}`}>
+      <legend className="type-label">Who may install it</legend>
+      {people.length === 0 ? (
+        <p className="quiet type-label">Invite people to the team to offer it to them.</p>
+      ) : (
+        people.map((person) => (
+          <label key={person.id} className="app-person">
+            <input
+              type="checkbox"
+              checked={allowed.has(person.id)}
+              disabled={busy}
+              onChange={(event) => onChange(person.id, event.target.checked)}
+            />
+            {person.name}
+          </label>
+        ))
+      )}
+    </fieldset>
+  )
+}
+
 const AppRow = ({
   app,
   owner,
+  members,
   api,
   onChanged,
-}: { app: AppView; owner: boolean } & Pick<AppsProps, 'api' | 'onChanged'>) => {
+}: { app: AppView; owner: boolean } & Pick<AppsProps, 'api' | 'onChanged' | 'members'>) => {
   const [refusal, setRefusal] = useState<string | undefined>()
   const [secret, setSecret] = useState<string | undefined>()
   const [confirming, setConfirming] = useState(false)
@@ -150,6 +189,18 @@ const AppRow = ({
             </Pill>
           )}
         </span>
+      ) : null}
+      {owner && app.status === 'approved' ? (
+        <WhoMayInstall
+          app={app}
+          members={members}
+          busy={busy}
+          onChange={(memberId, allowed) =>
+            void settle(() =>
+              allowed ? api.allow(app.id, memberId) : api.withdraw(app.id, memberId),
+            )
+          }
+        />
       ) : null}
       {owner ? (
         <details className="app-details">
@@ -267,7 +318,7 @@ const AddApp = ({ api, onChanged }: Pick<AppsProps, 'api' | 'onChanged'>) => {
   )
 }
 
-export const Apps = ({ me, apps, api, onChanged }: AppsProps) => {
+export const Apps = ({ me, members, apps, api, onChanged }: AppsProps) => {
   const owner = me.role === 'owner'
   const headingId = useId()
   return (
@@ -282,7 +333,14 @@ export const Apps = ({ me, apps, api, onChanged }: AppsProps) => {
       ) : (
         <ul className="rows" aria-label="Apps">
           {apps.map((app) => (
-            <AppRow key={app.id} app={app} owner={owner} api={api} onChanged={onChanged} />
+            <AppRow
+              key={app.id}
+              app={app}
+              owner={owner}
+              members={members}
+              api={api}
+              onChanged={onChanged}
+            />
           ))}
         </ul>
       )}

@@ -9,13 +9,12 @@ import {
   redirect,
   useNavigate,
   useRouter,
-  useRouterState,
 } from '@tanstack/react-router'
 import { useCallback } from 'react'
 import { z } from 'zod'
-import { AppFrame } from '../modules/apps/client/AppFrame'
 import { Apps } from '../modules/apps/client/Apps'
 import { appsApi, loadApps } from '../modules/apps/client/appsApi'
+import { AppScreen, StoreScreen } from '../modules/apps/client/appScreens'
 import { BrainstormCanvas, BrainstormList } from '../modules/brainstorm/client/Brainstorm'
 import { createBrainstormApi } from '../modules/brainstorm/client/brainstormApi'
 import { useWarmPictures } from '../modules/brainstorm/client/useWarmPictures'
@@ -43,7 +42,7 @@ import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
 import { inviteGreetingSchema } from '../shared/team'
 import { Shell } from '../shell/Shell'
-import { ToastProvider, useToast } from '../shell/toasts'
+import { ToastProvider } from '../shell/toasts'
 import { callApi } from './api'
 import { Profile } from './Profile'
 import { Home } from './screens/Home'
@@ -323,7 +322,13 @@ const settingsRoute = createRoute({
           api={teamApi}
           onChanged={() => router.invalidate()}
         />
-        <Apps me={me} apps={apps} api={appsApi} onChanged={() => router.invalidate()} />
+        <Apps
+          me={me}
+          members={members}
+          apps={apps}
+          api={appsApi}
+          onChanged={() => router.invalidate()}
+        />
       </>
     )
   },
@@ -453,6 +458,14 @@ const modelsRoute = createRoute({
   },
 })
 
+// The app store (connected-apps.md, App store): the apps offered to the person, to install or remove.
+const storeRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/apps',
+  staticData: { title: 'Apps' },
+  component: StoreScreen,
+})
+
 // A connected app's entry, full height in the shell (connected-apps.md, In the shell).
 const appRoute = createRoute({
   getParentRoute: () => studioRoute,
@@ -461,34 +474,14 @@ const appRoute = createRoute({
   loader: async ({ params, parentMatchPromise }) => {
     const { loaderData } = await parentMatchPromise
     const app = loaderData?.apps.find(
-      (candidate) => candidate.id === params.appId && candidate.status === 'approved',
+      (candidate) =>
+        candidate.id === params.appId && candidate.status === 'approved' && candidate.installed,
     )
     const entry = app?.entries.find((candidate) => candidate.id === params.entryId)
     if (!app || !entry) throw notFound()
     return { app, entry, pageTitle: entry.label }
   },
-  component: function AppRoute() {
-    const { app, entry } = appRoute.useLoaderData()
-    const { _splat: rest = '' } = appRoute.useParams()
-    const search = useRouterState({ select: (state) => state.location.searchStr })
-    const pathname = useRouterState({ select: (state) => state.location.pathname })
-    const navigate = useNavigate()
-    const notify = useToast()
-    return (
-      <AppFrame
-        key={app.id}
-        app={app}
-        entry={entry}
-        rest={rest}
-        search={search}
-        studioPath={pathname + search}
-        theme="dark"
-        handToken={appsApi.handToken}
-        onNavigate={(studioPath) => void navigate({ href: studioPath })}
-        onNotify={notify}
-      />
-    )
-  },
+  component: AppScreen,
 })
 
 const routeTree = rootRoute.addChildren([
@@ -508,6 +501,7 @@ const routeTree = rootRoute.addChildren([
     jobsRoute,
     machinesRoute,
     modelsRoute,
+    storeRoute,
     appRoute,
   ]),
 ])

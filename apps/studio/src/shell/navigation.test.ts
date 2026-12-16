@@ -1,6 +1,7 @@
 // Rules: information-architecture.md, Navigation: the rail's primary entries and foot; the phone's
 // bottom bar keeps at most four entries and More holds the rest.
 import { describe, expect, it } from 'vitest'
+import type { AppView } from '../shared/apps'
 import {
   appNavGroups,
   isAppPath,
@@ -11,19 +12,54 @@ import {
   railEntries,
 } from './navigation'
 
+const app = (
+  id: string,
+  status: 'pending' | 'approved' | 'disabled',
+  installed = true,
+): AppView => ({
+  id,
+  name: id.toUpperCase(),
+  origin: `https://${id}.test`,
+  icon: `https://${id}.test/icon.svg`,
+  status,
+  entries: [
+    { id: 'ftd', label: 'Differences', path: '/ftd' },
+    { id: 'settings', label: 'Game settings', path: '/settings', section: 'Setup' },
+  ],
+  destinations: [],
+  approvedScopes: [],
+  pendingScopes: [],
+  readAt: '2026-12-12T00:00:00.000Z',
+  readErrors: null,
+  installed,
+  allowedMembers: null,
+})
+
+/** An app offered in the store, not installed. */
+const store = app('minis', 'approved', false)
+
 describe('navigation', () => {
   it('puts Home first among the primary entries', () => {
     expect(railEntries('primary')[0]?.label).toBe('Home')
   })
 
   it('keeps Settings in the rail foot', () => {
-    expect(railEntries('foot').map((entry) => entry.label)).toContain('Settings')
+    expect(railEntries('foot', []).map((entry) => entry.label)).toContain('Settings')
   })
 
   it('caps the bottom bar and lets More hold every other entry', () => {
     expect(phoneBarEntries().length).toBeLessThanOrEqual(PHONE_BAR_ENTRIES_MAX)
-    const everywhere = [...phoneBarEntries(), ...moreEntries()].map((entry) => entry.id).toSorted()
+    const everywhere = [...phoneBarEntries(), ...moreEntries([store])]
+      .map((entry) => entry.id)
+      .toSorted()
     expect(everywhere).toEqual(navigation.map((entry) => entry.id).toSorted())
+  })
+
+  it('shows the app store only when an app is offered (connected-apps.md, App store)', () => {
+    expect(railEntries('foot', []).map((entry) => entry.id)).not.toContain('apps')
+    expect(moreEntries([]).map((entry) => entry.id)).not.toContain('apps')
+    expect(railEntries('foot', [store]).map((entry) => entry.id)).toContain('apps')
+    expect(moreEntries([store]).map((entry) => entry.id)).toContain('apps')
   })
 
   it('gives every entry a unique id and path', () => {
@@ -33,21 +69,8 @@ describe('navigation', () => {
 })
 
 describe('appNavGroups', () => {
-  const app = (id: string, status: 'pending' | 'approved' | 'disabled') => ({
-    id,
-    name: id.toUpperCase(),
-    origin: `https://${id}.test`,
-    icon: `https://${id}.test/icon.svg`,
-    status,
-    entries: [
-      { id: 'ftd', label: 'Differences', path: '/ftd' },
-      { id: 'settings', label: 'Game settings', path: '/settings', section: 'Setup' },
-    ],
-    destinations: [],
-    approvedScopes: [],
-    pendingScopes: [],
-    readAt: '2026-12-12T00:00:00.000Z',
-    readErrors: null,
+  it('shows only the apps the person installed', () => {
+    expect(appNavGroups([app('minis', 'approved', false)])).toEqual([])
   })
 
   it('shows approved apps only, each entry at its studio path (connected-apps.md, In the shell)', () => {

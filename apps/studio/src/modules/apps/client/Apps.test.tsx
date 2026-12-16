@@ -1,14 +1,20 @@
 // Rules: connected-apps.md (Registration); information-architecture.md (Settings holds Apps).
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppView } from '../../../shared/apps'
-import type { Me } from '../../../shared/team'
+import type { Me, Member } from '../../../shared/team'
 import { Apps } from './Apps'
 import type { AppsApi } from './appsApi'
 
 const owner: Me = { id: 'u1', name: 'Webber', email: 'w@studio.test', image: null, role: 'owner' }
 const member: Me = { ...owner, id: 'u2', role: 'member' }
+
+const team: ReadonlyArray<Member> = [
+  { ...owner, joinedAt: 0 },
+  { ...member, name: 'Fish', joinedAt: 0 },
+  { ...member, id: 'u3', name: 'Kai', joinedAt: 0 },
+]
 
 const pending: AppView = {
   id: 'minis',
@@ -24,6 +30,8 @@ const pending: AppView = {
   pendingScopes: ['jobs:run'],
   readAt: '2026-12-12T00:00:00.000Z',
   readErrors: null,
+  installed: false,
+  allowedMembers: [],
 }
 
 const fakeApi = (overrides: Partial<AppsApi> = {}): AppsApi => ({
@@ -37,6 +45,10 @@ const fakeApi = (overrides: Partial<AppsApi> = {}): AppsApi => ({
   setEnabled: vi.fn(async () => ({ ok: true as const, value: pending })),
   remove: vi.fn(async () => ({ ok: true as const, value: null })),
   handToken: vi.fn(),
+  install: vi.fn(async () => ({ ok: true as const, value: null })),
+  uninstall: vi.fn(async () => ({ ok: true as const, value: null })),
+  allow: vi.fn(async () => ({ ok: true as const, value: null })),
+  withdraw: vi.fn(async () => ({ ok: true as const, value: null })),
   ...overrides,
 })
 
@@ -44,7 +56,7 @@ describe('Apps', () => {
   it('lets the owner approve an app and shows its signing secret once', async () => {
     const api = fakeApi()
     const onChanged = vi.fn(async () => undefined)
-    render(<Apps me={owner} apps={[pending]} api={api} onChanged={onChanged} />)
+    render(<Apps members={team} me={owner} apps={[pending]} api={api} onChanged={onChanged} />)
     expect(screen.getByText(/Waiting for approval/)).toBeDefined()
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(api.approve).toHaveBeenCalledWith('minis')
@@ -62,7 +74,15 @@ describe('Apps', () => {
         error: { error: 'id: must be a lowercase slug', code: 'invalid_manifest' as const },
       })),
     })
-    render(<Apps me={owner} apps={[]} api={api} onChanged={vi.fn(async () => undefined)} />)
+    render(
+      <Apps
+        members={team}
+        me={owner}
+        apps={[]}
+        api={api}
+        onChanged={vi.fn(async () => undefined)}
+      />,
+    )
     await userEvent.type(screen.getByLabelText('App origin'), 'https://bad.test')
     await userEvent.click(screen.getByRole('button', { name: 'Add app' }))
     expect((await screen.findByRole('alert')).textContent).toContain('id: must be a lowercase slug')
@@ -72,6 +92,7 @@ describe('Apps', () => {
     const api = fakeApi()
     render(
       <Apps
+        members={team}
         me={owner}
         apps={[{ ...pending, status: 'approved', pendingScopes: [] }]}
         api={api}
@@ -87,6 +108,7 @@ describe('Apps', () => {
   it('shows members the apps without any control', () => {
     render(
       <Apps
+        members={team}
         me={member}
         apps={[{ ...pending, status: 'approved' }]}
         api={fakeApi()}
@@ -96,5 +118,40 @@ describe('Apps', () => {
     expect(screen.getByText('Minis')).toBeDefined()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByLabelText('App origin')).toBeNull()
+  })
+
+  it('lets the owner choose who may install an approved app, the owner left out', async () => {
+    const api = fakeApi()
+    const onChanged = vi.fn(async () => undefined)
+    render(
+      <Apps
+        members={team}
+        me={owner}
+        apps={[{ ...pending, status: 'approved', pendingScopes: [], allowedMembers: ['u3'] }]}
+        api={api}
+        onChanged={onChanged}
+      />,
+    )
+    const who = screen.getByRole('group', { name: 'Who may install Minis' })
+    expect(within(who).queryByLabelText('Webber')).toBeNull()
+    expect(within(who).getByLabelText<HTMLInputElement>('Kai').checked).toBe(true)
+    await userEvent.click(within(who).getByLabelText('Fish'))
+    expect(api.allow).toHaveBeenCalledWith('minis', 'u2')
+    await userEvent.click(within(who).getByLabelText('Kai'))
+    expect(api.withdraw).toHaveBeenCalledWith('minis', 'u3')
+    expect(onChanged).toHaveBeenCalledTimes(2)
+  })
+
+  it("asks no one about a pending app's people", () => {
+    render(
+      <Apps
+        members={team}
+        me={owner}
+        apps={[pending]}
+        api={fakeApi()}
+        onChanged={vi.fn(async () => undefined)}
+      />,
+    )
+    expect(screen.queryByRole('group', { name: /Who may install/ })).toBeNull()
   })
 })

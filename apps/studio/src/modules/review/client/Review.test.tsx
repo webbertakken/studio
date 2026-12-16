@@ -35,6 +35,8 @@ const minis: AppView = {
   pendingScopes: [],
   readAt: '2026-12-12T00:00:00.000Z',
   readErrors: null,
+  installed: true,
+  allowedMembers: null,
 }
 
 const api = () => ({

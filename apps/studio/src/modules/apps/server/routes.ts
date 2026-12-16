@@ -28,6 +28,14 @@ import {
   sendAgain,
   sendAsset,
 } from './deliveries'
+import {
+  allowMember,
+  hasInstalled,
+  type InstallOutcome,
+  installApp,
+  uninstallApp,
+  withdrawMember,
+} from './installs'
 import { connectedApp } from './schema'
 
 const newApp = z.object({ origin: z.string().max(200) })
@@ -52,6 +60,13 @@ const settle = <Value>(outcome: AppOutcome<Value>): Value => {
   if (refusal.code === 'app_not_found') return refuse(404, refusal.code, refusal.message)
   if (refusal.code === 'app_exists') return refuse(409, refusal.code, refusal.message)
   return refuse(400, refusal.code, refusal.message)
+}
+
+const settleInstall = (outcome: InstallOutcome): void => {
+  if (outcome.ok) return
+  const { code, message } = outcome.refusal
+  if (code === 'app_not_allowed') refuse(403, code, message)
+  refuse(404, code, message)
 }
 
 export const deliveryWorld = (env: CallerContext['Bindings']): DeliveryWorld => ({
@@ -100,9 +115,68 @@ export const appRoutes = new Hono<CallerContext>()
   })
   .get('/apps', async (context) => {
     const caller = requireCaller(context.get('caller'))
-    const owner = caller.scopes.has('team:write')
-    const items = await listApps(database(context.env.STUDIO_DB), { approvedOnly: !owner })
+    const items = await listApps(database(context.env.STUDIO_DB), {
+      id: caller.userId,
+      role: caller.scopes.has('team:write') ? 'owner' : 'member',
+    })
     return context.json({ items, nextCursor: null })
+  })
+  // The app store (connected-apps.md, App store): a person in the studio installs an app the owner allowed them.
+  .post('/apps/:id/install', async (context) => {
+    const caller = requireCaller(context.get('caller'))
+    if (caller.kind !== 'member')
+      return refuse(403, 'forbidden', 'Only a person in the studio installs an app')
+    settleInstall(
+      await installApp(
+        database(context.env.STUDIO_DB),
+        { appId: context.req.param('id'), person: { id: caller.userId, role: caller.role } },
+        new Date(),
+      ),
+    )
+    return context.json({ installed: true })
+  })
+  .delete('/apps/:id/install', async (context) => {
+    const caller = requireCaller(context.get('caller'))
+    if (caller.kind !== 'member')
+      return refuse(403, 'forbidden', 'Only a person in the studio removes an app')
+    settleInstall(
+      await uninstallApp(
+        database(context.env.STUDIO_DB),
+        { appId: context.req.param('id'), memberId: caller.userId },
+        new Date(),
+      ),
+    )
+    return context.json({ installed: false })
+  })
+  .put('/apps/:id/members/:memberId', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    settleInstall(
+      await allowMember(
+        database(context.env.STUDIO_DB),
+        {
+          appId: context.req.param('id'),
+          memberId: context.req.param('memberId'),
+          actorId: caller.userId,
+        },
+        new Date(),
+      ),
+    )
+    return context.json({ allowed: true })
+  })
+  .delete('/apps/:id/members/:memberId', async (context) => {
+    const caller = requireScope(context.get('caller'), 'team:write')
+    settleInstall(
+      await withdrawMember(
+        database(context.env.STUDIO_DB),
+        {
+          appId: context.req.param('id'),
+          memberId: context.req.param('memberId'),
+          actorId: caller.userId,
+        },
+        new Date(),
+      ),
+    )
+    return context.json({ allowed: false })
   })
   .post('/apps', async (context) => {
     const caller = requireScope(context.get('caller'), 'team:write')
@@ -135,6 +209,8 @@ export const appRoutes = new Hono<CallerContext>()
       .where(eq(user.id, caller.userId))
       .get()
     if (!member) return refuse(401, 'signed_out', 'Sign in first')
+    if (caller.role !== 'owner' && !(await hasInstalled(db, context.req.param('id'), member.id)))
+      return refuse(403, 'app_not_installed', 'Install the app first, under Apps')
     const held = sessionScopes(caller.role)
     const granted = app.approvedScopes.filter((scope) => held.has(scope))
     const issuer =
