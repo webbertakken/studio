@@ -190,6 +190,30 @@ describe('SVG runs (playground.md, SVG)', () => {
     })
   })
 
+  it('follows its job when a failed run is run again', async () => {
+    const app = makeApp()
+    await makeSvg(app)
+    jobs.set('svg-1', {
+      status: 'failed',
+      lastError: 'no SVG in the output',
+      gameId: '__prototype__',
+    })
+    expect((await runs(app))[0]).toMatchObject({ status: 'failed' })
+    jobs.set('svg-1', { status: 'queued', lastError: null, gameId: '__prototype__' })
+    expect((await runs(app))[0]).toMatchObject({ status: 'pending', error: null, settledAt: null })
+    jobs.set('svg-1', { status: 'done', lastError: null, gameId: '__prototype__' })
+    objects.set('__prototype__/svg/svg-1/latest.svg', {
+      bytes: DRAWING,
+      contentType: 'application/octet-stream',
+    })
+    expect((await runs(app))[0]).toMatchObject({
+      status: 'done',
+      error: null,
+      drawingPath: '/api/v1/playground/svgs/svg-1/drawing',
+    })
+    expect((await app.request('/svgs/svg-1/drawing', {}, env())).status).toBe(200)
+  })
+
   it('lists the newest run first', async () => {
     const app = makeApp()
     await makeSvg(app)

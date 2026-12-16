@@ -82,21 +82,25 @@ export class MeshRepository {
       .run()
   }
 
-  /** Settle a pending run once its job is done or failed; false when it was not pending. */
-  async settle(
+  /**
+   * Move a run from `from` to its job's state: settled when the job ended, pending again (unsettled) while a failed
+   * run's job runs anew; false when the run was no longer `from`.
+   */
+  async follow(
     id: string,
-    outcome: {
-      readonly status: 'done' | 'failed'
+    from: 'pending' | 'failed',
+    change: {
+      readonly status: 'pending' | 'done' | 'failed'
       readonly error: string | null
       readonly assetKey: string | null
-      readonly settledAt: string
+      readonly settledAt: string | null
     },
   ): Promise<boolean> {
     const result = await this.database
       .prepare(
-        `UPDATE studioPlaygroundMeshes SET status = ?, error = ?, assetKey = ?, settledAt = ? WHERE id = ? AND status = 'pending'`,
+        `UPDATE studioPlaygroundMeshes SET status = ?, error = ?, assetKey = ?, settledAt = ? WHERE id = ? AND status = ?`,
       )
-      .bind(outcome.status, outcome.error, outcome.assetKey, outcome.settledAt, id)
+      .bind(change.status, change.error, change.assetKey, change.settledAt, id, from)
       .run()
     return result.meta.changes === 1
   }

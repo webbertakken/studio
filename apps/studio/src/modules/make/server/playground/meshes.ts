@@ -22,25 +22,26 @@ const GAME = PLAYGROUND_PROJECT_ID
 /** Where a run's GLB lands: the completion route's `<game>/<kind>/<jobId>`. */
 const meshAssetKey = (id: string): string => `${GAME}/mesh/${id}`
 
-/** Settle a pending run from its job; the run as it now stands. */
+/** A run brought up to its job (`PictureRunOutcome.follow`); the run as it now stands. */
 const settled = async (
   c: Context<PlaygroundApp>,
   mesh: StoredPlaygroundMesh,
 ): Promise<StoredPlaygroundMesh> => {
-  if (mesh.status !== 'pending') return mesh
+  if (mesh.status === 'done') return mesh
   const job = await c.get('meshDependencies').readJob(mesh.id)
-  const outcome = PictureRunOutcome.of(job, meshAssetKey(mesh.id))
-  if (!outcome) return mesh
-  const settledAt = c.get('now')()
-  if (await c.get('meshRepository').settle(mesh.id, { ...outcome, settledAt })) {
-    telemetry.trace('playground', 'mesh settled', {
+  const change = PictureRunOutcome.follow(mesh.status, job, meshAssetKey(mesh.id))
+  if (!change) return mesh
+  const settledAt = change.status === 'pending' ? null : c.get('now')()
+  if (await c.get('meshRepository').follow(mesh.id, mesh.status, { ...change, settledAt })) {
+    telemetry.trace('playground', change.status === 'pending' ? 'mesh run again' : 'mesh settled', {
       meshId: mesh.id,
       modelId: mesh.modelId,
-      status: outcome.status,
-      error: outcome.error,
+      from: mesh.status,
+      status: change.status,
+      error: change.error,
     })
   }
-  return { ...mesh, ...outcome, settledAt }
+  return { ...mesh, ...change, settledAt }
 }
 
 const modelOf = (value: File | string | null): string | null =>
@@ -105,7 +106,12 @@ export const meshRoutes = new Hono<PlaygroundApp>()
     } catch (error) {
       const reason = messageOf(error)
       const settledAt = c.get('now')()
-      await repository.settle(id, { status: 'failed', error: reason, assetKey: null, settledAt })
+      await repository.follow(id, 'pending', {
+        status: 'failed',
+        error: reason,
+        assetKey: null,
+        settledAt,
+      })
       telemetry.degraded('playground', 'mesh not queued', {
         meshId: id,
         modelId,

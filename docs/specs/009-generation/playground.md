@@ -97,7 +97,8 @@ in D1, unread.
   fresh seed. Several runs may be queued; each is its own row in the history.
 - **States**: a run in flight shows its picture, its model and the time since it was queued, and
   says that a model's first run on a worker sets it up first (about 15 minutes); a failed run shows
-  its reason; a finished run shows its model.
+  its reason; a finished run shows its model. A failed run follows its job when the job is run again (Jobs, Run
+  again): pending while it runs, then done or failed anew.
 - **Result**: a web-sized GLB (40 000 triangles, 1024 px textures, about 3 to 8 MB) stored in R2
   under `__prototype__/mesh/<runId>`, served to its owner only.
 - **Viewer**: the GLB in a 3D viewer with a fixed 4:3 frame: drag to orbit, the wheel or a pinch to
@@ -123,7 +124,7 @@ shapes from a picture (icons, logos, flat art).
   by the run-input route while the job is queued or running) and the temperature.
   A first run on a worker sets the model up first (about 10 minutes, 6.7 GB of weights).
 - **States**: `pending`, then `done` or `failed` with the worker's reason, settled when the run is read, as a 3D
-  run is.
+  run is; a failed run follows its job when the job is run again.
 - **Result**: the drawing, cropped to the picture and sized in its pixels, stored in R2 under
   `__prototype__/svg/<runId>` as `application/octet-stream`, so the public asset routes never render it.
 - **Reading**: `GET /playground/api/svgs` lists the account's runs, newest first; `GET /playground/api/svgs/:id`

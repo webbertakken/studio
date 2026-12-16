@@ -29,26 +29,27 @@ const DRAWING_HEADERS = {
 /** Where a run's drawing lands: the completion route's `<game>/<kind>/<jobId>`. */
 const svgAssetKey = (id: string): string => `${GAME}/svg/${id}`
 
-/** Settle a pending run from its job; the run as it now stands. */
+/** A run brought up to its job (`PictureRunOutcome.follow`); the run as it now stands. */
 const settled = async (
   c: Context<PlaygroundApp>,
   svg: StoredPlaygroundSvg,
 ): Promise<StoredPlaygroundSvg> => {
-  if (svg.status !== 'pending') return svg
+  if (svg.status === 'done') return svg
   const job = await c.get('svgDependencies').readJob(svg.id)
-  const outcome = PictureRunOutcome.of(job, svgAssetKey(svg.id))
-  if (!outcome) return svg
-  const settledAt = c.get('now')()
-  if (await c.get('svgRepository').settle(svg.id, { ...outcome, settledAt })) {
-    telemetry.trace('playground', 'svg settled', {
+  const change = PictureRunOutcome.follow(svg.status, job, svgAssetKey(svg.id))
+  if (!change) return svg
+  const settledAt = change.status === 'pending' ? null : c.get('now')()
+  if (await c.get('svgRepository').follow(svg.id, svg.status, { ...change, settledAt })) {
+    telemetry.trace('playground', change.status === 'pending' ? 'svg run again' : 'svg settled', {
       svgId: svg.id,
       modelId: svg.modelId,
       temperature: svg.temperature,
-      status: outcome.status,
-      error: outcome.error,
+      from: svg.status,
+      status: change.status,
+      error: change.error,
     })
   }
-  return { ...svg, ...outcome, settledAt }
+  return { ...svg, ...change, settledAt }
 }
 
 const textOf = (value: File | string | null): string | null =>
@@ -129,7 +130,12 @@ export const svgRoutes = new Hono<PlaygroundApp>()
     } catch (error) {
       const reason = messageOf(error)
       const settledAt = c.get('now')()
-      await repository.settle(id, { status: 'failed', error: reason, assetKey: null, settledAt })
+      await repository.follow(id, 'pending', {
+        status: 'failed',
+        error: reason,
+        assetKey: null,
+        settledAt,
+      })
       telemetry.degraded('playground', 'svg not queued', {
         svgId: id,
         modelId: model.id,
