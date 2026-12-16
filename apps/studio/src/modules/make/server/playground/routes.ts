@@ -114,14 +114,27 @@ const boxOf = (shape: EditShape) => ({
 const sizeOfRequest = (value: unknown): GenerateSize | null =>
   value === undefined ? 'landscape' : GenerateSizes.of(value)
 
-/** Settle a pending picture whose run has landed or failed. */
+/**
+ * Settle a pending picture whose run has landed or failed; a failed local one follows its job when the job is run
+ * again (Jobs, Run again): pending while it runs, then settled anew. A hosted call is never run again.
+ */
 const settle = async (
   c: Context<PlaygroundApp>,
   image: StoredPlaygroundImage,
 ): Promise<StoredPlaygroundImage> => {
-  if (image.status !== 'pending' || !image.runId || !image.route) return image
+  if (!image.runId || !image.route) return image
+  const from = image.status
+  const follows = from === 'pending' || (from === 'failed' && image.route === 'local')
+  if (!follows) return image
   const state = await readRun(c.get('runRoleDeps'), { runId: image.runId, route: image.route })
-  if (state.status !== 'done' && state.status !== 'failed') return image
+  if (from === 'failed' && state.status === 'failed') return image
+  if (state.status !== 'done' && state.status !== 'failed') {
+    if (from === 'pending') return image
+    const reopened = { status: 'pending' as const, error: null, assetKey: null }
+    await c.get('playgroundRepository').settle(image.id, from, reopened)
+    telemetry.trace('playground', 'picture run again', { imageId: image.id, route: image.route })
+    return { ...image, ...reopened }
+  }
   // An edit's run is the model's whole frame: it lands, and the page clips and composites it.
   const landed = state.status === 'done' && image.origin === 'edit'
   const assetKey = state.status === 'done' ? state.assetName : null
@@ -133,7 +146,7 @@ const settle = async (
     error: state.error,
     assetKey,
   }
-  await c.get('playgroundRepository').settle(image.id, { ...outcome, size })
+  await c.get('playgroundRepository').settle(image.id, from, { ...outcome, size })
   telemetry.trace('playground', 'picture settled', {
     imageId: image.id,
     status: outcome.status,
