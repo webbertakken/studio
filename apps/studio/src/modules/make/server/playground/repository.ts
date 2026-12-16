@@ -108,13 +108,14 @@ export class PlaygroundRepository {
   }
 
   /**
-   * Settle a pending picture once its run landed or failed (an edit lands, to be composited); false
-   * when it was not pending.
+   * Move a picture from `from` to its run's state: settled once its run landed or failed (an edit lands, to be
+   * composited), pending again while a failed local run's job runs anew; false when it was no longer `from`.
    */
   async settle(
     id: string,
+    from: 'pending' | 'failed',
     outcome: {
-      readonly status: 'landed' | 'done' | 'failed'
+      readonly status: 'pending' | 'landed' | 'done' | 'failed'
       readonly error: string | null
       readonly assetKey: string | null
       /** The landed picture's own size, when it was read; the recorded size stays otherwise. */
@@ -123,7 +124,7 @@ export class PlaygroundRepository {
   ): Promise<boolean> {
     const result = await this.database
       .prepare(
-        `UPDATE studioPlaygroundImages SET status = ?, error = ?, assetKey = ?, width = COALESCE(?, width), height = COALESCE(?, height) WHERE id = ? AND status = 'pending'`,
+        `UPDATE studioPlaygroundImages SET status = ?, error = ?, assetKey = ?, width = COALESCE(?, width), height = COALESCE(?, height) WHERE id = ? AND status = ?`,
       )
       .bind(
         outcome.status,
@@ -132,6 +133,7 @@ export class PlaygroundRepository {
         outcome.size?.width ?? null,
         outcome.size?.height ?? null,
         id,
+        from,
       )
       .run()
     return result.meta.changes === 1

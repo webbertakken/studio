@@ -216,6 +216,28 @@ describe('the Playground thread', () => {
     })
   })
 
+  it('follows its job when a failed local run is run again', async () => {
+    const app = makeApp()
+    const response = await post(app, '/images/generate', { prompt: 'a busy harbour at dawn' })
+    const { image } = decodeValue(PlaygroundAnswer.image, await response.json())
+    const job = (status: string, lastError: string | null = null) =>
+      vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
+        status,
+        lastError,
+        gameId: PLAYGROUND_PROJECT_ID,
+      })
+    job('failed', 'sd-cli crashed')
+    expect((await thread(app))[0]).toMatchObject({ status: 'failed', error: 'sd-cli crashed' })
+    job('queued')
+    expect((await thread(app))[0]).toMatchObject({ id: image.id, status: 'pending', error: null })
+    job('done')
+    expect((await thread(app))[0]).toMatchObject({
+      status: 'done',
+      error: null,
+      picturePath: `/api/v1/playground/images/${image.id}/picture`,
+    })
+  })
+
   it('generates a square picture when asked, and refuses a size it does not know', async () => {
     const app = makeApp()
     const { image } = decodeValue(

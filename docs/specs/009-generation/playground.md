@@ -57,7 +57,8 @@ it is free. A refused call (no key, cap reached, an impossible request) says why
 - **Size**: a finished picture records the size the model made, read from the picture itself (a
   model may answer another size than the one asked for); an edit's mask is drawn at it.
 - **States**: a run in flight shows as a placeholder with its model and elapsed time; a failed or
-  refused run shows its reason and keeps the shown picture.
+  refused run shows its reason and keeps the shown picture. A failed run on the workers follows its job when the job
+  is run again (Jobs, Run again): pending while it runs, then done or failed anew; a hosted call is never run again.
 
 ## Edit image
 
