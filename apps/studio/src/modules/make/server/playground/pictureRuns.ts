@@ -52,7 +52,26 @@ export const PictureRunOutcome = {
     }
     return job.status === 'done' ? { status: 'done', error: null, assetKey } : null
   },
+  /**
+   * What a stored run becomes from its job, or null when it stays: a done run stays done; a pending one settles once
+   * its job ends; a failed one follows its job when the job is queued again (Jobs, Run again), pending while it runs.
+   */
+  follow: (
+    stored: 'pending' | 'done' | 'failed',
+    job: PictureRunJob | null,
+    assetKey: string,
+  ): PictureRunChange | null => {
+    if (stored === 'done') return null
+    if (stored === 'pending') return PictureRunOutcome.of(job, assetKey)
+    if (!job || job.status === 'failed') return null
+    return PictureRunOutcome.of(job, assetKey) ?? { status: 'pending', error: null, assetKey: null }
+  },
 } as const
+
+/** A stored run's next state: an outcome, or pending again while a failed run's job runs anew. */
+export type PictureRunChange =
+  | PictureRunOutcome
+  | { readonly status: 'pending'; readonly error: null; readonly assetKey: null }
 
 /** An uploaded picture, checked, or why it is refused. */
 export type UploadedPicture =

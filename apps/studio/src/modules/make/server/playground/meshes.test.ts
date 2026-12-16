@@ -181,6 +181,17 @@ describe('the 3D mode', () => {
     })
   })
 
+  it('follows its job when a failed run is run again', async () => {
+    const app = makeApp()
+    await make3d(app)
+    jobs.set('mesh-1', { status: 'failed', lastError: 'out of memory', gameId: '__prototype__' })
+    expect((await runs(app))[0]).toMatchObject({ status: 'failed' })
+    jobs.set('mesh-1', { status: 'claimed', lastError: null, gameId: '__prototype__' })
+    expect((await runs(app))[0]).toMatchObject({ status: 'pending', error: null, settledAt: null })
+    jobs.set('mesh-1', { status: 'done', lastError: null, gameId: '__prototype__' })
+    expect((await runs(app))[0]).toMatchObject({ status: 'done', error: null })
+  })
+
   it('lists the newest run first', async () => {
     const app = makeApp()
     await make3d(app)
