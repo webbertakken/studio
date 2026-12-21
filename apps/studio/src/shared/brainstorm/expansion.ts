@@ -193,7 +193,10 @@ export const Expansion = {
     ): Promise<void> => {
       if (stopped()) return
       const state = partStateIn(latest, key)
-      if (state === 'writing') return settle(key)
+      if (state === 'writing') {
+        await settle(key)
+        return
+      }
       if (state !== 'idle') return
       let answer: T
       try {
@@ -203,7 +206,10 @@ export const Expansion = {
         await refresh()
         return
       }
-      if (answer.state === 'writing') return settle(key)
+      if (answer.state === 'writing') {
+        await settle(key)
+        return
+      }
       fold((view) => show(view, answer))
     }
 

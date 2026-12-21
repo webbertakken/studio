@@ -198,3 +198,17 @@ export function rebuildSessions(webSockets: readonly WebSocket[]): SessionStore 
   }
   return store
 }
+
+export function emptyCapabilities(_workerId: string): WorkerCapabilities {
+  return {
+    machineName: '',
+    username: '',
+    agentVersion: '',
+    engine: 'synthetic',
+    vramTotalGb: 0,
+    vramThresholdGb: 0,
+    autoEnabled: false,
+    autoStart: false,
+    supportedModels: [],
+  }
+}
