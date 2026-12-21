@@ -79,8 +79,8 @@ describe('CAPABILITY_REGISTRY', () => {
     expect(isModelConvertCapability('source')).toBe(true)
   })
 
-  it('mesh takes the picture and the seed', () => {
-    expect(ALL_MESH_CAPABILITIES).toEqual(['image', 'seed'])
+  it("mesh takes the picture, the seed and a chain's options", () => {
+    expect(ALL_MESH_CAPABILITIES).toEqual(['image', 'seed', 'options'])
     expect(meshCapabilities()).toBe(ALL_MESH_CAPABILITIES)
     expect(isCapabilityFor('mesh', 'image')).toBe(true)
     expect(isCapabilityFor('mesh', 'prompt')).toBe(false)

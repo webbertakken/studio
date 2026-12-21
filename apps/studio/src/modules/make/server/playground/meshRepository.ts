@@ -1,12 +1,14 @@
 /**
- * The Playground's 3D runs in D1 (`studioPlaygroundMeshes`, migration 0075): a stored row keeps its
- * picture's run-input key and, once done, its GLB's asset key; the page reads `PlaygroundMesh`, with
- * both served through the Playground's own authenticated routes.
+ * The Playground's 3D runs in D1 (`studioPlaygroundMeshes`): a stored row keeps its picture's run-input key, the
+ * model parameters it was made with and, once done, its GLB's asset key; the page reads `PlaygroundMesh`, with
+ * the picture and the GLB served through the Playground's own authenticated routes.
  */
 
 import type { D1Like } from '../../../../server/db/d1Like'
-import type { PlayerUid } from '../../../../shared/kernel'
+import { Json, type PlayerUid } from '../../../../shared/kernel'
+import { decodeParameterValues } from '../../../../shared/types/modelParameters'
 import type { PlaygroundMesh } from '../../../../shared/types/playground'
+import type { PictureRunJob } from './pictureRuns'
 
 export type StoredPlaygroundMesh = {
   readonly id: string
@@ -19,23 +21,42 @@ export type StoredPlaygroundMesh = {
   /** `{game}/{type}/{name}` of its GLB; the stored file is `<assetKey>/latest.glb`. */
   readonly assetKey: string | null
   readonly seed: number
+  /** JSON: the model parameters it was made with, by key (migration 0018). */
+  readonly parametersJson: string
   readonly createdAt: string
   readonly settledAt: string | null
 }
 
-const COLUMNS = 'id, uid, modelId, status, error, pictureKey, assetKey, seed, createdAt, settledAt'
+const COLUMNS =
+  'id, uid, modelId, status, error, pictureKey, assetKey, seed, parametersJson, createdAt, settledAt'
 
-/** A run as the page sees it. */
-export const meshViewOf = (mesh: StoredPlaygroundMesh): PlaygroundMesh => ({
-  id: mesh.id,
-  modelId: mesh.modelId,
-  status: mesh.status,
-  error: mesh.error,
-  picturePath: `/api/v1/playground/meshes/${mesh.id}/picture`,
-  modelPath: mesh.assetKey ? `/api/v1/playground/meshes/${mesh.id}/model` : null,
-  createdAt: mesh.createdAt,
-  settledAt: mesh.settledAt,
-})
+/** The parameters a row keeps; a row that keeps something unreadable was made with none the page can name. */
+const parametersOf = (mesh: StoredPlaygroundMesh): PlaygroundMesh['parameters'] => {
+  const decoded = Json.decode(mesh.parametersJson, decodeParameterValues)
+  return decoded.ok ? decoded.value : {}
+}
+
+/** A run as the page sees it; `job` is its job while the run is in flight, and says where it is. */
+export const meshViewOf = (
+  mesh: StoredPlaygroundMesh,
+  job: PictureRunJob | null = null,
+): PlaygroundMesh => {
+  const running = mesh.status === 'pending' ? job : null
+  return {
+    id: mesh.id,
+    modelId: mesh.modelId,
+    status: mesh.status,
+    error: mesh.error,
+    picturePath: `/api/v1/playground/meshes/${mesh.id}/picture`,
+    modelPath: mesh.assetKey ? `/api/v1/playground/meshes/${mesh.id}/model` : null,
+    seed: mesh.seed,
+    parameters: parametersOf(mesh),
+    startedAt: running?.startedAt ?? null,
+    progress: running?.progress ?? null,
+    createdAt: mesh.createdAt,
+    settledAt: mesh.settledAt,
+  }
+}
 
 export class MeshRepository {
   private readonly database: D1Like
@@ -65,7 +86,7 @@ export class MeshRepository {
   async add(mesh: StoredPlaygroundMesh): Promise<void> {
     await this.database
       .prepare(
-        `INSERT INTO studioPlaygroundMeshes (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO studioPlaygroundMeshes (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         mesh.id,
@@ -76,6 +97,7 @@ export class MeshRepository {
         mesh.pictureKey,
         mesh.assetKey,
         mesh.seed,
+        mesh.parametersJson,
         mesh.createdAt,
         mesh.settledAt,
       )

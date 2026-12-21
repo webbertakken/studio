@@ -7,6 +7,7 @@ export const MODE_LABEL: Readonly<Record<MakeMode, string>> = {
   image: 'Image',
   edit: 'Edit',
   svg: 'SVG',
+  '3d': '3D',
   sound: 'Sound',
   music: 'Music',
 }

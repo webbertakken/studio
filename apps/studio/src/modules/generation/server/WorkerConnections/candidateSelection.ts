@@ -229,6 +229,8 @@ export async function claimJobForWorker(
       claimedAt: nowIso(),
       startedAt: nowIso(),
       lastWorkerId: args.workerId,
+      // A new attempt starts at no stage, whatever an earlier one named.
+      progressJson: null,
       updatedAt: nowIso(),
     })
     .where(

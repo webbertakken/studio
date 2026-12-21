@@ -10,7 +10,6 @@
 
 import type {
   WorkerCapabilities,
-  WorkerContribution,
   WorkerErrorCode,
   WorkerRejectCode,
   WsCloseCode,
@@ -18,6 +17,7 @@ import type {
 import { closeCodeForError } from '../../../../shared'
 import { sha256Hex } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
+import { WORKER_ACCEPTED_FRAMES } from '../../../../shared/types/workerWs'
 import type { GraphicsEnv } from '../types'
 import { constantTimeEqual } from '../workerAuth'
 import type { QueuedJob } from './candidateSelection'
@@ -35,7 +35,9 @@ import { isTransientReject } from './rejects'
 import { MAX_ATTEMPTS_DEFAULT, type WorkerConnectionsRepository } from './repository'
 import type { SessionStore } from './sessionStore'
 import { emptyCapabilities, rebuildSessions, type SessionRecord } from './sessionStore'
+import { keepJobStage } from './stageProgress'
 import { SweepAlarm, sweepDeadline } from './sweepAlarm'
+import { welcomeContributionOf } from './welcomeContribution'
 import { broadcastToClients, CLIENT_WS_TAG, sendEvent, sendFrame } from './workerTransport'
 
 const STALE_HEARTBEAT_MS_DEFAULT = STALE_AFTER_MS
@@ -161,6 +163,11 @@ export class WorkerConnectionsOrchestrator {
       case 'readyForMore':
         await this.dispatch.offerNextFor(session)
         break
+      case 'progress': {
+        const gameId = await keepJobStage(this.repo, session, frame, this.clock())
+        if (gameId !== null) broadcastToClients(this.state, { type: 'jobsChanged', gameId })
+        break
+      }
     }
   }
 
@@ -344,13 +351,18 @@ export class WorkerConnectionsOrchestrator {
     }
     store.upsert(refreshed)
 
-    const contribution = await this.contributionOf(session.workerId, capabilities.machineId)
+    const contribution = await welcomeContributionOf(
+      this.repo,
+      session.workerId,
+      capabilities.machineId,
+    )
     sendFrame(ws, {
       type: 'welcome',
       workerId: session.workerId,
       serverTime: new Date(now).toISOString(),
       ...(contribution === null ? {} : { contribution }),
       ...(this.canonicalUrl === undefined ? {} : { canonicalUrl: this.canonicalUrl }),
+      accepts: WORKER_ACCEPTED_FRAMES,
     })
 
     await this.armSweep()
@@ -359,32 +371,6 @@ export class WorkerConnectionsOrchestrator {
     broadcastToClients(this.state, { type: 'workersChanged' })
 
     await this.dispatch.offerNextFor(refreshed)
-  }
-
-  /**
-   * The worker's contribution for `welcome`, its ledger rows tagged with its machine id first;
-   * `null` when D1 cannot answer, which never fails the hello (worker-pool.md#contribution).
-   */
-  private async contributionOf(
-    workerId: string,
-    machineId: string | undefined,
-  ): Promise<WorkerContribution | null> {
-    try {
-      if (machineId !== undefined) {
-        const tagged = await this.repo.tagContributions(workerId, machineId)
-        if (tagged > 0) {
-          telemetry.trace('workerConnections', 'contribution tagged with machine id', {
-            workerId,
-            machineId,
-            tagged,
-          })
-        }
-      }
-      return await this.repo.readContribution(workerId, machineId)
-    } catch (error) {
-      telemetry.degraded('workerConnections', 'contribution unavailable', { workerId, error })
-      return null
-    }
   }
 
   private async onHeartbeat(

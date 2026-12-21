@@ -11,6 +11,7 @@ import { WORKER_REJECT_CODES } from '../../../../shared'
  * `protocol_violation` error without inspecting exception types.
  */
 import { isPlainObject, memberOf } from '../../../../shared/kernel'
+import { JobProgress } from '../../../../shared/types/jobProgress'
 import { MachineId } from '../../../../shared/workers/machineId'
 
 export type ParseFailure = {
@@ -159,6 +160,12 @@ const FRAME_PARSERS: Readonly<
   },
   readyForMore: (_body) => {
     return { ok: true, frame: { type: 'readyForMore' } }
+  },
+  progress: (body) => {
+    if (typeof body.jobId !== 'string') return fail('invalid_payload', 'progress.jobId')
+    const stage = JobProgress.stageOf(body)
+    if (stage === null) return fail('invalid_payload', 'progress.stage, step or steps')
+    return { ok: true, frame: { type: 'progress', jobId: body.jobId, ...stage } }
   },
 }
 

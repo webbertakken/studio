@@ -181,6 +181,7 @@ describe('WorkerInbound', () => {
       { type: 'fail', jobId: 'j', error: 'e', retryable: false },
       { type: 'logBatch', entries: [] },
       { type: 'readyForMore' },
+      { type: 'progress', jobId: 'j', stage: 'refine', step: 2, steps: 3 },
     ]
     for (const v of variants) {
       switch (v.type) {
@@ -194,6 +195,7 @@ describe('WorkerInbound', () => {
         case 'reject':
         case 'completeJson':
         case 'fail':
+        case 'progress':
           expect(v.jobId).toBeTypeOf('string')
           break
         case 'logBatch':
@@ -208,7 +210,7 @@ describe('WorkerInbound', () => {
         }
       }
     }
-    expect(variants.length).toBe(8)
+    expect(variants.length).toBe(9)
   })
 })
 

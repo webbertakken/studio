@@ -14,6 +14,7 @@ import { moduleApi } from '../../../../shared/apiPaths'
  */
 import { Codec, decodedBody } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
+import { JobProgress } from '../../../../shared/types/jobProgress'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
 import { decodeWorkerTaskPayload } from '../../../../shared/types/workerDecoders'
 import {
@@ -91,6 +92,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         updatedAt: graphicsJobs.updatedAt,
         lastError: graphicsJobs.lastError,
         prompt: graphicsJobs.prompt,
+        progressJson: graphicsJobs.progressJson,
         resultExt: graphicsJobs.resultExt,
         resolvedAt: graphicsJobs.resolvedAt,
         resolvedBy: graphicsJobs.resolvedBy,
@@ -117,6 +119,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       updatedAt: row.updatedAt,
       lastError: row.lastError,
       prompt: row.prompt,
+      progress: JobProgress.read(row.status, row.progressJson),
       resultPath: resultPathOf(row),
       resolvedAt: row.resolvedAt,
       resolvedBy: row.resolvedBy,

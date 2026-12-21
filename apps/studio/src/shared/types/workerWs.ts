@@ -12,6 +12,7 @@
  * Both unions are discriminated by the lowercase camelCase `type` field
  * so a single `switch` covers every case at parse time.
  */
+import type { JobStage } from './jobProgress'
 import type {
   JobClaimResponse,
   WorkerCapabilities,
@@ -114,6 +115,15 @@ type WorkerReadyForMoreFrame = {
   readonly type: 'readyForMore'
 }
 
+/**
+ * The stage a job of several is in (worker-pool.md, "Stage progress"); optional, and sent only to a studio whose
+ * `welcome` lists it. Mirrors `Progress` in the worker's `src/ws/types.rs`.
+ */
+type WorkerProgressFrame = JobStage & {
+  readonly type: 'progress'
+  readonly jobId: string
+}
+
 export type WorkerInbound =
   | WorkerHelloFrame
   | WorkerHeartbeatFrame
@@ -123,6 +133,15 @@ export type WorkerInbound =
   | WorkerFailFrame
   | WorkerLogBatchFrame
   | WorkerReadyForMoreFrame
+  | WorkerProgressFrame
+
+/**
+ * The optional inbound frames this studio takes, listed in `welcome`: a worker sends one only to a studio that lists
+ * it, because an unknown frame closes the socket.
+ */
+export const WORKER_ACCEPTED_FRAMES = ['progress'] as const satisfies ReadonlyArray<
+  WorkerInbound['type']
+>
 
 // ---------------------------------------------------------------------------
 // Server → client frames
@@ -140,6 +159,8 @@ type WorkerWelcomeFrame = {
    * moves to it, and falls back to the old URL if it cannot (DECISIONS.md, the split).
    */
   readonly canonicalUrl?: string
+  /** The optional frames this studio takes (`WORKER_ACCEPTED_FRAMES`); an older studio lists none. */
+  readonly accepts?: ReadonlyArray<(typeof WORKER_ACCEPTED_FRAMES)[number]>
 }
 
 /**

@@ -8,6 +8,7 @@
  * Cloudflare Worker (API), the Rust worker (CLI), and the React UI.
  */
 import { isOneOf } from '../kernel'
+import type { JobProgress } from './jobProgress'
 import type { WorkerModelConvertTaskPayload } from './modelConversion'
 import type { WorkerMusicTaskPayload } from './music'
 import type { WorkerSoundTaskPayload } from './sound'
@@ -157,6 +158,8 @@ export type GlobalJobView = {
   readonly updatedAt: string | null
   readonly lastError: string | null
   readonly prompt: string | null
+  /** The stage its worker last named, while it is claimed (generation-queue.md, "A job's stage"). */
+  readonly progress: JobProgress | null
   /** Where a finished job's file downloads from, when it has one anybody may read. */
   readonly resultPath: string | null
   /** When a failed job was marked resolved (generation-queue.md, "Resolved failures"). */
@@ -329,6 +332,8 @@ type WorkerMeshTaskPayload = {
   readonly imageUrl: string
   readonly seed?: number
   readonly ext?: 'glb'
+  /** A chained model's parameters, by key (`ModelParameters.options`); a model that is one run takes none. */
+  readonly options?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -402,6 +407,7 @@ export const TORCH_PIPELINES = [
   'pixal3d',
   'trellis2',
   'hunyuan3d',
+  'trellis2_ultrashape',
   'unlimited_svg',
   'ideogram46',
 ] as const
@@ -415,6 +421,7 @@ export const TORCH_PIPELINE_KINDS: Readonly<Record<TorchPipeline, 'mesh' | 'svg'
   pixal3d: 'mesh',
   trellis2: 'mesh',
   hunyuan3d: 'mesh',
+  trellis2_ultrashape: 'mesh',
   unlimited_svg: 'svg',
   ideogram46: 'image',
 }

@@ -165,6 +165,29 @@ describe('parseInbound', () => {
     expect(parseInbound(JSON.stringify({ type: 'readyForMore' })).ok).toBe(true)
   })
 
+  it('parses a progress frame to its job and stage, and nothing more', () => {
+    const parsed = parseInbound(
+      JSON.stringify({ type: 'progress', jobId: 'j', stage: 'refine', step: 2, steps: 3, more: 1 }),
+    )
+
+    expect(parsed).toEqual({
+      ok: true,
+      frame: { type: 'progress', jobId: 'j', stage: 'refine', step: 2, steps: 3 },
+    })
+  })
+
+  it('rejects a progress frame without a job, or with a stage out of order', () => {
+    const without = parseInbound(
+      JSON.stringify({ type: 'progress', stage: 'refine', step: 1, steps: 3 }),
+    )
+    const outOfOrder = parseInbound(
+      JSON.stringify({ type: 'progress', jobId: 'j', stage: 'refine', step: 4, steps: 3 }),
+    )
+
+    expect(without).toMatchObject({ ok: false, reason: 'invalid_payload' })
+    expect(outOfOrder).toMatchObject({ ok: false, reason: 'invalid_payload' })
+  })
+
   it('rejects an accept without jobId', () => {
     const r = parseInbound(JSON.stringify({ type: 'accept' }))
     expect(r.ok).toBe(false)

@@ -7,6 +7,7 @@ import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
 import { projectName } from '../../../shared/projectNames'
+import { JobProgress } from '../../../shared/types/jobProgress'
 import type { GlobalJobView, WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
 
@@ -85,6 +86,7 @@ const JobRow = ({
     projectName(job.gameId),
     job.model,
     machineName ? `on ${machineName}` : undefined,
+    job.progress ? JobProgress.words(job.progress) : undefined,
     when ? ago(when, now) : undefined,
   ].filter(Boolean)
   return (

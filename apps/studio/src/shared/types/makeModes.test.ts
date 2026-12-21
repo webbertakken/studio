@@ -12,7 +12,7 @@ describe('MakeModes', () => {
   it('lists every mode as needing setup when nothing can run (IA, Make: a mode shows only when it can run)', () => {
     expect(MakeModes.of(nothing)).toEqual({
       ready: [],
-      needsSetup: ['image', 'edit', 'svg', 'sound', 'music'],
+      needsSetup: ['image', 'edit', 'svg', '3d', 'sound', 'music'],
     })
   })
 
@@ -23,7 +23,14 @@ describe('MakeModes', () => {
       elevenLabsKey: true,
       apiframeKey: true,
     })
-    expect(modes).toEqual({ ready: ['image', 'edit', 'svg', 'sound', 'music'], needsSetup: [] })
+    expect(modes).toEqual({ ready: ['image', 'edit', 'svg', 'sound', 'music'], needsSetup: ['3d'] })
+  })
+
+  it('readies 3D by an enabled mesh model (IA, Make: 3D)', () => {
+    const modes = MakeModes.of({ ...nothing, enabledModelKinds: new Set(['mesh']) })
+
+    expect(modes.ready).toEqual(['3d'])
+    expect(MakeModes.shown('3d', modes)).toBe('3d')
   })
 
   it('readies Sound by a sound model without the ElevenLabs key', () => {

@@ -25,6 +25,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   updatedAt: '2026-12-12T11:56:00Z',
   lastError: null,
   prompt: 'A misty harbour',
+  progress: null,
   resultPath: null,
   resolvedAt: null,
   resolvedBy: null,
@@ -152,6 +153,30 @@ describe('Jobs', () => {
       true,
     )
     expect(screen.getByText('Resolved by Webber 2 h ago: Fixed: sampled again')).toBeDefined()
+  })
+
+  // generation-queue.md, "A job's stage".
+  it('says the stage a running job is in', () => {
+    render(
+      <Jobs
+        jobs={[
+          job({
+            status: 'claimed',
+            kind: 'mesh',
+            model: 'trellis2-ultrashape',
+            progress: { stage: 'refine', step: 2, steps: 3, at: '2026-12-12T11:55:00Z' },
+          }),
+        ]}
+        machines={[]}
+        api={{ retry: vi.fn(), cancel: vi.fn() }}
+        onChanged={vi.fn()}
+        now={now}
+        showResolved={false}
+        onShowResolved={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/Refine, 2 of 3/u)).toBeDefined()
   })
 
   it('teaches the next step when there are no runs', () => {

@@ -119,6 +119,7 @@ describe('Library', () => {
     updatedAt: null,
     lastError: null,
     prompt: 'A fox',
+    progress: null,
     resultPath: `/x/${id}`,
     resolvedAt: null,
     resolvedBy: null,
@@ -146,6 +147,7 @@ describe('Make', () => {
     upload: vi.fn(),
     edit: vi.fn(),
     composite: vi.fn(),
+    create3d: vi.fn(),
     draw: vi.fn(),
   })
   const defaults = { generate: 'z-image-turbo', change: 'qwen-image-edit-2511', remove: null }
@@ -223,6 +225,7 @@ describe('Make: picture options', () => {
     upload: vi.fn(),
     edit: vi.fn(),
     composite: vi.fn(),
+    create3d: vi.fn(),
     draw: vi.fn(),
   })
   const defaults = { generate: 'z-image-turbo', change: 'flux-3', remove: null }

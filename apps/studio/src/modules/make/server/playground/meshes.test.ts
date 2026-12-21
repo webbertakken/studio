@@ -2,8 +2,15 @@ import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
-import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
+import { Codec } from '../../../../shared/kernel'
+import {
+  pngHeader,
+  aPlayerUid,
+  decodeValue,
+  stringContaining,
+} from '../../../../shared/kernel/testing'
 import type { Role } from '../../../../shared/roles'
+import { ModelParameters, type ParameterSchema } from '../../../../shared/types/modelParameters'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
@@ -30,6 +37,46 @@ let queued: { jobId: string; gameId: string; model: string; task: WorkerTaskPayl
 let ids: number
 let enqueueFails: boolean
 
+/** The chain's parameters as far as these tests set them, and the caller's own default of one. */
+const CHAIN_SCHEMA: ParameterSchema = [
+  {
+    key: 'refine',
+    label: 'Refine',
+    help: 'Sharpen the shape.',
+    level: 'basic',
+    group: 'Refine',
+    type: 'toggle',
+    default: true,
+  },
+  {
+    key: 'triangles',
+    label: 'Triangles',
+    help: 'How many triangles the model keeps.',
+    level: 'basic',
+    group: 'Texture',
+    type: 'number',
+    default: 40000,
+    min: 10000,
+    max: 400000,
+    step: 1000,
+    whole: true,
+  },
+  {
+    key: 'texture_size',
+    label: 'Texture size',
+    help: 'Pixels per side.',
+    level: 'basic',
+    group: 'Texture',
+    type: 'choice',
+    default: 1024,
+    choices: [512, 1024, 2048, 4096],
+  },
+]
+const CHAIN_DEFAULTS = ModelParameters.defaults(CHAIN_SCHEMA, {
+  team: {},
+  own: { texture_size: 2048 },
+})
+
 const bucket = () => ({
   list: async ({ prefix }: { prefix: string }) => ({
     objects: [...objects.keys()].filter((key) => key.startsWith(prefix)).map((key) => ({ key })),
@@ -44,7 +91,9 @@ const dependencies = (): PictureRunDependencies => ({
   models: async () => [
     { id: 'pixal3d', displayName: 'Pixal3D' },
     { id: 'trellis2', displayName: 'TRELLIS.2' },
+    { id: 'trellis2-ultrashape', displayName: 'TRELLIS.2 + UltraShape' },
   ],
+  parameters: async (modelId) => (modelId === 'trellis2-ultrashape' ? CHAIN_DEFAULTS : []),
   enqueue: vi.fn<PictureRunDependencies['enqueue']>(async (input) => {
     if (enqueueFails) throw new Error('model "pixal3d" is not in the studio registry')
     queued.push(input)
@@ -86,10 +135,12 @@ const make3d = (
   app: ReturnType<typeof makeApp>,
   picture: Uint8Array<ArrayBuffer> = PICTURE,
   model = 'pixal3d',
+  parameters?: string,
 ) => {
   const form = new FormData()
   form.set('file', new File([picture], 'turtle.png', { type: 'image/png' }))
   form.set('modelId', model)
+  if (parameters !== undefined) form.set('parameters', parameters)
   return app.request('/meshes', { method: 'POST', body: form }, env())
 }
 
@@ -112,8 +163,114 @@ describe('the 3D mode', () => {
       models: [
         { id: 'pixal3d', displayName: 'Pixal3D' },
         { id: 'trellis2', displayName: 'TRELLIS.2' },
+        { id: 'trellis2-ultrashape', displayName: 'TRELLIS.2 + UltraShape' },
       ],
     })
+  })
+
+  // models-and-profiles.md, "A 3D run's options".
+  it("makes a run with the parameters it asks, over its maker's defaults, and keeps them", async () => {
+    const app = makeApp()
+
+    const response = await make3d(
+      app,
+      PICTURE,
+      'trellis2-ultrashape',
+      JSON.stringify({ refine: false, triangles: 80000 }),
+    )
+
+    const made = { refine: false, triangles: 80000, texture_size: 2048 }
+    expect(response.status).toBe(201)
+    expect(decodeValue(PlaygroundAnswer.mesh, await response.json()).mesh.parameters).toEqual(made)
+    expect(queued[0]!.task).toMatchObject({ kind: 'mesh', options: made })
+    expect((await runs(app))[0]!.parameters).toEqual(made)
+  })
+
+  it("makes a run that asks nothing with its maker's defaults alone", async () => {
+    const app = makeApp()
+
+    await make3d(app, PICTURE, 'trellis2-ultrashape')
+
+    expect(queued[0]!.task).toMatchObject({ options: { texture_size: 2048 } })
+  })
+
+  it('sends no options for a model that declares no parameters', async () => {
+    const app = makeApp()
+
+    await make3d(app)
+
+    expect(queued[0]!.task).not.toHaveProperty('options')
+    expect((await runs(app))[0]!.parameters).toEqual({})
+  })
+
+  it('refuses a parameter the model lacks, a value out of range and unreadable parameters', async () => {
+    const app = makeApp()
+    const refused = async (model: string, parameters: string) => {
+      const response = await make3d(app, PICTURE, model, parameters)
+      const { error } = decodeValue(Codec.object({ error: Codec.string }), await response.json())
+      return { status: response.status, error }
+    }
+
+    expect(await refused('trellis2-ultrashape', '{"polygons":5}')).toMatchObject({
+      status: 400,
+      error: stringContaining('polygons is no parameter of this model'),
+    })
+    expect(await refused('trellis2-ultrashape', '{"triangles":5}')).toMatchObject({
+      status: 400,
+      error: stringContaining('Triangles'),
+    })
+    expect(await refused('pixal3d', '{"triangles":80000}')).toMatchObject({
+      status: 400,
+      error: stringContaining('it takes none'),
+    })
+    for (const unreadable of ['not json', '[1]', '"refine"']) {
+      expect(await refused('trellis2-ultrashape', unreadable)).toMatchObject({
+        status: 400,
+        error: stringContaining('parameters must be a JSON object'),
+      })
+    }
+    expect(queued).toEqual([])
+    expect(await runs(app)).toEqual([])
+  })
+
+  // generation-queue.md, "A job's stage".
+  it('says where a run in flight is: waiting for a machine, then on one, then in a stage', async () => {
+    const app = makeApp()
+    await make3d(app, PICTURE, 'trellis2-ultrashape')
+    const where = async () => {
+      const [run] = await runs(app)
+      return { startedAt: run!.startedAt, progress: run!.progress }
+    }
+    const startedAt = '2026-10-21T12:00:05.000Z'
+    const progress = { stage: 'refine', step: 2, steps: 3, at: '2026-10-21T12:01:00.000Z' }
+
+    expect(await where()).toEqual({ startedAt: null, progress: null })
+    jobs.set('mesh-1', { status: 'claimed', lastError: null, gameId: '__prototype__', startedAt })
+    expect(await where()).toEqual({ startedAt, progress: null })
+    jobs.set('mesh-1', {
+      status: 'claimed',
+      lastError: null,
+      gameId: '__prototype__',
+      startedAt,
+      progress,
+    })
+    expect(await where()).toEqual({ startedAt, progress })
+  })
+
+  it('names no stage once a run has ended, whatever its job last said', async () => {
+    const app = makeApp()
+    await make3d(app, PICTURE, 'trellis2-ultrashape')
+    jobs.set('mesh-1', {
+      status: 'failed',
+      lastError: 'out of memory',
+      gameId: '__prototype__',
+      startedAt: '2026-10-21T12:00:05.000Z',
+      progress: { stage: 'refine', step: 2, steps: 3, at: '2026-10-21T12:01:00.000Z' },
+    })
+
+    const [failed] = await runs(app)
+
+    expect(failed).toMatchObject({ status: 'failed', startedAt: null, progress: null })
   })
 
   it('queues a mesh job whose picture its worker reads through the run-input route', async () => {
