@@ -88,7 +88,22 @@ Frames are tagged JSON (`apps/studio/src/shared/types/workerWs.ts`), validated s
 | Direction        | Frames                                                                                       |
 | ---------------- | -------------------------------------------------------------------------------------------- |
 | Worker to server | `hello`, `heartbeat`, `accept`, `reject`, `completeJson`, `fail`, `logBatch`, `readyForMore` |
+| Worker to server | `progress` (optional, below)                                                                 |
 | Server to worker | `welcome`, `offer`, `heartbeatAck`, `completeAck`, `failAck`, `error`                        |
+
+### Stage progress
+
+- A job made of several stages (a chained mesh model: `shape`, `refine`, `texture`) says which one it is in.
+- The frame is `{ "type": "progress", "jobId", "stage", "step", "steps" }`: stage `step` of `steps`, counted from 1.
+- `stage` is 1 to 40 characters; `step` and `steps` are whole numbers with `1 <= step <= steps <= 20`.
+- The studio keeps the frame on the job with the time it arrived (`progressJson`) and tells its pages (`jobsChanged`).
+- A job's progress is read only while the job is `claimed`; a new claim clears what an earlier attempt said.
+- A frame for a job the worker does not hold is ignored and logged (`studioDispatch`, "progress ignored"): the
+  studio may have taken the job back while the worker still ran it.
+- A malformed frame is a `protocol_violation`, as any other.
+- `welcome` lists the optional frames this studio takes: `"accepts": ["progress"]` (`WORKER_ACCEPTED_FRAMES`).
+- A worker sends `progress` only to a studio that lists it, because a studio closes the socket on an unknown frame.
+- A worker that never sends `progress` is served as before; its jobs show no stage.
 
 | Close code | Error code           | When                                                                                  |
 | ---------- | -------------------- | ------------------------------------------------------------------------------------- |

@@ -22,6 +22,7 @@ A job row is keyed by `(gameId, id)` and carries:
 | `resolvedAt`, `resolvedBy`, `resolution`                            | A failed job marked resolved: when, by whom, why (below)            |
 | `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                |
 | `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results            |
+| `progressJson`                                                      | The stage its worker last named, while it is `claimed` (below)      |
 
 Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 `apps/studio/src/shared/types/worker.ts`.
@@ -53,6 +54,14 @@ Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 | `queued`            | Offer attempted without `model`, `task` or `modelSource`                                             | `failed`  |
 
 Claiming, offering and failure handling are specified in [worker-pool.md](./worker-pool.md).
+
+### A job's stage
+
+- A worker may name the stage a `claimed` job is in ([stage progress](./worker-pool.md#stage-progress)).
+- The row keeps the last one as `progressJson`: `{ "stage", "step", "steps", "at" }`, `at` the time it arrived.
+- `JobProgress.read` answers it for a `claimed` job only, so a job that waits, ended or failed names no stage.
+- Claiming a job clears it, so a second attempt never shows the stage of the first.
+- `GET /jobs/all` answers it as `progress` on each row; Jobs says it beside a running job ("Refine, 2 of 3").
 
 ## Ways in
 

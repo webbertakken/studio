@@ -34,7 +34,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Make
 
-- Mode is a segmented control: Image, Edit, SVG, Sound; a mode shows only when a model can run it.
+- Mode is a segmented control: Image, Edit, SVG, 3D, Sound, Music; a mode shows only when a model can run it.
 - Modes that need setup are named in one link beside the control ("Music and 3D need setup").
 - The picture sits on a lit stage; versions run as a vertical strip beside it (a row on phones).
 - Under the stage: the work's title, its version, model, machine, time and cost, then Favourite, Download, Send to
@@ -45,7 +45,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A refusal (over a cap, no machine can run it) is said in the composer, with its recovery, never as a red banner.
 - The studio answers which modes can run (`GET /playground/modes`): Image with a `generate` model, Edit with a
   `change` model, SVG with an enabled SVG model, Sound with a sound model or the ElevenLabs key, Music with a music
-  model or the Apiframe key; the others are listed as needing setup (default).
+  model or the Apiframe key, 3D with an enabled mesh model; the others are listed as needing setup (default).
 - The mode lives in the address (`/make?mode=edit`); an unknown or unready mode shows Image (default).
 - Edit: the stage shows the version in focus; dragging over it draws an ellipse, the shape; the prompt says what
   happens inside it, and a prompt that starts with "remove" or "delete" takes the thing away (default).
@@ -98,7 +98,26 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Music without a music model: the composer describes a song for Suno, with an Instrumental chip; songs run as rows
   with a Play pill and their state, a running song is asked for news every 5 s until it lands, and a landed song is
   kept in the studio at once (default).
-- 3D joins as a mode when a mesh model is registered; until then it is not listed (default).
+- 3D is the Create workflow: a picture becomes a 3D model in stages, each one visible and adjustable (default).
+  - The composer names the picture it starts from: the version in focus, or a picture of the maker's own (the
+    Picture chip); its primary pill reads Create, with the price and the wait ("free · about 4 min").
+  - The stages are a numbered strip in the composer: Shape, Refine, Texture, each a chip that says its main setting
+    ("Shape · 512", "Refine · 50 steps", "Texture · 40 000 triangles").
+  - A stage chip discloses its settings, drawn from the model's parameters of that group: the basic ones up front and
+    the advanced ones one disclosure further (More), each saying its default, with Make default and Reset as in Music.
+  - Refine has a switch on the strip; off, its chip reads "Refine · off", its settings close and the wait drops.
+  - The stages come from the model: a model that declares no parameter groups shows no strip, only Create.
+  - The model chip discloses the picker over the enabled mesh models; the chained model is chosen for the maker.
+  - A run waits for a machine ("Waiting for a machine"), then shows its picture and its stages as a list: each one
+    waiting, running or done, as a word with its shape, the running one with its time; nothing pulses.
+  - A run on a machine that names no stage says "Running" and its time; a failed run says why, in the stage.
+  - A model's first run on a machine sets it up first, and the run says so (about 15 minutes).
+  - A landed model sits in a viewer on the lit stage, 4:3: drag to orbit, the wheel or a pinch to zoom.
+  - Under the viewer: Lighting (Studio, Soft, Rim), Reset view and Download; it never turns on its own.
+  - With the viewer focused, the arrow keys orbit, `+` and `-` zoom and `0` resets; its help says so.
+  - Under the stage: the model's name, its time, seed and settings (those that differ from the model's own), and
+    Use its settings, which fills the composer with them.
+  - The runs are the versions strip, newest first, each its picture with its state; the viewer loads only in 3D.
 
 ## Audio player
 
