@@ -136,7 +136,10 @@ export const MusicMode = ({
         ]
   })
   const play = (song: Song) => {
-    if (playingNow.current?.id === song.id) return player.toggle()
+    if (playingNow.current?.id === song.id) {
+      player.toggle()
+      return
+    }
     player.play(
       tracks,
       tracks.findIndex((track) => track.id === song.id),
@@ -179,7 +182,10 @@ export const MusicMode = ({
       { ...SongDraft.fromSong(song), seed: '', variations: 1 },
       models.find((candidate) => candidate.id === song.model) ?? model,
     )
-    if (!request.ok) return setRowRefusal(request.message)
+    if (!request.ok) {
+      setRowRefusal(request.message)
+      return
+    }
     const refused = await compose(request.body)
     setRowRefusal(refused?.message ?? null)
   }

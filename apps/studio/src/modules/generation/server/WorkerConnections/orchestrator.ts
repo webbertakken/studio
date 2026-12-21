@@ -19,6 +19,7 @@ import { closeCodeForError } from '../../../../shared'
 import { sha256Hex } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import type { GraphicsEnv } from '../types'
+import { constantTimeEqual } from '../workerAuth'
 import type { QueuedJob } from './candidateSelection'
 import { JobDispatch } from './jobDispatch'
 import {
@@ -33,7 +34,7 @@ import { parseInbound, type ParseFailure } from './parseInbound'
 import { isTransientReject } from './rejects'
 import { MAX_ATTEMPTS_DEFAULT, type WorkerConnectionsRepository } from './repository'
 import type { SessionStore } from './sessionStore'
-import { rebuildSessions, type SessionRecord } from './sessionStore'
+import { emptyCapabilities, rebuildSessions, type SessionRecord } from './sessionStore'
 import { SweepAlarm, sweepDeadline } from './sweepAlarm'
 import { broadcastToClients, CLIENT_WS_TAG, sendEvent, sendFrame } from './workerTransport'
 
@@ -122,34 +123,44 @@ export class WorkerConnectionsOrchestrator {
   async handleWebSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const parsed = parseInbound(message)
     if (!parsed.ok) {
-      return this.emitProtocolFailure(ws, parsed)
+      this.emitProtocolFailure(ws, parsed)
+      return
     }
     const frame = parsed.frame
 
     if (frame.type === 'hello') {
-      return this.onHello(ws, frame.authToken, frame.capabilities)
+      await this.onHello(ws, frame.authToken, frame.capabilities)
+      return
     }
 
     const session = this.getStore().findByWs(ws)
     if (!session || !session.authenticated) {
-      return this.fatal(ws, 'protocol_violation', 'session not authenticated')
+      this.fatal(ws, 'protocol_violation', 'session not authenticated')
+      return
     }
 
     switch (frame.type) {
       case 'heartbeat':
-        return this.onHeartbeat(session, frame.capabilities, frame.currentJobId ?? null)
+        await this.onHeartbeat(session, frame.capabilities, frame.currentJobId ?? null)
+        break
       case 'accept':
-        return this.onAccept(session, frame.jobId)
+        await this.onAccept(session, frame.jobId)
+        break
       case 'reject':
-        return this.onReject(session, frame.jobId, frame.reason, frame.code)
+        await this.onReject(session, frame.jobId, frame.reason, frame.code)
+        break
       case 'completeJson':
-        return this.onCompleteJson(session, frame.jobId, frame.result, frame.prompt)
+        await this.onCompleteJson(session, frame.jobId, frame.result, frame.prompt)
+        break
       case 'fail':
-        return this.onFail(session, frame.jobId, frame.error, frame.retryable)
+        await this.onFail(session, frame.jobId, frame.error, frame.retryable)
+        break
       case 'logBatch':
-        return this.repo.ingestLogs(session.workerId, frame.entries).then(() => undefined)
+        await this.repo.ingestLogs(session.workerId, frame.entries)
+        break
       case 'readyForMore':
-        return this.dispatch.offerNextFor(session)
+        await this.dispatch.offerNextFor(session)
+        break
     }
   }
 
@@ -299,14 +310,21 @@ export class WorkerConnectionsOrchestrator {
   ): Promise<void> {
     const store = this.getStore()
     const session = store.findByWs(ws)
-    if (!session) return this.fatal(ws, 'protocol_violation', 'unknown session')
+    if (!session) {
+      this.fatal(ws, 'protocol_violation', 'unknown session')
+      return
+    }
 
     const expected = await this.repo.loadWorkerAuth(session.workerId)
-    if (!expected) return this.fatal(ws, 'auth_failed', 'worker not registered')
+    if (!expected) {
+      this.fatal(ws, 'auth_failed', 'worker not registered')
+      return
+    }
 
     const providedHash = await sha256Hex(authToken)
     if (!constantTimeEqual(providedHash, expected.authTokenHash)) {
-      return this.fatal(ws, 'auth_failed', 'invalid auth token')
+      this.fatal(ws, 'auth_failed', 'invalid auth token')
+      return
     }
 
     const now = this.clock()
@@ -474,7 +492,8 @@ export class WorkerConnectionsOrchestrator {
 
   private async onAccept(session: SessionRecord, jobId: string): Promise<void> {
     if (!session.currentJob || session.currentJob.jobId !== jobId) {
-      return this.fatal(session.ws, 'protocol_violation', `accept for unknown jobId ${jobId}`)
+      this.fatal(session.ws, 'protocol_violation', `accept for unknown jobId ${jobId}`)
+      return
     }
     // currentJob already set when the offer was sent.  No further work.
   }
@@ -550,7 +569,8 @@ export class WorkerConnectionsOrchestrator {
     prompt: string | undefined,
   ): Promise<void> {
     if (!session.currentJob || session.currentJob.jobId !== jobId) {
-      return this.fatal(session.ws, 'protocol_violation', `completeJson for unknown jobId ${jobId}`)
+      this.fatal(session.ws, 'protocol_violation', `completeJson for unknown jobId ${jobId}`)
+      return
     }
     await this.repo.markJobDoneJson({
       workerId: session.workerId,
@@ -573,7 +593,8 @@ export class WorkerConnectionsOrchestrator {
     retryable: boolean,
   ): Promise<void> {
     if (!session.currentJob || session.currentJob.jobId !== jobId) {
-      return this.fatal(session.ws, 'protocol_violation', `fail for unknown jobId ${jobId}`)
+      this.fatal(session.ws, 'protocol_violation', `fail for unknown jobId ${jobId}`)
+      return
     }
     await this.repo.failJob({
       jobId,
@@ -623,29 +644,6 @@ export class WorkerConnectionsOrchestrator {
 const HELD_OFFER_GRACE_MS = 60_000
 /** Idle heartbeats in a row, past the grace, that release a held offer. */
 const HELD_OFFER_IDLE_HEARTBEATS = 2
-
-function emptyCapabilities(_workerId: string): WorkerCapabilities {
-  return {
-    machineName: '',
-    username: '',
-    agentVersion: '',
-    engine: 'synthetic',
-    vramTotalGb: 0,
-    vramThresholdGb: 0,
-    autoEnabled: false,
-    autoStart: false,
-    supportedModels: [],
-  }
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  }
-  return diff === 0
-}
 
 // Make the unused CurrentJob export linkable so the type isn't tree-shaken
 // out of the typings consumers may use.
