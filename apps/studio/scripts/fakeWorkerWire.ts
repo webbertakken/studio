@@ -14,7 +14,7 @@ const WAIT_TIMEOUT_MS = 30_000
 
 export const log = (message: string) => process.stdout.write(`[fake-worker] ${message}\n`)
 
-const capabilities = {
+const baseCapabilities = {
   machineName: 'fake-worker',
   username: 'fake',
   agentVersion: '0.0.0-fake',
@@ -24,7 +24,6 @@ const capabilities = {
   autoEnabled: true,
   autoStart: true,
   supportedModels: [FAKE_WORKER_MODEL],
-  taskKinds: ['image'],
 }
 
 const registerStatus = z.discriminatedUnion('status', [
@@ -35,7 +34,15 @@ const registerStatus = z.discriminatedUnion('status', [
 const frame = z.object({
   type: z.string(),
   claim: z.object({ jobId: z.string() }).optional(),
+  accepts: z.array(z.string()).optional(),
 })
+
+/** A file a fake worker uploads as a job's result. */
+export type FakeUpload = {
+  readonly bytes: Uint8Array<ArrayBuffer>
+  readonly contentType: string
+  readonly ext: string
+}
 
 const sha256Hex = (value: string) => createHash('sha256').update(value).digest('hex')
 
@@ -94,8 +101,12 @@ const withTimeout = <T>(promise: Promise<T>, what: string): Promise<T> =>
     ),
   ])
 
-/** The studio at `studioBase`, as a fake worker and its owner reach it. */
-export const fakeWorkerStudio = (studioBase: string) => {
+/** The studio at `studioBase`, as a fake worker that takes `taskKinds` and its owner reach it. */
+export const fakeWorkerStudio = (
+  studioBase: string,
+  taskKinds: ReadonlyArray<string> = ['image'],
+) => {
+  const capabilities = { ...baseCapabilities, taskKinds }
   const wireBase = `${studioBase}/graphics/api`
   const generationBase = `${studioBase}/api/v1/generation`
 
@@ -161,7 +172,10 @@ export const fakeWorkerStudio = (studioBase: string) => {
     return { workerId: first.workerId, authToken: first.authToken }
   }
 
-  /** Connect, say hello, wait for the welcome; answers the socket and the next offer's job id. */
+  /**
+   * Connect, say hello, wait for the welcome; answers the socket, the next offer's job id and the optional frames
+   * the studio's welcome lists.
+   */
   const connect = async (workerId: string, authToken: string) => {
     const url = `${wireBase.replace(/^http/, 'ws')}/workers/${workerId}/connect`
     const socket: unknown = Reflect.construct(WebSocket, [
@@ -184,10 +198,10 @@ export const fakeWorkerStudio = (studioBase: string) => {
         ? withTimeout(new Promise<string>((resolve) => takers.push(resolve)), 'The offer')
         : Promise.resolve(waiting)
     }
-    const welcomed = new Promise<void>((resolve, reject) => {
+    const welcomed = new Promise<ReadonlyArray<string>>((resolve, reject) => {
       socket.addEventListener('message', (event) => {
         const parsed = frame.parse(JSON.parse(String(event.data)))
-        if (parsed.type === 'welcome') resolve()
+        if (parsed.type === 'welcome') resolve(parsed.accepts ?? [])
         if (parsed.type === 'error') reject(new Error(`studio error frame: ${String(event.data)}`))
         if (parsed.type === 'offer' && parsed.claim) offered(parsed.claim.jobId)
       })
@@ -198,7 +212,7 @@ export const fakeWorkerStudio = (studioBase: string) => {
     })
     await new Promise<void>((resolve) => socket.addEventListener('open', () => resolve()))
     send({ type: 'hello', authToken, capabilities })
-    await welcomed
+    const accepts = await welcomed
     log('worker socket welcomed')
     const heartbeat = setInterval(
       () => send({ type: 'heartbeat', capabilities, currentJobId: null }),
@@ -208,19 +222,25 @@ export const fakeWorkerStudio = (studioBase: string) => {
       socket,
       send,
       nextOffer,
+      accepts,
       stop: () => (clearInterval(heartbeat), socket.close()),
     }
   }
 
-  /** Complete a claimed job with a PNG of one colour, as a worker uploads its picture. */
-  const completeWithPng = async (
+  /** Complete a claimed job with a file, as a worker uploads its result. */
+  const completeWith = async (
     worker: { readonly workerId: string; readonly authToken: string },
     jobId: string,
+    upload: FakeUpload,
     prompt: string,
   ): Promise<void> => {
     const form = new FormData()
-    form.set('image', new Blob([solidPng(64, [51, 170, 119])], { type: 'image/png' }), 'image.png')
-    form.set('ext', 'png')
+    form.set(
+      'image',
+      new Blob([upload.bytes], { type: upload.contentType }),
+      `result.${upload.ext}`,
+    )
+    form.set('ext', upload.ext)
     form.set('prompt', prompt)
     await readJson(
       await fetch(`${wireBase}/workers/${worker.workerId}/jobs/${jobId}/complete`, {
@@ -246,12 +266,17 @@ export const fakeWorkerStudio = (studioBase: string) => {
     for (;;) {
       const offeredId = await socket.nextOffer()
       socket.send({ type: 'accept', jobId: offeredId })
-      await completeWithPng(worker, offeredId, prompt)
+      await completeWith(
+        worker,
+        offeredId,
+        { bytes: solidPng(64, [51, 170, 119]), contentType: 'image/png', ext: 'png' },
+        prompt,
+      )
       socket.send({ type: 'readyForMore' })
       log(offeredId === jobId ? `completed ${jobId}` : `completed ${offeredId}, queued before`)
       if (offeredId === jobId) return
     }
   }
 
-  return { generationBase, ownerCookie, register, connect, completeThrough }
+  return { generationBase, ownerCookie, register, connect, completeWith, completeThrough }
 }
