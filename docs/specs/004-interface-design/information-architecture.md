@@ -104,7 +104,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   - The stages are a numbered strip in the composer: Shape, Refine, Texture, each a chip that says its main setting
     ("Shape · 512", "Refine · 50 steps", "Texture · 40 000 triangles").
   - A stage chip discloses its settings, drawn from the model's parameters of that group: the basic ones up front and
-    the advanced ones one disclosure further (More), each saying its default, with Make default and Reset as in Music.
+    the advanced ones one disclosure further (More settings), each saying its default, with Make default and Reset as in Music.
   - Refine has a switch on the strip; off, its chip reads "Refine · off", its settings close and the wait drops.
   - The stages come from the model: a model that declares no parameter groups shows no strip, only Create.
   - The model chip discloses the picker over the enabled mesh models; the chained model is chosen for the maker.

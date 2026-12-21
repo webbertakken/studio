@@ -1071,11 +1071,17 @@
   accent-color: var(--work-light);
 }
 
+/* The bar wraps before the picture's name is squeezed away: Create moves to its own row. */
+.create-composer .composer-bar {
+  flex-wrap: wrap;
+}
+
 .create-source {
   display: inline-flex;
+  flex: 1 1 14ch;
   align-items: center;
   gap: var(--space-xs);
-  min-width: 0;
+  min-width: 14ch;
 }
 
 .create-source-thumb {
@@ -1088,7 +1094,6 @@
 
 .create-source-name {
   overflow: hidden;
-  max-width: 24ch;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

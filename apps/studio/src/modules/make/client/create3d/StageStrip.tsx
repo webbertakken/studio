@@ -53,7 +53,7 @@ export const StagePanel = ({
       {hasAdvanced ? (
         <details className="model-settings" open={advancedTyped > 0 ? true : undefined}>
           <summary className="type-label">
-            {advancedTyped > 0 ? `More · ${advancedTyped}` : 'More'}
+            {advancedTyped > 0 ? `More settings · ${advancedTyped}` : 'More settings'}
           </summary>
           {controls('advanced')}
         </details>
@@ -105,8 +105,8 @@ const StageStep = ({
         onClick={onToggle}
       >
         <span className="create-step-name">{stage.name}</span>
-        {summary === '' ? null : <span className="create-step-summary">{summary}</span>}
-        {on && changed > 0 ? <span className="create-step-summary">{`+${changed}`}</span> : null}
+        {summary === '' ? null : <span className="create-step-summary"> {summary}</span>}
+        {on && changed > 0 ? <span className="create-step-summary">{` +${changed}`}</span> : null}
       </Chip>
       {toggle ? (
         <input

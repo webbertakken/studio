@@ -107,7 +107,7 @@ describe('CreateMode', () => {
       .getAllByRole('button')
       .map((chip) => chip.textContent)
 
-    expect(chips).toEqual(['Shaperesolution 512', 'Refinesteps 50', 'Texturetriangles 40,000'])
+    expect(chips).toEqual(['Shape resolution 512', 'Refine steps 50', 'Texture triangles 40,000'])
   })
 
   it('chooses the chained model for the maker, and says the price and the wait on Create', () => {
@@ -155,7 +155,7 @@ describe('CreateMode', () => {
     const panel = screen.getByRole('region', { name: 'Texture settings' })
     expect(within(panel).getByLabelText('Triangles')).toBeDefined()
     expect(within(panel).getByLabelText('Texture size')).toBeDefined()
-    expect(within(panel).getByText('More')).toBeDefined()
+    expect(within(panel).getByText('More settings')).toBeDefined()
     expect(within(strip()).getByRole('button', { name: /Texture/u })).toHaveProperty(
       'ariaExpanded',
       'true',
@@ -170,7 +170,7 @@ describe('CreateMode', () => {
     await userEvent.click(createPill())
 
     expect(within(strip()).getByRole('button', { name: /Texture/u }).textContent).toBe(
-      'Texturetriangles 120,000+1',
+      'Texture triangles 120,000 +1',
     )
     expect(create3d).toHaveBeenCalledWith(expect.anything(), CHAIN.id, { triangles: 120000 })
   })
@@ -183,7 +183,7 @@ describe('CreateMode', () => {
 
     await userEvent.click(screen.getByRole('switch', { name: 'Refine stage' }))
 
-    expect(refineChip().textContent).toBe('Refineoff')
+    expect(refineChip().textContent).toBe('Refine off')
     expect(refineChip()).toHaveProperty('disabled', true)
     expect(screen.queryByRole('region', { name: 'Refine settings' })).toBeNull()
     expect(createPill().textContent).toBe('Create free · about 2 min')
