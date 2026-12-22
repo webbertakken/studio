@@ -174,6 +174,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   and Use as start, Send again, Download.
 - Library lists every finished asset of the team with its maker, newest first, 60 at a time with Show more: Make's
   pictures (local and hosted), drawings and 3D models, songs, sounds, and the runs apps and agents queued (default).
+- A page costs what it shows: each kind is read newest first from its own index, however much the team has made.
+- A run filed under the Playground shows by its maker's record, never as a run by itself (default).
 - A record its maker's page has not yet brought up to its finished job shows by the job's file; an edit waits for its
   blend (default).
 - What a member puts in is theirs alone: an upload is never listed, and the picture a 3D model was made from shows
