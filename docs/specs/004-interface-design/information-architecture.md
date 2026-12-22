@@ -68,8 +68,11 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
     model, Workers AI; without one, three words of the description). Every take of a request shares the title and
     reads "<title> · take N".
   - The same call writes the prompt of the song's cover, square album art with no lettering, which the project's
-    `generate` model draws (local or hosted); every take shares it. A song never waits on its title or cover: past
-    10 s the description names it, and a cover that does not draw leaves a quiet note square.
+    `generate` model draws (local or hosted). Each take has a cover of its own: one world, but another subject, place or
+    hour, so the takes are told apart at a glance.
+  - The songs are queued before their covers, since a cover takes over a minute to draw. A song never waits on its cover,
+    and at most a few seconds on its title: past that the description names it, and a cover that does not draw leaves a
+    quiet note square.
   - A song without a picture (its own did not draw, or it is older than the drawn covers) offers Draw its picture, in
     its row and in its details in the Library and Explore; a song nobody named is named by the same call.
   - A song's row shows its cover, title, state and plan; its description is folded under Details, with its score

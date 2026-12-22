@@ -36,7 +36,7 @@ import {
   readOverrideLayers,
 } from '../../../generation/server/modelParameterStore'
 import { readRun, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
-import type { SongArt } from './songArt'
+import type { SongArt, SongCover, SongWording } from './songArt'
 
 /** The queue's folder for a music job's takes: its kind (generation-queue.md, "Completion"). */
 const MUSIC_ASSET_TYPE = 'music'
@@ -131,7 +131,7 @@ export const songTask = (take: SongTake): WorkerMusicTaskPayload => {
   }
 }
 
-/** A pending row for each take, and its `music` job queued; all in one batch. */
+/** A pending row for each take, and its `music` job queued; all in one batch. Its cover is started after it. */
 export async function queueSongTakes(
   env: SongTakeEnv,
   database: MusicDatabase,
@@ -143,7 +143,7 @@ export async function queueSongTakes(
     readonly own: OwnHolder
   },
   takes: ReadonlyArray<SongTake>,
-  art: SongArt,
+  wording: SongWording,
 ): Promise<string[]> {
   const now = new Date().toISOString()
   const queued = takes.map((take) => ({ id: crypto.randomUUID(), take }))
@@ -157,7 +157,8 @@ export async function queueSongTakes(
       model: job.model,
       seed: take.seed,
       settingsJson: JSON.stringify(take.settings),
-      ...artColumnsOf(art),
+      title: wording.title,
+      coverPrompt: wording.coverPrompts[index] ?? null,
       take: takes.length > 1 ? index + 1 : null,
       createdAt: now,
       updatedAt: now,
@@ -356,6 +357,18 @@ export function songViewOf(job: StudioMusicJob): SongRecord {
 export const wantsCover = (job: StudioMusicJob): boolean =>
   job.coverKey === null && !coverWaiting(job)
 
+/** Writes the cover started for a song to its row. */
+export async function rememberCover(
+  database: MusicDatabase,
+  songId: string,
+  cover: SongCover,
+): Promise<void> {
+  await database
+    .update(studioMusicJobs)
+    .set(coverColumnsOf(cover))
+    .where(eq(studioMusicJobs.id, songId))
+}
+
 /** Writes a song’s new title and cover run to its row; answers the song. */
 export async function rewriteArt(
   database: MusicDatabase,
@@ -367,11 +380,15 @@ export async function rewriteArt(
   return { ...job, ...drawn }
 }
 
+const coverColumnsOf = (cover: SongCover) => ({
+  coverRunId: 'runId' in cover ? cover.runId : null,
+  coverRoute: 'runId' in cover ? cover.route : null,
+  coverError: 'error' in cover ? cover.error : null,
+})
+
 /** The row's columns of a song's title and cover. */
 export const artColumnsOf = (art: SongArt) => ({
   title: art.title,
   coverPrompt: art.coverPrompt,
-  coverRunId: 'runId' in art.cover ? art.cover.runId : null,
-  coverRoute: 'runId' in art.cover ? art.cover.route : null,
-  coverError: 'error' in art.cover ? art.cover.error : null,
+  ...coverColumnsOf(art.cover),
 })

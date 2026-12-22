@@ -1,8 +1,9 @@
 /**
- * A song's title and cover (information-architecture.md, Make: Music): the maker's title, or three words a language
- * model (Workers AI, as Brainstorming's words) names the song with; and a cover drawn by the default picture model
- * (the `generate` role, local or hosted) from a prompt the same call writes. Neither may hold a song back: without a
- * model, or past its time, the description names it and makes the prompt; a cover that does not start is noted.
+ * A song's title and covers (information-architecture.md, Make: Music): the maker's title, or three words a language
+ * model (Workers AI, as Brainstorming's words) names the song with; and for each take a cover drawn by the default
+ * picture model (the `generate` role, local or hosted), of a scene of its own that the same call writes. Neither may
+ * hold a song back: without a model, or past its time, the description names it and makes the prompts; a cover that does
+ * not start is noted.
  */
 import { messageOf } from '../../../../shared/kernel'
 import {
@@ -26,14 +27,22 @@ export type SongArtDependencies = {
   readonly timeoutMs?: number
 }
 
+/** A song's title, and what the cover of each take shows. */
+export type SongWording = { readonly title: string; readonly coverPrompts: ReadonlyArray<string> }
+
+/** A cover's run, or why it did not start. */
+export type SongCover =
+  | { readonly runId: string; readonly route: 'local' | 'hosted' }
+  | { readonly error: string }
+
 export type SongArt = {
   readonly title: string
   readonly coverPrompt: string
-  /** The cover's run, or why it did not start. */
-  readonly cover:
-    | { readonly runId: string; readonly route: 'local' | 'hosted' }
-    | { readonly error: string }
+  readonly cover: SongCover
 }
+
+/** Room for the title and its JSON, and for each cover's prompt, in tokens. */
+const WORDS_TOKENS = { title: 200, cover: 200 } as const
 
 const withinTime = <T>(work: Promise<T>, ms: number): Promise<T> =>
   Promise.race([
@@ -43,15 +52,16 @@ const withinTime = <T>(work: Promise<T>, ms: number): Promise<T> =>
     }),
   ])
 
-/** The title and the cover prompt: the first model whose answer reads, else the description's. */
-async function wordsFor(
-  dependencies: SongArtDependencies,
+/** The title and a prompt for each of `takes` covers: the first model whose answer reads, else the description's. */
+export async function songWordsFor(
+  dependencies: Pick<SongArtDependencies, 'words' | 'timeoutMs'>,
   song: SongNaming,
-): Promise<{ readonly title: string; readonly coverPrompt: string }> {
+  takes: number,
+): Promise<SongWording> {
   const fallback = (why: string) => {
     const title = song.title ?? SongWords.fallbackTitle(song.caption)
     telemetry.degraded('music', 'a song was named by its description', { why })
-    return { title, coverPrompt: SongWords.fallbackPrompt(song.caption) }
+    return { title, coverPrompts: SongWords.fallbackPrompts(song.caption, takes) }
   }
   const model = dependencies.words
   if (model === null) return fallback('no words model')
@@ -59,17 +69,21 @@ async function wordsFor(
   for (const id of SONG_WORDS_MODELS) {
     try {
       const answer = await withinTime(
-        model.run(id, { messages: SongWords.messages(song), max_tokens: 400, temperature: 0.8 }),
+        model.run(id, {
+          messages: SongWords.messages(song, takes),
+          max_tokens: WORDS_TOKENS.title + WORDS_TOKENS.cover * takes,
+          temperature: 0.8,
+        }),
         dependencies.timeoutMs ?? SONG_WORDS_TIMEOUT_MS,
       )
-      const read = SongWords.read(answer)
+      const read = SongWords.read(answer, takes)
       if (read !== null) {
         if (misses.length > 0)
           telemetry.degraded('music', 'a song\u2019s words came from a later model', {
             model: id,
             misses,
           })
-        return { title: song.title ?? read.title, coverPrompt: read.imagePrompt }
+        return { title: song.title ?? read.title, coverPrompts: read.imagePrompts }
       }
       misses.push(`${id}: the answer did not read: ${answerExcerpt(answer)}`)
     } catch (error) {
@@ -79,38 +93,62 @@ async function wordsFor(
   return fallback(misses.join('; '))
 }
 
-/** Name the song (unless it has a title) and start its cover with the project's default picture model. */
+type CoverRun = {
+  readonly project: string
+  readonly runId: string
+  readonly requestedBy: string
+  readonly prompt: string
+}
+
+/** Starts a cover with the project's default picture model; what keeps it from starting is answered, never thrown. */
+export async function startCover(roles: RunRoleDependencies, cover: CoverRun): Promise<SongCover> {
+  const refused = (reason: string, message: string): SongCover => {
+    telemetry.degraded('music', 'a song\u2019s cover did not start', {
+      runId: cover.runId,
+      reason,
+      message,
+    })
+    return { error: message }
+  }
+  try {
+    const run = await runRole(roles, {
+      role: 'generate',
+      gameId: cover.project,
+      modelId: null,
+      runId: cover.runId,
+      requestedBy: cover.requestedBy,
+      prompt: cover.prompt,
+      seed: JobSeed.fresh(),
+    })
+    if (!run.ok) return refused(run.reason, run.message)
+    telemetry.trace('music', 'a song\u2019s cover started', {
+      runId: cover.runId,
+      route: run.run.route,
+      model: run.run.plan.modelId,
+    })
+    return { runId: cover.runId, route: run.run.route }
+  } catch (error) {
+    return refused('thrown', messageOf(error))
+  }
+}
+
+/** Name one song (unless it has a title) and start its cover; `take` when it is one of several. */
 export async function songArtFor(
   dependencies: SongArtDependencies,
   song: SongNaming & {
     readonly project: string
     readonly coverRunId: string
     readonly requestedBy: string
+    readonly take?: number | null
   },
 ): Promise<SongArt> {
-  const { title, coverPrompt } = await wordsFor(dependencies, song)
-  const run = await runRole(dependencies.roles, {
-    role: 'generate',
-    gameId: song.project,
-    modelId: null,
+  const { title, coverPrompts } = await songWordsFor(dependencies, song, 1)
+  const coverPrompt = SongWords.forTake(coverPrompts[0] ?? '', song.take ?? 1)
+  const cover = await startCover(dependencies.roles, {
+    project: song.project,
     runId: song.coverRunId,
     requestedBy: song.requestedBy,
     prompt: coverPrompt,
-    seed: JobSeed.fresh(),
   })
-  if (!run.ok) {
-    telemetry.degraded('music', 'a song\u2019s cover did not start', {
-      runId: song.coverRunId,
-      reason: run.reason,
-      message: run.message,
-    })
-    return { title, coverPrompt, cover: { error: run.message } }
-  }
-  telemetry.trace('music', 'a song was named and its cover started', {
-    runId: song.coverRunId,
-    route: run.run.route,
-    model: run.run.plan.modelId,
-    titled: song.title !== null,
-  })
-  return { title, coverPrompt, cover: { runId: song.coverRunId, route: run.run.route } }
+  return { title, coverPrompt, cover }
 }

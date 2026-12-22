@@ -42,12 +42,13 @@ import {
 } from '../../../../generation/server/roles/dependencies'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { submitGeneration, pollStatus } from '../providers/suno'
-import { songArtFor } from '../songArt'
+import { songArtFor, songWordsFor, startCover } from '../songArt'
 import {
   findMusicModel,
   listMusicModels,
   queueSongTakes,
   artColumnsOf,
+  rememberCover,
   rewriteArt,
   settleSongJob,
   songViewOf,
@@ -184,13 +185,14 @@ const rolesOf = (c: MusicContext) =>
 /** Whose parameter overrides this request's songs take over the team's: the caller's, or the app's. */
 const ownOf = (c: MusicContext) => OverrideHolder.ownOf(c.get('uid'), c.get('app'))
 
-/** Name the song (the maker's title, else three words) and start its cover. */
+/** Name one song (the maker's title, else three words) and start its cover; `take` when it is one of several. */
 const artOf = (
   c: MusicContext,
   project: string,
   caption: string,
   lyrics: string,
   title: string | undefined,
+  take: number | null = null,
 ) =>
   songArtFor(
     { words: wordsModelOf(c.env), roles: rolesOf(c) },
@@ -199,6 +201,7 @@ const artOf = (
       caption,
       lyrics,
       title: SongWords.givenTitle(title),
+      take,
       coverRunId: crypto.randomUUID(),
       requestedBy: c.get('actor').label,
     },
@@ -221,14 +224,34 @@ async function generateWithModel(
   }
   const takes = songTakesOf(model, caption, request)
   if (typeof takes === 'string') return c.json({ error: takes }, 400)
-  const art = await artOf(c, project, caption, takes[0]?.settings.lyrics ?? '', request.title)
+  const wording = await songWordsFor(
+    { words: wordsModelOf(c.env) },
+    {
+      caption,
+      lyrics: takes[0]?.settings.lyrics ?? '',
+      title: SongWords.givenTitle(request.title),
+    },
+    takes.length,
+  )
+  const database = c.get('database')
   const ids = await queueSongTakes(
     c.env,
-    c.get('database'),
+    database,
     { game: project, model: model.id, createdBy: c.get('uid'), own: ownOf(c) },
     takes,
-    art,
+    wording,
   )
+  // The songs are in the queue first: a cover takes over a minute to draw, and the maker is waiting to listen.
+  const roles = rolesOf(c)
+  for (const [index, id] of ids.entries()) {
+    const cover = await startCover(roles, {
+      project,
+      runId: crypto.randomUUID(),
+      requestedBy: c.get('actor').label,
+      prompt: wording.coverPrompts[index] ?? '',
+    })
+    await rememberCover(database, id, cover)
+  }
   return c.json({ id: ids[0], ids, status: 'pending' }, 202)
 }
 
@@ -435,7 +458,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
       )
     }
     const lyrics = songViewOf(job).settings?.lyrics ?? ''
-    const art = await artOf(c, job.game, job.prompt, lyrics, job.title ?? undefined)
+    const art = await artOf(c, job.game, job.prompt, lyrics, job.title ?? undefined, job.take)
     if ('error' in art.cover) return c.json({ error: art.cover.error }, 409)
     return c.json({ job: songViewOf(await rewriteArt(database, job, art)) }, 202)
   })
