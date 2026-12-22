@@ -337,7 +337,7 @@ describe('a song\u2019s title and cover', () => {
         coverError: string | null
       }>()
 
-  it('names a song without a title in three words of its description, and draws its cover', async () => {
+  it('names a song without a title in three words of its description, and draws a cover for each take', async () => {
     const response = await generate({
       prompt: 'Upbeat indie pop, bright female vocal, jangly guitars',
       variations: 2,
@@ -353,10 +353,33 @@ describe('a song\u2019s title and cover', () => {
     })
     expect(row?.coverPrompt).toContain('Upbeat indie pop')
     expect((await rowOf(second))?.take).toBe(2)
-    expect((await rowOf(second))?.coverRunId).toBe(row?.coverRunId)
     const cover = await queueJob(row?.coverRunId ?? '')
     expect(cover?.kind).toBe('image')
     expect(cover?.prompt).toContain('No text')
+  })
+
+  it('gives each take a picture of its own, drawn once the songs are in the queue', async () => {
+    const response = await generate({ prompt: 'Low brass, slow drums', variations: 2 })
+    const { ids } = await response.json<{ ids: string[] }>()
+    const [first = '', second = ''] = ids
+    const row = await rowOf(first)
+    // Each take has a picture of its own, of another scene, under the one title.
+    const other = await rowOf(second)
+    expect(other?.title).toBe(row?.title)
+    expect(other?.coverRunId).not.toBe(row?.coverRunId)
+    expect(other?.coverPrompt).not.toBe(row?.coverPrompt)
+    expect((await queueJob(other?.coverRunId ?? ''))?.prompt).toBe(other?.coverPrompt)
+    // The songs are queued before their pictures: a picture takes longer than the maker should wait to listen.
+    const queuedAt = async (id: string) =>
+      (
+        await worker.env.STUDIO_DB.prepare('SELECT rowid n FROM graphicsJobs WHERE id = ?')
+          .bind(id)
+          .first<{ n: number }>()
+      )?.n ?? 0
+    const songsQueued = await Promise.all(ids.map(queuedAt))
+    const pictures = [row?.coverRunId ?? '', other?.coverRunId ?? '']
+    const picturesQueued = await Promise.all(pictures.map(queuedAt))
+    expect(Math.max(...songsQueued)).toBeLessThan(Math.min(...picturesQueued))
   })
 
   it('keeps the title the maker gave, and serves the cover once it is drawn', async () => {

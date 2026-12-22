@@ -55,7 +55,45 @@ export type SongNaming = {
   readonly lyrics: string
 }
 
-export type SongWordsAnswer = { readonly title: string; readonly imagePrompt: string }
+/** A title, and a prompt for the picture of each take. */
+export type SongWordsAnswer = {
+  readonly title: string
+  readonly imagePrompts: ReadonlyArray<string>
+}
+
+/** How the picture of a later take differs from the first's when no scene of its own was written for it. */
+const OTHER_VIEWS = [
+  'Seen from far away, small in a wide and open landscape.',
+  'A close view of one small detail, filling the picture.',
+  'At another hour, in another light and weather.',
+] as const
+
+/** `prompt` for the take at `index`: the first as it is, each later one another view of it. */
+const viewOf = (prompt: string, index: number): string =>
+  index === 0
+    ? prompt
+    : `${OTHER_VIEWS[(index - 1) % OTHER_VIEWS.length] ?? OTHER_VIEWS[0]} ${prompt}`
+
+const PROMPT_LENGTHS = { one: '40 to 80 words', each: '30 to 50 words' } as const
+
+/** What the picture prompts must hold, for one picture or for one of each take. */
+const pictureRules = (pictures: number): string[] => {
+  const one = pictures === 1
+  return [
+    one
+      ? `imagePrompt: ${PROMPT_LENGTHS.one} describing one square painting that evokes the song: its subject, setting, style,`
+      : `imagePrompts: ${pictures} prompts of ${PROMPT_LENGTHS.each}, one for each version of the song, each a square painting that evokes it:`,
+    one ? 'palette and mood.' : 'its subject, setting, style, palette and mood.',
+    ...(one
+      ? []
+      : [
+          'They belong to one world, yet each shows a different subject, place or hour, so nobody mistakes one for',
+          'another at the size of a thumbnail.',
+        ]),
+    'Describe the scene itself, never a record, sleeve, cover, poster or frame, and never name',
+    `the song. ${one ? 'The picture holds' : 'The pictures hold'} no text, no letters, no words, no logos.`,
+  ]
+}
 
 export const SongWords = {
   /** The maker's title as typed, spaces folded, or null for none. */
@@ -64,19 +102,21 @@ export const SongWords = {
     return title === '' ? null : title
   },
 
-  /** What the model is asked: one JSON object with a three-word title and a cover prompt. */
-  messages: (song: SongNaming) => {
+  /** What the model is asked: one JSON object with a three-word title and a prompt for each of `pictures`. */
+  messages: (song: SongNaming, pictures: number) => {
+    const asked =
+      pictures === 1
+        ? '"imagePrompt": "..."'
+        : `"imagePrompts": [${Array.from({ length: pictures }, () => '"..."').join(', ')}]`
     const system = [
       'You name songs and write the prompt for their cover art.',
-      'Answer with one JSON object only: {"title": "...", "imagePrompt": "..."}.',
+      `Answer with one JSON object only: {"title": "...", ${asked}}.`,
       song.title === null
         ? 'title: exactly three words, evocative, in title case, no quotes and no punctuation.'
         : 'title: keep the title you are given, as it is.',
-      'imagePrompt: 40 to 80 words describing one square painting that evokes the song: its subject, setting, style,',
-      'palette and mood. Describe the scene itself, never a record, sleeve, cover, poster or frame, and never name',
-      'the song. The picture holds no text, no letters, no words, no logos.',
-      'Example: {"title": "Velvet Midnight Rain", "imagePrompt": "A rain-soaked city street at midnight, neon',
-      'reflections in puddles, a lone saxophonist under a streetlamp, deep blues and amber, moody oil painting"}',
+      ...pictureRules(pictures),
+      'An example of a title and a prompt: "Velvet Midnight Rain", "A rain-soaked city street at midnight, neon',
+      'reflections in puddles, a lone saxophonist under a streetlamp, deep blues and amber, moody oil painting"',
     ].join('\n')
     const lyrics = song.lyrics.trim().slice(0, 600)
     const user = [
@@ -92,17 +132,31 @@ export const SongWords = {
     ]
   },
 
-  /** The title (its first three words) and prompt of an answer, or null for one that does not read. */
-  read: (answer: unknown): SongWordsAnswer | null => {
+  /**
+   * The title (its first three words) and a prompt for each of `pictures` of an answer, or null for one that does not
+   * read. A take the answer wrote no scene for gets another view of the first.
+   */
+  read: (answer: unknown, pictures: number): SongWordsAnswer | null => {
     const value = firstJsonObject(textOf(answer))
     if (!isPlainObject(value)) return null
     const title = value.title
-    const imagePrompt = value.imagePrompt ?? value.image_prompt ?? value.prompt
-    if (typeof title !== 'string' || typeof imagePrompt !== 'string') return null
+    const written = value.imagePrompts ?? value.imagePrompt ?? value.image_prompt ?? value.prompt
+    const scenes = [written]
+      .flat()
+      .filter((scene) => typeof scene === 'string')
+      .map((scene) => scene.trim().slice(0, PROMPT_MAX))
+      .filter((scene) => scene !== '')
+    const [first] = scenes
+    if (typeof title !== 'string' || first === undefined) return null
     const named = words(title).slice(0, 3)
-    const prompt = imagePrompt.trim().slice(0, PROMPT_MAX)
-    if (named.length < 3 || prompt === '') return null
-    return { title: named.join(' '), imagePrompt: prompt }
+    if (named.length < 3) return null
+    return {
+      title: named.join(' '),
+      imagePrompts: Array.from(
+        { length: pictures },
+        (_, take) => scenes[take] ?? viewOf(first, take),
+      ),
+    }
   },
 
   /** Three words of the description in title case, the small words left out; "Untitled Song" from none. */
@@ -111,9 +165,14 @@ export const SongWords = {
     return kept.length === 0 ? 'Untitled Song' : kept.slice(0, 3).map(capitalise).join(' ')
   },
 
-  /** A cover prompt of the title and the description, for when no model writes one. */
-  fallbackPrompt: (caption: string): string =>
-    `A square painting of the scene and mood this music evokes: ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour. No text, no letters, no words, no logos; not a record, sleeve or poster.`,
+  /** A cover prompt of the description for each of `pictures`, for when no model writes them. */
+  fallbackPrompts: (caption: string, pictures: number): ReadonlyArray<string> => {
+    const prompt = `A square painting of the scene and mood this music evokes: ${caption.trim().slice(0, 400)}. Evocative, painterly, rich colour. No text, no letters, no words, no logos; not a record, sleeve or poster.`
+    return Array.from({ length: pictures }, (_, take) => viewOf(prompt, take))
+  },
+
+  /** `prompt` as the picture of take `take` (from 1) of several: a view of its own. */
+  forTake: (prompt: string, take: number): string => viewOf(prompt, take - 1),
 } as const
 
 /** The start of an answer that did not read, for the log: what the model said, as text. */
