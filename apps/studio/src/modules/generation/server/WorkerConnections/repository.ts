@@ -18,7 +18,7 @@ import {
   findQueuedJobForWorker,
   releaseClaim,
   settleStaleClaimsHeldBy,
-  type QueuedJob,
+  type QueuedJobNotice,
   type QueuedJobRow,
 } from './candidateSelection'
 import { heartbeatColumns } from './liveness'
@@ -65,7 +65,7 @@ export type WorkerConnectionsRepository = {
   settleStaleClaims(
     workerId: string,
     now: number,
-  ): Promise<{ requeued: QueuedJob[]; failed: string[] }>
+  ): Promise<{ requeued: QueuedJobNotice[]; failed: string[] }>
 
   /**
    * Put a claimed job straight back on the queue WITHOUT counting an attempt. Used when a worker

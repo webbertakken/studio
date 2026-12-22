@@ -161,3 +161,44 @@ describe('a job without overrides', () => {
     expect(await taskOf('without-options')).toEqual({ kind: 'image', prompt: 'a' })
   })
 })
+
+describe('the notification of a queued job', () => {
+  it("says the job's kind and its model's source, which decide the workers it may be offered to", async () => {
+    const notified: Record<string, unknown>[] = []
+    const dispatcher = {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (_url: string, init: { body: string }) => {
+          notified.push(JSON.parse(init.body) as Record<string, unknown>)
+          return new Response(null, { status: 204 })
+        },
+      }),
+    }
+
+    await enqueueGraphicsJob(
+      {
+        STUDIO_DB: worker.env.STUDIO_DB,
+        WORKER_CONNECTIONS: dispatcher as unknown as DurableObjectNamespace,
+      },
+      {
+        jobId: 'a-mesh',
+        gameId: 'runs',
+        model: 'trellis2-ultrashape',
+        prompt: '',
+        task: { kind: 'mesh', imageUrl: 'https://studio.test/picture.png', seed: 7, ext: 'glb' },
+      },
+      { kind: 'member', id: ownerId },
+    )
+
+    const [{ modelSource, ...job } = {}, ...others] = notified
+    expect(others).toEqual([])
+    expect(job).toEqual({
+      jobId: 'a-mesh',
+      gameId: 'runs',
+      model: 'trellis2-ultrashape',
+      vramGbEstimate: 11.5,
+      kind: 'mesh',
+    })
+    expect(modelSource).toContain('"engine":"torch"')
+  })
+})

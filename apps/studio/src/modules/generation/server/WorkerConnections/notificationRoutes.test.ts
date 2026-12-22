@@ -35,7 +35,14 @@ describe('notificationRoutes', () => {
   it('hands each notification to the orchestrator', async () => {
     const notified = orchestrator()
     const routes = notificationRoutes(notified)
-    const job = { jobId: 'j1', gameId: 'adhoc', model: 'flux', vramGbEstimate: 12 }
+    const job = {
+      jobId: 'j1',
+      gameId: 'adhoc',
+      model: 'flux',
+      vramGbEstimate: 12,
+      kind: 'image',
+      modelSource: null,
+    }
 
     const answers = [
       await send(routes, 'POST', '/notify-job-created', job),

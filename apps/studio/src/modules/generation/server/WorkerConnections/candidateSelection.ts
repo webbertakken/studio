@@ -44,25 +44,26 @@ export type QueuedJob = {
   readonly gameId: string
   readonly model: string
   readonly vramGbEstimate: number
+  /** Task kind: only a worker that takes it is offered the job. */
+  readonly kind: WorkerTaskKind
   /**
-   * Task kind — the claim filter uses this to find a capable worker.
-   * Defaults to `'image'` for legacy rows that pre-date the kind
-   * column.
+   * JSON-encoded `ModelSource` of the job's row: its engine narrows the workers to those that run
+   * it. `null` for a row without one, which any worker of the kind may be offered.
    */
-  readonly kind?: WorkerTaskKind
-  /** JSON-encoded `ModelSource` resolved from `modelRegistry.ts`. */
-  readonly modelSource?: string | null
+  readonly modelSource: string | null
 }
 
-function workerHandlesKind(
-  capabilities: WorkerCapabilities,
-  kind: WorkerTaskKind | undefined,
-): boolean {
-  // Legacy rows + workers without `taskKinds` declared all default to
-  // image.  Once the worker fleet has caught up the `?? ['image']`
-  // fallback can go.
+/**
+ * A queued job as its row states it, the kind not yet checked: what the dispatcher is told of a
+ * job (`doClient.ts`). `DoMessage.jobCreated` makes a `QueuedJob` of it, or refuses it.
+ */
+export type QueuedJobNotice = Omit<QueuedJob, 'kind'> & { readonly kind: string }
+
+function workerHandlesKind(capabilities: WorkerCapabilities, kind: WorkerTaskKind): boolean {
+  // Workers without `taskKinds` declared default to image.  Once the worker fleet has caught up
+  // the `?? ['image']` fallback can go.
   const advertised = capabilities.taskKinds ?? ['image']
-  return advertised.includes(kind ?? 'image')
+  return advertised.includes(kind)
 }
 
 /**
@@ -137,7 +138,7 @@ function eligibilityOf(w: ConnectedWorker, job: QueuedJob): { eligible: boolean;
     }
   }
   if (!workerHandlesKind(w.capabilities, job.kind)) {
-    return { eligible: false, reason: `does not take ${job.kind ?? 'image'} jobs` }
+    return { eligible: false, reason: `does not take ${job.kind} jobs` }
   }
   const engine = engineOf(job.modelSource)
   if (!workerRunsEngine(w.capabilities, engine)) {
@@ -289,7 +290,7 @@ export async function releaseClaim(
 export async function releaseClaimsHeldBy(
   database: GraphicsDatabase,
   workerId: string,
-): Promise<QueuedJob[]> {
+): Promise<QueuedJobNotice[]> {
   const released = await database
     .update(graphicsJobs)
     .set({
@@ -310,6 +311,7 @@ export async function releaseClaimsHeldBy(
       gameId: graphicsJobs.gameId,
       model: graphicsJobs.model,
       vramGbEstimate: graphicsJobs.vramGbEstimate,
+      kind: graphicsJobs.kind,
       modelSource: graphicsJobs.modelSource,
     })
   return released.map((job) => ({ ...job, model: job.model ?? '' }))
@@ -337,7 +339,7 @@ export async function settleStaleClaimsHeldBy(
   database: GraphicsDatabase,
   workerId: string,
   now: number,
-): Promise<{ requeued: QueuedJob[]; failed: string[] }> {
+): Promise<{ requeued: QueuedJobNotice[]; failed: string[] }> {
   const graceCutoff = new Date(now - STALE_CLAIM_GRACE_MS).toISOString()
   const requeueCutoff = new Date(now - STALE_CLAIM_REQUEUE_MAX_AGE_MS).toISOString()
   const heldBy = and(
@@ -360,6 +362,7 @@ export async function settleStaleClaimsHeldBy(
       gameId: graphicsJobs.gameId,
       model: graphicsJobs.model,
       vramGbEstimate: graphicsJobs.vramGbEstimate,
+      kind: graphicsJobs.kind,
       modelSource: graphicsJobs.modelSource,
     })
   const failed = await database

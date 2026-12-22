@@ -91,6 +91,7 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
         gameId,
         model: MODEL_CONVERSION_MODEL_ID,
         vramGbEstimate: 0,
+        kind: KIND,
         modelSource: modelSourceJson,
       }),
     )

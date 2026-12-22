@@ -145,7 +145,9 @@ runtime answers `ping` with `pong` without waking the object.
   busy with a job, VRAM threshold under the estimate, does not take the kind), so a Workers timeline
   can be explained from the logs.
 - **Job to worker.** `notifyJobCreated` (called after every enqueue) broadcasts `jobsChanged` and
-  runs `dispatchToBestCandidate`.
+  runs `dispatchToBestCandidate`. The notification states the job's `kind` and `modelSource` as its
+  row holds them, since eligibility reads both. One that leaves either out is refused (400, logged
+  as an incident), never dispatched as an image job any engine may take.
 - **Worker to job.** `offerNextFor` runs on `hello`, after every completion, failure or permanent
   reject, on `readyForMore`, and on any heartbeat that reports the worker idle while it holds no
   reservation. It takes the oldest queued job (by `updatedAt`) the worker fits.

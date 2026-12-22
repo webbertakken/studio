@@ -2,22 +2,32 @@ import { describe, expect, it } from 'vitest'
 import { DoMessage } from './doMessages'
 
 describe('DoMessage.jobCreated', () => {
+  const told = {
+    jobId: 'j1',
+    gameId: 'adhoc',
+    model: 'flux',
+    vramGbEstimate: 12,
+    kind: 'image',
+    modelSource: '{"kind":"huggingface"}',
+  }
+
   it('keeps the task kind and model source the claim and the offer read', () => {
-    const job = {
-      jobId: 'j1',
-      gameId: 'adhoc',
-      model: 'flux',
-      vramGbEstimate: 12,
-      kind: 'image',
-      modelSource: '{"kind":"huggingface"}',
-    }
+    expect(DoMessage.jobCreated(told)).toEqual({ ok: true, value: told })
+  })
+
+  it('reads a job whose model has no source', () => {
+    const job = { ...told, modelSource: null }
     expect(DoMessage.jobCreated(job)).toEqual({ ok: true, value: job })
   })
 
-  it('reads a job without a kind or model source', () => {
-    const job = { jobId: 'j1', gameId: 'adhoc', model: 'flux', vramGbEstimate: 12 }
-    expect(DoMessage.jobCreated(job)).toEqual({ ok: true, value: job })
-  })
+  it.each(['kind', 'modelSource'] as const)(
+    'refuses a job that does not say its %s: any worker would be offered it',
+    (field) => {
+      const { [field]: _unsaid, ...job } = told
+      const decoded = DoMessage.jobCreated(job)
+      expect(decoded.ok ? undefined : decoded.violation.path).toBe(field)
+    },
+  )
 
   it('refuses a job without its id', () => {
     const decoded = DoMessage.jobCreated({ gameId: 'adhoc', model: 'flux', vramGbEstimate: 12 })

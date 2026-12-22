@@ -63,6 +63,8 @@ const job: QueuedJob = {
   gameId: 'game-of-elements',
   model: 'synthetic',
   vramGbEstimate: 4,
+  kind: 'image',
+  modelSource: null,
 }
 
 describe('explainEligibility', () => {

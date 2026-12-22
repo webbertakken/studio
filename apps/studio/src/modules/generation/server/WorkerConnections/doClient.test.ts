@@ -58,6 +58,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
     expect(fake.namespace.idFromName).toHaveBeenCalledWith('global')
     expect(fake.captures[0]?.url).toContain('/notify-job-created')
@@ -67,6 +69,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
   })
 
@@ -78,6 +82,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
     // No exception bubbles up — the caller wraps in waitUntil and we
     // don't want to take the route down on a transient DO failure.
@@ -92,6 +98,8 @@ describe('notifyJobCreated', () => {
         gameId: 'g',
         model: 'synthetic',
         vramGbEstimate: 4,
+        kind: 'image',
+        modelSource: null,
       }),
     ).resolves.toBeUndefined()
   })
