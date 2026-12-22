@@ -28,6 +28,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   updatedAt: '2026-12-13T22:27:22.666Z',
   lastError: 'out of device memory',
   prompt: null,
+  progress: null,
   resultPath: null,
   resolvedAt: null,
   resolvedBy: null,

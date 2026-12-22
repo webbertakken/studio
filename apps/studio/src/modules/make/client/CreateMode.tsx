@@ -1,0 +1,397 @@
+// Make's 3D mode, the Create workflow (information-architecture.md, Make: 3D): a picture becomes a 3D model in
+// stages. The composer names the picture and shows the stages as a strip, each disclosing its settings; a run shows
+// the stage it is in, and a landed model sits in the viewer with Download and the settings it was made with.
+import { Box, ImagePlus } from 'lucide-react'
+import { type ComponentType, lazy, useEffect, useId, useRef, useState } from 'react'
+import { Chip, Pill } from '../../../design/controls'
+import type {
+  PlaygroundImage,
+  PlaygroundMesh,
+  PlaygroundMeshModel,
+} from '../../../shared/types/playground'
+import { RunBar, RunStage } from './create3d/RunStage'
+import { Stages } from './create3d/stages'
+import { StagePanel, StageStrip } from './create3d/StageStrip'
+import { loadPicture } from './editing/browser'
+import type { SetParameterDefault } from './parameterControls'
+import type { PictureParameters } from './pictureOptions'
+import type { PlaygroundApi } from './playgroundApi'
+import { titleOf, versionInFocus, workInFocus, worksOf } from './thread'
+import { TypedParameters } from './typedParameters'
+import type { MeshViewerProps } from './viewer/MeshViewer'
+
+/** The chained model is chosen for the maker when the studio has it (playground.md, "3D"). */
+const PREFERRED_MODEL_ID = 'trellis2-ultrashape'
+
+const LazyViewer = lazy(() => import('./viewer/MeshViewer'))
+
+type CreateModeProps = {
+  readonly runs: ReadonlyArray<PlaygroundMesh>
+  readonly models: ReadonlyArray<PlaygroundMeshModel>
+  /** Each mesh model's parameters, and how one's default is kept. */
+  readonly parameters: PictureParameters
+  readonly images: ReadonlyArray<PlaygroundImage>
+  readonly chosenId: string | undefined
+  readonly api: Pick<PlaygroundApi, 'create3d'>
+  readonly onStarted: () => Promise<void>
+  readonly now: Date
+  /** Reads a picture's bytes through the member's session; a test hands its own. */
+  readonly load?: (url: string) => Promise<Blob>
+  /** The viewer of a landed model; a test hands one that needs no WebGL. */
+  readonly Viewer?: ComponentType<MeshViewerProps>
+}
+
+/** A picture of the maker's own, picked for the next run. */
+type PickedFile = { readonly file: File; readonly url: string }
+
+/** The picture a run starts from, as the composer names it and reads it. */
+type Source = {
+  readonly name: string
+  readonly url: string
+  readonly bytes: () => Promise<Blob>
+}
+
+/** What the composer discloses: one stage's settings, or the model picker. */
+type Disclosed = { readonly kind: 'stage'; readonly key: string } | { readonly kind: 'models' }
+
+/** The picture of the thread a run starts from: the version in focus, else the last of its work that landed. */
+const threadPicture = (
+  images: ReadonlyArray<PlaygroundImage>,
+  chosenId: string | undefined,
+): { readonly name: string; readonly url: string } | undefined => {
+  const work = workInFocus(worksOf(images), chosenId)
+  if (!work) return undefined
+  const focus = versionInFocus(work, chosenId)
+  // A running or failed version is not used: the model starts from the last version that landed.
+  const landed =
+    focus?.status === 'done' && focus.picturePath
+      ? focus
+      : work.versions.findLast((each) => each.status === 'done' && each.picturePath !== null)
+  return landed?.picturePath ? { name: `“${titleOf(work)}”`, url: landed.picturePath } : undefined
+}
+
+const sourceOf = (
+  picked: PickedFile | undefined,
+  fromThread: ReturnType<typeof threadPicture>,
+  load: (url: string) => Promise<Blob>,
+): Source | undefined => {
+  if (picked) return { name: picked.file.name, url: picked.url, bytes: async () => picked.file }
+  return fromThread ? { ...fromThread, bytes: () => load(fromThread.url) } : undefined
+}
+
+const runWords = (run: PlaygroundMesh) =>
+  run.status === 'failed' ? 'failed' : run.status === 'done' ? 'landed' : 'running'
+
+const RunStrip = ({
+  runs,
+  shownId,
+  onShow,
+}: {
+  runs: ReadonlyArray<PlaygroundMesh>
+  shownId: string | undefined
+  onShow: (id: string) => void
+}) => (
+  <ol className="versions" aria-label="3D models">
+    {runs.map((run, index) => (
+      <li key={run.id}>
+        <button
+          type="button"
+          className="version"
+          aria-label={`Model ${runs.length - index}, ${runWords(run)}`}
+          aria-current={run.id === shownId ? 'true' : undefined}
+          onClick={() => onShow(run.id)}
+        >
+          <img src={run.picturePath} alt="" loading="lazy" />
+        </button>
+      </li>
+    ))}
+  </ol>
+)
+
+const ModelPicker = ({
+  id,
+  models,
+  chosenId,
+  onPick,
+}: {
+  id: string
+  models: ReadonlyArray<PlaygroundMeshModel>
+  chosenId: string | undefined
+  onPick: (id: string) => void
+}) => (
+  <fieldset className="model-options create-models" id={id}>
+    <legend className="type-label">Model</legend>
+    {models.map((each) => (
+      <label key={each.id} className="create-model">
+        <input
+          type="radio"
+          name={id}
+          checked={each.id === chosenId}
+          onChange={() => onPick(each.id)}
+        />
+        <span>{each.displayName}</span>
+      </label>
+    ))}
+  </fieldset>
+)
+
+const SourceLine = ({ source }: { source: Source | undefined }) => (
+  <span className="create-source quiet type-label">
+    {source ? (
+      <>
+        <img className="create-source-thumb" src={source.url} alt="" width={34} height={34} />
+        <span className="create-source-name">From {source.name}</span>
+      </>
+    ) : (
+      'Choose a picture to start.'
+    )}
+  </span>
+)
+
+/** The composer's draft: the model chosen, and what is typed for each model. */
+const useDraft = (models: ReadonlyArray<PlaygroundMeshModel>, parameters: PictureParameters) => {
+  const [pickedModelId, setPickedModelId] = useState<string | undefined>()
+  const [valuesByModel, setValuesByModel] = useState<Readonly<Record<string, TypedParameters>>>({})
+  const model =
+    models.find((each) => each.id === pickedModelId) ??
+    models.find((each) => each.id === PREFERRED_MODEL_ID) ??
+    models[0]
+  const modelId = model?.id ?? ''
+  const modelParameters = parameters.byModel[modelId] ?? []
+  return {
+    model,
+    modelParameters,
+    stages: Stages.of(modelParameters),
+    values: valuesByModel[modelId] ?? {},
+    setValues: (next: TypedParameters) => setValuesByModel((all) => ({ ...all, [modelId]: next })),
+    pickModel: setPickedModelId,
+    setDefault: ((key, value, holder) =>
+      parameters.setDefault(modelId, key, value, holder)) satisfies SetParameterDefault,
+  }
+}
+
+type Draft = ReturnType<typeof useDraft>
+
+/** The composer's last row: the picture, the model, where the run starts from, and Create. */
+const ComposerBar = ({
+  draft,
+  models,
+  source,
+  busy,
+  pickerId,
+  pickerOpen,
+  onPicker,
+  onPicked,
+  onCreate,
+}: {
+  draft: Draft
+  models: ReadonlyArray<PlaygroundMeshModel>
+  source: Source | undefined
+  busy: boolean
+  pickerId: string
+  pickerOpen: boolean
+  onPicker: () => void
+  onPicked: (file: File) => void
+  onCreate: () => void
+}) => {
+  const file = useRef<HTMLInputElement>(null)
+  return (
+    <div className="composer-bar">
+      <Chip icon={ImagePlus} onClick={() => file.current?.click()} disabled={busy}>
+        Picture
+      </Chip>
+      <input
+        ref={file}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="visually-hidden"
+        tabIndex={-1}
+        aria-label="Start from a picture of your own"
+        onChange={(event) => {
+          const chosen = event.target.files?.[0]
+          if (chosen) onPicked(chosen)
+          event.target.value = ''
+        }}
+      />
+      {models.length > 1 && draft.model ? (
+        <Chip
+          icon={Box}
+          aria-expanded={pickerOpen}
+          aria-controls={pickerOpen ? pickerId : undefined}
+          onClick={onPicker}
+        >
+          {draft.model.displayName}
+        </Chip>
+      ) : null}
+      <SourceLine source={source} />
+      <span className="composer-go">
+        <Pill
+          variant="primary"
+          icon={Box}
+          meta={Stages.waitWords(draft.stages, draft.values)}
+          disabled={!draft.model || !source || busy}
+          onClick={onCreate}
+        >
+          Create
+        </Pill>
+      </span>
+    </div>
+  )
+}
+
+/** The composer: the stages with their settings, the model picker, and the bar that starts a run. */
+const CreateComposer = ({
+  draft,
+  models,
+  images,
+  chosenId,
+  api,
+  onCreated,
+  load,
+}: Pick<CreateModeProps, 'models' | 'images' | 'chosenId' | 'api'> & {
+  draft: Draft
+  onCreated: (meshId: string) => Promise<void>
+  load: (url: string) => Promise<Blob>
+}) => {
+  const panelId = useId()
+  const pickerId = useId()
+  const [disclosed, setDisclosed] = useState<Disclosed | undefined>()
+  const [picked, setPicked] = useState<PickedFile | undefined>()
+  const [refusal, setRefusal] = useState<string | undefined>()
+  const [busy, setBusy] = useState(false)
+
+  // A picked file's preview lives as long as the pick.
+  useEffect(() => () => (picked ? URL.revokeObjectURL(picked.url) : undefined), [picked])
+
+  const { model, stages, values } = draft
+  const source = sourceOf(picked, threadPicture(images, chosenId), load)
+  const openStage =
+    disclosed?.kind === 'stage'
+      ? stages.find((stage) => stage.key === disclosed.key && Stages.isOn(stage, values))
+      : undefined
+  const pickerOpen = disclosed?.kind === 'models'
+
+  const create = async () => {
+    if (!model || !source) return
+    const asked = TypedParameters.read(draft.modelParameters, Stages.asked(stages, values))
+    if (!asked.ok) {
+      setRefusal(asked.violation)
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await api.create3d(await source.bytes(), model.id, asked.value)
+      setRefusal(result.ok ? undefined : result.error.error)
+      if (result.ok) {
+        setPicked(undefined)
+        await onCreated(result.value.mesh.id)
+      }
+    } catch {
+      setRefusal('The picture could not be read; try again, or start from a file.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="composer create-composer">
+      {stages.length > 0 ? (
+        <StageStrip
+          stages={stages}
+          values={values}
+          openKey={openStage?.key}
+          panelId={panelId}
+          onOpen={(key) => setDisclosed(key === undefined ? undefined : { kind: 'stage', key })}
+          onValues={draft.setValues}
+        />
+      ) : null}
+      {openStage ? (
+        <StagePanel
+          id={panelId}
+          stage={openStage}
+          values={values}
+          onValues={draft.setValues}
+          onSetDefault={draft.setDefault}
+        />
+      ) : null}
+      {pickerOpen ? (
+        <ModelPicker id={pickerId} models={models} chosenId={model?.id} onPick={draft.pickModel} />
+      ) : null}
+      {refusal ? <output className="composer-refusal">{refusal}</output> : null}
+      <ComposerBar
+        draft={draft}
+        models={models}
+        source={source}
+        busy={busy}
+        pickerId={pickerId}
+        pickerOpen={pickerOpen}
+        onPicker={() => setDisclosed(pickerOpen ? undefined : { kind: 'models' })}
+        onPicked={(chosen) => setPicked({ file: chosen, url: URL.createObjectURL(chosen) })}
+        onCreate={() => void create()}
+      />
+    </div>
+  )
+}
+
+export const CreateMode = ({
+  runs,
+  models,
+  parameters,
+  images,
+  chosenId,
+  api,
+  onStarted,
+  now,
+  load = loadPicture,
+  Viewer = LazyViewer,
+}: CreateModeProps) => {
+  const [shownId, setShownId] = useState<string | undefined>()
+  const draft = useDraft(models, parameters)
+  const shown = runs.find((each) => each.id === shownId) ?? runs[0]
+  const shownParameters = parameters.byModel[shown?.modelId ?? ''] ?? []
+  const shownModelName =
+    models.find((each) => each.id === shown?.modelId)?.displayName ?? shown?.modelId ?? ''
+  return (
+    <div className="make">
+      <div className="make-body">
+        {runs.length > 1 ? <RunStrip runs={runs} shownId={shown?.id} onShow={setShownId} /> : null}
+        <section className="stage" aria-labelledby="create-title">
+          <RunStage
+            run={shown}
+            stages={Stages.of(shownParameters)}
+            modelName={shownModelName}
+            now={now}
+            Viewer={Viewer}
+          />
+          {shown ? (
+            <RunBar
+              run={shown}
+              modelName={shownModelName}
+              parameters={shownParameters}
+              now={now}
+              onUseSettings={
+                draft.model?.id === shown.modelId
+                  ? () => draft.setValues(Stages.typedFrom(shownParameters, shown.parameters))
+                  : undefined
+              }
+            />
+          ) : null}
+        </section>
+      </div>
+      <div className="make-composer">
+        <CreateComposer
+          draft={draft}
+          models={models}
+          images={images}
+          chosenId={chosenId}
+          api={api}
+          load={load}
+          onCreated={async (meshId) => {
+            setShownId(meshId)
+            await onStarted()
+          }}
+        />
+      </div>
+    </div>
+  )
+}

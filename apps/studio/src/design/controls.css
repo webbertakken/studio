@@ -77,6 +77,11 @@
   white-space: nowrap;
 }
 
+.chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .chip[aria-pressed='true'] {
   background: var(--room-text);
   border-color: var(--room-text);

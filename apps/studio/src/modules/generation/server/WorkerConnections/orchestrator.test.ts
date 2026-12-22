@@ -16,7 +16,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sha256Hex } from '../../../../shared/kernel'
-import { objectContaining, stringMatching } from '../../../../shared/kernel/testing'
+import {
+  objectContaining,
+  stringContaining,
+  stringMatching,
+} from '../../../../shared/kernel/testing'
 import { installTelemetrySink } from '../../../../test/telemetrySink'
 import { WorkerConnectionsOrchestrator } from './orchestrator'
 import {
@@ -33,6 +37,7 @@ import {
   makeFakeWs,
   makeStubJob,
   parseFrames,
+  progressFrame,
   readyForMoreFrame,
   rejectFrame,
 } from './test/testHarness'
@@ -91,6 +96,8 @@ describe('hello + welcome', () => {
     const frames = parseFrames(ws.sent)
     expect(frames[0]?.type).toBe('welcome')
     expect(frames[0]?.workerId).toBe('w-1')
+    // worker-pool.md, "Stage progress": a worker sends `progress` only to a studio that lists it.
+    expect(frames[0]?.accepts).toEqual(['progress'])
     expect(fake.persistHeartbeat).toHaveBeenCalled()
     // The store also persists an attachment so hibernation works.
     expect(ws.getAttachment()?.authenticated).toBe(true)
@@ -620,6 +627,62 @@ describe('fail', () => {
     const ctx = await offered()
     await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame('not-mine', 'e', false))
     expect(ctx.ws.closes[0]?.code).toBe(4002)
+  })
+})
+
+// worker-pool.md, "Stage progress".
+describe('progress', () => {
+  it('keeps the stage of the job the worker holds and tells the pages', async () => {
+    const ctx = await offered()
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      progressFrame(ctx.job.id, 'refine', 2, 3),
+    )
+
+    expect(ctx.fake.recordJobProgress).toHaveBeenCalledWith({
+      jobId: ctx.job.id,
+      gameId: ctx.job.gameId,
+      workerId: 'w-1',
+      progressJson: stringContaining('"stage":"refine","step":2,"steps":3,"at":"'),
+    })
+    expect(ctx.ws.closes).toEqual([])
+  })
+
+  it('ignores a stage of a job the worker does not hold, and keeps the socket', async () => {
+    const ctx = await offered()
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      progressFrame('not-mine', 'refine', 2, 3),
+    )
+
+    expect(ctx.fake.recordJobProgress).not.toHaveBeenCalled()
+    expect(ctx.ws.closes).toEqual([])
+  })
+
+  it('ignores a stage the job row no longer takes: the studio took the job back', async () => {
+    const ctx = await offered()
+    ctx.fake.recordJobProgress.mockResolvedValueOnce(false)
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      progressFrame(ctx.job.id, 'shape', 1, 3),
+    )
+
+    expect(ctx.ws.closes).toEqual([])
+  })
+
+  it('closes on a malformed stage, as on any malformed frame', async () => {
+    const ctx = await offered()
+
+    await ctx.orchestrator.handleWebSocketMessage(
+      ctx.ws.ws,
+      progressFrame(ctx.job.id, 'refine', 4, 3),
+    )
+
+    expect(ctx.ws.closes[0]?.code).toBe(4002)
+    expect(ctx.fake.recordJobProgress).not.toHaveBeenCalled()
   })
 })
 

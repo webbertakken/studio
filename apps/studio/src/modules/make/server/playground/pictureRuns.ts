@@ -5,6 +5,8 @@
  */
 
 import { PictureFormat, PictureSize } from '../../../../shared/kernel'
+import type { JobProgress } from '../../../../shared/types/jobProgress'
+import type { ParameterDefault } from '../../../../shared/types/modelParameters'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 
 /** The largest picture a run takes, as every Playground upload. */
@@ -14,6 +16,10 @@ const PICTURE_RUN_MAX_BYTES = 8 * 1024 * 1024
 export type PictureRunJob = {
   readonly status: string
   readonly lastError: string | null
+  /** When a machine took it (ISO); absent or null while it waits for one. */
+  readonly startedAt?: string | null
+  /** The stage its worker last named, while a machine runs it (generation-queue.md, "A job's stage"). */
+  readonly progress?: JobProgress | null
 }
 
 /** A run kind's dependencies as the Worker builds them per request. */
@@ -30,6 +36,8 @@ export type PictureRunDependencies = {
     readonly task: WorkerTaskPayload
   }) => Promise<void>
   readonly readJob: (jobId: string) => Promise<PictureRunJob | null>
+  /** A model's parameters with the caller's defaults (models-and-profiles.md, "Parameters"); none for an unknown one. */
+  readonly parameters: (modelId: string) => Promise<ReadonlyArray<ParameterDefault>>
   /** Store a run's picture where its worker fetches it (the run-input route). */
   readonly putInput: (key: string, bytes: Uint8Array, contentType: string) => Promise<void>
   /** The studio's own origin, for the input URL a worker fetches. */

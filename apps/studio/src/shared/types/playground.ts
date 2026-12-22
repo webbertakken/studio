@@ -5,6 +5,8 @@
 
 import { Codec, type Decoder } from '../kernel'
 import { EditShape } from './editShape'
+import { JobProgress } from './jobProgress'
+import { decodeParameterValues, type ParameterValues } from './modelParameters'
 import { MODEL_ROLES, type ModelRole } from './modelRoles'
 
 /** The project the Playground files its pictures under; the stored keys keep this value. */
@@ -57,6 +59,14 @@ export type PlaygroundMesh = {
   readonly picturePath: string
   /** Where its GLB is served from (authenticated), once it is done. */
   readonly modelPath: string | null
+  /** The seed its model started from. */
+  readonly seed: number
+  /** The model parameters it was made with, by key: its maker's defaults under what the run asked. */
+  readonly parameters: ParameterValues
+  /** When a machine took it (ISO), while it is in flight; null while it waits for one, and once it ended. */
+  readonly startedAt: string | null
+  /** The stage its worker last named, while a machine runs it (generation-queue.md, "A job's stage"). */
+  readonly progress: JobProgress | null
   readonly createdAt: string
   readonly settledAt: string | null
 }
@@ -104,6 +114,10 @@ const playgroundMesh: Decoder<PlaygroundMesh> = Codec.object({
   error: nullableString,
   picturePath: Codec.string,
   modelPath: nullableString,
+  seed: Codec.number,
+  parameters: decodeParameterValues,
+  startedAt: nullableString,
+  progress: Codec.nullable(JobProgress.decode),
   createdAt: Codec.string,
   settledAt: nullableString,
 })
@@ -133,7 +147,7 @@ export const PlaygroundAnswer = {
 } as const
 
 /** Make's modes (information-architecture.md, Make), in the order the segmented control shows them. */
-export const MAKE_MODES = ['image', 'edit', 'svg', 'sound', 'music'] as const
+export const MAKE_MODES = ['image', 'edit', 'svg', '3d', 'sound', 'music'] as const
 export type MakeMode = (typeof MAKE_MODES)[number]
 
 /** What the studio can run now, per mode: the modes that can run and those that need setup first. */
@@ -154,6 +168,7 @@ const canRun: Readonly<Record<MakeMode, (facts: MakeModeFacts) => boolean>> = {
   image: (facts) => facts.roleDefaults.generate !== null,
   edit: (facts) => facts.roleDefaults.change !== null,
   svg: (facts) => facts.enabledModelKinds.has('svg'),
+  '3d': (facts) => facts.enabledModelKinds.has('mesh'),
   sound: (facts) => facts.elevenLabsKey || facts.enabledModelKinds.has('sound'),
   music: (facts) => facts.apiframeKey || facts.enabledModelKinds.has('music'),
 }

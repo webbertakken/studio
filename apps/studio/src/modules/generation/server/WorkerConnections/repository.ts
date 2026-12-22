@@ -113,6 +113,17 @@ export type WorkerConnectionsRepository = {
     modelSource: string | null
   } | null>
 
+  /**
+   * Keep the stage the worker named for a job (worker-pool.md, "Stage progress"); false when `workerId` no longer
+   * holds the job claimed, and nothing is kept.
+   */
+  recordJobProgress(args: {
+    jobId: string
+    gameId: string
+    workerId: string
+    progressJson: string
+  }): Promise<boolean>
+
   /** Tag the worker's untagged ledger rows with its machine id (worker-pool.md#contribution). */
   tagContributions(workerId: string, machineId: string): Promise<number>
 
@@ -225,6 +236,22 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         })
         .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))
         .run()
+    },
+
+    async recordJobProgress({ jobId, gameId, workerId, progressJson }) {
+      const result = await database
+        .update(graphicsJobs)
+        .set({ progressJson })
+        .where(
+          and(
+            eq(graphicsJobs.id, jobId),
+            eq(graphicsJobs.gameId, gameId),
+            eq(graphicsJobs.status, 'claimed'),
+            eq(graphicsJobs.claimedBy, workerId),
+          ),
+        )
+        .run()
+      return result.meta.changes === 1
     },
 
     async loadJobForOffer(jobId) {

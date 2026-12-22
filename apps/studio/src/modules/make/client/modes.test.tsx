@@ -64,6 +64,7 @@ const api = (overrides: Partial<PlaygroundApi> = {}): PlaygroundApi => ({
   upload: vi.fn(),
   edit: vi.fn(async () => ok({ image: image('e', { parentId: 'a', status: 'pending' }) })),
   composite: vi.fn(async () => ok({ image: image('e') })),
+  create3d: vi.fn(),
   draw: vi.fn(),
   ...overrides,
 })

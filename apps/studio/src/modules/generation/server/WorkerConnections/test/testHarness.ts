@@ -133,6 +133,7 @@ export function makeFakeRepository(): {
   requeueJob: ReturnType<typeof vi.fn>
   markJobDoneJson: ReturnType<typeof vi.fn>
   failJob: ReturnType<typeof vi.fn>
+  recordJobProgress: ReturnType<typeof vi.fn>
   loadJobForOffer: ReturnType<typeof vi.fn>
   ingestLogs: ReturnType<typeof vi.fn>
   tagContributions: ReturnType<typeof vi.fn>
@@ -152,6 +153,7 @@ export function makeFakeRepository(): {
   const requeueJob = vi.fn(async () => undefined)
   const markJobDoneJson = vi.fn(async () => undefined)
   const failJob = vi.fn(async () => undefined)
+  const recordJobProgress = vi.fn(async () => true)
   // Default to returning a fully-populated stub so tests that exercise
   // `notifyJobCreated` without explicitly seeding a D1 row still hit
   // the happy path.  The stub mirrors the requested jobId so the
@@ -181,6 +183,7 @@ export function makeFakeRepository(): {
     requeueJob,
     markJobDoneJson,
     failJob,
+    recordJobProgress,
     loadJobForOffer: loadJobForOffer as never,
     ingestLogs,
     tagContributions,
@@ -201,6 +204,7 @@ export function makeFakeRepository(): {
     requeueJob,
     markJobDoneJson,
     failJob,
+    recordJobProgress,
     loadJobForOffer,
     ingestLogs,
   }
@@ -241,6 +245,10 @@ export function completeJsonFrame(jobId: string, result: unknown, prompt?: strin
 
 export function failFrame(jobId: string, error: string, retryable: boolean): string {
   return inboundJson({ type: 'fail', jobId, error, retryable })
+}
+
+export function progressFrame(jobId: string, stage: string, step: number, steps: number): string {
+  return inboundJson({ type: 'progress', jobId, stage, step, steps })
 }
 
 export function logBatchFrame(entries: WorkerLogEntry[]): string {

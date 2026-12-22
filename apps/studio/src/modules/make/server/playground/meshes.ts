@@ -8,13 +8,14 @@
 import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
-import { messageOf, PictureFormat } from '../../../../shared/kernel'
+import { isPlainObject, Json, messageOf, PictureFormat, Result } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
-import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
+import { ModelParameters, type ParameterValues } from '../../../../shared/types/modelParameters'
+import { PLAYGROUND_PROJECT_ID, type PlaygroundMesh } from '../../../../shared/types/playground'
 import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
 import { meshViewOf, type StoredPlaygroundMesh } from './meshRepository'
-import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
+import { type PictureRunDependencies, PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import type { PlaygroundApp } from './types'
 
 const GAME = PLAYGROUND_PROJECT_ID
@@ -22,15 +23,15 @@ const GAME = PLAYGROUND_PROJECT_ID
 /** Where a run's GLB lands: the completion route's `<game>/<kind>/<jobId>`. */
 const meshAssetKey = (id: string): string => `${GAME}/mesh/${id}`
 
-/** A run brought up to its job (`PictureRunOutcome.follow`); the run as it now stands. */
+/** A run brought up to its job (`PictureRunOutcome.follow`); the run as the page now sees it. */
 const settled = async (
   c: Context<PlaygroundApp>,
   mesh: StoredPlaygroundMesh,
-): Promise<StoredPlaygroundMesh> => {
-  if (mesh.status === 'done') return mesh
+): Promise<PlaygroundMesh> => {
+  if (mesh.status === 'done') return meshViewOf(mesh)
   const job = await c.get('meshDependencies').readJob(mesh.id)
   const change = PictureRunOutcome.follow(mesh.status, job, meshAssetKey(mesh.id))
-  if (!change) return mesh
+  if (!change) return meshViewOf(mesh, job)
   const settledAt = change.status === 'pending' ? null : c.get('now')()
   if (await c.get('meshRepository').follow(mesh.id, mesh.status, { ...change, settledAt })) {
     telemetry.trace('playground', change.status === 'pending' ? 'mesh run again' : 'mesh settled', {
@@ -41,7 +42,37 @@ const settled = async (
       error: change.error,
     })
   }
-  return { ...mesh, ...change, settledAt }
+  return meshViewOf({ ...mesh, ...change, settledAt }, job)
+}
+
+/**
+ * The parameters a run asks (its form's `parameters`: a JSON object by key), or why they cannot be read; none when
+ * the field is absent or empty.
+ */
+const askedParameters = (
+  value: File | string | null,
+): Result<Readonly<Record<string, unknown>>, string> => {
+  if (value === null || (typeof value === 'string' && value.trim() === '')) return Result.ok({})
+  const parsed = typeof value === 'string' ? Json.parse(value) : null
+  return parsed?.ok === true && isPlainObject(parsed.value)
+    ? Result.ok(parsed.value)
+    : Result.fail("parameters must be a JSON object of the model's parameters by key")
+}
+
+/**
+ * The parameters a run of `modelId` is made with (models-and-profiles.md, "A 3D run's options"): what it asks,
+ * checked against the model's schema, over its caller's defaults; or why it is refused.
+ */
+const runParameters = async (
+  dependencies: PictureRunDependencies,
+  modelId: string,
+  asked: Readonly<Record<string, unknown>>,
+): Promise<Result<ParameterValues, string>> => {
+  const defaults = await dependencies.parameters(modelId)
+  const checked = ModelParameters.check(ModelParameters.schemaOf(defaults), asked)
+  return checked.ok
+    ? Result.ok(ModelParameters.forTask(ModelParameters.overridesOf(defaults), checked.value))
+    : checked
 }
 
 const modelOf = (value: File | string | null): string | null =>
@@ -56,11 +87,10 @@ export const meshRoutes = new Hono<PlaygroundApp>()
   // The account's runs, newest first; pending runs whose job ended are settled first.
   .get('/meshes', async (c) => {
     const stored = await c.get('meshRepository').list(c.get('uid'))
-    const meshes = await Promise.all(stored.map((mesh) => settled(c, mesh)))
-    return c.json({ meshes: meshes.map(meshViewOf) })
+    return c.json({ meshes: await Promise.all(stored.map((mesh) => settled(c, mesh))) })
   })
 
-  // Turn a picture into a 3D model (multipart: `file`, the picture, and `modelId`).
+  // Turn a picture into a 3D model (multipart: `file`, the picture, `modelId` and optional `parameters`).
   .post('/meshes', async (c) => {
     const form = await c.req.formData()
     const picture = await uploadedPicture(form.get('file'))
@@ -71,6 +101,10 @@ export const meshRoutes = new Hono<PlaygroundApp>()
     if (!(await dependencies.models()).some((model) => model.id === modelId)) {
       return c.json({ error: `"${modelId}" is not an enabled 3D model` }, 400)
     }
+    const asked = askedParameters(form.get('parameters'))
+    const parameters = asked.ok ? await runParameters(dependencies, modelId, asked.value) : asked
+    if (!parameters.ok) return c.json({ error: parameters.violation }, 400)
+    const options = ModelParameters.options(parameters.value)
     const { bytes, format } = picture
     const id = c.get('newId')()
     const pictureKey = runInputKey(GAME, id, 'picture')
@@ -85,6 +119,7 @@ export const meshRoutes = new Hono<PlaygroundApp>()
       pictureKey,
       assetKey: null,
       seed,
+      parametersJson: JSON.stringify(parameters.value),
       createdAt: c.get('now')(),
       settledAt: null,
     }
@@ -101,6 +136,7 @@ export const meshRoutes = new Hono<PlaygroundApp>()
           imageUrl: runInputUrl(dependencies.origin, id, 'picture'),
           seed,
           ext: 'glb',
+          ...(Object.keys(options).length > 0 ? { options } : {}),
         },
       })
     } catch (error) {
@@ -122,7 +158,12 @@ export const meshRoutes = new Hono<PlaygroundApp>()
         502,
       )
     }
-    telemetry.trace('playground', 'mesh queued', { meshId: id, modelId, format })
+    telemetry.trace('playground', 'mesh queued', {
+      meshId: id,
+      modelId,
+      format,
+      parameters: parameters.value,
+    })
     return c.json({ mesh: meshViewOf(mesh) }, 201)
   })
 

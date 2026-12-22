@@ -872,3 +872,238 @@
   color: var(--room-text-quiet);
   font-weight: 400;
 }
+
+/* Make: 3D, the Create workflow (information-architecture.md, Make: 3D). Every state of a run sits in one 4:3
+   frame, so a run that lands does not move the page. */
+.create-frame {
+  width: min(100%, calc(58vh * 4 / 3));
+  max-height: none;
+  margin-inline: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.viewer-frame {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.viewer-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+
+.viewer-canvas:active {
+  cursor: grabbing;
+}
+
+.viewer-canvas:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: -4px;
+}
+
+.viewer-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+  text-align: center;
+  pointer-events: none;
+}
+
+.viewer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.viewer-lighting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.viewer-lighting > legend {
+  float: left;
+  margin-right: var(--space-xs);
+  padding: 0;
+}
+
+.viewer-help {
+  margin: 0;
+}
+
+.stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.create-running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+}
+
+.create-picture {
+  flex: 0 1 44%;
+  min-width: 120px;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--rounded-art);
+}
+
+.create-progress {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-hair);
+  min-width: 0;
+}
+
+.create-stages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-hair);
+  margin: var(--space-xs) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.create-stages > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-xs);
+}
+
+.create-composer {
+  padding: var(--space-sm);
+}
+
+.create-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.create-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* The stages follow one another: a hairline joins each to the one before it. */
+.create-step + .create-step::before {
+  content: '';
+  width: var(--space-md);
+  height: 1px;
+  background: var(--room-hairline-strong);
+}
+
+.create-step-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--room-hairline-strong);
+  border-radius: 50%;
+  color: var(--room-text-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.create-step-name {
+  color: var(--room-text);
+}
+
+.create-step-summary {
+  font-weight: 450;
+}
+
+.create-models {
+  margin: 0;
+  padding-inline: 0;
+  border-inline: 0;
+  border-bottom: 0;
+}
+
+.create-model {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.create-model > input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--work-light);
+}
+
+/* The bar wraps before the picture's name is squeezed away: Create moves to its own row. */
+.create-composer .composer-bar {
+  flex-wrap: wrap;
+}
+
+.create-source {
+  display: inline-flex;
+  flex: 1 1 14ch;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 14ch;
+}
+
+.create-source-thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.create-source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .create-step + .create-step::before {
+    display: none;
+  }
+  .create-picture {
+    flex-basis: 100%;
+    max-height: 40vh;
+  }
+}

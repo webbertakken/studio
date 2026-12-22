@@ -32,6 +32,8 @@ export const graphicsJobs = sqliteTable(
     task: text('task'),
     /** JSON result for non-binary task kinds (llm + audio_stt). */
     resultJson: text('resultJson'),
+    /** JSON `JobProgress`: the stage its worker last named; read only while the job is claimed (migration 0018). */
+    progressJson: text('progressJson'),
     /** The extension of a finished job's file (webp, png, wav, svg), so a listing can name it. */
     resultExt: text('resultExt'),
     /**

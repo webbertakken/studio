@@ -8,13 +8,22 @@ import { type MakeMode, MakeModes, type PlaygroundImage } from '../../../shared/
 import { loadModelRoles, setParameterDefault } from '../../generation/client/generationApi'
 import { audioApi, loadMusicModels, loadSongs, loadSounds } from './audioApi'
 import { SoundMode } from './AudioModes'
+import { loadMeshParameters } from './create3d/meshParameters'
+import { CreateMode } from './CreateMode'
 import { useCompositeLanded } from './editing/useCompositeLanded'
 import { EditMode } from './EditMode'
 import { Make } from './Make'
 import { ModeBar } from './ModeBar'
 import { MusicMode } from './MusicMode'
 import { loadPictureParameters, type PictureParameters } from './pictureOptions'
-import { loadDrawings, loadModes, loadThread, playgroundApi } from './playgroundApi'
+import {
+  loadDrawings,
+  loadMeshes,
+  loadMeshModels,
+  loadModes,
+  loadThread,
+  playgroundApi,
+} from './playgroundApi'
 import { SvgMode } from './SvgMode'
 import { isRunning } from './thread'
 
@@ -30,19 +39,25 @@ export const loadMake = async (asked: string | undefined) => {
   ])
   const mode = MakeModes.shown(asked, modes)
   const pictures = mode === 'image' || mode === 'edit'
-  const [drawings, sounds, songs, musicModels, pictureParameters] = await Promise.all([
-    mode === 'svg' ? loadDrawings() : [],
-    mode === 'sound' ? loadSounds() : [],
-    mode === 'music' ? loadSongs() : [],
-    mode === 'music' ? loadMusicModels() : [],
-    pictures ? loadPictureParameters(defaults) : {},
-  ])
+  const [drawings, meshes, meshModels, sounds, songs, musicModels, pictureParameters] =
+    await Promise.all([
+      mode === 'svg' ? loadDrawings() : [],
+      mode === '3d' ? loadMeshes() : [],
+      mode === '3d' ? loadMeshModels() : [],
+      mode === 'sound' ? loadSounds() : [],
+      mode === 'music' ? loadSongs() : [],
+      mode === 'music' ? loadMusicModels() : [],
+      pictures ? loadPictureParameters(defaults) : {},
+    ])
   return {
     images,
     defaults,
     modes,
     mode,
     drawings,
+    meshes,
+    meshModels,
+    meshParameters: await loadMeshParameters(meshModels),
     sounds,
     songs,
     musicModels,
@@ -55,6 +70,7 @@ export type MakeData = Awaited<ReturnType<typeof loadMake>>
 const busy = (data: MakeData): boolean =>
   isRunning(data.images) ||
   data.drawings.some((drawing) => drawing.status === 'pending') ||
+  data.meshes.some((mesh) => mesh.status === 'pending') ||
   data.sounds.some((sound) => sound.status === 'pending' || sound.status === 'processing')
 
 export const MakeScreen = ({
@@ -95,6 +111,17 @@ export const MakeScreen = ({
       ) : data.mode === 'svg' ? (
         <SvgMode
           drawings={data.drawings}
+          images={data.images}
+          chosenId={chosenId}
+          api={playgroundApi}
+          onStarted={reload}
+          now={now}
+        />
+      ) : data.mode === '3d' ? (
+        <CreateMode
+          runs={data.meshes}
+          models={data.meshModels}
+          parameters={{ byModel: data.meshParameters, setDefault: parameters.setDefault }}
           images={data.images}
           chosenId={chosenId}
           api={playgroundApi}

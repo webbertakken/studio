@@ -51,7 +51,7 @@ export const withParameterDefaults = (
   overrides: ParameterValues,
 ): WorkerTaskPayload => {
   if (Object.keys(overrides).length === 0) return task
-  if (task.kind !== 'image' && task.kind !== 'music') return task
+  if (task.kind !== 'image' && task.kind !== 'music' && task.kind !== 'mesh') return task
   const options = ModelParameters.options(
     ModelParameters.forTask(overrides, ModelParameters.flatten(task.options ?? {})),
   )

@@ -1,5 +1,5 @@
 // The Playground's calls from the app (Make and Home): the member's thread of pictures, the modes
-// that can run, edits by shape and drawings.
+// that can run, edits by shape, drawings and 3D models.
 import { callDecoded, jsonBody } from '../../../client/api'
 import type { EditOperation, EditShape } from '../../../shared/types/editShape'
 import type { ParameterValues } from '../../../shared/types/modelParameters'
@@ -17,6 +17,18 @@ export const loadModes = async () => {
   const result = await callDecoded(`${BASE}/modes`, MakeModes.decode)
   if (!result.ok) throw new Error(result.error.error)
   return result.value
+}
+
+export const loadMeshes = async () => {
+  const result = await callDecoded(`${BASE}/meshes`, PlaygroundAnswer.meshes)
+  if (!result.ok) throw new Error(result.error.error)
+  return result.value.meshes
+}
+
+export const loadMeshModels = async () => {
+  const result = await callDecoded(`${BASE}/meshes/models`, PlaygroundAnswer.meshModels)
+  if (!result.ok) throw new Error(result.error.error)
+  return result.value.models
 }
 
 export const loadDrawings = async () => {
@@ -81,6 +93,16 @@ export const playgroundApi = {
     callDecoded(`${BASE}/images/${imageId}/composite`, PlaygroundAnswer.image, {
       method: 'POST',
       body: form({ file: picture }),
+    }),
+  /** Turn a picture into a 3D model with `modelId`, its parameters asked (none: its defaults). */
+  create3d: (picture: Blob, modelId: string, parameters: ParameterValues = {}) =>
+    callDecoded(`${BASE}/meshes`, PlaygroundAnswer.mesh, {
+      method: 'POST',
+      body: form({
+        file: picture,
+        modelId,
+        ...(Object.keys(parameters).length > 0 ? { parameters: JSON.stringify(parameters) } : {}),
+      }),
     }),
   /** Turn a picture into a drawing. */
   draw: (picture: Blob) =>

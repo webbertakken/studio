@@ -42,13 +42,17 @@ describe('GET /modes', () => {
   it('readies Image by its generate default and names the rest as needing setup', async () => {
     expect(await modesOf([])).toEqual({
       ready: ['image'],
-      needsSetup: ['edit', 'svg', 'sound', 'music'],
+      needsSetup: ['edit', 'svg', '3d', 'sound', 'music'],
     })
   })
 
   it('readies SVG and Sound by enabled models, and Music by the Apiframe key', async () => {
     const modes = await modesOf(['svg', 'sound'], { APIFRAME_API_KEY: 'key' })
     expect(modes.ready).toEqual(['image', 'svg', 'sound', 'music'])
+  })
+
+  it('readies 3D by an enabled mesh model', async () => {
+    expect((await modesOf(['mesh'])).ready).toEqual(['image', '3d'])
   })
 
   it('readies Sound by the ElevenLabs key alone; a blank key is no key', async () => {

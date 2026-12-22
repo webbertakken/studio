@@ -3,6 +3,7 @@
  * misshapen answer is refused where it arrives instead of drawn as a shape it is not.
  */
 import { Codec, type Decoder } from '../kernel'
+import { JobProgress } from './jobProgress'
 import type { QueueStats } from './queueStats'
 import type { GlobalJobView, JobQueueStatus, QueueJobView } from './worker'
 
@@ -66,6 +67,7 @@ const decodeGlobalJobView: Decoder<GlobalJobView> = Codec.object({
   updatedAt: nullableText,
   lastError: nullableText,
   prompt: nullableText,
+  progress: Codec.nullable(JobProgress.decode),
   resultPath: nullableText,
   resolvedAt: nullableText,
   resolvedBy: nullableText,

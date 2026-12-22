@@ -83,30 +83,35 @@ in D1, unread.
 
 ## 3D
 
-- **Shown when it works**: the toolbar offers 3D only once the registry holds an enabled model of
-  kind `mesh` (models-and-profiles.md); with none, 3D is absent, not a dead end.
-- **Models**: a picker over the enabled registered models of kind `mesh` (Pixal3D, TRELLIS.2 and
-  Hunyuan3D 2.1), each run on the studio workers, so free; the model of the last run is the default
-  for the next. They run only here: no game is bound to a `mesh` model, and nothing they make is
-  published (Hunyuan3D 2.1's licence excludes the EU, UK and South Korea; it is for Webber's
-  personal use).
-- **Start**: **Upload** a picture (PNG, JPEG or WebP, at most 8 MiB, the submission checks) and
-  **Make 3D**. A picture of a single object on a plain or transparent background works best; a
-  transparent background is kept, any other is removed by the model.
+3D is Make's Create workflow (information-architecture.md, "Make"); these are its runs and routes.
+
+- **Shown when it works**: Make offers 3D only once the registry holds an enabled model of kind `mesh`
+  (models-and-profiles.md); with none, 3D is named as needing setup.
+- **Models**: the enabled registered models of kind `mesh`, each run on the studio workers, so free.
+  The chain `trellis2-ultrashape` is the default when it is enabled; else the first by display name.
+  They run only here: no game is bound to a `mesh` model, and nothing they make is published.
+- **Start**: a picture (PNG, JPEG or WebP, at most 8 MiB, the submission checks) and **Create**.
+  A picture of a single object on a plain or transparent background works best; a transparent background is kept,
+  any other is removed by the model.
 - **Run**: one `mesh` job (generation-queue.md) for the chosen model, with the picture as its input
-  (`imageUrl`, served to its worker by the run-input route while the job is queued or running) and a
-  fresh seed. Several runs may be queued; each is its own row in the history.
-- **States**: a run in flight shows its picture, its model and the time since it was queued, and
-  says that a model's first run on a worker sets it up first (about 15 minutes); a failed run shows
-  its reason; a finished run shows its model. A failed run follows its job when the job is run again (Jobs, Run
-  again): pending while it runs, then done or failed anew.
-- **Result**: a web-sized GLB (40 000 triangles, 1024 px textures, about 3 to 8 MB) stored in R2
-  under `__prototype__/mesh/<runId>`, served to its owner only.
-- **Viewer**: the GLB in a 3D viewer with a fixed 4:3 frame: drag to orbit, the wheel or a pinch to
-  zoom, **Reset view**, a **Lighting** choice (Studio, Soft, Rim) and **Download .glb**. With the
-  viewer focused, the arrow keys orbit, `+` and `-` zoom, `0` resets. It never turns on its own.
-- **History**: the account's runs, newest first, each with its picture, model and state; choosing
-  one shows it in the viewer. The history survives a reload (it is stored per account).
+  (`imageUrl`, served to its worker by the run-input route while the job is queued or running) and a fresh seed.
+  Several runs may be queued; each is its own row in the history.
+- **Settings**: a run names its model's parameters (`parameters`, a JSON object by key), checked against the model's
+  schema before anything is queued: a key it lacks or a value outside its range is refused with `400`, naming it.
+  The caller's defaults lie under the asked values; the run keeps the result and its task carries it as `options`.
+- **States**: `pending`, then `done` or `failed` with the worker's reason, settled when the run is read.
+  A pending run says whether a machine has taken it (`startedAt`) and the stage its worker last named
+  (`progress`: the stage, its place among the stages and when it began; generation-queue.md, "A job's stage").
+  A failed run follows its job when the job is run again (Jobs, Run again): pending while it runs, then done or
+  failed anew.
+- **Result**: a GLB (40 000 triangles and 1024 px textures unless its settings say otherwise, at most 25 MiB) stored
+  in R2 under `__prototype__/mesh/<runId>`, served to its owner only.
+- **Reading**: `GET /playground/api/meshes/models` lists the models; `GET /playground/api/meshes` the account's runs,
+  newest first, each with its model, seed, settings, state, stage and times; `POST /playground/api/meshes`
+  (multipart: `file`, `modelId`, optional `parameters`) starts one; `GET /playground/api/meshes/:id/model` and
+  `/picture` answer a run's GLB and picture to its owner.
+- **Kept**: per account in D1 (`studioPlaygroundMeshes`): model, seed, settings (`parametersJson`, migration 0018),
+  state, error, picture and GLB keys, times.
 
 ## SVG
 

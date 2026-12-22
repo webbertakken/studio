@@ -131,6 +131,7 @@ function makeDatabase(): DB {
       kind           TEXT NOT NULL DEFAULT 'image',
       task           TEXT,
       resultJson     TEXT,
+      progressJson   TEXT,
       resultExt      TEXT,
       modelSource    TEXT,
       profileKey     TEXT NOT NULL DEFAULT 'default',

@@ -46,6 +46,7 @@ const bucket = () => ({
 
 const dependencies = (): PictureRunDependencies => ({
   models: async () => models,
+  parameters: async () => [],
   enqueue: vi.fn<PictureRunDependencies['enqueue']>(async (input) => {
     if (enqueueFails) throw new Error('model "unlimited-svg" is not in the studio registry')
     queued.push(input)

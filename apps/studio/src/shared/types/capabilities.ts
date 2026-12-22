@@ -82,8 +82,8 @@ export type VideoCapability =
   | 'widthHeight'
   | 'ext'
 
-/** A picture-to-3D model's inputs: the picture, and the seed of its sampling. */
-export type MeshCapability = 'image' | 'seed'
+/** A picture-to-3D model's inputs: the picture, the seed of its sampling and, for a chain, its parameters as options. */
+export type MeshCapability = 'image' | 'seed' | 'options'
 
 /** A model conversion's inputs: the source model, the converter's opset, the gate set, its references. */
 export type ModelConvertCapability = 'source' | 'opset' | 'gateSet' | 'references'
@@ -197,7 +197,11 @@ export const ALL_VIDEO_CAPABILITIES = [
   'ext',
 ] as const satisfies readonly VideoCapability[]
 
-export const ALL_MESH_CAPABILITIES = ['image', 'seed'] as const satisfies readonly MeshCapability[]
+export const ALL_MESH_CAPABILITIES = [
+  'image',
+  'seed',
+  'options',
+] as const satisfies readonly MeshCapability[]
 
 export const ALL_SVG_CAPABILITIES = [
   'image',

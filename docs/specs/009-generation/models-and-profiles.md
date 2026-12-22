@@ -26,7 +26,7 @@ states what the registry is and the rules it keeps.
   or 0, every job loads the model as before.
 - **Mesh model** (`kind: mesh`, `engine: torch`): turns a picture into a GLB on the worker's torch
   engine (`~/Repositories/studio-worker/docs/engines/torch.md`). Its CLI defaults name its `pipeline` (`pixal3d`,
-  `trellis2` or `hunyuan3d`), its device-memory budget `maxVramGib` (the worker caps the run at it;
+  `trellis2`, `hunyuan3d` or the chain `trellis2_ultrashape`), its device-memory budget `maxVramGib` (the worker caps the run at it;
   `vramGbEstimate` covers it plus the CUDA context), sampling `steps` and guidance `cfgScale`, and
   optionally `resolution`, `lowVram`, `decimationTarget` and `textureSize` (40 000 triangles and
   1024 px when absent). It downloads no files: the pipeline fetches its own weights at pinned
@@ -38,6 +38,39 @@ states what the registry is and the rules it keeps.
   | `pixal3d`       | `pixal3d`   | 15           | 15.5             | 12      | 7.5        | 1024         | true      |
   | `trellis2`      | `trellis2`  | 8            | 9                | 12      | 7.5        | 512          | true      |
   | `hunyuan3d-2.1` | `hunyuan3d` | 14.5         | 15               | 30      | 5          | 256          | false     |
+
+- **Chained mesh model** (`trellis2-ultrashape`, pipeline `trellis2_ultrashape`, migration 0019): one job of three
+  stages on one worker, so the meshes between the stages never leave its disk.
+  - **Shape** (TRELLIS.2) makes the shape from the picture and removes the picture's background once.
+  - **Refine** (UltraShape 1.0) sharpens the shape's geometry; it is a switch, on by default.
+  - **Texture** (TRELLIS.2) paints the shape, simplifies it to `triangles` and writes the GLB.
+  - Its parameters (below) are the worker's model options, one group per stage, a key per option:
+
+    | Key                  | Group   | Level    | Values                   | Default |
+    | -------------------- | ------- | -------- | ------------------------ | ------- |
+    | `shape_resolution`   | Shape   | basic    | 512, 1024 or 1536        | 512     |
+    | `shape_steps`        | Shape   | advanced | whole, 1 to 50           | 12      |
+    | `shape_guidance`     | Shape   | advanced | 0 to 20                  | 7.5     |
+    | `refine`             | Refine  | basic    | on or off                | on      |
+    | `refine_steps`       | Refine  | basic    | whole, 1 to 100          | 50      |
+    | `refine_guidance`    | Refine  | advanced | 0 to 20                  | 5       |
+    | `refine_resolution`  | Refine  | advanced | whole, 256 to 1024       | 1024    |
+    | `refine_latents`     | Refine  | advanced | whole, 4096 to 16384     | 16384   |
+    | `triangles`          | Texture | basic    | whole, 10 000 to 400 000 | 40 000  |
+    | `texture_size`       | Texture | basic    | 512, 1024, 2048 or 4096  | 1024    |
+    | `texture_steps`      | Texture | advanced | whole, 1 to 50           | 12      |
+    | `texture_resolution` | Texture | advanced | 512 or 1024              | 512     |
+
+  - A group whose name, in lower case, is the key of one of its toggles is a stage that can be switched off: that
+    toggle is the stage's switch (`refine`), and a run with it off sends `refine: false` and none of its other keys.
+  - The group names, in lower case, are the stages its worker reports (`shape`, `refine`, `texture`;
+    [stage progress](./worker-pool.md#stage-progress)).
+  - `triangles` stops at 400 000 here (the worker takes 1 000 000): the GLB must pass the 25 MiB upload cap.
+    The largest measured, 400 000 triangles with 4096 px textures, is 14.9 MB.
+  - `refine_latents` and `refine_resolution` stop at their defaults here (the worker takes 32768 and 1536):
+    beyond them the Refine stage passes the model's budget, and a setting that always fails is none.
+  - Its budget `maxVramGib` is 11 and its `vramGbEstimate` 11.5: the Refine stage peaks at 9.8 GiB on an RTX 4090
+    (Shape 3.1 GiB, Texture 2.7 GiB). A run takes about 8 minutes (Shape 130 s, Refine 230 s, Texture 90 s).
 
 - **Conversion model** (`kind: model_convert`, `engine: convert`): `tf2onnx`, seeded by migration
   0076, turns a published classifier into ONNX and gates it on the worker's CPU
@@ -136,8 +169,8 @@ states what the registry is and the rules it keeps.
   override it is as `for`: `team`, `member:<id>` or `app:<id>`, and its key, from, to, original and reason).
 - **In the composer** each control says its default and whose it is (yours, the team's, the model's); a value typed
   in can be made your default or the team's, and the nearest override reset: yours, else the team's.
-- **Every job of a model** carries its caller's defaults: queueing lays them under the task's own `options`, for picture
-  and music tasks, whichever route queued it (`POST /generation/jobs/create` included).
+- **Every job of a model** carries its caller's defaults: queueing lays them under the task's own `options`, for picture,
+  music and mesh tasks, whichever route queued it (`POST /generation/jobs/create` included).
 - **A task's options**: a request names the parameters it sets (`parameters`, by key), checked against the model's
   schema before anything is queued (a key it lacks or a value outside its range is refused with `400`, naming it);
   the overrides lie under the asked values, and the take keeps the result. The task carries them as `options`,
@@ -146,6 +179,9 @@ states what the registry is and the rules it keeps.
 - **A picture run's options** (`runRole`): a run of a role names its parameters too; they are checked against the
   schema of the registry model its local route runs (`localModelOf`) and carried as the task's `options`, the
   caller's defaults laid under them on queueing. A hosted route refuses them: its provider sets its own.
+- **A 3D run's options**: a run names its parameters too (playground.md, "3D"), checked against its model's schema,
+  the caller's defaults laid under them; the run keeps the result and its task carries it as `options`. A mesh model
+  that is one run declares no parameters, so its runs carry none.
 
 ## Offer composition
 
