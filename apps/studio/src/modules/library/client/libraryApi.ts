@@ -1,5 +1,5 @@
 import { z } from 'zod'
-// The Library's calls (public-api.md, Library): a page of the team's finished assets, and one asset by its id.
+// The Library's calls (public-api.md, Library): a page of what the reader made, and one asset by its id.
 import { type ApiResult, callDecoded } from '../../../client/api'
 import {
   LIBRARY_KINDS,
@@ -33,12 +33,11 @@ export type LibraryApi = {
 
 export const libraryApi: LibraryApi = {
   page: (filter, cursor) => {
-    const query = new URLSearchParams()
+    const query = new URLSearchParams({ maker: 'me' })
     if (filter.kind) query.set('kind', filter.kind)
     if (filter.words?.trim()) query.set('words', filter.words.trim())
     if (cursor) query.set('cursor', cursor)
-    const text = query.toString()
-    return callDecoded(text ? `${ITEMS}?${text}` : ITEMS, decodeLibraryPage)
+    return callDecoded(`${ITEMS}?${query.toString()}`, decodeLibraryPage)
   },
   item: (id) => callDecoded(`${ITEMS}/${encodeURIComponent(id)}`, decodeLibraryItem),
 }

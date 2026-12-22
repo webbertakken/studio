@@ -12,12 +12,15 @@ import {
   type LibraryItem,
   type LibraryPage,
 } from '../../../shared/library'
+import type { LibraryBurstPage } from '../../../shared/libraryBursts'
 import { telemetry } from '../../../shared/telemetry'
+import { readBursts } from './burstPage'
 import {
   Cursor,
   type IndexedItem,
   isLibraryKind,
   type LibraryIndex,
+  type LibraryQuery,
   type StoredFile,
 } from './libraryIndex'
 
@@ -106,21 +109,36 @@ const answerFor = (c: Context<LibraryApp>, found: IndexedItem): LibraryItem => (
   face: faceFor(c, found) ? `${ITEMS}/${found.item.id}/face` : null,
 })
 
+/** What a listing asks for: `kind`, `maker` (a member's id, or `me`), `words`, `cursor` and `limit`. */
+const queryOf = (c: Context<LibraryApp>): LibraryQuery => {
+  const kind = c.req.query('kind')
+  if (kind !== undefined && !isLibraryKind(kind))
+    return refuse(400, 'bad_request', `kind is one of ${LIBRARY_KINDS.join(', ')}`)
+  const cursor = c.req.query('cursor')
+  const after = cursor === undefined ? null : Cursor.decode(cursor)
+  if (cursor !== undefined && after === null)
+    return refuse(400, 'bad_request', 'cursor is the next of an earlier page')
+  const maker = c.req.query('maker') ?? null
+  return {
+    kind: kind ?? null,
+    maker: maker === 'me' ? c.get('uid') : maker,
+    words: c.req.query('words') ?? '',
+    after,
+    limit: limitOf(c.req.query('limit')),
+  }
+}
+
 export const libraryRoutes = new Hono<LibraryApp>()
+  .get('/bursts', async (c) => {
+    const page = await readBursts(c.get('libraryIndex'), queryOf(c), (found) => answerFor(c, found))
+    return c.json({
+      bursts: page.bursts,
+      next: page.next ? Cursor.encode(page.next) : null,
+    } satisfies LibraryBurstPage)
+  })
+
   .get('/items', async (c) => {
-    const kind = c.req.query('kind')
-    if (kind !== undefined && !isLibraryKind(kind))
-      return refuse(400, 'bad_request', `kind is one of ${LIBRARY_KINDS.join(', ')}`)
-    const cursorText = c.req.query('cursor')
-    const after = cursorText === undefined ? null : Cursor.decode(cursorText)
-    if (cursorText !== undefined && after === null)
-      return refuse(400, 'bad_request', 'cursor is the next of an earlier page')
-    const page = await c.get('libraryIndex').page({
-      kind: kind ?? null,
-      words: c.req.query('words') ?? '',
-      after,
-      limit: limitOf(c.req.query('limit')),
-    })
+    const page = await c.get('libraryIndex').page(queryOf(c))
     return c.json({
       items: page.items.map((found) => answerFor(c, found)),
       next: page.next ? Cursor.encode(page.next) : null,

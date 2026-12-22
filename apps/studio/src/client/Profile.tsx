@@ -1,7 +1,7 @@
 // The profile at the rail's foot: who is signed in, and Sign out.
 import { useRouter } from '@tanstack/react-router'
 import { Pill } from '../design/controls'
-import type { Me } from '../shared/team'
+import { type Me, personName } from '../shared/team'
 import { signOut } from './session'
 
 export const useSignOut = () => {
@@ -19,9 +19,9 @@ export const Profile = ({ me }: { me: Me }) => {
     <details className="profile">
       <summary className="nav-link">
         <span className="avatar" aria-hidden="true">
-          {me.name.slice(0, 1).toUpperCase()}
+          {personName(me).slice(0, 1).toUpperCase()}
         </span>
-        <span className="nav-label">{me.name}</span>
+        <span className="nav-label">{personName(me)}</span>
       </summary>
       <div className="profile-menu">
         <p className="quiet type-label">{me.email}</p>

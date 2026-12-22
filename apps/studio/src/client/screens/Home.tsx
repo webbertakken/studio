@@ -7,11 +7,18 @@ import { useRoom } from '../../design/useRoom'
 import { runStateOf, runTitleOf } from '../../modules/generation/client/Jobs'
 import { machinesSentence } from '../../modules/generation/client/Machines'
 import { spentShare } from '../../modules/hosted/client/KeysAndCaps'
+import {
+  Face,
+  KindMark,
+  madeByOf,
+  titleOf as assetTitleOf,
+} from '../../modules/library/client/assets'
 import type { PlaygroundApi } from '../../modules/make/client/playgroundApi'
 import { titleOf, versionInFocus, versionNumberOf, worksOf } from '../../modules/make/client/thread'
 import { Versions, WorkComposer } from '../../modules/make/client/Work'
 import type { AgentLoginView } from '../../shared/agentAccess/wire'
 import type { HostedProviderView } from '../../shared/hosted/views'
+import type { LibraryItem } from '../../shared/library'
 import { projectName } from '../../shared/projectNames'
 import type { Me } from '../../shared/team'
 import type { ModelRole } from '../../shared/types/modelRoles'
@@ -22,13 +29,15 @@ import { ago } from '../time'
 /** A provider this close to its cap is named in Needs you. */
 export const NEAR_CAP_SHARE = 0.9
 
-/** New from the team shows this many pictures. */
+/** New from the team shows this many works. */
 export const NEW_FROM_TEAM_MAX = 8
 
 export type HomeData = {
   readonly images: ReadonlyArray<PlaygroundImage>
   readonly defaults: Readonly<Record<ModelRole, string | null>>
   readonly jobs: ReadonlyArray<GlobalJobView>
+  /** The newest work of everyone on the team, a run of the same thing once. */
+  readonly team: ReadonlyArray<LibraryItem>
   readonly machines: ReadonlyArray<WorkerView>
   readonly joins: ReadonlyArray<PendingWorkerView>
   readonly logins: ReadonlyArray<AgentLoginView>
@@ -145,6 +154,7 @@ export const Home = ({
   joins,
   logins,
   providers,
+  team,
   api,
   onStarted,
   now,
@@ -153,9 +163,6 @@ export const Home = ({
   const focus = work ? versionInFocus(work) : undefined
   const shown = work?.versions.findLast((image) => image.status === 'done' && image.picturePath)
   useRoom(shown?.picturePath ?? null)
-  const team = jobs
-    .filter((job) => job.resultPath !== null && job.kind === 'image')
-    .slice(0, NEW_FROM_TEAM_MAX)
   return (
     <div className="home">
       <section className="home-work" aria-labelledby="home-title">
@@ -229,22 +236,23 @@ export const Home = ({
           <SectionHeading
             id="home-recent"
             action={
-              <Link className="text-link" to="/library">
-                Library
+              <Link className="text-link" to="/explore">
+                Explore
               </Link>
             }
           >
             New from the team
           </SectionHeading>
           <ul className="tiles">
-            {team.map((job) => (
-              <li key={job.id}>
-                <Link className="tile" to="/library" search={{ item: job.id }}>
-                  <img src={job.resultPath ?? ''} alt="" loading="lazy" />
+            {team.map((made) => (
+              <li key={made.id}>
+                <Link className="tile" to="/explore" search={{ item: made.id }} preload={false}>
+                  <Face item={made} />
                   <span className="tile-words">
-                    <span>{runTitleOf(job)}</span>
-                    <span className="quiet type-label">{projectName(job.gameId)}</span>
+                    <span>{assetTitleOf(made)}</span>
+                    <span className="quiet type-label">{madeByOf(made, me.id)}</span>
                   </span>
+                  <KindMark kind={made.kind} />
                 </Link>
               </li>
             ))}

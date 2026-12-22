@@ -1,8 +1,7 @@
 // Explore sketches: four layouts over the same real work, chosen by the address (#a, #b, #c, #d).
 const NOW = new Date('2026-12-22T13:00:00Z')
-const ME = 'webber'
-// A drawing of two people from a private photograph stays out of the sketch.
-const work = window.WORK.filter((item) => (item.file || item.kind === 'sound') && !item.id.startsWith('0696a795'))
+const ME = window.ME
+const work = window.WORK.filter((item) => item.file || item.kind === 'sound')
 const main = document.getElementById('main')
 
 const KIND_NAMES = { picture: 'Picture', drawing: 'Drawing', model: '3D model', song: 'Song', sound: 'Sound' }

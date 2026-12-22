@@ -55,6 +55,7 @@
 }
 
 .library-panel-art {
+  flex: none;
   width: 100%;
   height: auto;
   aspect-ratio: 1;
@@ -80,5 +81,300 @@
   .library-panel {
     position: static;
     order: -1;
+  }
+}
+
+/* Explore (information-architecture.md, Explore): the wall. Each work stands at its own proportions where wallLayout
+   puts it; the room, not a frame, answers the pointer. */
+.explore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.made-by {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+
+.maker {
+  position: relative;
+  display: inline-flex;
+}
+
+.maker input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.maker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: max(34px, var(--target-min));
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--edge);
+  border-radius: var(--rounded-pill);
+  background: oklch(1 0 0 / 0.04);
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.maker-chip:has(.avatar) {
+  padding-left: 5px;
+}
+
+.maker input:checked + .maker-chip {
+  border-color: transparent;
+  background: var(--room-text);
+  color: var(--work-light-ink);
+}
+
+.maker input:focus-visible + .maker-chip {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .maker input:hover:not(:checked) + .maker-chip {
+    background: var(--fill-hover);
+    color: var(--room-text);
+  }
+}
+
+.wall {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wall-place {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.wall-tile {
+  position: relative;
+  z-index: 1;
+}
+
+.wall-art {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--rounded-art);
+  background: var(--room-surface);
+}
+
+.wall-tile .wall-art > img,
+.wall-tile .wall-art > .tile-glyph {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+/* A burst: two more of its works rise above the one on top. */
+.wall-place[data-stacked]::before,
+.wall-place[data-stacked]::after {
+  content: '';
+  position: absolute;
+  height: 40px;
+  border-radius: var(--rounded-art) var(--rounded-art) 0 0;
+}
+
+.wall-place[data-stacked]::before {
+  top: 0;
+  right: 20px;
+  left: 20px;
+  background: var(--room-hairline);
+}
+
+.wall-place[data-stacked]::after {
+  top: 5px;
+  right: 10px;
+  left: 10px;
+  background: var(--room-hairline-strong);
+}
+
+.wall-count {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  min-width: 24px;
+  padding: 2px var(--space-xs);
+  border-radius: var(--rounded-pill);
+  background: oklch(0.12 0.01 var(--room-h) / 0.78);
+  color: var(--room-text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Play sits on the art, beside the link that opens the work, never inside it. */
+.wall-play {
+  position: absolute;
+  z-index: 2;
+  right: var(--space-xs);
+  bottom: var(--space-xs);
+  display: grid;
+  place-items: center;
+  width: max(36px, var(--target-min));
+  height: max(36px, var(--target-min));
+  border: 0;
+  border-radius: 50%;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  box-shadow: var(--shadow-primary-lift);
+  cursor: pointer;
+}
+
+.wall-play:hover {
+  background: var(--work-light-hover);
+}
+
+.wall-play svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+/* The words end before Play. */
+.wall-place:has(.wall-play) .tile-words {
+  padding-right: 56px;
+}
+
+/* The open work: a dialog at the wall's edge. The wall stays lit beside it, so the room is not dimmed. */
+.open-work {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(440px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-left: 1px solid var(--room-hairline);
+  background: var(--room-surface);
+  color: var(--room-text);
+  box-shadow: -40px 0 80px -30px oklch(0 0 0 / 0.7);
+}
+
+.open-work::backdrop {
+  background: transparent;
+}
+
+.open-work-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+.open-work-bar {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.open-work-bar > :last-child {
+  margin-left: auto;
+}
+
+button.library-close {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.library-close:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.burst-strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.burst-work {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--rounded-control);
+  background: var(--room-surface-raised);
+  opacity: 0.72;
+}
+
+.burst-work img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.burst-work:hover,
+.burst-work:focus-visible,
+.burst-work[aria-current] {
+  opacity: 1;
+}
+
+.burst-work[aria-current] {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
+/* On touch the words stand under the art, in the height the layout keeps for them. */
+@media (pointer: coarse) {
+  .wall-tile {
+    overflow: visible;
+  }
+  .wall-tile .tile-words {
+    height: 48px;
+    overflow: hidden;
+  }
+  .wall-play {
+    bottom: calc(48px + var(--space-xs));
+  }
+  .wall-place:has(.wall-play) .tile-words {
+    padding-right: 0;
+  }
+}
+
+/* Phones: the filters scroll sideways in one line each, and the open work takes the whole screen. */
+@media (max-width: 760px) {
+  .explore .segmented,
+  .library .segmented,
+  .made-by {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .explore .segmented,
+  .library .segmented {
+    border-radius: var(--rounded-pill);
+  }
+  .open-work {
+    border-width: 0;
+  }
+  .open-work-body {
+    padding-inline: var(--space-md);
   }
 }

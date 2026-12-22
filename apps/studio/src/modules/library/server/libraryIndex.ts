@@ -5,6 +5,7 @@
 // (brainstorming.md) and never join it.
 import { BRAINSTORM_GAME_ID, WARM_UP_GAME_ID } from '../../../shared/brainstorm/limits'
 import { LIBRARY_KINDS, type LibraryItem, type LibraryKind } from '../../../shared/library'
+import { personName } from '../../../shared/team'
 import { BENCH_JOB_GAME_ID } from '../../../shared/types/bench'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
 import { VERIFICATION_GAME_ID } from '../../generation/server/verification/liveCheck'
@@ -49,6 +50,8 @@ type Row = {
   readonly fileLatest: 0 | 1
   readonly faceKey: string | null
   readonly faceLatest: 0 | 1
+  readonly width: number | null
+  readonly height: number | null
 }
 
 /** A way of making: how its records read as items, each field an SQL expression. */
@@ -57,6 +60,8 @@ type Source = {
   readonly table: string
   /** Its index in the order pages are read in (migration 0021). */
   readonly newest: string
+  /** The same for one maker's records (migration 0022); null when its records have no maker. */
+  readonly newestByMaker: string | null
   readonly joins: string
   /** Which of its records are finished assets. */
   readonly finished: string
@@ -77,6 +82,8 @@ type Source = {
   readonly fileLatest: 0 | 1
   readonly faceKey: string
   readonly faceLatest: 0 | 1
+  /** The face's size, where the record keeps one. */
+  readonly size?: { readonly width: string; readonly height: string }
 }
 
 const iso = (column: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`
@@ -104,6 +111,7 @@ const SOURCES: ReadonlyArray<Source> = [
     name: 'picture',
     table: 'studioPlaygroundImages i',
     newest: 'studioPlaygroundImagesNewest',
+    newestByMaker: 'studioPlaygroundImagesByMaker',
     joins: doneJob('j', 'i.runId', "i.status = 'pending' AND i.origin <> 'edit'"),
     finished: `i.origin <> 'upload' AND ((i.status = 'done' AND i.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'i.id',
@@ -120,11 +128,13 @@ const SOURCES: ReadonlyArray<Source> = [
     fileLatest: 1,
     faceKey: `coalesce(i.assetKey, ${jobAsset('j')})`,
     faceLatest: 1,
+    size: { width: 'i.width', height: 'i.height' },
   },
   {
     name: 'drawing',
     table: 'studioPlaygroundSvgs d',
     newest: 'studioPlaygroundSvgsNewest',
+    newestByMaker: 'studioPlaygroundSvgsByMaker',
     joins: doneJob('j', 'd.id', "d.status = 'pending'"),
     finished: `((d.status = 'done' AND d.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'd.id',
@@ -146,6 +156,7 @@ const SOURCES: ReadonlyArray<Source> = [
     name: 'model',
     table: 'studioPlaygroundMeshes m',
     newest: 'studioPlaygroundMeshesNewest',
+    newestByMaker: 'studioPlaygroundMeshesByMaker',
     joins: doneJob('j', 'm.id', "m.status = 'pending'"),
     finished: `((m.status = 'done' AND m.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'm.id',
@@ -168,6 +179,7 @@ const SOURCES: ReadonlyArray<Source> = [
     name: 'song',
     table: 'studioMusicJobs s',
     newest: 'studioMusicJobsNewest',
+    newestByMaker: 'studioMusicJobsByMaker',
     joins: `${doneJob('j', 's.id', "s.status NOT IN ('done', 'failed')")}
       ${doneJob('c', 's.coverRunId', 's.coverKey IS NULL')}`,
     finished: `((s.status = 'done' AND s.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
@@ -190,6 +202,7 @@ const SOURCES: ReadonlyArray<Source> = [
     name: 'sound',
     table: 'studioSfxJobs x',
     newest: 'studioSfxJobsNewest',
+    newestByMaker: 'studioSfxJobsByMaker',
     joins: doneJob('j', 'x.id', "x.status NOT IN ('done', 'failed')"),
     finished: `((x.status = 'done' AND x.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'x.id',
@@ -212,6 +225,7 @@ const SOURCES: ReadonlyArray<Source> = [
     name: 'run',
     table: 'graphicsJobs r',
     newest: 'graphicsJobsLibraryRuns',
+    newestByMaker: null,
     joins: '',
     finished: `r.status = 'done' AND r.resultExt IS NOT NULL
       AND r.gameId NOT IN (${UNLISTED_PROJECTS.map((project) => `'${project}'`).join(', ')})
@@ -249,13 +263,16 @@ const read = (source: Source, table: string): string => `
     ${source.project} AS project, ${source.model} AS model,
     (SELECT coalesce(w.claimedBy, w.lastWorkerId) FROM graphicsJobs w WHERE w.id = ${source.runId} LIMIT 1) AS machine,
     ${source.madeAt} AS madeAt, ${source.fileKey} AS fileKey, ${source.fileLatest} AS fileLatest,
-    ${source.faceKey} AS faceKey, ${source.faceLatest} AS faceLatest
+    ${source.faceKey} AS faceKey, ${source.faceLatest} AS faceLatest,
+    ${source.size?.width ?? 'NULL'} AS width, ${source.size?.height ?? 'NULL'} AS height
   FROM ${table} ${source.joins} LEFT JOIN user u ON u.id = ${source.uid}
   WHERE ${source.finished}`
 
-/** What the Library is asked for: a kind, words, and where the page starts. */
+/** What the Library is asked for: a kind, a maker, words, and where the page starts. */
 export type LibraryQuery = {
   readonly kind: LibraryKind | null
+  /** A member's id: only what they made; null for everyone's. */
+  readonly maker: string | null
   readonly words: string
   readonly after: Cursor | null
   readonly limit: number
@@ -290,9 +307,6 @@ export const isLibraryKind = (text: string): text is LibraryKind =>
 const assetOf = (file: StoredFile): string =>
   file.latest ? file.key : file.key.slice(0, file.key.lastIndexOf('/'))
 
-/** A member without a name goes by their e-mail’s name, as development sign-in names one. */
-const nameOf = (email: string): string => email.slice(0, email.indexOf('@')) || email
-
 const indexedOf = (row: Row): IndexedItem => {
   const file = { key: row.fileKey, latest: row.fileLatest === 1 }
   return {
@@ -303,13 +317,15 @@ const indexedOf = (row: Row): IndexedItem => {
       prompt: row.prompt,
       maker:
         row.uid && row.makerEmail
-          ? { id: row.uid, name: row.makerName ?? nameOf(row.makerEmail) }
+          ? { id: row.uid, name: personName({ name: row.makerName ?? '', email: row.makerEmail }) }
           : null,
       project: row.project,
       model: row.model,
       machine: row.machine,
       madeAt: row.madeAt,
       asset: assetOf(file),
+      width: row.width,
+      height: row.height,
     },
     file,
     face: row.faceKey ? { key: row.faceKey, latest: row.faceLatest === 1 } : null,
@@ -332,8 +348,12 @@ export class LibraryIndex {
 
   /** One page of the team's finished assets, newest first. */
   async page(query: LibraryQuery): Promise<{ items: IndexedItem[]; next: Cursor | null }> {
-    const { kind } = query
-    const sources = kind ? SOURCES.filter((source) => source.kinds.includes(kind)) : SOURCES
+    const { kind, maker } = query
+    const sources = SOURCES.filter(
+      (source) =>
+        (kind === null || source.kinds.includes(kind)) &&
+        (maker === null || source.newestByMaker !== null),
+    )
     const answers = await this.db.batch<Row>(sources.map((source) => this.newestOf(source, query)))
     const rows = answers.flatMap((answer) => answer.results).toSorted(newestFirst)
     const items = rows.slice(0, query.limit).map(indexedOf)
@@ -365,6 +385,10 @@ export class LibraryIndex {
       conditions.push(`${source.kind} = ?`)
       values.push(query.kind)
     }
+    if (query.maker) {
+      conditions.push(`${source.uid} = ?`)
+      values.push(query.maker)
+    }
     const words = query.words.trim().toLowerCase()
     if (words !== '') {
       const said = [source.title, source.prompt, source.project, source.model, 'u.name', 'u.email']
@@ -379,9 +403,10 @@ export class LibraryIndex {
       values.push(query.after.madeAt, query.after.madeAt, query.after.id)
     }
     const where = conditions.map((condition) => ` AND ${condition}`).join('')
+    const index = (query.maker && source.newestByMaker) || source.newest
     return this.db
       .prepare(
-        `${read(source, `${source.table} INDEXED BY ${source.newest}`)}${where} ORDER BY ${source.madeAt} DESC, ${source.rowId} DESC LIMIT ?`,
+        `${read(source, `${source.table} INDEXED BY ${index}`)}${where} ORDER BY ${source.madeAt} DESC, ${source.rowId} DESC LIMIT ?`,
       )
       .bind(...values, query.limit + 1)
   }

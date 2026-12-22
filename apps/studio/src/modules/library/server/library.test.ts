@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { LibraryItem, LibraryPage } from '../../../shared/library'
+import type { LibraryBurstPage } from '../../../shared/libraryBursts'
 import {
   OWNER_EMAIL,
   type StudioWorker,
@@ -11,6 +12,7 @@ import {
 } from '../../../test/worker/studioWorker'
 
 const ITEMS = '/api/v1/library/items'
+const BURSTS = '/api/v1/library/bursts'
 const MAKER_EMAIL = 'maker@studio.test'
 const MIGRATION = '../../../../migrations/0020_result_ext_backfill.sql'
 
@@ -199,6 +201,8 @@ describe('the library', () => {
       asset: '__prototype__/image/pic-a',
       file: `${ITEMS}/picture.pic-a/file`,
       face: `${ITEMS}/picture.pic-a/face`,
+      width: null,
+      height: null,
     })
     expect(byId.get('picture.pic-b')).toMatchObject({
       maker: { id: maker, name: 'Jay' },
@@ -223,6 +227,14 @@ describe('the library', () => {
     expect(ids((await page('?words=FOX')).items)).toEqual(['picture.pic-b'])
     expect(ids((await page('?words=jay&kind=drawing')).items)).toEqual(['drawing.svg-a'])
     expect((await worker.request(`${ITEMS}?kind=video`, { cookie })).status).toBe(400)
+  })
+
+  it('lists what one member made, by their id or as me', async () => {
+    const mine = ['song.song-a', 'model.mesh-a', 'picture.pic-a']
+    expect(ids((await page('?maker=me')).items)).toEqual(mine)
+    expect(ids((await page(`?maker=${owner}`)).items)).toEqual(mine)
+    expect(ids((await page(`?maker=${maker}&kind=picture`)).items)).toEqual(['picture.pic-b'])
+    expect((await page('?maker=nobody')).items).toEqual([])
   })
 
   it('reads in pages', async () => {
@@ -363,5 +375,55 @@ describe('the library', () => {
 
   it('asks who is calling', async () => {
     expect((await worker.request(ITEMS)).status).toBe(401)
+  })
+})
+
+describe('the wall', () => {
+  it('gathers what is alike into bursts, page by page', async () => {
+    const at = (minute: number) => `2026-12-19T10:${String(minute).padStart(2, '0')}:00.000Z`
+    const sprites = ['cat', 'dog', 'owl', 'fox', 'elk']
+    for (const [index, animal] of sprites.entries()) {
+      await run(
+        `INSERT INTO studioPlaygroundImages (id, uid, origin, prompt, status, assetKey, width, height, createdAt)
+         VALUES (?, ?, 'generate', ?, 'done', ?, 1360, 1024, ?)`,
+        `sprite-${animal}`,
+        maker,
+        `Tiny burst test sprite of ${animal}`,
+        `__prototype__/image/sprite-${animal}`,
+        at(index * 2),
+      )
+      await job('burstApp', `tile-${animal}`, 'image', 0, 'webp')
+      await run(
+        `UPDATE graphicsJobs SET completedAt = ?, prompt = ? WHERE id = ?`,
+        at(index * 2 + 1),
+        `burst test ${animal} tile`,
+        `tile-${animal}`,
+      )
+    }
+    const bursts = async (query: string) => {
+      const response = await worker.request(`${BURSTS}?words=burst test&${query}`, { cookie })
+      expect(response.status).toBe(200)
+      return response.json<LibraryBurstPage>()
+    }
+    const first = await bursts('limit=3')
+    expect(first.bursts.map((burst) => [burst.lead.id, burst.members.length])).toEqual([
+      ['run.tile-elk', 1],
+      ['picture.sprite-elk', 2],
+      ['run.tile-fox', 1],
+    ])
+    expect(first.bursts[1]?.lead).toMatchObject({ width: 1360, height: 1024 })
+    expect(first.bursts[1]?.members[1]).toEqual({
+      id: 'picture.sprite-fox',
+      face: `${ITEMS}/picture.sprite-fox/face`,
+    })
+    const rest = await bursts(`limit=9&cursor=${encodeURIComponent(first.next ?? '')}`)
+    expect(rest.next).toBeNull()
+    // Nothing is lost or shown twice where the pages meet.
+    const seen = [...first.bursts, ...rest.bursts].flatMap((burst) =>
+      burst.members.map((member) => member.id),
+    )
+    expect(seen.toSorted()).toEqual(
+      sprites.flatMap((each) => [`picture.sprite-${each}`, `run.tile-${each}`]).toSorted(),
+    )
   })
 })
