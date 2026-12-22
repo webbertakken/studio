@@ -192,12 +192,14 @@ describe('Explore', () => {
   })
 
   it('draws a picture for a song that has none', async () => {
+    const complained = vi.spyOn(console, 'error')
     const drawSongPicture = vi.fn(async () => ({ ok: true as const, value: undefined }))
     const bare = item('song.b', { ...song, id: 'song.b', face: null })
     await show(pageOf([bare]), { selected: 'song.b', drawSongPicture })
     await userEvent.click(screen.getByRole('button', { name: 'Draw its picture' }))
     expect(drawSongPicture).toHaveBeenCalledExactlyOnceWith('b')
     expect(await screen.findByText('Its picture is being drawn')).toBeDefined()
+    expect(complained).not.toHaveBeenCalled()
   })
 
   it('plays a song from its tile, the wall’s other songs following', async () => {

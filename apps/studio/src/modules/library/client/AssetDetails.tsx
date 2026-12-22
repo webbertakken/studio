@@ -105,7 +105,7 @@ export const AssetDetails = ({
       {actions}
       {bareSongIdOf(item) !== null ? (
         <DrawSongPictureButton
-          key={item.id}
+          key={`picture of ${item.id}`}
           songId={bareSongIdOf(item) ?? ''}
           draw={drawSongPicture}
         />
