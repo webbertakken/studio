@@ -196,7 +196,7 @@
   background: var(--room-surface);
 }
 
-.tile[aria-current='true'] {
+.tile[aria-current] {
   outline: 2px solid var(--work-light);
   outline-offset: 2px;
 }

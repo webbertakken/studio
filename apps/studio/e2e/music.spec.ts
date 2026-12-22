@@ -105,7 +105,7 @@ test("a model's parameters show their defaults, and the team's override beside t
   const chosen = OVERRIDES[testInfo.project.name] ?? OVERRIDES['desktop']
   if (chosen === undefined) throw new Error('no override for this project')
   const url = `/api/v1/generation/models/${model}/parameters/${chosen.key}`
-  await page.request.put(url, { data: { value: null } })
+  await page.request.put(url, { data: { value: null, for: 'team' } })
 
   await page.goto('/make?mode=music')
   await page.getByRole('button', { name: 'Options' }).click()
@@ -125,11 +125,11 @@ test("a model's parameters show their defaults, and the team's override beside t
   await expect(field.getByText('default', { exact: true })).toHaveCount(0)
   const kept = page.waitForResponse((response) => response.url().endsWith(chosen.key))
   await field
-    .getByRole('button', { name: `Make ${chosen.value} the default for ${chosen.label}` })
+    .getByRole('button', { name: `Make ${chosen.value} the team's default for ${chosen.label}` })
     .click()
   expect((await kept).status()).toBe(200)
   await expect(
-    field.getByText(`Default ${chosen.value}, set for the team; the model's is ${chosen.original}`),
+    field.getByText(`Default ${chosen.value}, the team's; the model's is ${chosen.original}`),
   ).toBeVisible()
   await expect(field.getByText('default', { exact: true })).toBeVisible()
   await field.scrollIntoViewIfNeeded()
@@ -137,10 +137,12 @@ test("a model's parameters show their defaults, and the team's override beside t
   await group.screenshot({ path: testInfo.outputPath('music-parameters-overridden-group.png') })
 
   // Reset returns to the model's own.
-  await field.getByRole('button', { name: `Reset ${chosen.label} to ${chosen.original}` }).click()
+  await field
+    .getByRole('button', { name: `Reset the team's ${chosen.label} to ${chosen.original}` })
+    .click()
   await expect(field.getByText(`Default ${chosen.original}`, { exact: true })).toBeVisible()
   const after = (await (await page.request.get(url.replace(`/${chosen.key}`, ''))).json()) as {
-    parameters: Array<{ parameter: { key: string }; override: unknown }>
+    parameters: Array<{ parameter: { key: string }; team: unknown }>
   }
-  expect(after.parameters.find((entry) => entry.parameter.key === chosen.key)?.override).toBeNull()
+  expect(after.parameters.find((entry) => entry.parameter.key === chosen.key)?.team).toBeNull()
 })

@@ -36,6 +36,7 @@ const read = async (query: Partial<LibraryQuery>) => {
   const { cost, db } = counted(worker.env.STUDIO_DB)
   const page = await new LibraryIndex(db).page({
     kind: null,
+    maker: null,
     words: '',
     after: null,
     limit: PAGE,
@@ -62,6 +63,8 @@ beforeAll(async () => {
     db.prepare(`INSERT INTO studioPlaygroundImages (id, uid, origin, prompt, runId, status, assetKey, createdAt)
       ${numbers} SELECT 'pic-' || i, (SELECT id FROM user LIMIT 1), 'generate', 'a picture', 'run-' || i, 'done',
         '__prototype__/image/run-' || i, ${madeAt} FROM n`),
+    db.prepare(`INSERT INTO studioPlaygroundImages (id, uid, origin, prompt, status, assetKey, createdAt)
+      VALUES ('quiet-1', 'quiet', 'generate', 'a picture', 'done', '__prototype__/image/quiet-1', '2025-06-01T00:00:00.000Z')`),
   ])
 })
 
@@ -81,6 +84,12 @@ describe('the cost of a library page', () => {
     const { page, rows } = await read({ after: { madeAt, id: 'picture.pic-300' } })
     expect(page.items).toHaveLength(PAGE)
     expect(page.items.every(({ item }) => item.madeAt <= madeAt)).toBe(true)
+    expect(rows).toBeLessThan(MOST_ROWS)
+  })
+
+  it('stays so for a member who made little among much', async () => {
+    const { page, rows } = await read({ maker: 'quiet' })
+    expect(page.items.map(({ item }) => item.id)).toEqual(['picture.quiet-1'])
     expect(rows).toBeLessThan(MOST_ROWS)
   })
 

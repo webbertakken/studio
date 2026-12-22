@@ -24,6 +24,8 @@ const item = (id: string, overrides: Partial<LibraryItem> = {}): LibraryItem => 
   asset: `__prototype__/image/${id}`,
   file: `/files/${id}`,
   face: `/faces/${id}`,
+  width: null,
+  height: null,
   ...overrides,
 })
 
@@ -74,6 +76,7 @@ const show = (
   renderInRouter(
     <Library
       first={first}
+      filter={{}}
       selected={selected}
       machines={[{ id: 'w1', machineName: 'Weaver' }]}
       api={api}
@@ -91,10 +94,10 @@ describe('Library', () => {
     await show({ items: [harbour, model, song, sound], next: null })
     const tiles = within(screen.getByRole('list', { name: 'Library' })).getAllByRole('link')
     expect(tiles.map((tile) => tile.textContent)).toEqual([
-      'A harbourJay',
-      '3D modelJay3D',
-      'Harbour LightsPlaygroundSong',
-      'A bellJaySound',
+      'A harbour1 h ago',
+      '3D model1 h ago3D',
+      'Harbour Lights1 h agoSong',
+      'A bell1 h agoSound',
     ])
     expect(pictureSources()).toEqual(['/faces/picture.a', '/faces/model.m', '/faces/song.s'])
   })
@@ -107,6 +110,16 @@ describe('Library', () => {
     expect(within(panel).getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
       '/files/picture.a',
     )
+  })
+
+  it('is called by the first clause of its words, with every word in its facts', async () => {
+    const prompt = 'A paper boat, folded from a map. It drifts on a calm lake at sunrise'
+    await show(
+      { items: [item('picture.b', { title: prompt, prompt })], next: null },
+      { selected: 'picture.b' },
+    )
+    const panel = screen.getByRole('complementary', { name: 'A paper boat' })
+    expect(within(panel).getByText(prompt)).toBeDefined()
   })
 
   it('turns a 3D model in the viewer and plays a song', async () => {

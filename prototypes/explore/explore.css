@@ -215,12 +215,6 @@ img {
   font-variation-settings: 'wdth' 112;
   flex: none;
 }
-.avatar[data-who='webber'] {
-  --who-h: 250;
-}
-.avatar[data-who='JJ S'] {
-  --who-h: 40;
-}
 .avatar.big {
   width: 44px;
   height: 44px;

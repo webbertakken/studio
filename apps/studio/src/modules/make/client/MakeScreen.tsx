@@ -6,6 +6,7 @@ import { useNow } from '../../../client/time'
 import { REFRESH_INTERVAL_MS, useRefresh } from '../../../client/useRefresh'
 import { type MakeMode, MakeModes, type PlaygroundImage } from '../../../shared/types/playground'
 import { loadModelRoles, setParameterDefault } from '../../generation/client/generationApi'
+import { libraryApi } from '../../library/client/libraryApi'
 import { audioApi, loadMusicModels, loadSongs, loadSounds } from './audioApi'
 import { SoundMode } from './AudioModes'
 import { loadMeshParameters } from './create3d/meshParameters'
@@ -30,12 +31,20 @@ import { isRunning } from './thread'
 /** How often an idle Make reads again; a running take reads every REFRESH_INTERVAL_MS. */
 export const MAKE_IDLE_REFRESH_MS = 30_000
 
-/** What Make shows for the asked mode: the mode shown and what it lists. */
-export const loadMake = async (asked: string | undefined) => {
-  const [images, defaults, modes] = await Promise.all([
+/** The words of the work `id` names, to start a picture like it; none when it is gone or has none. */
+const wordsLike = async (id: string | undefined): Promise<string | undefined> => {
+  if (id === undefined) return undefined
+  const work = await libraryApi.item(id)
+  return work.ok ? (work.value.prompt ?? undefined) : undefined
+}
+
+/** What Make shows for the asked mode: the mode shown and what it lists, and the words it starts with. */
+export const loadMake = async (asked: string | undefined, like?: string) => {
+  const [images, defaults, modes, startWith] = await Promise.all([
     loadThread(),
     loadModelRoles().then((roles) => roles.defaults),
     loadModes(),
+    wordsLike(like),
   ])
   const mode = MakeModes.shown(asked, modes)
   const pictures = mode === 'image' || mode === 'edit'
@@ -62,6 +71,7 @@ export const loadMake = async (asked: string | undefined) => {
     songs,
     musicModels,
     pictureParameters,
+    startWith,
   }
 }
 
@@ -139,7 +149,14 @@ export const MakeScreen = ({
           now={now}
         />
       ) : (
-        <Make {...shared} api={playgroundApi} onPick={onPick} onStarted={started} />
+        <Make
+          {...shared}
+          key={data.startWith}
+          startWith={data.startWith}
+          api={playgroundApi}
+          onPick={onPick}
+          onStarted={started}
+        />
       )}
     </>
   )

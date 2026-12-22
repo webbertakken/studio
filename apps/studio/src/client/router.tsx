@@ -30,8 +30,12 @@ import { Jobs } from '../modules/generation/client/Jobs'
 import { Machines } from '../modules/generation/client/Machines'
 import { Models } from '../modules/generation/client/Models'
 import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
-import { Library } from '../modules/library/client/Library'
-import { librarySearch, loadLibrary } from '../modules/library/client/libraryApi'
+import {
+  exploreReads,
+  ExploreScreen,
+  libraryReads,
+  LibraryScreen,
+} from '../modules/library/client/screens'
 import { useCompositeLanded } from '../modules/make/client/editing/useCompositeLanded'
 import { loadMake, MakeScreen } from '../modules/make/client/MakeScreen'
 import { playgroundApi } from '../modules/make/client/playgroundApi'
@@ -152,9 +156,10 @@ const makeRoute = createRoute({
   validateSearch: z.object({
     v: z.string().max(64).optional(),
     mode: z.string().max(16).optional(),
+    like: z.string().max(120).optional(),
   }),
-  loaderDeps: ({ search }) => ({ mode: search.mode }),
-  loader: ({ deps }) => loadMake(deps.mode),
+  loaderDeps: ({ search }) => ({ mode: search.mode, like: search.like }),
+  loader: ({ deps }) => loadMake(deps.mode, deps.like),
   component: function MakeRoute() {
     const navigate = useNavigate()
     const search = makeRoute.useSearch()
@@ -169,7 +174,10 @@ const makeRoute = createRoute({
           })
         }
         onPick={(imageId) =>
-          void navigate({ to: '/make', search: (previous) => ({ ...previous, v: imageId }) })
+          void navigate({
+            to: '/make',
+            search: ({ like: _started, ...previous }) => ({ ...previous, v: imageId }),
+          })
         }
       />
     )
@@ -276,28 +284,24 @@ const libraryRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/library',
   staticData: { title: 'Library' },
-  validateSearch: librarySearch,
-  loaderDeps: ({ search }) => ({ kind: search.kind, words: search.words }),
-  loader: async ({ deps }) => {
-    const [first, machines] = await Promise.all([loadLibrary(deps), loadMachines(false)])
-    return { first, machines: machines.workers }
-  },
-  component: function LibraryRoute() {
-    const navigate = useNavigate()
-    const { first, machines } = libraryRoute.useLoaderData()
-    const { item, kind, words } = libraryRoute.useSearch()
-    return (
-      <Library
-        first={first}
-        kind={kind}
-        words={words}
-        selected={item}
-        machines={machines}
-        onFilter={(next) => void navigate({ to: '/library', search: next, replace: true })}
-        now={useNow()}
-      />
-    )
-  },
+  ...libraryReads,
+  component: () => (
+    <LibraryScreen data={libraryRoute.useLoaderData()} search={libraryRoute.useSearch()} />
+  ),
+})
+
+const exploreRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/explore',
+  staticData: { title: 'Explore' },
+  ...exploreReads,
+  component: () => (
+    <ExploreScreen
+      data={exploreRoute.useLoaderData()}
+      search={exploreRoute.useSearch()}
+      me={studioRoute.useRouteContext().me.id}
+    />
+  ),
 })
 
 const moreRoute = createRoute({
@@ -500,6 +504,7 @@ const routeTree = rootRoute.addChildren([
     brainstormsRoute,
     brainstormRoute,
     libraryRoute,
+    exploreRoute,
     reviewRoute,
     moreRoute,
     settingsRoute,

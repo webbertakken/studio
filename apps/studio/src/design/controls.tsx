@@ -86,6 +86,8 @@ type ComposerProps = {
   /** What a chip opened (a run's options), drawn between the prompt and the bar. */
   readonly panel?: ReactNode
   readonly refusal?: ComposerRefusal | undefined
+  /** The words already in the field when it opens. */
+  readonly startWith?: string | undefined
   /** The prompt as it is typed, for a composer whose options follow its words. */
   readonly onPrompt?: (prompt: string) => void
   /** Answers whether the prompt was taken; a taken prompt clears the field. */
@@ -99,12 +101,13 @@ export const Composer = ({
   chips,
   panel,
   refusal,
+  startWith = '',
   onPrompt,
   onSubmit,
 }: ComposerProps) => {
   const promptId = useId()
   const refusalId = useId()
-  const [prompt, setPrompt] = useState('')
+  const [prompt, setPrompt] = useState(startWith)
   const [busy, setBusy] = useState(false)
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

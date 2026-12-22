@@ -20,6 +20,8 @@ type MakeProps = {
   readonly api: PlaygroundApi
   /** The parameters of the models the roles run, behind the composer's Options. */
   readonly parameters?: PictureParameters
+  /** The words of another work, to start a new picture with. */
+  readonly startWith?: string | undefined
   readonly onPick: (imageId: string) => void
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   readonly now: Date
@@ -68,6 +70,7 @@ export const Make = ({
   defaults,
   api,
   parameters,
+  startWith,
   onPick,
   onStarted,
   now,
@@ -136,6 +139,7 @@ export const Make = ({
           defaults={defaults}
           api={api}
           {...(parameters ? { parameters } : {})}
+          startWith={startWith}
           onStarted={onStarted}
           now={now}
         />

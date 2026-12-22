@@ -7,13 +7,15 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Navigation
 
-- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Library, Review (with its count), Jobs.
+- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Library, Explore, Review (with its count),
+  Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
 - Phones have a top bar (page title, queue pill) and a bottom bar: Home, Make, Library, Review, More.
 - Brainstorm sits after Make in the rail and in More on phones (default).
-- More holds Jobs, Machines, Models, Settings and the apps.
+- Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
+- More holds Explore, Jobs, Machines, Models, Settings and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
 - There is no project picker; a project is a filter and a destination, never the first question.
 
@@ -25,7 +27,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Needs you sits beside the work as hairline rows, each with one action, in this order: my failed runs, my landed
   runs, everything waiting for review in one row, approvals (machines and agents), providers near their cap.
 - Team now (running and waiting runs, and the wait for a new run) and Machines (one sentence each) follow below.
-- New from the team closes the page as picture tiles.
+- New from the team closes the page: the newest works of everyone, a burst once, each leading to Explore.
 - With no thread yet, the work area holds the composer alone with "Make your first picture" (default).
 - A work is a picture and every picture made from it; the composer continues from the last version that landed, and
   "New picture" starts a new work from words; the Picture chip starts one from an upload.
@@ -172,8 +174,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A waiting item carries a "Waiting" label on its tile in every state.
 - Selecting a tile opens a side panel: the picture, maker, model and machine, versions, where it was sent, the prompt,
   and Use as start, Send again, Download.
-- Library lists every finished asset of the team with its maker, newest first, 60 at a time with Show more: Make's
-  pictures (local and hosted), drawings and 3D models, songs, sounds, and the runs apps and agents queued (default).
+- Library lists everything the reader made, newest first, 60 at a time with Show more: Make's pictures (local and
+  hosted), drawings and 3D models, songs and sounds. Everyone's work, and what apps and agents queued, is in Explore.
 - A page costs what it shows: each kind is read newest first from its own index, however much the team has made.
 - A run filed under the Playground shows by its maker's record, never as a run by itself (default).
 - A record its maker's page has not yet brought up to its finished job shows by the job's file; an edit waits for its
@@ -184,11 +186,31 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   (`_bench`, `_warmup`, `_verification`) (default).
 - Each kind has a face: a picture or drawing itself, a 3D model the picture it was made from, a song its cover, a
   sound a quiet glyph; a tile that is not a picture carries its kind as a word (SVG, 3D, Song, Sound) (default).
-- Under a tile: its title, else its kind, and its maker, else its project (an app's or an agent's run has no maker).
-- The panel shows the asset (a picture, a 3D model in the viewer, a song or sound in the audio player), then the prompt
-  when it is not the title, Made by, project, model, machine and when, with Send to review and Download (default).
+- Under a tile: its title, else its kind, and when it was made.
+- A title is the first clause of its words, at most 60 characters, since a prompt can run for a page (default).
+- The panel shows the asset (a picture, a 3D model in the viewer, a song or sound in the audio player), its title, Send
+  to review and Download, then Made by, when, model, machine, project and the whole prompt (default).
+- Opening an asset reads nothing again and keeps the pages shown.
 - Mine, Favourites, Waiting for review, Sent to an app and the panel's versions and sends join with Review and
   Destinations.
+
+## Explore
+
+- `/explore` shows what everyone on the team made on one wall, newest first. Chosen by Webber (2026-12-22) over shelves
+  by maker, a daybook of sessions and a spotlight; the sketches are in `prototypes/explore`, option `a`.
+- Every work stands at its own proportions, from its stored size (square when unknown), in the shortest column; columns
+  are 220 px or wider, two on a phone. Nothing moves when a picture loads or when more works join.
+- A burst is one stack with its count: one maker's works of one kind whose prompts begin with the same five words, no
+  more than three hours apart (default). A work without words stands alone.
+- The room takes its light from the work the pointer or the focus rests on, else from the newest.
+- Words show on hover and focus, and under the tile on touch: the title, the maker (You for the reader) and when.
+- Filters: search, Kind, and Made by (Everyone, You, then each member); all in the address.
+- The wall goes on by itself near its end; Show more is there for the keyboard and after a page that could not be read.
+- A song or a sound plays from its tile in the player at the bottom, the wall's others of its kind following.
+- An open work is a dialog at the wall's edge: the work, the strip of its burst, its actions and facts. The wall stays
+  where it is. Newer and Older walk the wall; Escape, Close or a press on the wall closes it, and focus returns.
+- Make one like this opens Make with a picture's words in the composer as a new picture (`/make?like=<id>`), nothing
+  run until the maker presses (default: pictures only).
 
 ## Review
 

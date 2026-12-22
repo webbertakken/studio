@@ -4,7 +4,13 @@ import { type FormEvent, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { Pill, SectionHeading } from '../../../design/controls'
 import { type Role, roles } from '../../../shared/roles'
-import type { CreatedInvite, Me, Member, OpenInvite } from '../../../shared/team'
+import {
+  type CreatedInvite,
+  type Me,
+  type Member,
+  type OpenInvite,
+  personName,
+} from '../../../shared/team'
 import type { TeamApi } from './teamApi'
 
 const roleWords: Record<Role, string> = { owner: 'Owner', member: 'Member' }
@@ -46,14 +52,14 @@ const MemberRow = ({
   return (
     <li>
       <span className="row-text">
-        <span>{member.name}</span>
+        <span>{personName(member)}</span>
         <span className="quiet type-label">{member.email}</span>
       </span>
       {canEdit ? (
         <span className="row-actions">
           <select
             className="field"
-            aria-label={`Role of ${member.name}`}
+            aria-label={`Role of ${personName(member)}`}
             value={member.role}
             onChange={(event) => {
               const role = roles.find((candidate) => candidate === event.target.value)
@@ -77,8 +83,10 @@ const MemberRow = ({
       )}
       {confirming ? (
         <fieldset className="row-confirm">
-          <legend className="visually-hidden">Remove {member.name}</legend>
-          <span>Remove {member.name}? They are signed out everywhere; their work stays.</span>
+          <legend className="visually-hidden">Remove {personName(member)}</legend>
+          <span>
+            Remove {personName(member)}? They are signed out everywhere; their work stays.
+          </span>
           <Pill onClick={() => void api.remove(member.id).then(settle)}>Remove</Pill>
           <Pill variant="quiet" onClick={() => setConfirming(false)}>
             Keep

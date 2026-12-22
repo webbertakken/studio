@@ -92,6 +92,8 @@ type WorkComposerProps = {
   readonly api: PlaygroundApi
   /** The parameters of the models the roles run; none (Home): no Options. */
   readonly parameters?: PictureParameters
+  /** The words of another work: the composer starts a new picture with them, to change and run. */
+  readonly startWith?: string | undefined
   /** After a run starts or a picture is uploaded: the new picture, now in focus. */
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   readonly now: Date
@@ -110,10 +112,11 @@ export const WorkComposer = ({
   defaults,
   api,
   parameters = NO_PICTURE_PARAMETERS,
+  startWith,
   onStarted,
   now,
 }: WorkComposerProps) => {
-  const [fresh, setFresh] = useState(false)
+  const [fresh, setFresh] = useState(startWith !== undefined)
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
   const file = useRef<HTMLInputElement>(null)
   // A running or failed version is not built on: the version continues from the last that landed.
@@ -136,6 +139,7 @@ export const WorkComposer = ({
   }
   return (
     <Composer
+      startWith={startWith}
       placeholder={
         continues ? 'Say what to change, or start a new picture' : 'Describe a picture to make'
       }

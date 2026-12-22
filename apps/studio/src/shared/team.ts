@@ -15,6 +15,10 @@ export const meSchema = z.object({
 
 export type Me = z.infer<typeof meSchema>
 
+/** What a person is called: their name, else the name in their e-mail. */
+export const personName = (person: Pick<Me, 'name' | 'email'>): string =>
+  person.name.trim() || (person.email.split('@')[0] ?? person.email)
+
 export const memberSchema = meSchema.extend({ joinedAt: z.number() })
 
 export type Member = z.infer<typeof memberSchema>

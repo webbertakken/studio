@@ -33,6 +33,9 @@ export type LibraryItem = {
   readonly file: string
   /** Where the picture that shows it is served (a model's picture, a song's cover); null when there is none. */
   readonly face: string | null
+  /** The face's size in pixels, where its record keeps one, so a tile can hold its place before it loads. */
+  readonly width: number | null
+  readonly height: number | null
 }
 
 export type LibraryPage = {
@@ -45,6 +48,7 @@ export type LibraryPage = {
 export const LIBRARY_PAGE_SIZE = 60
 
 const nullableText = Codec.nullable(Codec.string)
+const nullableNumber = Codec.nullable(Codec.number)
 
 export const decodeLibraryItem: Decoder<LibraryItem> = Codec.object({
   id: Codec.string,
@@ -59,6 +63,8 @@ export const decodeLibraryItem: Decoder<LibraryItem> = Codec.object({
   asset: Codec.string,
   file: Codec.string,
   face: nullableText,
+  width: nullableNumber,
+  height: nullableNumber,
 })
 
 export const decodeLibraryPage: Decoder<LibraryPage> = Codec.object({

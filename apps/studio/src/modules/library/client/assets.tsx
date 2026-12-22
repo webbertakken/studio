@@ -1,0 +1,68 @@
+// How the Library and Explore show an asset (information-architecture.md, Library): its name, its maker, the mark of
+// its kind and its face.
+import { AudioLines, Box, Music } from 'lucide-react'
+import type { LibraryItem, LibraryKind } from '../../../shared/library'
+import { projectName } from '../../../shared/projectNames'
+
+/** An asset's name when it has no words of its own. */
+const KIND_NAMES: Record<LibraryKind, string> = {
+  picture: 'Picture',
+  drawing: 'Drawing',
+  model: '3D model',
+  song: 'Song',
+  sound: 'Sound',
+}
+
+/** The mark a tile carries for an asset that is not a picture. */
+const KIND_MARKS: Record<LibraryKind, string | null> = {
+  picture: null,
+  drawing: 'SVG',
+  model: '3D',
+  song: 'Song',
+  sound: 'Sound',
+}
+
+/** Every word it goes by: its title or prompt, else what it is. */
+export const wordsOf = (item: LibraryItem): string => item.title?.trim() || KIND_NAMES[item.kind]
+
+const LONGEST_TITLE = 60
+
+/** What an asset is called: the first clause of its words, since a prompt can run for a page. */
+export const titleOf = (item: LibraryItem): string => {
+  const words = wordsOf(item)
+  const clause = words.split(/[,:;\n]|\.\s/, 1)[0]?.trim() || words
+  return clause.length > LONGEST_TITLE
+    ? `${clause.slice(0, LONGEST_TITLE).replace(/\s+\S*$/, '')}…`
+    : clause
+}
+
+/** Who made it (`me` reads You), else where it was made. */
+export const madeByOf = (item: LibraryItem, me?: string): string => {
+  if (!item.maker) return projectName(item.project)
+  return item.maker.id === me ? 'You' : item.maker.name
+}
+
+export const isHeard = (item: LibraryItem): boolean => item.kind === 'song' || item.kind === 'sound'
+
+/** An asset's face: the picture that shows it, else a quiet glyph of its kind. */
+export const Face = ({ item }: { item: LibraryItem }) => {
+  if (item.face)
+    return (
+      <img
+        src={item.face}
+        alt=""
+        loading="lazy"
+        width={item.width ?? 512}
+        height={item.height ?? 512}
+      />
+    )
+  const Glyph = item.kind === 'sound' ? AudioLines : item.kind === 'song' ? Music : Box
+  return (
+    <span className="tile-glyph">
+      <Glyph aria-hidden="true" />
+    </span>
+  )
+}
+
+export const KindMark = ({ kind }: { kind: LibraryKind }) =>
+  KIND_MARKS[kind] ? <span className="tile-mark type-label">{KIND_MARKS[kind]}</span> : null

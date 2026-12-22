@@ -5,6 +5,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
+  max-width: 100%;
   min-height: max(36px, var(--target-min));
   padding: 0 var(--space-md);
   border-radius: var(--rounded-pill);
@@ -16,6 +17,12 @@
   transition:
     background-color 150ms var(--ease-standard),
     color 150ms var(--ease-standard);
+}
+
+/* A label can carry a maker's whole prompt: it ends in an ellipsis before the pill leaves the page. */
+.pill > span:not(.pill-meta) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pill:disabled {
@@ -96,6 +103,7 @@
 }
 
 .text-link {
+  min-width: var(--target-min);
   display: inline-flex;
   align-items: center;
   gap: var(--space-hair);
@@ -162,6 +170,9 @@
 }
 
 .composer-go {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
 }
 
