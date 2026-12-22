@@ -23,3 +23,7 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 - From a machine with the Cloudflare token: `yarn build`, then in `apps/studio`
   `wrangler d1 migrations apply STUDIO_DB --remote` and `wrangler deploy` (the build points wrangler at its output).
 - Secrets live on the Worker (`wrangler secret put`): `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+
+## Licence
+
+[MIT](LICENSE).
