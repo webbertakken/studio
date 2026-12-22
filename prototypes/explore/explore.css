@@ -1,0 +1,720 @@
+/* Explore sketches in the lit room (DESIGN.md): the studio's tokens, its rail and phone bars, and four layouts. */
+
+@property --room-h {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 250;
+}
+@property --room-c {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.03;
+}
+
+:root {
+  --room-ground: oklch(0.165 calc(var(--room-c) * 0.45) var(--room-h));
+  --room-chrome: oklch(0.145 calc(var(--room-c) * 0.45) var(--room-h));
+  --room-surface: oklch(0.205 calc(var(--room-c) * 0.495) var(--room-h));
+  --room-raised: oklch(0.25 calc(var(--room-c) * 0.52) var(--room-h));
+  --hairline: oklch(0.29 calc(var(--room-c) * 0.4) var(--room-h));
+  --text: oklch(0.97 0.008 var(--room-h));
+  --quiet: oklch(0.78 calc(var(--room-c) * 0.27 + 0.01) var(--room-h));
+  --light: oklch(0.87 calc(var(--room-c) * 1.1 + 0.02) var(--room-h));
+  --light-ink: oklch(0.2 calc(var(--room-c) * 0.54) var(--room-h));
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: dark;
+  transition:
+    --room-h 600ms var(--ease),
+    --room-c 600ms var(--ease);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--room-ground);
+  color: var(--text);
+  font: 400 0.875rem/1.45 'Mona Sans Variable', system-ui, sans-serif;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+::selection {
+  background: var(--light);
+  color: var(--light-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--light);
+  outline-offset: 2px;
+}
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+  overflow-x: clip;
+  isolation: isolate;
+}
+.shell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -20% -10% auto 10%;
+  height: 90vh;
+  background: var(--room-art, none) center / cover;
+  filter: blur(110px) saturate(1.5);
+  opacity: 0.32;
+  mask-image: radial-gradient(70% 60% at 40% 30%, #000 20%, transparent 75%);
+  pointer-events: none;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100vh;
+  padding: 24px 12px;
+  background: var(--room-chrome);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 24px;
+  font-weight: 650;
+  font-size: 1.0625rem;
+  font-variation-settings: 'wdth' 116;
+  letter-spacing: -0.02em;
+}
+.brand-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--light);
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 12px;
+  color: var(--quiet);
+  font-weight: 500;
+}
+.nav[aria-current='page'] {
+  background: var(--room-raised);
+  color: var(--text);
+  font-weight: 620;
+}
+.rail-foot {
+  margin-top: auto;
+}
+.topbar,
+.bottombar {
+  display: none;
+}
+.main {
+  min-width: 0;
+  padding: 40px 48px 96px;
+}
+
+/* Shared parts */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 24px;
+}
+.headline {
+  margin: 0;
+  font-size: 1.875rem;
+  font-weight: 640;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variation-settings: 'wdth' 112;
+}
+.display {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variation-settings: 'wdth' 116;
+}
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 620;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'wdth' 112;
+}
+.quiet {
+  color: var(--quiet);
+}
+.label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.prompt {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 4px;
+  border: 1px solid oklch(1 0 0 / 0.1);
+  border-radius: 999px;
+  background: oklch(1 0 0 / 0.04);
+  color: var(--quiet);
+  font: 500 0.8125rem/1 inherit;
+  white-space: nowrap;
+}
+.chip.plain {
+  padding: 0 12px;
+}
+.chip[aria-pressed='true'] {
+  background: var(--text);
+  border-color: transparent;
+  color: var(--light-ink);
+}
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: oklch(0.8 0.09 var(--who-h, 250));
+  color: oklch(0.22 0.05 var(--who-h, 250));
+  font: 650 0.75rem/1 inherit;
+  font-variation-settings: 'wdth' 112;
+  flex: none;
+}
+.avatar[data-who='webber'] {
+  --who-h: 250;
+}
+.avatar[data-who='JJ S'] {
+  --who-h: 40;
+}
+.avatar.big {
+  width: 44px;
+  height: 44px;
+  font-size: 1rem;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid oklch(1 0 0 / 0.12);
+  border-radius: 999px;
+  background: oklch(1 0 0 / 0.06);
+  color: var(--text);
+  font: 600 0.875rem/1 inherit;
+  white-space: nowrap;
+}
+.pill.primary {
+  height: 42px;
+  padding: 0 24px;
+  border-color: transparent;
+  background: var(--light);
+  color: var(--light-ink);
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 0.35) inset,
+    0 6px 16px -6px oklch(0 0 0 / 0.6);
+}
+.pill.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--quiet);
+}
+.art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--room-surface);
+  outline: 1px solid oklch(1 0 0 / 0.06);
+}
+.art img {
+  width: 100%;
+  height: auto;
+}
+.mark {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: oklch(0.12 0.01 var(--room-h) / 0.78);
+  font: 500 0.75rem/1.5 inherit;
+}
+.play {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--light);
+  color: var(--light-ink);
+}
+.play::before {
+  content: '';
+  margin-left: 3px;
+  border-style: solid;
+  border-width: 7px 0 7px 11px;
+  border-color: transparent transparent transparent currentColor;
+}
+.glyph {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--quiet);
+}
+.byline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.byline > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hairline {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  margin: 0;
+}
+
+/* A: the wall. Masonry at the work's own proportions; a burst is one stack; the room takes the light under the
+   pointer. */
+.wall {
+  columns: 5 220px;
+  column-gap: 16px;
+}
+.wall .cell {
+  position: relative;
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+.wall .art {
+  transition: transform 200ms var(--ease);
+}
+.wall .stack {
+  position: relative;
+  margin-top: 10px;
+}
+/* A stack: two more of the burst peek out above the one on top. */
+.wall .stack {
+  padding-top: 10px;
+}
+.wall .stack::before,
+.wall .stack::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  right: 10px;
+  height: 30px;
+  border-radius: 14px 14px 0 0;
+  background: oklch(0.36 calc(var(--room-c) * 0.6) var(--room-h));
+}
+.wall .stack::after {
+  top: 0;
+  left: 22px;
+  right: 22px;
+  background: oklch(0.28 calc(var(--room-c) * 0.5) var(--room-h));
+  z-index: -1;
+}
+.wall .stack .art {
+  z-index: 1;
+}
+.wall .count {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: oklch(0.12 0.01 var(--room-h) / 0.78);
+  font: 600 0.75rem/1.5 inherit;
+}
+.wall .over {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  border-radius: 0 0 14px 14px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 32px 12px 12px;
+  background: linear-gradient(transparent, oklch(0.12 0.01 var(--room-h) / 0.92) 45%);
+}
+.wall .over .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.wall .cell:not(.hot) .over {
+  opacity: 0;
+}
+.wall .cell.hot .art {
+  transform: translateY(-2px);
+}
+
+/* B: people. One shelf per maker, their newest large, then everything. */
+.person {
+  display: grid;
+  gap: 16px;
+  padding: 32px 0;
+  border-top: 1px solid var(--hairline);
+}
+.person:first-of-type {
+  border-top: 0;
+  padding-top: 8px;
+}
+.person-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.person-head .display {
+  font-size: 2.25rem;
+}
+.person-head .see {
+  margin-left: auto;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  row-gap: 0;
+  column-gap: 12px;
+  overflow: hidden;
+}
+.shelf .art img,
+.everything .art img,
+.strip .art img {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.everything {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+/* C: the daybook. Days, then sessions: who made what, the prompt in their words, the work as a strip. */
+.day {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 40px;
+}
+.day > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px 0;
+  background: linear-gradient(var(--room-ground) 70%, transparent);
+}
+.session {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 0.8fr) minmax(0, 1.5fr);
+  gap: 4px 20px;
+  padding: 24px 0;
+  border-top: 1px solid var(--hairline);
+  align-items: start;
+}
+.session .said {
+  max-width: 68ch;
+  margin: 2px 0 8px;
+  color: var(--quiet);
+}
+.session .said q {
+  color: var(--text);
+  quotes: '“' '”';
+}
+.strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+.strip .art {
+  flex: 0 0 132px;
+}
+.strip .art.lead {
+  flex-basis: 200px;
+}
+.strip .more {
+  display: grid;
+  place-items: center;
+  flex: 0 0 132px;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  border: 1px dashed var(--hairline);
+  color: var(--quiet);
+  font-weight: 600;
+}
+.session .acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* D: the spotlight. One work on a lit stage, its maker and words beside it, the team's newest as a strip. */
+.spot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 22px;
+  background: radial-gradient(70% 70% at 50% 40%, oklch(0.27 calc(var(--room-c) * 0.7) var(--room-h)), var(--room-surface));
+  overflow: hidden;
+}
+.stage img {
+  max-height: 88%;
+  max-width: 88%;
+  border-radius: 14px;
+  box-shadow: 0 40px 80px -30px oklch(0 0 0 / 0.7);
+}
+.stage .arrow {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: oklch(0.12 0.01 var(--room-h) / 0.6);
+  color: var(--text);
+  font-size: 1.25rem;
+}
+.stage .arrow.prev {
+  left: 16px;
+}
+.stage .arrow.next {
+  right: 16px;
+}
+.facts-side {
+  display: grid;
+  gap: 16px;
+}
+.facts-side .display {
+  font-size: 2.25rem;
+  overflow-wrap: anywhere;
+}
+.facts-side dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.facts-side dt {
+  color: var(--quiet);
+}
+.facts-side dd {
+  margin: 0;
+}
+.film {
+  display: flex;
+  gap: 10px;
+  margin: 32px 0 0;
+  padding: 4px 2px 8px;
+  overflow-x: auto;
+}
+.film .art {
+  flex: 0 0 72px;
+  border-radius: 12px;
+  opacity: 0.72;
+}
+.film .art img {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.film .art[aria-current='true'] {
+  opacity: 1;
+  outline: 2px solid var(--light);
+  outline-offset: 2px;
+}
+.more-by {
+  margin-top: 48px;
+}
+
+/* Phones: top and bottom bars, 16 px gutters. */
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    display: none;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 52px;
+    padding: 0 16px;
+    background: var(--room-chrome);
+    font-weight: 620;
+    font-variation-settings: 'wdth' 112;
+  }
+  .bottombar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: 64px;
+    background: var(--room-chrome);
+  }
+  .bottombar a {
+    display: grid;
+    place-items: center;
+    color: var(--quiet);
+    font: 500 0.75rem/1 inherit;
+  }
+  .bottombar a[aria-current='page'] {
+    color: var(--text);
+    font-weight: 620;
+  }
+  .main {
+    padding: 16px 16px 104px;
+  }
+  .page-head .headline {
+    display: none;
+  }
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 0 16px;
+    scrollbar-width: none;
+  }
+  .wall {
+    columns: 2;
+    column-gap: 10px;
+  }
+  .wall .cell {
+    margin-bottom: 10px;
+  }
+  .wall .cell .over,
+  .wall .cell:not(.hot) .over {
+    opacity: 1;
+    position: static;
+    padding: 6px 2px 0;
+    background: none;
+  }
+  .shelf {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+  .shelf .art {
+    flex: 0 0 40%;
+    scroll-snap-align: start;
+  }
+  .person-head {
+    flex-wrap: nowrap;
+  }
+  .person-head .display {
+    font-size: 1.75rem;
+  }
+  .everything {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .session {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .session > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .session .avatar.big {
+    width: 32px;
+    height: 32px;
+    font-size: 0.8125rem;
+  }
+  .strip {
+    margin-right: -16px;
+  }
+  .strip .art {
+    flex-basis: 104px;
+  }
+  .strip .art.lead {
+    flex-basis: 168px;
+  }
+  .strip .more {
+    flex-basis: 104px;
+  }
+  .spot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .stage {
+    margin: 0 -16px;
+    border-radius: 0;
+    aspect-ratio: 1;
+  }
+  .facts-side .display {
+    font-size: 1.75rem;
+  }
+  .film {
+    margin: 16px -16px 0;
+    padding: 4px 16px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}

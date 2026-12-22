@@ -23,7 +23,7 @@
   "lint-staged": {
     "*.@(json|jsonc|md|yaml|yml|css)": "oxfmt --write --no-error-on-unmatched-pattern",
     "*.@(ts|tsx|mts)": [
-      "oxlint --type-aware --fix --deny-warnings --report-unused-disable-directives",
+      "oxlint --type-aware --fix --deny-warnings --report-unused-disable-directives --no-error-on-unmatched-pattern",
       "oxfmt --write --no-error-on-unmatched-pattern"
     ]
   },
