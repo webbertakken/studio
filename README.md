@@ -20,7 +20,9 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 
 - Production is the Worker `takken-studio` at https://studio.takken.io (custom domain), D1 `studio` and R2
   `studio-assets`, both in western Europe.
-- From a machine with the Cloudflare token: `yarn build && yarn scan:build`, then `yarn workspace @studio/app db:migrate`
+- Every merge to `main` deploys by itself once its checks pass: the `deploy` job in [ci.yml](.github/workflows/ci.yml).
+  The repository variable `STUDIO_DEPLOY` switches it on (`true`) or off; the environment `production` holds its token.
+- By hand, from a machine with the Cloudflare token: `yarn build && yarn scan:build`, then `yarn workspace @studio/app db:migrate`
   and `yarn workspace @studio/app deploy`, which uploads that build as `apps/studio/cloudflare.config.ts` describes it.
 - Secrets live on the Worker (`cf workers secrets update <name> --worker takken-studio`): `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
