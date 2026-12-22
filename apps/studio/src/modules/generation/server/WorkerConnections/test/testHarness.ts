@@ -130,6 +130,7 @@ export function makeFakeRepository(): {
   claimJobForWorker: ReturnType<typeof vi.fn>
   releaseClaim: ReturnType<typeof vi.fn>
   settleStaleClaims: ReturnType<typeof vi.fn>
+  giveClaimBack: ReturnType<typeof vi.fn>
   requeueJob: ReturnType<typeof vi.fn>
   markJobDoneJson: ReturnType<typeof vi.fn>
   failJob: ReturnType<typeof vi.fn>
@@ -150,6 +151,9 @@ export function makeFakeRepository(): {
     requeued: [] as unknown[],
     failed: [] as string[],
   }))
+  const giveClaimBack = vi.fn(
+    async (_args: { jobId: string; workerId: string }): Promise<CurrentJob | null> => null,
+  )
   const requeueJob = vi.fn(async () => undefined)
   const markJobDoneJson = vi.fn(async () => undefined)
   const failJob = vi.fn(async () => undefined)
@@ -180,6 +184,7 @@ export function makeFakeRepository(): {
     claimJobForWorker,
     releaseClaim,
     settleStaleClaims: settleStaleClaims as never,
+    giveClaimBack,
     requeueJob,
     markJobDoneJson,
     failJob,
@@ -201,6 +206,7 @@ export function makeFakeRepository(): {
     claimJobForWorker,
     releaseClaim,
     settleStaleClaims,
+    giveClaimBack,
     requeueJob,
     markJobDoneJson,
     failJob,
@@ -214,8 +220,14 @@ export function inboundJson(body: Record<string, unknown>): string {
   return JSON.stringify(body)
 }
 
-export function helloFrame(authToken: string, caps: WorkerCapabilities = capabilities()): string {
-  return inboundJson({ type: 'hello', authToken, capabilities: caps })
+export function helloFrame(
+  authToken: string,
+  caps: WorkerCapabilities = capabilities(),
+  currentJobId?: string | null,
+): string {
+  const body: Record<string, unknown> = { type: 'hello', authToken, capabilities: caps }
+  if (currentJobId !== undefined) body.currentJobId = currentJobId
+  return inboundJson(body)
 }
 
 export function heartbeatFrame(

@@ -68,6 +68,20 @@ describe('parseInbound', () => {
     }
   })
 
+  it('parses the job a hello names, and one that names none', () => {
+    const hello = { type: 'hello', authToken: 't', capabilities: minimalCaps() }
+    const named = parseInbound(JSON.stringify({ ...hello, currentJobId: 'mesh-1' }))
+    const none = parseInbound(JSON.stringify({ ...hello, currentJobId: null }))
+    expect(named).toMatchObject({ ok: true, frame: { currentJobId: 'mesh-1' } })
+    expect(none).toMatchObject({ ok: true, frame: { currentJobId: null } })
+    const silent = parseInbound(JSON.stringify(hello))
+    expect(silent.ok && 'currentJobId' in silent.frame).toBe(false)
+    expect(parseInbound(JSON.stringify({ ...hello, currentJobId: 42 }))).toMatchObject({
+      ok: false,
+      detail: 'hello.currentJobId',
+    })
+  })
+
   it('rejects a hello with missing authToken', () => {
     const json = JSON.stringify({ type: 'hello', capabilities: {} })
     const r = parseInbound(json)

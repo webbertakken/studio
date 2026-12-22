@@ -33,6 +33,7 @@ import { ModelRefusals } from './modelRefusals'
 import { parseInbound, type ParseFailure } from './parseInbound'
 import { isTransientReject } from './rejects'
 import { MAX_ATTEMPTS_DEFAULT, type WorkerConnectionsRepository } from './repository'
+import { SessionEndings } from './sessionEndings'
 import type { SessionStore } from './sessionStore'
 import { emptyCapabilities, rebuildSessions, type SessionRecord } from './sessionStore'
 import { keepJobStage } from './stageProgress'
@@ -63,6 +64,7 @@ export class WorkerConnectionsOrchestrator {
   private store: SessionStore | null = null
   private readonly sweepAlarm: SweepAlarm
   private readonly dispatch: JobDispatch
+  private readonly endings: SessionEndings
 
   constructor(options: OrchestratorOptions) {
     this.state = options.state
@@ -78,6 +80,11 @@ export class WorkerConnectionsOrchestrator {
       clock: this.clock,
       maxAttempts: this.maxAttempts,
       store: () => this.getStore(),
+    })
+    this.endings = new SessionEndings({
+      store: () => this.getStore(),
+      releaseHeldJob: (session, reason) => this.dispatch.releaseHeldJob(session, reason),
+      persistLastSeen: (workerId, at) => this.repo.persistLastSeen(workerId, at),
     })
   }
 
@@ -131,7 +138,7 @@ export class WorkerConnectionsOrchestrator {
     const frame = parsed.frame
 
     if (frame.type === 'hello') {
-      await this.onHello(ws, frame.authToken, frame.capabilities)
+      await this.onHello(ws, frame.authToken, frame.capabilities, frame.currentJobId ?? null)
       return
     }
 
@@ -180,16 +187,8 @@ export class WorkerConnectionsOrchestrator {
   ): Promise<void> {
     const session = this.getStore().findByWs(ws)
     if (!session) return
-    await this.dispatch.releaseHeldJob(session, reason || 'worker disconnected')
-    await this.persistSessionEnd(session)
-    this.getStore().remove(session.workerId)
+    await this.endings.end(session, reason || 'worker disconnected')
     broadcastToClients(this.state, { type: 'workersChanged' })
-  }
-
-  /** A departing session leaves its last heartbeat on the row; one that never said hello wrote nothing. */
-  private async persistSessionEnd(session: SessionRecord): Promise<void> {
-    if (!session.authenticated) return
-    await this.repo.persistLastSeen(session.workerId, session.lastHeartbeatAt)
   }
 
   /** A session that went idle since its last write records when it last heartbeated. */
@@ -204,8 +203,6 @@ export class WorkerConnectionsOrchestrator {
       this.getStore().upsert({ ...current, persisted: { ...session.persisted, at: now, status } })
   }
 
-  /** Put the job a departing session holds back on the queue (a counted, retryable failure). */
-
   /** The sweep deadline came: closes sessions whose heartbeat has gone stale, then sets the next. */
   async handleAlarm(): Promise<void> {
     this.sweepAlarm.fired()
@@ -215,10 +212,8 @@ export class WorkerConnectionsOrchestrator {
     for (const session of store.list()) {
       if (now - session.lastHeartbeatAt > this.staleHeartbeatMs) {
         // The session leaves the store here, so its close event will find nothing to release.
-        await this.dispatch.releaseHeldJob(session, 'heartbeat timeout')
-        await this.persistSessionEnd(session)
+        await this.endings.end(session, 'heartbeat timeout')
         session.ws.close(closeCodeForError.internal_error, 'heartbeat timeout')
-        store.remove(session.workerId)
         swept = true
         continue
       }
@@ -314,6 +309,7 @@ export class WorkerConnectionsOrchestrator {
     ws: WebSocket,
     authToken: string,
     capabilities: WorkerCapabilities,
+    heldJobId: string | null,
   ): Promise<void> {
     const store = this.getStore()
     const session = store.findByWs(ws)
@@ -334,16 +330,21 @@ export class WorkerConnectionsOrchestrator {
       return
     }
 
+    await this.endings.written(session.workerId)
     const now = this.clock()
-    await this.repo.persistHeartbeat(session.workerId, capabilities, null, now)
+    await this.repo.persistHeartbeat(session.workerId, capabilities, heldJobId, now)
+    const givenBack =
+      heldJobId === null ? null : await this.dispatch.giveClaimBack(session.workerId, heldJobId)
     const refreshed: SessionRecord = {
       ...session,
+      // Counted from now, as an offer is: a job the worker then reports idle against is released.
+      ...(givenBack === null ? {} : { currentJob: givenBack, lastOfferedAt: now }),
       capabilities,
       lastHeartbeatAt: now,
       authenticated: true,
       persisted: {
         at: now,
-        fingerprint: heartbeatFingerprint(capabilities, null),
+        fingerprint: heartbeatFingerprint(capabilities, heldJobId),
         status: 'online',
       },
       // A worker the studio holds arrives paused, so a reconnect cannot slip it back into the queue.
@@ -362,6 +363,7 @@ export class WorkerConnectionsOrchestrator {
       serverTime: new Date(now).toISOString(),
       ...(contribution === null ? {} : { contribution }),
       ...(this.canonicalUrl === undefined ? {} : { canonicalUrl: this.canonicalUrl }),
+      currentJobId: givenBack?.jobId ?? null,
       accepts: WORKER_ACCEPTED_FRAMES,
     })
 
@@ -370,7 +372,8 @@ export class WorkerConnectionsOrchestrator {
     // A newly online worker changes the pool — refresh the UI.
     broadcastToClients(this.state, { type: 'workersChanged' })
 
-    await this.dispatch.offerNextFor(refreshed)
+    // A worker that named a job is busy with it, given back or not: its next idle heartbeat pulls.
+    if (heldJobId === null) await this.dispatch.offerNextFor(refreshed)
   }
 
   private async onHeartbeat(

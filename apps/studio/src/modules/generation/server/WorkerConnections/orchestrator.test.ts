@@ -403,6 +403,125 @@ describe('stale claims', () => {
   })
 })
 
+// worker-pool.md, "A job in flight across a reconnect".
+describe('a job in flight across a reconnect', () => {
+  const HELD = { jobId: 'mesh-1', gameId: 'runs', attempts: 1, model: 'trellis2' }
+
+  /** A worker back on a new socket, naming `mesh-1`; `given` is what the studio answers for it. */
+  const backWith = async (given: typeof HELD | null) => {
+    const clock = { now: 1_000_000 }
+    const { orchestrator, fake } = makeOrchestrator({ now: () => clock.now })
+    fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    fake.giveClaimBack.mockResolvedValue(given)
+    fake.findQueuedJobForWorker.mockResolvedValue(makeStubJob({ id: 'other' }))
+    fake.claimJobForWorker.mockResolvedValue(true)
+    const ws = makeFakeWs()
+    await orchestrator.connect(ws.ws, 'w-1')
+    await orchestrator.handleWebSocketMessage(
+      ws.ws,
+      helloFrame(VALID_TOKEN, capabilities(), 'mesh-1'),
+    )
+    return { orchestrator, fake, ws, clock }
+  }
+  const framesOf = (ws: ReturnType<typeof makeFakeWs>, type: string) =>
+    parseFrames(ws.sent).filter((frame) => frame.type === type)
+
+  it('gives the claim back, says so in the welcome and offers nothing', async () => {
+    const { fake, ws } = await backWith(HELD)
+
+    expect(fake.giveClaimBack).toHaveBeenCalledWith({ jobId: 'mesh-1', workerId: 'w-1' })
+    expect(framesOf(ws, 'welcome')).toMatchObject([{ currentJobId: 'mesh-1' }])
+    expect(framesOf(ws, 'offer')).toEqual([])
+    expect(fake.persistHeartbeat).toHaveBeenCalledWith(
+      'w-1',
+      objectContaining({ machineName: 'rig' }),
+      'mesh-1',
+      1_000_000,
+    )
+  })
+
+  it('takes the stage and the failure of the job it gave back, the attempts as before the drop', async () => {
+    const { orchestrator, fake, ws } = await backWith(HELD)
+
+    await orchestrator.handleWebSocketMessage(ws.ws, progressFrame('mesh-1', 'texture', 3, 3))
+    await orchestrator.handleWebSocketMessage(ws.ws, failFrame('mesh-1', 'boom', true))
+
+    expect(fake.recordJobProgress).toHaveBeenCalledWith(
+      objectContaining({ jobId: 'mesh-1', gameId: 'runs', workerId: 'w-1' }),
+    )
+    expect(fake.failJob).toHaveBeenCalledWith(
+      objectContaining({ jobId: 'mesh-1', gameId: 'runs', previousAttempts: 1 }),
+    )
+    expect(framesOf(ws, 'failAck')).toEqual([{ type: 'failAck', jobId: 'mesh-1' }])
+    expect(ws.closes).toEqual([])
+  })
+
+  it('takes the JSON result of the job it gave back', async () => {
+    const { orchestrator, fake, ws } = await backWith(HELD)
+
+    await orchestrator.handleWebSocketMessage(ws.ws, completeJsonFrame('mesh-1', { text: 'hi' }))
+
+    expect(fake.markJobDoneJson).toHaveBeenCalledWith(objectContaining({ jobId: 'mesh-1' }))
+    expect(framesOf(ws, 'completeAck')).toEqual([{ type: 'completeAck', jobId: 'mesh-1' }])
+  })
+
+  it('counts nothing it could not give back, and still offers the busy worker nothing', async () => {
+    const { orchestrator, fake, ws } = await backWith(null)
+
+    expect(framesOf(ws, 'welcome')).toMatchObject([{ currentJobId: null }])
+    expect(framesOf(ws, 'offer')).toEqual([])
+
+    // Its run is over: the idle heartbeat brings it work again.
+    await orchestrator.handleWebSocketMessage(ws.ws, heartbeatFrame(capabilities(), null))
+    expect(framesOf(ws, 'offer')).toHaveLength(1)
+    expect(fake.claimJobForWorker).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for no claim when the hello names no job', async () => {
+    const { fake } = await connected()
+    expect(fake.giveClaimBack).not.toHaveBeenCalled()
+    expect(parseFrames(activeWsFake().sent)[0]).toMatchObject({ currentJobId: null })
+  })
+
+  it('releases a job it gave back once the worker is idle on two heartbeats past the grace', async () => {
+    const { orchestrator, fake, ws, clock } = await backWith(HELD)
+    clock.now += 61_000
+
+    await orchestrator.handleWebSocketMessage(ws.ws, heartbeatFrame(capabilities(), null))
+    await orchestrator.handleWebSocketMessage(ws.ws, heartbeatFrame(capabilities(), null))
+
+    expect(fake.requeueJob).toHaveBeenCalledWith({ jobId: 'mesh-1', gameId: 'runs' })
+  })
+
+  it("waits for the old session's release before it gives the claim back", async () => {
+    const { orchestrator, fake, job, ws } = await offered()
+    const release = Promise.withResolvers<undefined>()
+    fake.releaseClaim.mockReturnValueOnce(release.promise)
+    const order: string[] = []
+    fake.giveClaimBack.mockImplementationOnce(async () => {
+      order.push('given back')
+      return { ...HELD, jobId: job.id }
+    })
+
+    const closing = orchestrator.handleWebSocketClose(ws.ws, 1006, '', false)
+    const next = makeFakeWs()
+    await orchestrator.connect(next.ws, 'w-1')
+    const greeting = orchestrator.handleWebSocketMessage(
+      next.ws,
+      helloFrame(VALID_TOKEN, capabilities(), job.id),
+    )
+    // Long enough for a hello that does not wait to have asked for the claim.
+    await vi.waitFor(() => expect(fake.loadWorkerAuth).toHaveBeenCalledTimes(2))
+    order.push('released')
+    release.resolve(undefined)
+    await Promise.all([closing, greeting])
+
+    expect(order).toEqual(['released', 'given back'])
+    // The old socket's end leaves the new session alone.
+    expect(orchestrator.liveWorkers()).toMatchObject([{ workerId: 'w-1', currentJobId: job.id }])
+  })
+})
+
 describe('accept / reject', () => {
   it('records accept for the offered job (no-op visible side-effect, but no error)', async () => {
     const ctx = await offered()

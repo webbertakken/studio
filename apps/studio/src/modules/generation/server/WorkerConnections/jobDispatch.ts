@@ -54,6 +54,20 @@ export class JobDispatch {
     this.getStore = options.store
   }
 
+  /**
+   * The claim on the job `workerId` still holds after a reconnect, given back (worker-pool.md, "A job
+   * in flight across a reconnect"), or `null` when the job is no longer its.
+   */
+  async giveClaimBack(workerId: string, jobId: string): Promise<CurrentJob | null> {
+    const claim = await this.repo.giveClaimBack({ jobId, workerId })
+    const said = claim === null ? 'claim not given back' : 'claim given back'
+    telemetry.trace('workerConnections', said, { workerId, jobId })
+    if (claim !== null) {
+      broadcastToClients(this.state, { type: 'jobsChanged', gameId: claim.gameId })
+    }
+    return claim
+  }
+
   async releaseHeldJob(session: SessionRecord, reason: string): Promise<void> {
     if (!session.currentJob) return
     await this.repo.releaseClaim({
