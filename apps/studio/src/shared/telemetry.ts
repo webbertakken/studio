@@ -24,6 +24,7 @@ export type TelemetryScope =
   | 'generation'
   | 'hosted'
   | 'http'
+  | 'library'
   | 'modelConversion'
   | 'models'
   | 'music'

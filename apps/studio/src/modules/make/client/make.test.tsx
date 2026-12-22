@@ -1,12 +1,10 @@
-// Rules: information-architecture.md (Home, Make, Library; States).
+// Rules: information-architecture.md (Home, Make; States).
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { needsOf } from '../../../client/screens/Home'
 import type { PlaygroundImage } from '../../../shared/types/playground'
-import type { GlobalJobView } from '../../../shared/types/worker'
 import { pictureParameters } from '../../../test/pictureParameters'
-import { libraryItemsOf } from './Library'
 import { Make } from './Make'
 import type { PlaygroundApi } from './playgroundApi'
 import { isRunning, titleOf, versionInFocus, workInFocus, worksOf } from './thread'
@@ -100,43 +98,6 @@ describe('Home needs', () => {
       false,
     )
     expect(needs).toEqual([])
-  })
-})
-
-describe('Library', () => {
-  const job = (id: string, overrides: Partial<GlobalJobView>): GlobalJobView => ({
-    id,
-    gameId: 'adhoc',
-    kind: 'image',
-    model: null,
-    vramGbEstimate: 0,
-    status: 'done',
-    attempts: 1,
-    claimedBy: null,
-    claimedAt: null,
-    startedAt: null,
-    completedAt: null,
-    updatedAt: null,
-    lastError: null,
-    prompt: 'A fox',
-    progress: null,
-    resultPath: `/x/${id}`,
-    resolvedAt: null,
-    resolvedBy: null,
-    resolution: null,
-    ...overrides,
-  })
-
-  it('holds finished work with a readable file, found by words and kind', () => {
-    const jobs = [
-      job('a', {}),
-      job('b', { resultPath: null }),
-      job('c', { kind: 'sound', prompt: 'A bell' }),
-      job('d', { kind: 'edit', prompt: 'A red fox' }),
-    ]
-    expect(libraryItemsOf(jobs, 'all', '').map((each) => each.id)).toEqual(['a', 'c', 'd'])
-    expect(libraryItemsOf(jobs, 'image', '').map((each) => each.id)).toEqual(['a', 'd'])
-    expect(libraryItemsOf(jobs, 'all', 'bell').map((each) => each.id)).toEqual(['c'])
   })
 })
 

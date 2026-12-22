@@ -1,0 +1,334 @@
+// Rules: information-architecture.md (Library): every finished asset of the team, with its maker, newest first,
+// found by kind and words, in pages; its file and the picture that shows it are served by its id.
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { LibraryItem, LibraryPage } from '../../../shared/library'
+import {
+  OWNER_EMAIL,
+  type StudioWorker,
+  startStudioWorker,
+} from '../../../test/worker/studioWorker'
+
+const ITEMS = '/api/v1/library/items'
+const MAKER_EMAIL = 'maker@studio.test'
+const MIGRATION = '../../../../migrations/0020_result_ext_backfill.sql'
+
+let worker: StudioWorker
+let cookie: string
+let owner: string
+let maker: string
+
+const run = (sql: string, ...values: unknown[]) =>
+  worker.env.STUDIO_DB.prepare(sql)
+    .bind(...values)
+    .run()
+
+const put = (key: string, body: string, contentType: string) =>
+  worker.env.STUDIO_ASSETS.put(key, body, { httpMetadata: { contentType } })
+
+const uidOf = async (email: string): Promise<string> => {
+  const row = await worker.env.STUDIO_DB.prepare('SELECT id FROM user WHERE email = ?')
+    .bind(email)
+    .first<{ id: string }>()
+  if (!row) throw new Error(`no user ${email}`)
+  return row.id
+}
+
+const at = (minute: number) => `2026-12-20T10:${String(minute).padStart(2, '0')}:00.000Z`
+
+const picture = async (
+  id: string,
+  uid: string,
+  minute: number,
+  extra: Partial<Record<string, string>> = {},
+) => {
+  await run(
+    `INSERT INTO studioPlaygroundImages (id, uid, origin, prompt, modelId, route, runId, status, assetKey, createdAt)
+     VALUES (?, ?, 'generate', ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    uid,
+    extra.prompt ?? `a picture ${id}`,
+    extra.model ?? 'z-image-turbo',
+    extra.route ?? 'local',
+    extra.runId ?? null,
+    extra.status ?? 'done',
+    extra.status === 'failed' ? null : `__prototype__/image/${id}`,
+    at(minute),
+  )
+  if (extra.status !== 'failed')
+    await put(`__prototype__/image/${id}/latest.webp`, `webp ${id}`, 'image/webp')
+}
+
+const job = (
+  gameId: string,
+  id: string,
+  kind: string,
+  minute: number,
+  resultExt: string | null,
+  status = 'done',
+) =>
+  run(
+    `INSERT INTO graphicsJobs (id, gameId, kind, status, prompt, model, resultExt, completedAt, updatedAt, lastWorkerId)
+     VALUES (?, ?, ?, ?, ?, 'z-image-turbo', ?, ?, ?, 'worker-1')`,
+    id,
+    gameId,
+    kind,
+    status,
+    `a run ${id}`,
+    resultExt,
+    at(minute),
+    at(minute),
+  )
+
+const page = async (query = ''): Promise<LibraryPage> => {
+  const response = await worker.request(`${ITEMS}${query}`, { cookie })
+  expect(response.status).toBe(200)
+  return response.json<LibraryPage>()
+}
+
+const ids = (items: ReadonlyArray<LibraryItem>) => items.map((item) => item.id)
+
+beforeAll(async () => {
+  worker = await startStudioWorker()
+  cookie = await worker.signIn(OWNER_EMAIL)
+  owner = await uidOf(OWNER_EMAIL)
+  // A member without a name goes by their e-mail’s name.
+  await run(`UPDATE user SET name = '' WHERE id = ?`, owner)
+  await run(
+    `INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('maker-1', 'Jay', ?, 1, 0, 0)`,
+    MAKER_EMAIL,
+  )
+  maker = await uidOf(MAKER_EMAIL)
+
+  // Make: a local picture with its run, a hosted one, a failed one.
+  await job('__prototype__', 'run-a', 'image', 1, null)
+  await picture('pic-a', owner, 1, { runId: 'run-a', prompt: 'A harbour in fog' })
+  await picture('pic-b', maker, 2, {
+    route: 'hosted',
+    model: 'gemini-nano-banana-3',
+    prompt: 'A red fox',
+  })
+  await picture('pic-failed', owner, 3, { status: 'failed' })
+  // Make: a drawing and a 3D model made from a picture.
+  await run(
+    `INSERT INTO studioPlaygroundSvgs (id, uid, modelId, temperature, status, pictureKey, assetKey, createdAt)
+     VALUES ('svg-a', ?, 'vtracer', 0.5, 'done', 'x', '__prototype__/svg/svg-a', ?)`,
+    maker,
+    at(4),
+  )
+  await put('__prototype__/svg/svg-a/latest.svg', '<svg/>', 'image/svg+xml')
+  await run(
+    `INSERT INTO studioPlaygroundMeshes (id, uid, modelId, status, pictureKey, assetKey, seed, createdAt)
+     VALUES ('mesh-a', ?, 'trellis2-ultrashape', 'done', '__prototype__/run-inputs/mesh-a-picture', '__prototype__/mesh/mesh-a', 1, ?)`,
+    owner,
+    at(5),
+  )
+  await put('__prototype__/mesh/mesh-a/latest.glb', 'glb', 'model/gltf-binary')
+  await put('__prototype__/run-inputs/mesh-a-picture', 'png of the mesh', 'image/png')
+  // Songs and sounds, with a cover drawn for the song.
+  await run(
+    `INSERT INTO studioMusicJobs (id, game, prompt, title, status, assetKey, coverKey, createdBy, createdAt, updatedAt)
+     VALUES ('song-a', '__prototype__', 'slow piano', 'Harbour Lights', 'done', '__prototype__/music/song-a/v1.mp3',
+             '__prototype__/image/cover-a', ?, ?, ?)`,
+    owner,
+    at(6),
+    at(6),
+  )
+  await put('__prototype__/music/song-a/v1.mp3', 'mp3', 'audio/mpeg')
+  await put('__prototype__/image/cover-a/latest.webp', 'cover', 'image/webp')
+  await run(
+    `INSERT INTO studioSfxJobs (id, game, prompt, status, assetKey, createdBy, createdAt, updatedAt)
+     VALUES ('sound-a', '__prototype__', 'a bell', 'done', '__prototype__/sfx/sound-a/v1.mp3', ?,
+             '2026-12-20 10:07:00', '2026-12-20 10:07:00')`,
+    maker,
+  )
+  await put('__prototype__/sfx/sound-a/v1.mp3', 'bell', 'audio/mpeg')
+  // Brainstorm: a picture is private to its maker (brainstorming.md), never the team’s.
+  for (const [id, ext, minute] of [['idea-a', 'webp', 8]] as const) {
+    await job('brainstorm', id, 'image', minute, ext)
+    await run(
+      `INSERT INTO brainstormPictures (id, brainstormId, uid, queryId, slot, position, direction, prompt, fullPrompt,
+                                       modelId, seed, createdAt)
+       VALUES (?, 'b', ?, 'q', 'wide', 0, 'd', ?, 'full', 'z-image-turbo', 1, ?)`,
+      id,
+      maker,
+      `an idea ${id}`,
+      at(minute),
+    )
+  }
+  await put('brainstorm/image/idea-a/latest.webp', 'idea', 'image/webp')
+  // Runs an app or an agent queued; system projects and failed runs are nobody's work.
+  await job('findTheDifferences', 'app-a', 'image', 10, 'webp')
+  await put('findTheDifferences/image/app-a/latest.webp', 'app', 'image/webp')
+  await job('_bench', 'bench-a', 'image', 11, 'webp')
+  await job('adhoc', 'failed-a', 'image', 12, null, 'failed')
+})
+
+afterAll(async () => {
+  await worker.dispose()
+})
+
+describe('the library', () => {
+  it('lists every finished asset of the team with its maker, newest first', async () => {
+    const { items, next } = await page()
+    expect(ids(items)).toEqual([
+      'run.app-a',
+      'sound.sound-a',
+      'song.song-a',
+      'model.mesh-a',
+      'drawing.svg-a',
+      'picture.pic-b',
+      'picture.pic-a',
+    ])
+    expect(next).toBeNull()
+    const byId = new Map(items.map((item) => [item.id, item]))
+    expect(byId.get('picture.pic-a')).toEqual({
+      id: 'picture.pic-a',
+      kind: 'picture',
+      title: 'A harbour in fog',
+      prompt: 'A harbour in fog',
+      maker: { id: owner, name: 'owner' },
+      project: '__prototype__',
+      model: 'z-image-turbo',
+      machine: 'worker-1',
+      madeAt: at(1),
+      asset: '__prototype__/image/pic-a',
+      file: `${ITEMS}/picture.pic-a/file`,
+      face: `${ITEMS}/picture.pic-a/face`,
+    })
+    expect(byId.get('picture.pic-b')).toMatchObject({
+      maker: { id: maker, name: 'Jay' },
+      machine: null,
+    })
+    expect(byId.get('song.song-a')).toMatchObject({
+      kind: 'song',
+      title: 'Harbour Lights',
+      asset: '__prototype__/music/song-a',
+    })
+    expect(byId.get('sound.sound-a')).toMatchObject({ kind: 'sound', face: null, madeAt: at(7) })
+    expect(byId.get('model.mesh-a')).toMatchObject({ kind: 'model', title: null })
+    expect(byId.get('run.app-a')).toMatchObject({ maker: null, project: 'findTheDifferences' })
+  })
+
+  it('finds assets by kind and by words', async () => {
+    expect(ids((await page('?kind=picture')).items)).toEqual([
+      'run.app-a',
+      'picture.pic-b',
+      'picture.pic-a',
+    ])
+    expect(ids((await page('?words=FOX')).items)).toEqual(['picture.pic-b'])
+    expect(ids((await page('?words=jay&kind=drawing')).items)).toEqual(['drawing.svg-a'])
+    expect((await worker.request(`${ITEMS}?kind=video`, { cookie })).status).toBe(400)
+  })
+
+  it('reads in pages', async () => {
+    const first = await page('?limit=3')
+    expect(ids(first.items)).toEqual(['run.app-a', 'sound.sound-a', 'song.song-a'])
+    const second = await page(`?limit=3&cursor=${encodeURIComponent(first.next ?? '')}`)
+    expect(ids(second.items)).toEqual(['model.mesh-a', 'drawing.svg-a', 'picture.pic-b'])
+    const last = await page(`?limit=3&cursor=${encodeURIComponent(second.next ?? '')}`)
+    expect(ids(last.items)).toEqual(['picture.pic-a'])
+    expect(last.next).toBeNull()
+    expect((await worker.request(`${ITEMS}?cursor=nonsense`, { cookie })).status).toBe(400)
+  })
+
+  it('reads one asset by its id', async () => {
+    const response = await worker.request(`${ITEMS}/model.mesh-a`, { cookie })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      id: 'model.mesh-a',
+      file: `${ITEMS}/model.mesh-a/file`,
+      face: `${ITEMS}/model.mesh-a/face`,
+    })
+    expect((await worker.request(`${ITEMS}/picture.pic-failed`, { cookie })).status).toBe(404)
+  })
+
+  it('serves an asset’s file and the picture that shows it', async () => {
+    const text = async (path: string) => {
+      const response = await worker.request(path, { cookie })
+      return [response.status, response.status === 200 ? await response.text() : null] as const
+    }
+    expect(await text(`${ITEMS}/picture.pic-a/file`)).toEqual([200, 'webp pic-a'])
+    expect(await text(`${ITEMS}/model.mesh-a/file`)).toEqual([200, 'glb'])
+    expect(await text(`${ITEMS}/model.mesh-a/face`)).toEqual([200, 'png of the mesh'])
+    expect(await text(`${ITEMS}/song.song-a/file`)).toEqual([200, 'mp3'])
+    expect(await text(`${ITEMS}/song.song-a/face`)).toEqual([200, 'cover'])
+    expect(await text(`${ITEMS}/idea.idea-a/face`)).toEqual([404, null])
+    expect(await text(`${ITEMS}/run.idea-a/file`)).toEqual([404, null])
+    expect(await text(`${ITEMS}/run.app-a/file`)).toEqual([200, 'app'])
+    expect(await text(`${ITEMS}/sound.sound-a/face`)).toEqual([404, null])
+    expect(await text(`${ITEMS}/picture.pic-failed/file`)).toEqual([404, null])
+    expect(await text(`${ITEMS}/run.bench-a/file`)).toEqual([404, null])
+    expect(await text(`${ITEMS}/nothing/file`)).toEqual([404, null])
+  })
+
+  it('names the file after the asset when it is downloaded', async () => {
+    const response = await worker.request(`${ITEMS}/song.song-a/file`, { cookie })
+    expect(response.headers.get('content-disposition')).toBe(
+      'inline; filename="harbour-lights.mp3"',
+    )
+  })
+
+  it('shows the runs from before extensions were kept once 0020 marks them', async () => {
+    await job('adhoc', 'old-run', 'image', 30, null)
+    await put('adhoc/image/old-run/latest.webp', 'old run', 'image/webp')
+    expect(ids((await page('?words=old-run')).items)).toEqual([])
+    const statements = (await readFile(resolve(import.meta.dirname, MIGRATION), 'utf8')).split(
+      '--> statement-breakpoint',
+    )
+    for (const statement of statements) await run(statement)
+    expect(ids((await page('?words=old-run')).items)).toEqual(['run.old-run'])
+  })
+
+  it('shows a run that finished before its maker’s page read it, but not an edit awaiting its blend', async () => {
+    await job('__prototype__', 'mesh-late', 'mesh', 40, 'glb')
+    await run(
+      `INSERT INTO studioPlaygroundMeshes (id, uid, modelId, status, pictureKey, seed, createdAt)
+       VALUES ('mesh-late', ?, 'trellis2-ultrashape', 'pending', '__prototype__/run-inputs/mesh-a-picture', 1, ?)`,
+      owner,
+      at(40),
+    )
+    await put('__prototype__/mesh/mesh-late/latest.glb', 'late glb', 'model/gltf-binary')
+    for (const [id, status, origin, minute] of [
+      ['pic-late', 'pending', 'generate', 41],
+      ['edit-late', 'landed', 'edit', 42],
+    ] as const) {
+      await job('__prototype__', `${id}-run`, 'image', minute, 'webp')
+      await run(
+        `INSERT INTO studioPlaygroundImages (id, uid, origin, prompt, modelId, route, runId, status, createdAt)
+         VALUES (?, ?, ?, 'late', 'z-image-turbo', 'local', ?, ?, ?)`,
+        id,
+        owner,
+        origin,
+        `${id}-run`,
+        status,
+        at(minute),
+      )
+      await put(`__prototype__/image/${id}-run/latest.webp`, `webp ${id}`, 'image/webp')
+    }
+    await job('__prototype__', 'song-late', 'music', 43, 'mp3')
+    await run(
+      `INSERT INTO studioMusicJobs (id, game, prompt, status, createdBy, createdAt, updatedAt)
+       VALUES ('song-late', '__prototype__', 'late song', 'processing', ?, ?, ?)`,
+      owner,
+      at(43),
+      at(43),
+    )
+    await put('__prototype__/music/song-late/latest.mp3', 'late mp3', 'audio/mpeg')
+
+    expect(ids((await page('?limit=3')).items)).toEqual([
+      'song.song-late',
+      'picture.pic-late',
+      'model.mesh-late',
+    ])
+    const text = async (path: string) => (await worker.request(path, { cookie })).text()
+    expect(await text(`${ITEMS}/model.mesh-late/file`)).toBe('late glb')
+    expect(await text(`${ITEMS}/picture.pic-late/face`)).toBe('webp pic-late')
+    expect(await text(`${ITEMS}/song.song-late/file`)).toBe('late mp3')
+  })
+
+  it('asks who is calling', async () => {
+    expect((await worker.request(ITEMS)).status).toBe(401)
+  })
+})

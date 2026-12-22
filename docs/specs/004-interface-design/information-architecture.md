@@ -165,16 +165,26 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Library
 
-- A search field, a Kind segmented control (All, Pictures, SVG, Sounds) and toggle chips (Mine, Favourites,
-  Waiting for review, Sent to an app) that combine.
+- A search field (words, maker, project or model), a Kind segmented control (All, Pictures, Drawings, 3D, Songs,
+  Sounds) and toggle chips (Mine, Favourites, Waiting for review, Sent to an app) that combine.
+- The kind and the words live in the address (`/library?kind=model&words=fox&item=<id>`); typing rests 300 ms first.
 - Tiles show the picture only; the title and maker appear on hover or focus, and always below the tile on touch.
 - A waiting item carries a "Waiting" label on its tile in every state.
 - Selecting a tile opens a side panel: the picture, maker, model and machine, versions, where it was sent, the prompt,
   and Use as start, Send again, Download.
-- Library lists the team's finished runs with a readable file (local runs; a run stores its file's extension for this);
-  the panel shows the prompt, project, model, machine and when, with Download; a sound plays in the audio player
-  (default).
-  Mine, Favourites, Waiting for review, Sent to an app and the panel's versions and sends join with Review and Destinations.
+- Library lists every finished asset of the team with its maker, newest first, 60 at a time with Show more: Make's
+  pictures (local and hosted), drawings and 3D models, songs, sounds, and the runs apps and agents queued (default).
+- A record its maker's page has not yet brought up to its finished job shows by the job's file; an edit waits for its
+  blend (default).
+- Brainstorm's pictures are private to their maker and never listed; nor are the runs that check machines and models
+  (`_bench`, `_warmup`, `_verification`) (default).
+- Each kind has a face: a picture or drawing itself, a 3D model the picture it was made from, a song its cover, a
+  sound a quiet glyph; a tile that is not a picture carries its kind as a word (SVG, 3D, Song, Sound) (default).
+- Under a tile: its title, else its kind, and its maker, else its project (an app's or an agent's run has no maker).
+- The panel shows the asset (a picture, a 3D model in the viewer, a song or sound in the audio player), then Made by,
+  project, model, machine and when, with Send to review and Download (default).
+- Mine, Favourites, Waiting for review, Sent to an app and the panel's versions and sends join with Review and
+  Destinations.
 
 ## Review
 
