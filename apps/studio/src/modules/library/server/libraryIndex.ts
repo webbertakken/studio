@@ -1,6 +1,7 @@
-// The Library's index (information-architecture.md, Library): one read over the records each way of making keeps
-// (Make's pictures, drawings and 3D models, songs, sounds) and the queue's runs no record claims (apps and agents),
-// so every finished asset shows once, with its maker, newest first. Brainstorm's pictures are private to their maker
+// The Library's index (information-architecture.md, Library): the records each way of making keeps (Make's pictures,
+// drawings and 3D models, songs, sounds) and the queue's runs of apps and agents, so every finished asset shows once,
+// with its maker, newest first. Each source walks its own index from where the page starts and stops when the page is
+// full (migration 0021), so a page costs what it shows. Brainstorm's pictures are private to their maker
 // (brainstorming.md) and never join it.
 import { BRAINSTORM_GAME_ID, WARM_UP_GAME_ID } from '../../../shared/brainstorm/limits'
 import { LIBRARY_KINDS, type LibraryItem, type LibraryKind } from '../../../shared/library'
@@ -8,8 +9,17 @@ import { BENCH_JOB_GAME_ID } from '../../../shared/types/bench'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
 import { VERIFICATION_GAME_ID } from '../../generation/server/verification/liveCheck'
 
-/** Projects whose runs check machines and models; nobody made them. */
-const SYSTEM_PROJECTS = [BENCH_JOB_GAME_ID, WARM_UP_GAME_ID, VERIFICATION_GAME_ID] as const
+/**
+ * Projects whose runs are not listed as runs: a Playground run shows by its maker's record, a Brainstorm run is its
+ * maker's alone, and the others check machines and models. In this order, as `graphicsJobsLibraryRuns` names them.
+ */
+const UNLISTED_PROJECTS = [
+  PLAYGROUND_PROJECT_ID,
+  BRAINSTORM_GAME_ID,
+  BENCH_JOB_GAME_ID,
+  WARM_UP_GAME_ID,
+  VERIFICATION_GAME_ID,
+] as const
 
 /** Where an asset's bytes are: a whole key, or an asset name whose `latest.*` holds them. */
 export type StoredFile = { readonly key: string; readonly latest: boolean }
@@ -23,16 +33,17 @@ export type IndexedItem = {
   readonly faceIsPrivate: boolean
 }
 
-/** The columns every source answers, in this order (`made`). */
-type MadeRow = {
+type Row = {
   readonly id: string
   readonly kind: LibraryKind
   readonly title: string | null
   readonly prompt: string | null
   readonly uid: string | null
+  readonly makerName: string | null
+  readonly makerEmail: string | null
   readonly project: string
   readonly model: string | null
-  readonly runId: string | null
+  readonly machine: string | null
   readonly madeAt: string
   readonly fileKey: string
   readonly fileLatest: 0 | 1
@@ -40,19 +51,41 @@ type MadeRow = {
   readonly faceLatest: 0 | 1
 }
 
-type Row = MadeRow & {
-  readonly makerName: string | null
-  readonly makerEmail: string | null
-  readonly machine: string | null
+/** A way of making: how its records read as items, each field an SQL expression. */
+type Source = {
+  readonly name: string
+  readonly table: string
+  /** Its index in the order pages are read in (migration 0021). */
+  readonly newest: string
+  readonly joins: string
+  /** Which of its records are finished assets. */
+  readonly finished: string
+  readonly rowId: string
+  readonly kind: string
+  /** The kinds its records can be; a page of another kind skips it. */
+  readonly kinds: ReadonlyArray<LibraryKind>
+  readonly title: string
+  readonly prompt: string
+  readonly uid: string
+  readonly project: string
+  readonly model: string
+  /** The queue job that ran it. */
+  readonly runId: string
+  /** The very expression its index holds, so a page walks the index in order. */
+  readonly madeAt: string
+  readonly fileKey: string
+  readonly fileLatest: 0 | 1
+  readonly faceKey: string
+  readonly faceLatest: 0 | 1
 }
 
 const iso = (column: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`
 
-/** A way of making, read as `made` rows; `rowId` names its row id for a read of one. */
-type Source = { readonly name: string; readonly rowId: string; readonly select: string }
-
 /** The asset name a finished queue job stored its file under. */
 const jobAsset = (job: string) => `${job}.gameId || '/' || ${job}.kind || '/' || ${job}.id`
+
+/** The key of the file a finished queue job stored. */
+const jobFile = (job: string) => `${jobAsset(job)} || '/latest.' || ${job}.resultExt`
 
 /**
  * A record catches up with its queue job only when its maker’s page reads it; until then the job’s own done state
@@ -62,106 +95,163 @@ const doneJob = (job: string, id: string, waiting: string) =>
   `LEFT JOIN graphicsJobs ${job} ON ${job}.id = ${id} AND ${waiting}
      AND ${job}.status = 'done' AND ${job}.resultExt IS NOT NULL`
 
-/** Each WHERE is one parenthesised condition, so a read of one row can add `AND <rowId> = ?`. */
+const PLAYGROUND = `'${PLAYGROUND_PROJECT_ID}'`
+
 const SOURCES: ReadonlyArray<Source> = [
   {
     // An edit waits ('landed') for its page to blend the frame into the picture: only the record has the picture.
     // An upload is what its maker put in, not something they made.
     name: 'picture',
+    table: 'studioPlaygroundImages i',
+    newest: 'studioPlaygroundImagesNewest',
+    joins: doneJob('j', 'i.runId', "i.status = 'pending' AND i.origin <> 'edit'"),
+    finished: `i.origin <> 'upload' AND ((i.status = 'done' AND i.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'i.id',
-    select: `SELECT 'picture.' || i.id, 'picture', i.prompt, i.prompt, i.uid, '${PLAYGROUND_PROJECT_ID}', i.modelId, i.runId,
-      ${iso('i.createdAt')}, coalesce(i.assetKey, ${jobAsset('j')}), 1, coalesce(i.assetKey, ${jobAsset('j')}), 1
-      FROM studioPlaygroundImages i ${doneJob('j', 'i.runId', "i.status = 'pending' AND i.origin <> 'edit'")}
-      WHERE i.origin <> 'upload' AND ((i.status = 'done' AND i.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
+    kind: `'picture'`,
+    kinds: ['picture'],
+    title: 'i.prompt',
+    prompt: 'i.prompt',
+    uid: 'i.uid',
+    project: PLAYGROUND,
+    model: 'i.modelId',
+    runId: 'i.runId',
+    madeAt: iso('i.createdAt'),
+    fileKey: `coalesce(i.assetKey, ${jobAsset('j')})`,
+    fileLatest: 1,
+    faceKey: `coalesce(i.assetKey, ${jobAsset('j')})`,
+    faceLatest: 1,
   },
   {
     name: 'drawing',
+    table: 'studioPlaygroundSvgs d',
+    newest: 'studioPlaygroundSvgsNewest',
+    joins: doneJob('j', 'd.id', "d.status = 'pending'"),
+    finished: `((d.status = 'done' AND d.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'd.id',
-    select: `SELECT 'drawing.' || d.id, 'drawing', NULL, NULL, d.uid, '${PLAYGROUND_PROJECT_ID}', d.modelId, d.id,
-      ${iso('d.createdAt')}, coalesce(d.assetKey, ${jobAsset('j')}), 1, coalesce(d.assetKey, ${jobAsset('j')}), 1
-      FROM studioPlaygroundSvgs d ${doneJob('j', 'd.id', "d.status = 'pending'")}
-      WHERE ((d.status = 'done' AND d.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
+    kind: `'drawing'`,
+    kinds: ['drawing'],
+    title: 'NULL',
+    prompt: 'NULL',
+    uid: 'd.uid',
+    project: PLAYGROUND,
+    model: 'd.modelId',
+    runId: 'd.id',
+    madeAt: iso('d.createdAt'),
+    fileKey: `coalesce(d.assetKey, ${jobAsset('j')})`,
+    fileLatest: 1,
+    faceKey: `coalesce(d.assetKey, ${jobAsset('j')})`,
+    faceLatest: 1,
   },
   {
     name: 'model',
+    table: 'studioPlaygroundMeshes m',
+    newest: 'studioPlaygroundMeshesNewest',
+    joins: doneJob('j', 'm.id', "m.status = 'pending'"),
+    finished: `((m.status = 'done' AND m.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'm.id',
-    select: `SELECT 'model.' || m.id, 'model', NULL, NULL, m.uid, '${PLAYGROUND_PROJECT_ID}', m.modelId, m.id,
-      ${iso('m.createdAt')}, coalesce(m.assetKey, ${jobAsset('j')}), 1, m.pictureKey, 0
-      FROM studioPlaygroundMeshes m ${doneJob('j', 'm.id', "m.status = 'pending'")}
-      WHERE ((m.status = 'done' AND m.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
+    kind: `'model'`,
+    kinds: ['model'],
+    title: 'NULL',
+    prompt: 'NULL',
+    uid: 'm.uid',
+    project: PLAYGROUND,
+    model: 'm.modelId',
+    runId: 'm.id',
+    madeAt: iso('m.createdAt'),
+    fileKey: `coalesce(m.assetKey, ${jobAsset('j')})`,
+    fileLatest: 1,
+    faceKey: 'm.pictureKey',
+    faceLatest: 0,
   },
   {
     // A song’s cover is its own run; until the song catches up with it, the cover run’s file stands in.
     name: 'song',
+    table: 'studioMusicJobs s',
+    newest: 'studioMusicJobsNewest',
+    joins: `${doneJob('j', 's.id', "s.status NOT IN ('done', 'failed')")}
+      ${doneJob('c', 's.coverRunId', 's.coverKey IS NULL')}`,
+    finished: `((s.status = 'done' AND s.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 's.id',
-    select: `SELECT 'song.' || s.id, 'song', coalesce(s.title, s.prompt), s.prompt, s.createdBy, s.game, s.model, s.id,
-      ${iso('s.createdAt')}, coalesce(s.assetKey, ${jobAsset('j')} || '/latest.' || j.resultExt), 0,
-      coalesce(s.coverKey, ${jobAsset('c')}), 1
-      FROM studioMusicJobs s ${doneJob('j', 's.id', "s.status NOT IN ('done', 'failed')")}
-      ${doneJob('c', 's.coverRunId', 's.coverKey IS NULL')}
-      WHERE ((s.status = 'done' AND s.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
+    kind: `'song'`,
+    kinds: ['song'],
+    title: 'coalesce(s.title, s.prompt)',
+    prompt: 's.prompt',
+    uid: 's.createdBy',
+    project: 's.game',
+    model: 's.model',
+    runId: 's.id',
+    madeAt: iso('s.createdAt'),
+    fileKey: `coalesce(s.assetKey, ${jobFile('j')})`,
+    fileLatest: 0,
+    faceKey: `coalesce(s.coverKey, ${jobAsset('c')})`,
+    faceLatest: 1,
   },
   {
     name: 'sound',
+    table: 'studioSfxJobs x',
+    newest: 'studioSfxJobsNewest',
+    joins: doneJob('j', 'x.id', "x.status NOT IN ('done', 'failed')"),
+    finished: `((x.status = 'done' AND x.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'x.id',
-    select: `SELECT 'sound.' || x.id, 'sound', x.prompt, x.prompt, x.createdBy, x.game, x.model, x.id,
-      ${iso('x.createdAt')}, coalesce(x.assetKey, ${jobAsset('j')} || '/latest.' || j.resultExt), 0, NULL, 0
-      FROM studioSfxJobs x ${doneJob('j', 'x.id', "x.status NOT IN ('done', 'failed')")}
-      WHERE ((x.status = 'done' AND x.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
+    kind: `'sound'`,
+    kinds: ['sound'],
+    title: 'x.prompt',
+    prompt: 'x.prompt',
+    uid: 'x.createdBy',
+    project: 'x.game',
+    model: 'x.model',
+    runId: 'x.id',
+    madeAt: iso('x.createdAt'),
+    fileKey: `coalesce(x.assetKey, ${jobFile('j')})`,
+    fileLatest: 0,
+    faceKey: 'NULL',
+    faceLatest: 0,
   },
   {
-    // A run no maker's record claims: an app's or an agent's, or one whose record is gone.
+    // A run an app or an agent queued. A song’s, a sound’s and a cover’s run show by the song or the sound.
     name: 'run',
+    table: 'graphicsJobs r',
+    newest: 'graphicsJobsLibraryRuns',
+    joins: '',
+    finished: `r.status = 'done' AND r.resultExt IS NOT NULL
+      AND r.gameId NOT IN (${UNLISTED_PROJECTS.map((project) => `'${project}'`).join(', ')})
+      AND r.kind IN ('image', 'edit', 'svg', 'mesh', 'music', 'sound')
+      AND NOT EXISTS (SELECT 1 FROM studioMusicJobs WHERE id = r.id)
+      AND NOT EXISTS (SELECT 1 FROM studioSfxJobs WHERE id = r.id)
+      AND NOT EXISTS (SELECT 1 FROM studioMusicJobs WHERE coverRunId = r.id)`,
     rowId: 'r.id',
-    select: `SELECT 'run.' || r.id,
-      CASE r.kind WHEN 'svg' THEN 'drawing' WHEN 'mesh' THEN 'model' WHEN 'music' THEN 'song'
-        WHEN 'sound' THEN 'sound' ELSE 'picture' END,
-      r.prompt, r.prompt, NULL, r.gameId, r.model, r.id,
-      ${iso('coalesce(r.completedAt, r.updatedAt)')},
-      r.gameId || '/' || r.kind || '/' || r.id || '/latest.' || r.resultExt, 0,
-      CASE WHEN r.kind IN ('image', 'edit', 'svg')
-        THEN r.gameId || '/' || r.kind || '/' || r.id || '/latest.' || r.resultExt END, 0
-      FROM graphicsJobs r
-      WHERE r.status = 'done' AND r.resultExt IS NOT NULL
-        AND r.kind IN ('image', 'edit', 'svg', 'mesh', 'music', 'sound')
-        AND r.gameId NOT IN (${SYSTEM_PROJECTS.map((project) => `'${project}'`).join(', ')})
-        AND r.gameId <> '${BRAINSTORM_GAME_ID}' -- private to its maker
-        AND r.id NOT IN (SELECT runId FROM studioPlaygroundImages WHERE runId IS NOT NULL)
-        AND r.id NOT IN (SELECT id FROM studioPlaygroundSvgs)
-        AND r.id NOT IN (SELECT id FROM studioPlaygroundMeshes)
-        AND r.id NOT IN (SELECT id FROM studioMusicJobs)
-        AND r.id NOT IN (SELECT coverRunId FROM studioMusicJobs WHERE coverRunId IS NOT NULL)
-        AND r.id NOT IN (SELECT id FROM studioSfxJobs)`,
+    kind: `CASE r.kind WHEN 'svg' THEN 'drawing' WHEN 'mesh' THEN 'model' WHEN 'music' THEN 'song'
+      WHEN 'sound' THEN 'sound' ELSE 'picture' END`,
+    kinds: LIBRARY_KINDS,
+    title: 'r.prompt',
+    prompt: 'r.prompt',
+    uid: 'NULL',
+    project: 'r.gameId',
+    model: 'r.model',
+    runId: 'r.id',
+    madeAt: iso('coalesce(r.completedAt, r.updatedAt)'),
+    fileKey: jobFile('r'),
+    fileLatest: 0,
+    faceKey: `CASE WHEN r.kind IN ('image', 'edit', 'svg') THEN ${jobFile('r')} END`,
+    faceLatest: 0,
   },
 ]
-
-/** D1 refuses a compound SELECT of more than five terms; the sources are read in groups of this many. */
-const TERMS_PER_COMPOUND = 4
-
-/** Every source's rows as one compound, nested so that no compound passes D1's limit. */
-const madeOf = (selects: ReadonlyArray<string>): string =>
-  selects.length <= TERMS_PER_COMPOUND
-    ? selects.join('\n UNION ALL \n')
-    : Array.from(
-        { length: Math.ceil(selects.length / TERMS_PER_COMPOUND) },
-        (_, group) =>
-          `SELECT * FROM (${selects
-            .slice(group * TERMS_PER_COMPOUND, (group + 1) * TERMS_PER_COMPOUND)
-            .join('\n UNION ALL \n')})`,
-      ).join('\n UNION ALL \n')
 
 /** A 3D model’s face is the picture its maker gave for it, often a photograph of their own. */
 const PRIVATE_FACES = 'model.'
 
-const MADE_COLUMNS =
-  'id, kind, title, prompt, uid, project, model, runId, madeAt, fileKey, fileLatest, faceKey, faceLatest'
+const itemId = (source: Source): string => `'${source.name}.' || ${source.rowId}`
 
-const read = (made: string, where: string) => `
-  WITH made (${MADE_COLUMNS}) AS (${made})
-  SELECT made.*, nullif(u.name, '') AS makerName, u.email AS makerEmail,
-    (SELECT coalesce(j.claimedBy, j.lastWorkerId) FROM graphicsJobs j WHERE j.id = made.runId LIMIT 1) AS machine
-  FROM made LEFT JOIN user u ON u.id = made.uid
-  ${where}`
+/** A source’s finished records in `table` as rows, with their maker and the machine that ran them. */
+const read = (source: Source, table: string): string => `
+  SELECT ${itemId(source)} AS id, ${source.kind} AS kind, ${source.title} AS title, ${source.prompt} AS prompt,
+    ${source.uid} AS uid, nullif(u.name, '') AS makerName, u.email AS makerEmail,
+    ${source.project} AS project, ${source.model} AS model,
+    (SELECT coalesce(w.claimedBy, w.lastWorkerId) FROM graphicsJobs w WHERE w.id = ${source.runId} LIMIT 1) AS machine,
+    ${source.madeAt} AS madeAt, ${source.fileKey} AS fileKey, ${source.fileLatest} AS fileLatest,
+    ${source.faceKey} AS faceKey, ${source.faceLatest} AS faceLatest
+  FROM ${table} ${source.joins} LEFT JOIN user u ON u.id = ${source.uid}
+  WHERE ${source.finished}`
 
 /** What the Library is asked for: a kind, words, and where the page starts. */
 export type LibraryQuery = {
@@ -227,46 +317,31 @@ const indexedOf = (row: Row): IndexedItem => {
   }
 }
 
-export class LibraryIndex {
-  private readonly db: D1Database
+/** Newest first, then by id: the order every source is read in, and the order pages are cut in. */
+const newestFirst = (a: Row, b: Row): number => {
+  if (a.madeAt !== b.madeAt) return a.madeAt < b.madeAt ? 1 : -1
+  return a.id < b.id ? 1 : -1
+}
 
-  constructor(db: D1Database) {
+export class LibraryIndex {
+  private readonly db: Pick<D1Database, 'prepare' | 'batch'>
+
+  constructor(db: Pick<D1Database, 'prepare' | 'batch'>) {
     this.db = db
   }
 
   /** One page of the team's finished assets, newest first. */
   async page(query: LibraryQuery): Promise<{ items: IndexedItem[]; next: Cursor | null }> {
-    const conditions: string[] = []
-    const values: unknown[] = []
-    if (query.kind) {
-      conditions.push('made.kind = ?')
-      values.push(query.kind)
-    }
-    const words = query.words.trim().toLowerCase()
-    if (words !== '') {
-      conditions.push(`instr(lower(coalesce(made.title, '') || ' ' || coalesce(made.prompt, '') || ' ' ||
-        made.project || ' ' || coalesce(made.model, '') || ' ' || coalesce(u.name, '') || ' ' ||
-        coalesce(u.email, '')), ?) > 0`)
-      values.push(words)
-    }
-    if (query.after) {
-      conditions.push('(made.madeAt < ? OR (made.madeAt = ? AND made.id < ?))')
-      values.push(query.after.madeAt, query.after.madeAt, query.after.id)
-    }
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const made = madeOf(SOURCES.map((source) => source.select))
-    const { results } = await this.db
-      .prepare(`${read(made, where)} ORDER BY made.madeAt DESC, made.id DESC LIMIT ?`)
-      .bind(...values, query.limit + 1)
-      .all<Row>()
-    const items = results.slice(0, query.limit).map(indexedOf)
+    const { kind } = query
+    const sources = kind ? SOURCES.filter((source) => source.kinds.includes(kind)) : SOURCES
+    const answers = await this.db.batch<Row>(sources.map((source) => this.newestOf(source, query)))
+    const rows = answers.flatMap((answer) => answer.results).toSorted(newestFirst)
+    const items = rows.slice(0, query.limit).map(indexedOf)
     const last = items.at(-1)
     return {
       items,
       next:
-        results.length > query.limit && last
-          ? { madeAt: last.item.madeAt, id: last.item.id }
-          : null,
+        rows.length > query.limit && last ? { madeAt: last.item.madeAt, id: last.item.id } : null,
     }
   }
 
@@ -276,9 +351,38 @@ export class LibraryIndex {
     const source = SOURCES.find((each) => each.name === id.slice(0, dot))
     if (!source) return null
     const row = await this.db
-      .prepare(read(`${source.select} AND ${source.rowId} = ?`, ''))
+      .prepare(`${read(source, source.table)} AND ${source.rowId} = ?`)
       .bind(id.slice(dot + 1))
       .first<Row>()
     return row ? indexedOf(row) : null
+  }
+
+  /** A source’s part of a page, and one more row to tell whether another page follows. */
+  private newestOf(source: Source, query: LibraryQuery): D1PreparedStatement {
+    const conditions: string[] = []
+    const values: unknown[] = []
+    if (query.kind && source.kinds.length > 1) {
+      conditions.push(`${source.kind} = ?`)
+      values.push(query.kind)
+    }
+    const words = query.words.trim().toLowerCase()
+    if (words !== '') {
+      const said = [source.title, source.prompt, source.project, source.model, 'u.name', 'u.email']
+      conditions.push(
+        `instr(lower(${said.map((each) => `coalesce(${each}, '')`).join(` || ' ' || `)}), ?) > 0`,
+      )
+      values.push(words)
+    }
+    if (query.after) {
+      // The first condition alone lets the index start at the cursor; the second settles a shared instant.
+      conditions.push(`${source.madeAt} <= ? AND (${source.madeAt} < ? OR ${itemId(source)} < ?)`)
+      values.push(query.after.madeAt, query.after.madeAt, query.after.id)
+    }
+    const where = conditions.map((condition) => ` AND ${condition}`).join('')
+    return this.db
+      .prepare(
+        `${read(source, `${source.table} INDEXED BY ${source.newest}`)}${where} ORDER BY ${source.madeAt} DESC, ${source.rowId} DESC LIMIT ?`,
+      )
+      .bind(...values, query.limit + 1)
   }
 }
