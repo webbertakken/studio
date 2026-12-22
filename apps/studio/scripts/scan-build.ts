@@ -4,10 +4,10 @@ import { join, relative, resolve } from 'node:path'
 import { type BuiltFile, scanBuild } from './buildScan.ts'
 
 const appRoot = resolve(import.meta.dirname, '..')
-const distribution = join(appRoot, 'dist')
+const output = join(appRoot, '.cloudflare/output')
 
 const readAll = async (): Promise<BuiltFile[]> => {
-  const entries = await readdir(distribution, { recursive: true, withFileTypes: true })
+  const entries = await readdir(output, { recursive: true, withFileTypes: true })
   const files = entries.filter((entry) => entry.isFile() && !entry.name.endsWith('.woff2'))
   return Promise.all(
     files.map(async (entry) => {
@@ -19,7 +19,7 @@ const readAll = async (): Promise<BuiltFile[]> => {
 
 const files = await readAll()
 if (files.length === 0) {
-  process.stderr.write('scan-build: dist/ is empty; build first\n')
+  process.stderr.write('scan-build: .cloudflare/output is empty; build first\n')
   process.exit(1)
 }
 const findings = scanBuild(files)

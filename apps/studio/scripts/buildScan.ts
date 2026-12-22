@@ -1,5 +1,5 @@
 // What must never ship in a build (architecture.md, Sign in for development): the development
-// sign-in's route and label, and the local secrets file Vite copies beside the Worker.
+// sign-in's route and label, and a local secrets file.
 
 export type BuiltFile = { readonly path: string; readonly content: string }
 

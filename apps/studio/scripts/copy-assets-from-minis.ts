@@ -2,11 +2,10 @@
 // through the one-off copier Worker (scripts/assetCopier), which is bound to all three buckets: the Cloudflare API
 // allows 1,200 calls in five minutes for the whole token, too few for twelve thousand objects.
 //
-//   wrangler deploy -c <abs>/scripts/assetCopier/wrangler.jsonc, then `wrangler secret put COPIER_TOKEN -c ...`, both
-//   from a folder outside apps/studio: inside it, wrangler follows the app's .wrangler/deploy redirect to takken-studio.
+//   wrangler deploy -c <abs>/scripts/assetCopier/wrangler.jsonc, then `wrangler secret put COPIER_TOKEN -c ...`
 //   COPIER_URL=https://studio-asset-copier.<subdomain>.workers.dev COPIER_TOKEN=... node scripts/copy-assets-from-minis.ts
 //   ... --verify   (compares only: every source object must be there with its MD5)
-//   wrangler delete -c <abs>/scripts/assetCopier/wrangler.jsonc, from outside apps/studio too
+//   wrangler delete -c <abs>/scripts/assetCopier/wrangler.jsonc
 //
 // It only adds; run it again at any time. Writes its report under ~/.local/share/studio-split/<run>/.
 import { mkdirSync, writeFileSync } from 'node:fs'

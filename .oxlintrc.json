@@ -40,6 +40,7 @@
     "prototypes/**",
     "**/dist/**",
     "**/.wrangler/**",
+    "**/.cloudflare/**",
     "**/node_modules/**",
     "**/worker-configuration.d.ts"
   ],

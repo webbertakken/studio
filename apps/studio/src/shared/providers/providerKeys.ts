@@ -1,6 +1,6 @@
 /**
  * The provider keys the studio calls out with (docs/specs/015-studio/studio-platform.md#provider-keys):
- * Worker secrets, set with `wrangler secret put`. Absent or blank means not configured, and a call
+ * Worker secrets, set with `cf workers secrets update`. Absent or blank means not configured, and a call
  * that needs one is refused by name instead of reaching the provider with an empty key.
  * Only names and a configured flag ever leave this module, never a value.
  */

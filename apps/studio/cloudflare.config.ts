@@ -1,0 +1,67 @@
+import { bindings, defineConfig, defineWorker, exports, triggers } from 'cf/config'
+import { resolve } from 'node:path'
+import { localSettings } from './build/localSettings.ts'
+
+const NAME = 'takken-studio'
+
+/** The Worker as production runs it. */
+export const worker = defineWorker({
+  // Not "studio": minis' own studio Worker holds that name until it retires.
+  name: NAME,
+  entrypoint: './src/server/index.ts',
+  compatibilityDate: '2026-12-01',
+  // fetch_redirect_error: manifest reads and deliveries refuse redirects (apps.ts, deliveries.ts).
+  compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
+  workersDev: false,
+  // The studio's own host; Cloudflare keeps its DNS record and certificate.
+  domains: ['studio.takken.io'],
+  observability: { enabled: true, headSamplingRate: 1 },
+  // The app: Vite builds its files; the Worker answers /api and the worker wire first.
+  assets: {
+    notFoundHandling: 'single-page-application',
+    runWorkerFirst: ['/api/*', '/graphics/api/*', '/.well-known/jwks.json'],
+  },
+  // The hosted sweep every five minutes (src/server/index.ts).
+  triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
+  exports: { WorkerConnections: exports.durableObject({ storage: 'sqlite' }) },
+  env: {
+    // The Worker's secrets are not declared: a declared secret must exist to deploy, and most are optional.
+    // A deploy keeps every secret the Worker holds (architecture.md, Environment).
+    MODE: bindings.text('production'),
+    STUDIO_ORIGIN: bindings.text('https://studio.takken.io'),
+    STUDIO_OWNER_EMAIL: bindings.text('webber@takken.io'),
+    STUDIO_DB: bindings.d1({ name: 'studio', id: 'd513ca5a-e4da-4bfd-a109-016294bac307' }),
+    STUDIO_ASSETS: bindings.r2({ name: 'studio-assets' }),
+    WORKER_CONNECTIONS: bindings.durableObject({ worker: NAME, exportName: 'WorkerConnections' }),
+    // Workers AI writes Brainstorming's words in production; development and tests run without remote bindings.
+    AI: bindings.ai({ dev: { remote: true } }),
+    // Sign-in links, from the sending subdomain studio.takken.io (Cloudflare Email Service).
+    SIGN_IN_EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['sign-in@studio.takken.io'] }),
+    // Rate-limit namespaces are account-wide: minis' API holds 1001-1002 and its studio 2001-2002.
+    REGISTER_REQUEST_RATE_LIMIT: bindings.rateLimit({
+      namespace: '3001',
+      simple: { limit: 10, period: 60 },
+    }),
+    CLIENT_LOG_RATE_LIMIT: bindings.rateLimit({
+      namespace: '3002',
+      simple: { limit: 30, period: 60 },
+    }),
+    // Sign-in links for one e-mail (architecture.md, Sign-in link by e-mail).
+    SIGN_IN_RATE_LIMIT: bindings.rateLimit({
+      namespace: '3003',
+      simple: { limit: 3, period: 60 },
+    }),
+  },
+})
+
+/** Development runs the same Worker with the settings in .dev.vars; every other mode is production's. */
+export const configFor = (mode: string | undefined, settingsFile: string) => ({
+  worker:
+    mode === 'development'
+      ? { ...worker, env: { ...worker.env, ...localSettings(settingsFile) } }
+      : worker,
+})
+
+export default defineConfig(({ mode }) =>
+  configFor(mode, resolve(import.meta.dirname, '.dev.vars')),
+)
