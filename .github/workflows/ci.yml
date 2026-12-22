@@ -55,8 +55,6 @@ jobs:
       - run: yarn build
       - run: yarn scan:build
       # Schema first, then the code that reads it.
-      - working-directory: apps/studio
-        run: yarn wrangler d1 migrations apply STUDIO_DB --remote
-      - working-directory: apps/studio
-        # The build leaves .wrangler/deploy/config.json, which points wrangler at its output.
-        run: yarn wrangler deploy
+      - run: yarn workspace @studio/app db:migrate
+      # Deploys the build that was scanned; it never builds again.
+      - run: yarn workspace @studio/app deploy

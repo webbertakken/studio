@@ -17,7 +17,7 @@ this spec states how the studio runs the hosted ones.
 | `bfl`       | `https://api.bfl.ai/v1`        | `BFL_API_KEY`         | `x-key`                 | credits per task (1 credit = $0.01)  |
 | `replicate` | `https://api.replicate.com/v1` | `REPLICATE_API_TOKEN` | `Authorization: Bearer` | per output picture (official models) |
 
-- Keys are Worker secrets of the production and preview environments, set with `wrangler secret put`
+- Keys are Worker secrets of the production and preview environments, set with `cf workers secrets update`
   from the operator's `~/.secrets/bfl-api-token` and `~/.secrets/replicate-api-token`, piped from
   the file and never printed. They never leave the Worker: no route answers with one, no log carries
   one.

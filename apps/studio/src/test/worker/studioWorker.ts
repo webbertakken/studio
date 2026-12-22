@@ -1,7 +1,9 @@
-// A real D1 (workerd through wrangler's platform proxy) under the Hono app, for route tests.
+// A real D1 (workerd through Miniflare) under the Hono app, for route tests.
+
+import { Miniflare } from 'miniflare'
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { getPlatformProxy } from 'wrangler'
+import { worker } from '../../../cloudflare.config.ts'
 import { createApp } from '../../server/app'
 import type { StudioEnv } from '../../server/env'
 
@@ -9,6 +11,15 @@ const appRoot = resolve(import.meta.dirname, '../../..')
 
 export const TEST_ORIGIN = 'http://localhost:5400'
 export const OWNER_EMAIL = 'owner@studio.test'
+
+/** The deployed bindings Miniflare runs locally; the socket hub, Workers AI and mail are each test's own. */
+const {
+  STUDIO_DB,
+  STUDIO_ASSETS,
+  REGISTER_REQUEST_RATE_LIMIT,
+  CLIENT_LOG_RATE_LIMIT,
+  SIGN_IN_RATE_LIMIT,
+} = worker.env
 
 const applyMigrations = async (db: D1Database) => {
   const folder = resolve(appRoot, 'migrations')
@@ -25,14 +36,33 @@ const applyMigrations = async (db: D1Database) => {
 export type StudioWorker = Awaited<ReturnType<typeof startStudioWorker>>
 
 export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
-  const proxy = await getPlatformProxy<StudioEnv>({
-    configPath: resolve(appRoot, 'wrangler.jsonc'),
-    persist: false,
-    remoteBindings: false,
+  const runtime = new Miniflare({
+    // Never announced to the machine's other dev servers: a test stands alone.
+    enableDevRegistry: false,
+    workers: [
+      {
+        config: {
+          name: worker.name,
+          compatibilityDate: worker.compatibilityDate,
+          env: {
+            STUDIO_DB,
+            STUDIO_ASSETS,
+            REGISTER_REQUEST_RATE_LIMIT,
+            CLIENT_LOG_RATE_LIMIT,
+            SIGN_IN_RATE_LIMIT,
+          },
+          manifest: {
+            mainModule: 'index.js',
+            modules: { 'index.js': { type: 'esm', contents: 'export default {}' } },
+          },
+        },
+      },
+    ],
   })
-  await applyMigrations(proxy.env.STUDIO_DB)
+  const bindings = await runtime.getBindings<StudioEnv>()
+  await applyMigrations(bindings.STUDIO_DB)
   const env: StudioEnv = {
-    ...proxy.env,
+    ...bindings,
     MODE: 'development',
     STUDIO_ORIGIN: TEST_ORIGIN,
     STUDIO_OWNER_EMAIL: OWNER_EMAIL,
@@ -61,5 +91,5 @@ export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
     return cookie
   }
 
-  return { env, request, signIn, dispose: () => proxy.dispose() }
+  return { env, request, signIn, dispose: () => runtime.dispose() }
 }

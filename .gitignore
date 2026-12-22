@@ -5,6 +5,7 @@ node_modules/
 !.yarn/patches
 dist/
 .wrangler/
+.cloudflare/
 .dev.vars
 coverage/
 test-results/

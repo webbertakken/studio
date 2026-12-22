@@ -122,6 +122,9 @@
 - Bindings: `SIGN_IN_EMAIL` (send e-mail, sender `sign-in@studio.takken.io`), `SIGN_IN_RATE_LIMIT`.
 - Variables: `STUDIO_ORIGIN`, `STUDIO_OWNER_EMAIL`; secrets: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`.
+- `apps/studio/cloudflare.config.ts` declares the Worker: its bindings, variables, routes and Durable Object.
+- Development takes every key in `.dev.vars` over those values; every other mode ignores the file.
+- Secrets stay out of the config: a declared secret must exist before a deploy, and most are optional.
 - Without `BETTER_AUTH_SECRET` outside development, every authenticated route answers `503` and logs an incident.
 
 ## Observability

@@ -20,9 +20,9 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 
 - Production is the Worker `takken-studio` at https://studio.takken.io (custom domain), D1 `studio` and R2
   `studio-assets`, both in western Europe.
-- From a machine with the Cloudflare token: `yarn build`, then in `apps/studio`
-  `wrangler d1 migrations apply STUDIO_DB --remote` and `wrangler deploy` (the build points wrangler at its output).
-- Secrets live on the Worker (`wrangler secret put`): `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+- From a machine with the Cloudflare token: `yarn build && yarn scan:build`, then `yarn workspace @studio/app db:migrate`
+  and `yarn workspace @studio/app deploy`, which uploads that build as `apps/studio/cloudflare.config.ts` describes it.
+- Secrets live on the Worker (`cf workers secrets update <name> --worker takken-studio`): `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
 ## Licence
 

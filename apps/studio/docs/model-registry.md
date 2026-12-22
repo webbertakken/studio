@@ -212,7 +212,7 @@ These currently live in code; future work moves them into D1 too.
 ## Operator quickstart
 
 ```
-1.  Run migrations (yarn workspace @app/studio wrangler d1 migrations apply STUDIO_DB --local).
+1.  Run migrations (yarn workspace @studio/app db:migrate:local).
 2.  Open the studio and sign in.
 3.  Models page (`/models`): review the seeded `z-image-turbo-q4_k_m.gguf`
     row, hit "Save" to re-run the static check.

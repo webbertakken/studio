@@ -123,7 +123,7 @@ for (const [index, table] of MOVING_TABLES.entries()) {
     if (inFile.length > 0)
       execFileSync(
         'npx',
-        ['wrangler', 'd1', 'execute', 'STUDIO_DB', '--remote', '--yes', '--file', file],
+        ['wrangler', 'd1', 'execute', 'studio', '--remote', '--yes', '--file', file],
         {
           cwd: appRoot,
           stdio: ['ignore', 'ignore', 'inherit'],
