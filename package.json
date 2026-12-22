@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "prepare": "husky",
+    "postinstall": "husky",
     "dev": "yarn workspace @studio/app dev",
     "build": "yarn workspace @studio/app build",
     "format": "oxfmt --write .",
