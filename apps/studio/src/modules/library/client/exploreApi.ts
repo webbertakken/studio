@@ -1,13 +1,9 @@
 // Explore's calls (public-api.md, Library): a page of the team's work as bursts, and one work by its id.
 import { z } from 'zod'
 import { type ApiResult, callDecoded } from '../../../client/api'
-import {
-  LIBRARY_KINDS,
-  decodeLibraryItem,
-  type LibraryItem,
-  type LibraryKind,
-} from '../../../shared/library'
+import { LIBRARY_KINDS, type LibraryKind } from '../../../shared/library'
 import { decodeLibraryBurstPage, type LibraryBurstPage } from '../../../shared/libraryBursts'
+import { type LibraryApi, libraryApi } from './libraryApi'
 
 /** What the wall is filtered by, as the address holds it. */
 export type ExploreFilter = {
@@ -31,8 +27,7 @@ export type ExploreApi = {
     cursor?: string,
     limit?: number,
   ) => Promise<ApiResult<LibraryBurstPage>>
-  readonly item: (id: string) => Promise<ApiResult<LibraryItem>>
-}
+} & Pick<LibraryApi, 'item' | 'keepPoster'>
 
 /** How many stacks a page of the wall holds. */
 const STACKS_PER_PAGE = 40
@@ -47,7 +42,8 @@ export const exploreApi: ExploreApi = {
     query.set('limit', String(limit))
     return callDecoded(`/library/bursts?${query.toString()}`, decodeLibraryBurstPage)
   },
-  item: (id) => callDecoded(`/library/items/${encodeURIComponent(id)}`, decodeLibraryItem),
+  item: libraryApi.item,
+  keepPoster: libraryApi.keepPoster,
 }
 
 /** A page of the wall; the first is the route's, whose refusal is the route's error. */

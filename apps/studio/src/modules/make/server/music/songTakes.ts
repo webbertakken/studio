@@ -352,6 +352,21 @@ export function songViewOf(job: StudioMusicJob): SongRecord {
   }
 }
 
+/** Whether a song has no picture and none on its way: one may be drawn for it. */
+export const wantsCover = (job: StudioMusicJob): boolean =>
+  job.coverKey === null && !coverWaiting(job)
+
+/** Writes a song’s new title and cover run to its row; answers the song. */
+export async function rewriteArt(
+  database: MusicDatabase,
+  job: StudioMusicJob,
+  art: SongArt,
+): Promise<StudioMusicJob> {
+  const drawn = { ...artColumnsOf(art), updatedAt: new Date().toISOString() }
+  await database.update(studioMusicJobs).set(drawn).where(eq(studioMusicJobs.id, job.id))
+  return { ...job, ...drawn }
+}
+
 /** The row's columns of a song's title and cover. */
 export const artColumnsOf = (art: SongArt) => ({
   title: art.title,

@@ -404,4 +404,41 @@ describe('a song\u2019s title and cover', () => {
     })
     expect((await rowOf(id))?.coverError).toBe('out of memory')
   })
+
+  it('draws a picture on asking for a song that has none, and names it when nobody did', async () => {
+    const response = await generate({ prompt: 'Slow piano over rain', title: 'Harbour Lights' })
+    const { id } = await response.json<{ id: string }>()
+    const first = await rowOf(id)
+    const draw = (song: string) =>
+      worker.request(`/api/v1/music/jobs/${song}/cover`, { method: 'POST', cookie })
+    // Being drawn: asked again, nothing starts twice.
+    expect((await draw(id)).status).toBe(409)
+
+    await createGraphicsDatabase(worker.env.STUDIO_DB)
+      .update(graphicsJobs)
+      .set({ status: 'failed', lastError: 'out of memory' })
+      .where(eq(graphicsJobs.id, first?.coverRunId ?? ''))
+    const asked = await draw(id)
+    expect(asked.status).toBe(202)
+    expect((await asked.json<{ job: SongRecord }>()).job).toMatchObject({
+      id,
+      title: 'Harbour Lights',
+      coverWaiting: true,
+      coverPath: null,
+    })
+    const second = await rowOf(id)
+    expect(second?.coverError).toBeNull()
+    expect(second?.coverRunId).not.toBe(first?.coverRunId)
+    expect((await queueJob(second?.coverRunId ?? ''))?.kind).toBe('image')
+
+    // A song from before songs were named and drawn.
+    await worker.env.STUDIO_DB.prepare(
+      'UPDATE studioMusicJobs SET title = NULL, coverPrompt = NULL, coverRunId = NULL, coverRoute = NULL WHERE id = ?',
+    )
+      .bind(id)
+      .run()
+    expect((await draw(id)).status).toBe(202)
+    expect((await rowOf(id))?.title).toBe('Slow Piano Over')
+    expect((await draw('nothing')).status).toBe(404)
+  })
 })

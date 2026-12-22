@@ -26,6 +26,7 @@ const item = (id: string, overrides: Partial<LibraryItem> = {}): LibraryItem => 
   face: `/faces/${id}`,
   width: null,
   height: null,
+  wantsPoster: false,
   ...overrides,
 })
 
@@ -51,6 +52,7 @@ const apiOf = (pages: Record<string, LibraryPage> = {}, items: LibraryItem[] = [
       ? { ok: true as const, value: page }
       : { ok: false as const, status: 500, error: { error: 'down', code: 'internal' as const } }
   }),
+  keepPoster: vi.fn(),
   item: vi.fn(async (id: string) => {
     const found = items.find((each) => each.id === id)
     return found

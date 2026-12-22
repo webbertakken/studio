@@ -106,7 +106,7 @@ in D1, unread.
   failed anew.
 - **Result**: a GLB (40 000 triangles and 1024 px textures unless its settings say otherwise, at most 25 MiB) stored
   in R2 under `__prototype__/mesh/<runId>`; the Playground serves it to its owner, the Library to the team.
-- **Input**: the picture a run was made from is its owner's alone; the Library shows the team the model without it.
+- **Input**: the picture a run was made from is its owner's alone; the Library shows the team a picture of the model.
 - **Reading**: `GET /playground/api/meshes/models` lists the models; `GET /playground/api/meshes` the account's runs,
   newest first, each with its model, seed, settings, state, stage and times; `POST /playground/api/meshes`
   (multipart: `file`, `modelId`, optional `parameters`) starts one; `GET /playground/api/meshes/:id/model` and

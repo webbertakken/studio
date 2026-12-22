@@ -59,8 +59,12 @@ Everything the UI does goes through the public API, so agents and connected apps
 - An item answers its `maker` (`{ id, name }`, null for an app's or an agent's run), `asset` (the name Review and
   deliveries take), and where its `file` and `face` (the picture that shows it, or null) are served.
 - `/file` and `/face` need a caller; both answer one byte range and name the file after the asset
-  (`Content-Disposition`). A 3D model's `face` is the picture its maker put in: null for anyone but that member and
-  their agents.
+  (`Content-Disposition`). A 3D model's `face` is the picture kept of it; until one is (`wantsPoster`), it is the
+  picture its maker put in, null for anyone but that member and their agents.
+- `PUT /library/items/:id/poster` (`assets:write`; the body a PNG, JPEG or WebP of at most 1 MiB and 1024 px) keeps the
+  picture of a 3D model and answers the item; the first one stays, a later one is `409`.
+- `POST /music/jobs/:id/cover` draws a picture for a song that has none (`202 { job }`); a song that has one, or whose
+  picture is being drawn, is `409`.
 - Files are answered sandboxed (`Content-Security-Policy: sandbox`, `nosniff`), a drawing as `image/svg+xml`.
 
 ## Projects

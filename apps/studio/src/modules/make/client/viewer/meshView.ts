@@ -39,6 +39,15 @@ export const framedView = (center: Vector, radius: number): View => {
   return { position: plus(center, scaled(direction, distance)), target: center }
 }
 
+/** A model’s picture stands this much nearer than its frame: whole, but filling a tile. */
+const PICTURE_NEARER = 0.8
+
+/** The view a model’s picture is drawn from: the one it is first seen from, nearer. */
+export const pictureView = (framed: View): View => ({
+  target: framed.target,
+  position: plus(framed.target, scaled(minus(framed.position, framed.target), PICTURE_NEARER)),
+})
+
 /** Turn the camera around the target: `azimuth` around the vertical, `polar` towards a pole. */
 export const orbited = (view: View, azimuth: number, polar: number): View => {
   const offset = minus(view.position, view.target)

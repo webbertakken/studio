@@ -4,6 +4,7 @@ import {
   Dices,
   Download,
   FileMusic,
+  ImagePlus,
   Mic,
   Music2,
   Pause,
@@ -134,6 +135,7 @@ const SongActions = ({
   onAgain,
   onReuse,
   onCover,
+  onDraw,
 }: {
   song: Song
   name: string
@@ -143,6 +145,7 @@ const SongActions = ({
   onAgain: (song: Song) => void
   onReuse: (song: Song) => void
   onCover: (song: Song) => void
+  onDraw: (song: Song) => void
 }) => {
   const settled = song.model !== null && song.status !== 'pending' && song.status !== 'processing'
   const score = song.plan?.score ?? song.settings?.score ?? null
@@ -162,6 +165,16 @@ const SongActions = ({
             <span className="visually-hidden">Use the settings of {name}</span>
           </Pill>
         </>
+      ) : null}
+      {song.coverPath === null && !song.coverWaiting ? (
+        <Pill
+          variant="quiet"
+          icon={ImagePlus}
+          title="Draw its picture"
+          onClick={() => onDraw(song)}
+        >
+          <span className="visually-hidden">Draw a picture for {name}</span>
+        </Pill>
       ) : null}
       {song.model !== null && score ? (
         <Pill variant="quiet" icon={Mic} title="Make a cover" onClick={() => onCover(song)}>
@@ -201,6 +214,7 @@ export const SongRow = ({
   onAgain,
   onReuse,
   onCover,
+  onDraw,
   playing,
   onPlay,
 }: {
@@ -213,6 +227,8 @@ export const SongRow = ({
   onAgain: (song: Song) => void
   onReuse: (song: Song) => void
   onCover: (song: Song) => void
+  /** Ask for a picture for a song that has none. */
+  onDraw: (song: Song) => void
 }) => {
   const [details, setDetails] = useState(false)
   const detailsId = useId()
@@ -254,6 +270,7 @@ export const SongRow = ({
           onAgain={onAgain}
           onReuse={onReuse}
           onCover={onCover}
+          onDraw={onDraw}
         />
       </span>
       {details ? <SongDetails song={song} name={name} id={detailsId} /> : null}

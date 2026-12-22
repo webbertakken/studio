@@ -18,6 +18,7 @@ const item = (id: string, madeAt: string, overrides: Partial<LibraryItem> = {}):
   face: `/faces/${id}`,
   width: null,
   height: null,
+  wantsPoster: false,
   ...overrides,
 })
 

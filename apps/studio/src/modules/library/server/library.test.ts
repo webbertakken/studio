@@ -84,6 +84,17 @@ const job = (
     at(minute),
   )
 
+/** The start of a PNG that says it is `width` by `height`: as much as a header is read for. */
+const pngOf = (width: number, height: number): Uint8Array => {
+  const bytes = new Uint8Array(33)
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+  new DataView(bytes.buffer).setUint32(16, width)
+  new DataView(bytes.buffer).setUint32(20, height)
+  bytes[24] = 8
+  bytes[25] = 6
+  return bytes
+}
+
 const page = async (query = ''): Promise<LibraryPage> => {
   const response = await worker.request(`${ITEMS}${query}`, { cookie })
   expect(response.status).toBe(200)
@@ -203,6 +214,7 @@ describe('the library', () => {
       face: `${ITEMS}/picture.pic-a/face`,
       width: null,
       height: null,
+      wantsPoster: false,
     })
     expect(byId.get('picture.pic-b')).toMatchObject({
       maker: { id: maker, name: 'Jay' },
@@ -288,6 +300,53 @@ describe('the library', () => {
     expect((await worker.request(`${ITEMS}/model.mesh-a/face`, { cookie: other })).status).toBe(404)
     expect((await worker.request(`${ITEMS}/model.mesh-a/file`, { cookie: other })).status).toBe(200)
     expect((await worker.request(`${ITEMS}/model.mesh-a/face`, { cookie })).status).toBe(200)
+  })
+
+  it('keeps one picture of a 3D model, taken by whoever opens it first, for the whole team', async () => {
+    const other = await worker.signIn(MAKER_EMAIL)
+    const model = `${ITEMS}/model.mesh-a`
+    const read = async (as: string) =>
+      (await worker.request(model, { cookie: as })).json<LibraryItem>()
+    const put = (body: Uint8Array) =>
+      worker.request(`${model}/poster`, { method: 'PUT', cookie: other, body: new Blob([body]) })
+    expect(await read(other)).toMatchObject({ wantsPoster: true, face: null })
+    expect(await read(cookie)).toMatchObject({ wantsPoster: true, face: `${model}/face` })
+
+    const taken = await put(pngOf(640, 640))
+    expect(taken.status).toBe(201)
+    const pictured = { wantsPoster: false, face: `${model}/face?v=poster`, width: 640, height: 640 }
+    expect(await taken.json()).toMatchObject(pictured)
+    // The picture of the model takes the place of the one its maker put in, for its maker too.
+    for (const reader of [other, cookie]) {
+      expect(await read(reader)).toMatchObject(pictured)
+      const face = await worker.request(`${model}/face?v=poster`, { cookie: reader })
+      expect(face.headers.get('content-type')).toBe('image/png')
+      expect(new Uint8Array(await face.arrayBuffer())).toEqual(pngOf(640, 640))
+    }
+    expect((await put(pngOf(320, 320))).status).toBe(409)
+    expect(await read(cookie)).toMatchObject(pictured)
+  })
+
+  it('takes a picture of a 3D model only, and only a picture', async () => {
+    const put = async (id: string, body: Uint8Array) =>
+      (
+        await worker.request(`${ITEMS}/${id}/poster`, {
+          method: 'PUT',
+          cookie,
+          body: new Blob([body]),
+        })
+      ).status
+    await run(
+      `INSERT INTO studioPlaygroundMeshes (id, uid, modelId, status, pictureKey, assetKey, seed, createdAt)
+       VALUES ('mesh-b', ?, 'trellis2-ultrashape', 'done', 'x', '__prototype__/mesh/mesh-b', 1, '2026-01-01T00:00:00.000Z')`,
+      owner,
+    )
+    expect(await put('picture.pic-a', pngOf(640, 640))).toBe(400)
+    expect(await put('model.nothing', pngOf(640, 640))).toBe(404)
+    expect(await put('model.mesh-b', new TextEncoder().encode('<svg/>'))).toBe(422)
+    expect(await put('model.mesh-b', pngOf(4000, 4000))).toBe(422)
+    expect(await put('model.mesh-b', new Uint8Array(1_100_000))).toBe(413)
+    await run(`DELETE FROM studioPlaygroundMeshes WHERE id = 'mesh-b'`)
   })
 
   it('never serves an upload, not even by its id', async () => {

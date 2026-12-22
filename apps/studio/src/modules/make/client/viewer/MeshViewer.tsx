@@ -16,6 +16,7 @@ import {
   framedView,
   keyAction,
   LIGHTINGS,
+  pictureView,
   viewAfter,
   ZOOM_LIMITS,
   type Lighting,
@@ -29,6 +30,8 @@ export type MeshViewerProps = {
   readonly loadModel: (path: string) => Promise<ArrayBuffer>
   /** What the model is, for the viewer's accessible name. */
   readonly label: string
+  /** The model is shown: `draw` draws the picture its tile can show, or null once the viewer is gone. */
+  readonly onShown?: ((draw: () => Promise<Blob | null>) => void) | undefined
 }
 
 type Scene = {
@@ -91,7 +94,42 @@ const show = (scene: Scene, view: View) => {
   scene.render()
 }
 
-export default function MeshViewer({ modelPath, loadModel, label }: MeshViewerProps) {
+/** A model’s picture is a square of this many pixels: twice what a tile shows. */
+const PICTURE_SIDE = 640
+
+/**
+ * The model as a tile shows it: square, on nothing, from the side it is first seen from. Drawn on the viewer’s own
+ * canvas and put back within one frame, so whoever is turning the model sees none of it.
+ */
+const pictureOf = (scene: Scene, framed: View): Promise<Blob | null> => {
+  const { renderer, camera } = scene
+  const seen = viewOf(scene)
+  const { aspect } = camera
+  const ratio = renderer.getPixelRatio()
+  const size = renderer.getSize(new THREE.Vector2())
+  const look = (view: View, sides: number) => {
+    camera.aspect = sides
+    camera.position.copy(vector(view.position))
+    camera.lookAt(vector(view.target))
+    camera.updateProjectionMatrix()
+    scene.render()
+  }
+  renderer.setPixelRatio(1)
+  renderer.setSize(PICTURE_SIDE, PICTURE_SIDE, false)
+  look(pictureView(framed), 1)
+  const picture = document.createElement('canvas')
+  picture.width = PICTURE_SIDE
+  picture.height = PICTURE_SIDE
+  picture.getContext('2d')?.drawImage(renderer.domElement, 0, 0)
+  renderer.setPixelRatio(ratio)
+  renderer.setSize(size.x, size.y, false)
+  look(seen, aspect)
+  return new Promise((resolve) => {
+    picture.toBlob(resolve, 'image/webp', 0.9)
+  })
+}
+
+export default function MeshViewer({ modelPath, loadModel, label, onShown }: MeshViewerProps) {
   const helpId = useId()
   const frame = useRef<HTMLDivElement>(null)
   const scene = useRef<Scene | null>(null)
@@ -166,6 +204,11 @@ export default function MeshViewer({ modelPath, loadModel, label }: MeshViewerPr
     }
   }, [])
 
+  const shown = useRef(onShown)
+  useEffect(() => {
+    shown.current = onShown
+  }, [onShown])
+
   // The model: fetched through the member's session, parsed, framed whole.
   useEffect(() => {
     let cancelled = false
@@ -186,6 +229,9 @@ export default function MeshViewer({ modelPath, loadModel, label }: MeshViewerPr
         current.controls.maxDistance = distance * ZOOM_LIMITS.far
         show(current, view)
         setLoaded({ modelPath, error: null })
+        shown.current?.(async () =>
+          cancelled || scene.current !== current ? null : pictureOf(current, view),
+        )
       } catch (cause) {
         if (cancelled) return
         telemetry.degraded('playground', '3D model could not be shown', { modelPath, error: cause })

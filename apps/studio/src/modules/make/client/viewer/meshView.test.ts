@@ -6,6 +6,7 @@ import {
   KEY_ZOOM,
   LIGHTINGS,
   orbited,
+  pictureView,
   viewAfter,
   ZOOM_LIMITS,
   type View,
@@ -30,6 +31,15 @@ describe('the 3D viewer', () => {
     expect(distance(framedView(ORIGIN, 2))).toBeCloseTo(4 * distance(framedView(ORIGIN, 0.5)))
     // An empty model still gets a view.
     expect(distance(framedView(ORIGIN, 0))).toBeGreaterThan(0)
+  })
+
+  it('is drawn from the same side, nearer, and still whole', () => {
+    const framed = framedView({ x: 1, y: 2, z: 3 }, 0.5)
+    const view = pictureView(framed)
+    expect(view.target).toEqual(framed.target)
+    expect(distance(view)).toBeCloseTo(0.8 * distance(framed))
+    // The sphere around the model still fits the field of view.
+    expect(distance(view) * Math.sin(((35 / 2) * Math.PI) / 180)).toBeGreaterThan(0.5)
   })
 
   it('turns around the target at the same distance, and never over a pole', () => {

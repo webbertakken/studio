@@ -189,6 +189,11 @@ export const MusicMode = ({
     const refused = await compose(request.body)
     setRowRefusal(refused?.message ?? null)
   }
+  const drawPicture = async (song: Song) => {
+    const result = await api.drawPicture(song.id)
+    setRowRefusal(result.ok ? null : result.error.error)
+    if (result.ok) await onStarted()
+  }
   return (
     <div className="make">
       <section className="stage" aria-labelledby="music-title">
@@ -218,6 +223,7 @@ export const MusicMode = ({
                   const cover = SongDraft.coverOf(picked)
                   if (cover) fill(cover)
                 }}
+                onDraw={(picked) => void drawPicture(picked)}
                 playing={playingNow.current?.id === song.id ? playingNow.playing : null}
                 onPlay={play}
               />

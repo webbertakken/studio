@@ -9,6 +9,8 @@ import { projectName } from '../../../shared/projectNames'
 import type { MeshViewerProps } from '../../make/client/viewer/MeshViewer'
 import { SendToReview } from '../../review/client/SendToReview'
 import { isHeard, madeByOf, titleOf, wordsOf } from './assets'
+import { DrawSongPictureButton, type DrawSongPicture } from './DrawSongPicture'
+import type { DrawModel } from './keepPoster'
 
 export type AssetViewer = ComponentType<MeshViewerProps>
 
@@ -20,7 +22,15 @@ const loadModel = async (path: string): Promise<ArrayBuffer> => {
   return response.arrayBuffer()
 }
 
-const Shown = ({ item, Viewer }: { item: LibraryItem; Viewer: AssetViewer }) => {
+const Shown = ({
+  item,
+  Viewer,
+  onDrawn,
+}: {
+  item: LibraryItem
+  Viewer: AssetViewer
+  onDrawn: ((draw: DrawModel) => void) | undefined
+}) => {
   if (item.kind === 'model')
     return (
       <Suspense fallback={<p className="library-panel-art quiet">Loading the viewer</p>}>
@@ -28,6 +38,7 @@ const Shown = ({ item, Viewer }: { item: LibraryItem; Viewer: AssetViewer }) => 
           modelPath={item.file}
           loadModel={loadModel}
           label={item.maker ? `3D model by ${item.maker.name}` : '3D model'}
+          onShown={item.wantsPoster ? onDrawn : undefined}
         />
       </Suspense>
     )
@@ -40,6 +51,12 @@ const Shown = ({ item, Viewer }: { item: LibraryItem; Viewer: AssetViewer }) => 
     )
   return <img className="library-panel-art" src={item.file} alt={item.prompt ?? ''} />
 }
+
+const SONG = 'song.'
+
+/** The id of the song `item` is, when it has no picture to show; null otherwise. */
+const bareSongIdOf = (item: LibraryItem): string | null =>
+  item.face === null && item.id.startsWith(SONG) ? item.id.slice(SONG.length) : null
 
 const Fact = ({ term, value }: { term: string; value: string | null | undefined }) =>
   value ? (
@@ -57,6 +74,8 @@ export const AssetDetails = ({
   now,
   strip,
   actions,
+  drawSongPicture,
+  onDrawn,
   Viewer = LazyViewer,
 }: {
   item: LibraryItem
@@ -70,16 +89,27 @@ export const AssetDetails = ({
   strip?: ReactNode
   /** What comes before Send to review and Download. */
   actions?: ReactNode
+  /** Asks for the picture of a song that has none; a test hands its own. */
+  drawSongPicture?: DrawSongPicture | undefined
+  /** The viewer shows a 3D model nobody has drawn yet: `draw` draws it. */
+  onDrawn?: (draw: DrawModel) => void
   Viewer?: AssetViewer | undefined
 }) => (
   <>
-    <Shown item={item} Viewer={Viewer} />
+    <Shown item={item} Viewer={Viewer} onDrawn={onDrawn} />
     {strip}
     <h2 className="type-title" id={titleId}>
       {titleOf(item)}
     </h2>
     <span className="row-actions">
       {actions}
+      {bareSongIdOf(item) !== null ? (
+        <DrawSongPictureButton
+          key={`picture of ${item.id}`}
+          songId={bareSongIdOf(item) ?? ''}
+          draw={drawSongPicture}
+        />
+      ) : null}
       <SendToReview key={item.id} asset={item.asset} title={wordsOf(item)} model={item.model} />
       <a className="pill" data-variant="secondary" href={item.file} download>
         <Download className="pill-icon" aria-hidden="true" />

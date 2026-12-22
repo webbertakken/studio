@@ -3,7 +3,7 @@
 // it. Everyone's work is in Explore.
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { useId } from 'react'
+import { useCallback, useId } from 'react'
 import { ago } from '../../../client/time'
 import { useRoom } from '../../../design/useRoom'
 import type { LibraryPage } from '../../../shared/library'
@@ -11,9 +11,11 @@ import type { WorkerView } from '../../../shared/types/worker'
 import { AssetDetails, type AssetViewer } from './AssetDetails'
 import { Face, KindMark, titleOf } from './assets'
 import { FindAssets } from './FindAssets'
+import { type DrawModel, keepPosterOf } from './keepPoster'
 import { type LibraryApi, type LibraryFilter, libraryApi } from './libraryApi'
 import { ShowMore } from './ShowMore'
 import { usePages } from './usePages'
+import { useRenewed } from './useRenewed'
 import { useSelected } from './useSelected'
 
 type LibraryProps = {
@@ -44,8 +46,18 @@ export const Library = ({
   const { pages, next, reading, unread, showMore } = usePages(first, (cursor) =>
     api.page(filter, cursor),
   )
-  const items = pages.flatMap((page) => page.items)
-  const chosen = useSelected(selected, items, api)
+  const { current, renew } = useRenewed()
+  const items = pages.flatMap((page) => page.items.map(current))
+  const picked = useSelected(selected, items, api)
+  const chosen = picked && current(picked)
+  const chosenId = chosen?.id
+  const keepDrawn = useCallback(
+    async (draw: DrawModel) => {
+      const drawn = chosenId ? await keepPosterOf(chosenId, draw, api) : null
+      if (drawn) renew(drawn)
+    },
+    [chosenId, api, renew],
+  )
   useRoom(chosen?.face ?? null)
   const titleId = useId()
   return (
@@ -115,6 +127,7 @@ export const Library = ({
             titleId={titleId}
             machineName={machines.find((machine) => machine.id === chosen.machine)?.machineName}
             now={now}
+            onDrawn={(draw) => void keepDrawn(draw)}
             Viewer={Viewer}
           />
         </aside>
