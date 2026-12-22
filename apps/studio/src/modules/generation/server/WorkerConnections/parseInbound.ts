@@ -43,6 +43,10 @@ function isCapabilities(value: unknown): value is WorkerCapabilities {
   )
 }
 
+/** The job a worker reports it holds: an id, `null` for none, or not said (an older worker). */
+const isReportedJobId = (value: unknown): value is string | null | undefined =>
+  value === undefined || value === null || typeof value === 'string'
+
 /**
  * The capabilities as the studio keeps them: the optional worker settings (`autoUpdate`,
  * `startMinimised`, `onlyWhenIdle`, `userPresence`, `machineId`) only when they are well formed, so an older or odd worker reads as unknown and
@@ -82,32 +86,30 @@ const FRAME_PARSERS: Readonly<
   hello: (body) => {
     if (typeof body.authToken !== 'string') return fail('invalid_payload', 'hello.authToken')
     if (!isCapabilities(body.capabilities)) return fail('invalid_payload', 'hello.capabilities')
+    if (!isReportedJobId(body.currentJobId)) return fail('invalid_payload', 'hello.currentJobId')
     return {
       ok: true,
       frame: {
         type: 'hello',
         authToken: body.authToken,
         capabilities: normaliseCapabilities(body.capabilities),
+        ...(body.currentJobId === undefined ? {} : { currentJobId: body.currentJobId }),
       },
     }
   },
   heartbeat: (body) => {
     if (!isCapabilities(body.capabilities)) return fail('invalid_payload', 'heartbeat.capabilities')
-    const currentJobId =
-      body.currentJobId === undefined
-        ? undefined
-        : body.currentJobId === null
-          ? null
-          : typeof body.currentJobId === 'string'
-            ? body.currentJobId
-            : 'invalid'
-    if (currentJobId === 'invalid') return fail('invalid_payload', 'heartbeat.currentJobId')
-    const capabilities = normaliseCapabilities(body.capabilities)
-    const frame: WorkerInbound =
-      currentJobId === undefined
-        ? { type: 'heartbeat', capabilities }
-        : { type: 'heartbeat', capabilities, currentJobId }
-    return { ok: true, frame }
+    if (!isReportedJobId(body.currentJobId)) {
+      return fail('invalid_payload', 'heartbeat.currentJobId')
+    }
+    return {
+      ok: true,
+      frame: {
+        type: 'heartbeat',
+        capabilities: normaliseCapabilities(body.capabilities),
+        ...(body.currentJobId === undefined ? {} : { currentJobId: body.currentJobId }),
+      },
+    }
   },
   accept: (body) => {
     if (typeof body.jobId !== 'string') return fail('invalid_payload', 'accept.jobId')

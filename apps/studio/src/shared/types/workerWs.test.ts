@@ -220,6 +220,7 @@ describe('WorkerOutbound', () => {
       type: 'welcome',
       workerId: 'w-1',
       serverTime: '2026-05-25T12:00:00.000Z',
+      currentJobId: 'mesh-1',
     }
     const back = roundTrip(frame)
     expect(back).toEqual(frame)
@@ -272,7 +273,7 @@ describe('WorkerOutbound', () => {
 
   it('exhaustively narrows every outbound variant', () => {
     const variants: WorkerOutbound[] = [
-      { type: 'welcome', workerId: 'w', serverTime: 't' },
+      { type: 'welcome', workerId: 'w', serverTime: 't', currentJobId: null },
       { type: 'offer', claim: sampleClaim },
       { type: 'heartbeatAck' },
       { type: 'completeAck', jobId: 'j' },

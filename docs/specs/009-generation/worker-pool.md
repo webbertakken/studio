@@ -73,7 +73,7 @@ inference capacity.
 2. It opens `GET /graphics/api/workers/:id/connect` with its bearer token. The route forwards the
    upgrade to the singleton Durable Object (`idFromName('global')`) at `/connect` with an
    `X-Worker-Id` header (`forwardConnect` in `doClient.ts`).
-3. Its first frame is `hello` with the auth token and capabilities. The Durable Object checks the
+3. Its first frame is `hello` with the auth token, capabilities and the job it still holds, if any. The Durable Object checks the
    token hash, persists the heartbeat, answers `welcome`, broadcasts `workersChanged` and offers the
    next fitting job.
 
@@ -98,6 +98,7 @@ Frames are tagged JSON (`apps/studio/src/shared/types/workerWs.ts`), validated s
 - `stage` is 1 to 40 characters; `step` and `steps` are whole numbers with `1 <= step <= steps <= 20`.
 - The studio keeps the frame on the job with the time it arrived (`progressJson`) and tells its pages (`jobsChanged`).
 - A job's progress is read only while the job is `claimed`; a new claim clears what an earlier attempt said.
+- A stage named again keeps the time it was first named: a worker repeats its stage when it reconnects.
 - A frame for a job the worker does not hold is ignored and logged (`studioDispatch`, "progress ignored"): the
   studio may have taken the job back while the worker still ran it.
 - A malformed frame is a `protocol_violation`, as any other.
@@ -148,7 +149,7 @@ runtime answers `ping` with `pong` without waking the object.
   runs `dispatchToBestCandidate`. The notification states the job's `kind` and `modelSource` as its
   row holds them, since eligibility reads both. One that leaves either out is refused (400, logged
   as an incident), never dispatched as an image job any engine may take.
-- **Worker to job.** `offerNextFor` runs on `hello`, after every completion, failure or permanent
+- **Worker to job.** `offerNextFor` runs on a `hello` that names no job, after every completion, failure or permanent
   reject, on `readyForMore`, and on any heartbeat that reports the worker idle while it holds no
   reservation. It takes the oldest queued job (by `updatedAt`) the worker fits.
 - **Claiming** is an optimistic in-memory reservation followed by a D1 compare-and-set
@@ -172,6 +173,7 @@ runtime answers `ping` with `pong` without waking the object.
 | `reject` with code `model_switched_off`                      | The same, and the worker is offered no job of that model for a while       |
 | `reject` for any other reason                                | Attempt counted, as a retryable failure; the next job is offered           |
 | Socket closes while holding a job                            | Attempt counted, as a retryable failure; `workersChanged`                  |
+| `hello` names the job it still holds                         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted |
 | Socket already closed when the offer is sent                 | Same release at once (`transient` log), since its close may be past        |
 | Operator deletes the worker                                  | Back to `queued` with no attempt counted, and offered to other workers     |
 | Worker idle, D1 still holds its claim                        | See [stale claims](#stale-claims): back to `queued`, or failed after a day |
@@ -223,6 +225,36 @@ read their stage) reads the stored `task`, which nothing rewrites.
 Workers without a reject `code` are classified by their reason text. Every state change broadcasts
 `jobsChanged` for the job's game. The job states themselves are specified in
 [generation-queue.md](./generation-queue.md).
+
+### A job in flight across a reconnect
+
+A socket can drop while its worker runs a job: a deploy restarts the Durable Object, a network blinks.
+The run goes on, and the worker is back a second later. The worker says which job it holds, and the
+studio gives the claim back instead of offering that job, or another.
+
+- `hello` carries `currentJobId`, optional: the job the worker still runs, or whose outcome it has
+  not had acknowledged. Absent or `null`: none.
+- The studio gives the claim back (`giveClaimBack`, `candidateSelection.ts`) in two cases:
+  - the row is still claimed by this worker (a restart dropped the socket without a close). Nothing
+    is written;
+  - the row is `queued`, unclaimed, last claimed by this worker (`lastWorkerId`), with a counted
+    attempt: the drop released it and nobody took it since. It is claimed again and the attempt the
+    release counted is taken off, since the same run goes on. Its stage is kept.
+- Any other row is not given back: another worker claimed it, it is done or failed, its operator
+  cancelled it, or it was queued anew (retry and enqueue set the attempts to 0).
+- `welcome` answers with `currentJobId`: the job the studio counts as this worker's, or `null`. The
+  session's slot holds that job, so its `progress`, `completeJson` and `fail` are taken as before
+  the drop, and so is its `/complete`.
+- A `hello` that names a job is offered nothing, given back or not: the worker is busy. Its next
+  idle heartbeat offers it work.
+- A `hello` waits for the end of the worker's previous session when that is still being written, so
+  a release never lands on top of the claim it gave back.
+- A worker sends job frames on a new session only when `welcome` names the job. A studio that names
+  none (older, or the claim is gone) closes the socket on a frame for a job it does not count.
+- Each claim given back or refused is traced (`workerConnections`, "claim given back",
+  "claim not given back").
+- A job another worker took between the drop and the `hello` stays with that worker: the first run's
+  result is refused (409).
 
 ### Stale claims
 

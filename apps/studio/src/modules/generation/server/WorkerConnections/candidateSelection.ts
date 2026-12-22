@@ -6,7 +6,7 @@
  * The DO is the only authoritative caller; the helpers stay pure so
  * they can be exercised without the wrangler runtime.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import {
   graphicsJobs,
@@ -15,6 +15,7 @@ import {
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
 import { nowIso } from '../routes/timestamps'
 import { parseModelSourceJson } from './parseModelSource'
+import type { CurrentJob } from './sessionStore'
 
 /** Queued jobs a free worker looks through for one whose engine it runs (oldest first). */
 const OFFER_SCAN_LIMIT = 50
@@ -244,6 +245,61 @@ export async function claimJobForWorker(
     )
     .run()
   return result.meta.changes === 1
+}
+
+/**
+ * Give `workerId` back its claim on a job it still runs after its socket dropped (worker-pool.md,
+ * "A job in flight across a reconnect"): one the row still holds, or one the drop released and
+ * nobody took since. The attempt the release counted is taken off, since the same run goes on; a
+ * queued job without a counted attempt was queued anew and is not that run. `null` for any other row.
+ */
+export async function giveClaimBack(
+  database: GraphicsDatabase,
+  { jobId, workerId }: { jobId: string; workerId: string },
+): Promise<CurrentJob | null> {
+  const held = {
+    jobId: graphicsJobs.id,
+    gameId: graphicsJobs.gameId,
+    attempts: graphicsJobs.attempts,
+    model: graphicsJobs.model,
+  }
+  const [standing] = await database
+    .select(held)
+    .from(graphicsJobs)
+    .where(
+      and(
+        eq(graphicsJobs.id, jobId),
+        eq(graphicsJobs.claimedBy, workerId),
+        inArray(graphicsJobs.status, ['claimed', 'running']),
+      ),
+    )
+  const [claim] =
+    standing === undefined
+      ? await database
+          .update(graphicsJobs)
+          .set({
+            status: 'claimed',
+            claimedBy: workerId,
+            claimedAt: nowIso(),
+            startedAt: nowIso(),
+            attempts: sql`${graphicsJobs.attempts} - 1`,
+            lastError: null,
+            updatedAt: nowIso(),
+          })
+          .where(
+            and(
+              eq(graphicsJobs.id, jobId),
+              eq(graphicsJobs.status, 'queued'),
+              isNull(graphicsJobs.claimedBy),
+              eq(graphicsJobs.lastWorkerId, workerId),
+              gte(graphicsJobs.attempts, 1),
+            ),
+          )
+          .returning(held)
+      : [standing]
+  if (claim === undefined) return null
+  const { model, ...rest } = claim
+  return model === null ? rest : { ...rest, model }
 }
 
 /**

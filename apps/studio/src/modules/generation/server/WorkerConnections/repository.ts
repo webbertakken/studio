@@ -6,7 +6,7 @@
  * tests can drive deterministic behaviour without spinning up a
  * runtime.
  */
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerContribution, WorkerLogEntry } from '../../../../shared'
@@ -16,12 +16,14 @@ import { ingestLogs } from '../workerLogStore'
 import {
   claimJobForWorker,
   findQueuedJobForWorker,
+  giveClaimBack,
   releaseClaim,
   settleStaleClaimsHeldBy,
   type QueuedJobNotice,
   type QueuedJobRow,
 } from './candidateSelection'
 import { heartbeatColumns } from './liveness'
+import type { CurrentJob } from './sessionStore'
 
 const MAX_ATTEMPTS_DEFAULT = 3
 
@@ -48,6 +50,12 @@ export type WorkerConnectionsRepository = {
   ): Promise<QueuedJobRow | null>
 
   claimJobForWorker(args: { jobId: string; gameId: string; workerId: string }): Promise<boolean>
+
+  /**
+   * Give a worker back its claim on the job it still runs after a reconnect (worker-pool.md, "A job
+   * in flight across a reconnect"); `null` when the job is no longer that run's.
+   */
+  giveClaimBack(args: { jobId: string; workerId: string }): Promise<CurrentJob | null>
 
   releaseClaim(args: {
     jobId: string
@@ -181,6 +189,10 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
       return claimJobForWorker(database, args)
     },
 
+    giveClaimBack(args) {
+      return giveClaimBack(database, args)
+    },
+
     settleStaleClaims(workerId, now) {
       return settleStaleClaimsHeldBy(database, workerId, now)
     },
@@ -248,6 +260,9 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
             eq(graphicsJobs.gameId, gameId),
             eq(graphicsJobs.status, 'claimed'),
             eq(graphicsJobs.claimedBy, workerId),
+            // A stage named again (a worker repeats it when it reconnects) keeps its first time.
+            sql`(json_extract(${graphicsJobs.progressJson}, '$.step') IS NOT json_extract(${progressJson}, '$.step')
+              OR json_extract(${graphicsJobs.progressJson}, '$.stage') IS NOT json_extract(${progressJson}, '$.stage'))`,
           ),
         )
         .run()

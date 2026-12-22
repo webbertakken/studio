@@ -29,6 +29,11 @@ type WorkerHelloFrame = {
   readonly type: 'hello'
   readonly authToken: string
   readonly capabilities: WorkerCapabilities
+  /**
+   * The job the worker still holds from its last session: one that runs, or whose outcome was never
+   * acknowledged (worker-pool.md, "A job in flight across a reconnect"). Older workers send none.
+   */
+  readonly currentJobId?: string | null
 }
 
 /** Sent every ~5 s.  Mirrors the old `POST /workers/:id/heartbeat`. */
@@ -159,6 +164,11 @@ type WorkerWelcomeFrame = {
    * moves to it, and falls back to the old URL if it cannot (DECISIONS.md, the split).
    */
   readonly canonicalUrl?: string
+  /**
+   * The job this studio counts as the worker's: the one `hello` named, its claim given back, or
+   * `null`. A worker sends frames about a job of an earlier session only when it is named here.
+   */
+  readonly currentJobId: string | null
   /** The optional frames this studio takes (`WORKER_ACCEPTED_FRAMES`); an older studio lists none. */
   readonly accepts?: ReadonlyArray<(typeof WORKER_ACCEPTED_FRAMES)[number]>
 }
