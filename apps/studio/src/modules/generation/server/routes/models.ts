@@ -565,6 +565,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
             gameId: VERIFICATION_GAME_ID,
             model: id,
             vramGbEstimate,
+            kind,
             modelSource: JSON.stringify(modelSource),
           }),
         )
@@ -574,6 +575,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
           gameId: VERIFICATION_GAME_ID,
           model: id,
           vramGbEstimate,
+          kind,
           modelSource: JSON.stringify(modelSource),
         })
       }

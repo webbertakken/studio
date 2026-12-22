@@ -355,6 +355,7 @@ describe('stale claims', () => {
           gameId: 'wordGames',
           model: 'qwen3-32b',
           vramGbEstimate: 0,
+          kind: 'llm',
           modelSource: null,
         },
       ],
@@ -503,6 +504,8 @@ describe('accept / reject', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     const reject = ctx.orchestrator.handleWebSocketMessage(
       ctx.ws.ws,
@@ -812,6 +815,8 @@ describe('no-fallback policy on the offer', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
     expect(ctx.fake.failJob).toHaveBeenCalledWith(
@@ -835,6 +840,8 @@ describe('no-fallback policy on the offer', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
     expect(ctx.fake.failJob).toHaveBeenCalledWith(
@@ -860,6 +867,8 @@ describe('no-fallback policy on the offer', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
     expect(ctx.fake.failJob).toHaveBeenCalledWith(
@@ -880,6 +889,8 @@ describe('no-fallback policy on the offer', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     expect(parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')).toEqual([])
     expect(ctx.fake.failJob).not.toHaveBeenCalled()
@@ -1002,6 +1013,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
     const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
     expect(offers.length).toBe(1)
@@ -1016,6 +1029,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'flux',
       vramGbEstimate: 999,
+      kind: 'image',
+      modelSource: null,
     })
     const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
     expect(offers.length).toBe(0)
@@ -1030,6 +1045,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
     const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
     expect(offers.length).toBe(0)
@@ -1049,6 +1066,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
     const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
     expect(offers.length).toBe(1)
@@ -1061,6 +1080,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     // No throw, no frame written anywhere.
   })
@@ -1080,18 +1101,24 @@ describe('notifyJobCreated', () => {
         gameId: 'g',
         model: 'synthetic',
         vramGbEstimate: 4,
+        kind: 'image',
+        modelSource: null,
       }),
       ctx.orchestrator.notifyJobCreated({
         jobId: 'job-b',
         gameId: 'g',
         model: 'synthetic',
         vramGbEstimate: 4,
+        kind: 'image',
+        modelSource: null,
       }),
       ctx.orchestrator.notifyJobCreated({
         jobId: 'job-c',
         gameId: 'g',
         model: 'synthetic',
         vramGbEstimate: 4,
+        kind: 'image',
+        modelSource: null,
       }),
     ])
     const offers = parseFrames(activeWsFake().sent).filter((f) => f.type === 'offer')
@@ -1130,6 +1157,8 @@ describe('notifyJobCreated', () => {
         gameId: 'g',
         model: 'synthetic',
         vramGbEstimate: 4,
+        kind: 'image',
+        modelSource: null,
       })
       const worker = offeredTo(jobId)
       order.push(worker)
@@ -1158,6 +1187,8 @@ describe('notifyJobCreated', () => {
       gameId: 'g',
       model: 'synthetic',
       vramGbEstimate: 4,
+      kind: 'image',
+      modelSource: null,
     })
 
     // One of the two workers received an offer.
@@ -1255,6 +1286,8 @@ describe('a slot the worker no longer holds', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     const persisted = Promise.withResolvers<undefined>()
     ctx.fake.persistHeartbeat.mockReturnValueOnce(persisted.promise)
@@ -1285,6 +1318,8 @@ describe('a slot the worker no longer holds', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     const idle = () =>
       ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
@@ -1318,6 +1353,8 @@ describe('a slot the worker no longer holds', () => {
       gameId: 'g',
       model: 'synthetic-image',
       vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
     })
     await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, acceptFrame('long'))
     for (const _ of [1, 2, 3]) {
@@ -1393,6 +1430,7 @@ describe('a model the worker has not switched on', () => {
       model: SOUND,
       vramGbEstimate: 1,
       kind: 'sound',
+      modelSource: null,
     })
 
     expect(ctx.fake.claimJobForWorker).not.toHaveBeenCalled()

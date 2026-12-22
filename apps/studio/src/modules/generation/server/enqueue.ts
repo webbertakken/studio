@@ -167,6 +167,8 @@ export async function enqueueGraphicsJobs(
         gameId: row.gameId,
         model: input.model,
         vramGbEstimate: row.vramGbEstimate,
+        kind: input.task.kind,
+        modelSource: row.modelSource,
       })
     }),
   )

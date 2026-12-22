@@ -131,7 +131,7 @@ export class JobDispatch {
       // Why each worker could or could not take it, so a timeline can be explained from logs.
       telemetry.trace('dispatch', 'Dispatching a queued job', {
         jobId: job.jobId,
-        kind: job.kind ?? 'image',
+        kind: job.kind,
         vramGbEstimate: job.vramGbEstimate,
         chosen: choice?.workerId ?? null,
         workers: explainEligibility(candidates, job),

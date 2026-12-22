@@ -10,19 +10,11 @@
  */
 import { requireDecodedBody, requireOk } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
+import type { QueuedJobNotice } from './candidateSelection'
 import { DoMessage } from './doMessages'
 import type { LiveWorker } from './liveness'
 
 const DO_NAME = 'global'
-
-type JobCreatedPayload = {
-  jobId: string
-  gameId: string
-  model: string
-  vramGbEstimate: number
-  /** JSON-encoded `ModelSource` carried straight through to the offer. */
-  modelSource?: string | null
-}
 
 function stub(namespace: DurableObjectNamespace): DurableObjectStub {
   const id = namespace.idFromName(DO_NAME)
@@ -36,7 +28,7 @@ function stub(namespace: DurableObjectNamespace): DurableObjectStub {
  */
 export async function notifyJobCreated(
   namespace: DurableObjectNamespace,
-  payload: JobCreatedPayload,
+  payload: QueuedJobNotice,
 ): Promise<void> {
   try {
     await stub(namespace).fetch('https://do/notify-job-created', {

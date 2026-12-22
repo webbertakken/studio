@@ -282,6 +282,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         gameId,
         model: body.model,
         vramGbEstimate,
+        kind: body.task.kind,
         modelSource: modelSourceJson,
       }),
     )
@@ -324,6 +325,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         gameId: row.gameId,
         model: row.model ?? '',
         vramGbEstimate: row.vramGbEstimate,
+        kind: row.kind,
         modelSource: row.modelSource,
       }),
     )
