@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "cf deploy",
+    "deploy": "cf deploy --prebuilt",
     "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.client.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
     "types:worker": "cf workers types",
     "db:generate": "drizzle-kit generate",
