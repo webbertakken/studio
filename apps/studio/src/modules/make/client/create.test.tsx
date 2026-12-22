@@ -114,7 +114,7 @@ describe('CreateMode', () => {
     setup()
 
     expect(screen.getByRole('button', { name: CHAIN.displayName })).toBeDefined()
-    expect(createPill().textContent).toBe('Create free · about 4 min')
+    expect(createPill().textContent).toBe('Create free · about 8 min')
   })
 
   it("creates from the picture in focus with the model's own settings when nothing is set", async () => {
@@ -186,7 +186,7 @@ describe('CreateMode', () => {
     expect(refineChip().textContent).toBe('Refine off')
     expect(refineChip()).toHaveProperty('disabled', true)
     expect(screen.queryByRole('region', { name: 'Refine settings' })).toBeNull()
-    expect(createPill().textContent).toBe('Create free · about 2 min')
+    expect(createPill().textContent).toBe('Create free · about 4 min')
     await userEvent.click(createPill())
     expect(create3d).toHaveBeenCalledWith(expect.anything(), CHAIN.id, { refine: false })
   })

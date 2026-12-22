@@ -64,7 +64,7 @@ describe('the chained mesh model seed', () => {
       refine_steps: 50,
       refine_guidance: 5,
       refine_resolution: 1024,
-      refine_latents: 32768,
+      refine_latents: 16384,
       triangles: cli.decimationTarget,
       texture_size: cli.textureSize,
       texture_steps: cli.steps,

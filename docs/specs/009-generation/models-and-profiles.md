@@ -54,8 +54,8 @@ states what the registry is and the rules it keeps.
     | `refine`             | Refine  | basic    | on or off                | on      |
     | `refine_steps`       | Refine  | basic    | whole, 1 to 100          | 50      |
     | `refine_guidance`    | Refine  | advanced | 0 to 20                  | 5       |
-    | `refine_resolution`  | Refine  | advanced | whole, 256 to 1536       | 1024    |
-    | `refine_latents`     | Refine  | advanced | whole, 4096 to 32768     | 32768   |
+    | `refine_resolution`  | Refine  | advanced | whole, 256 to 1024       | 1024    |
+    | `refine_latents`     | Refine  | advanced | whole, 4096 to 16384     | 16384   |
     | `triangles`          | Texture | basic    | whole, 10 000 to 400 000 | 40 000  |
     | `texture_size`       | Texture | basic    | 512, 1024, 2048 or 4096  | 1024    |
     | `texture_steps`      | Texture | advanced | whole, 1 to 50           | 12      |
@@ -66,6 +66,11 @@ states what the registry is and the rules it keeps.
   - The group names, in lower case, are the stages its worker reports (`shape`, `refine`, `texture`;
     [stage progress](./worker-pool.md#stage-progress)).
   - `triangles` stops at 400 000 here (the worker takes 1 000 000): the GLB must pass the 25 MiB upload cap.
+    The largest measured, 400 000 triangles with 4096 px textures, is 14.9 MB.
+  - `refine_latents` and `refine_resolution` stop at their defaults here (the worker takes 32768 and 1536):
+    beyond them the Refine stage passes the model's budget, and a setting that always fails is none.
+  - Its budget `maxVramGib` is 11 and its `vramGbEstimate` 11.5: the Refine stage peaks at 9.8 GiB on an RTX 4090
+    (Shape 3.1 GiB, Texture 2.7 GiB). A run takes about 8 minutes (Shape 130 s, Refine 230 s, Texture 90 s).
 
 - **Conversion model** (`kind: model_convert`, `engine: convert`): `tf2onnx`, seeded by migration
   0076, turns a published classifier into ONNX and gates it on the worker's CPU

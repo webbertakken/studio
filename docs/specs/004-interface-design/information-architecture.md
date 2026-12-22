@@ -100,7 +100,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   kept in the studio at once (default).
 - 3D is the Create workflow: a picture becomes a 3D model in stages, each one visible and adjustable (default).
   - The composer names the picture it starts from: the version in focus, or a picture of the maker's own (the
-    Picture chip); its primary pill reads Create, with the price and the wait ("free · about 4 min").
+    Picture chip); its primary pill reads Create, with the price and the wait ("free · about 8 min").
   - The stages are a numbered strip in the composer: Shape, Refine, Texture, each a chip that says its main setting
     ("Shape · 512", "Refine · 50 steps", "Texture · 40 000 triangles").
   - A stage chip discloses its settings, drawn from the model's parameters of that group: the basic ones up front and

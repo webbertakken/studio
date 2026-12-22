@@ -151,7 +151,7 @@ const madeWith = (
  * About how long each stage takes on a warm machine, in seconds: measured on an RTX 4090 with the model's own
  * settings (studio-worker `docs/engines/torch.md`, Budgets).
  */
-const STAGE_SECONDS: Readonly<Record<string, number>> = { shape: 60, refine: 120, texture: 60 }
+const STAGE_SECONDS: Readonly<Record<string, number>> = { shape: 130, refine: 230, texture: 90 }
 /** A stage nothing was measured for. */
 const UNMEASURED_STAGE_SECONDS = 60
 
