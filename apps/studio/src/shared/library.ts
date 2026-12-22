@@ -36,6 +36,8 @@ export type LibraryItem = {
   /** The face's size in pixels, where its record keeps one, so a tile can hold its place before it loads. */
   readonly width: number | null
   readonly height: number | null
+  /** A 3D model nobody’s viewer has drawn yet: the browser that shows it first keeps its picture for the team. */
+  readonly wantsPoster: boolean
 }
 
 export type LibraryPage = {
@@ -43,6 +45,9 @@ export type LibraryPage = {
   /** The cursor of the page after this one; null on the last page. */
   readonly next: string | null
 }
+
+/** The largest picture of a 3D model that is kept, in bytes. */
+export const POSTER_MAX_BYTES = 1024 * 1024
 
 /** How many items one page holds unless asked for fewer. */
 export const LIBRARY_PAGE_SIZE = 60
@@ -65,6 +70,7 @@ export const decodeLibraryItem: Decoder<LibraryItem> = Codec.object({
   face: nullableText,
   width: nullableNumber,
   height: nullableNumber,
+  wantsPoster: Codec.boolean,
 })
 
 export const decodeLibraryPage: Decoder<LibraryPage> = Codec.object({

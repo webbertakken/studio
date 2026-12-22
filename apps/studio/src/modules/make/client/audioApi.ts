@@ -11,6 +11,7 @@ import {
 import { decodeSfxGenerated, decodeSfxJobs, type SfxJobRecord } from '../../../shared/sfx/jobs'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
 import { setParameterDefault } from '../../generation/client/generationApi'
+import { drawSongPicture } from '../../library/client/DrawSongPicture'
 
 const project = PLAYGROUND_PROJECT_ID
 
@@ -73,6 +74,8 @@ export const audioApi = {
   pollSong: (id: string) => callDecoded(`/music/jobs/${id}/poll`, decodePoll, { method: 'POST' }),
   /** Keep `value` as a music model's default of parameter `key` for the team; null returns to the model's own. */
   setParameterDefault,
+  /** Draw a picture for a song that has none. */
+  drawPicture: drawSongPicture,
   /** Keep a landed Suno song in the studio's storage (the provider's link expires). */
   keepSong: (id: string) => callDecoded(`/music/jobs/${id}/save`, decodeKept, { method: 'POST' }),
 } as const

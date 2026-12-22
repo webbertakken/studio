@@ -70,6 +70,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   - The same call writes the prompt of the song's cover, square album art with no lettering, which the project's
     `generate` model draws (local or hosted); every take shares it. A song never waits on its title or cover: past
     10 s the description names it, and a cover that does not draw leaves a quiet note square.
+  - A song without a picture (its own did not draw, or it is older than the drawn covers) offers Draw its picture, in
+    its row and in its details in the Library and Explore; a song nobody named is named by the same call.
   - A song's row shows its cover, title, state and plan; its description is folded under Details, with its score
     when it has one.
   - The description is the prompt; Lyrics opens an editor with a palette of section tags (`[Intro]`, `[Verse]`,
@@ -180,11 +182,14 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A run filed under the Playground shows by its maker's record, never as a run by itself (default).
 - A record its maker's page has not yet brought up to its finished job shows by the job's file; an edit waits for its
   blend (default).
-- What a member puts in is theirs alone: an upload is never listed, and the picture a 3D model was made from shows
-  to its maker only; the rest of the team sees a quiet glyph (default).
+- What a member puts in is theirs alone: an upload is never listed, and the picture a 3D model was made from is never
+  shown to anybody else.
+- A 3D model shows by a picture of the model itself: the browser that first shows it (Make as it lands, else the Library
+  or Explore) draws it, square and on nothing, and the studio keeps that one for the team. Until then its maker sees
+  the picture it was made from and the rest of the team a quiet glyph.
 - Brainstorm's pictures are private to their maker and never listed; nor are the runs that check machines and models
   (`_bench`, `_warmup`, `_verification`) (default).
-- Each kind has a face: a picture or drawing itself, a 3D model the picture it was made from, a song its cover, a
+- Each kind has a face: a picture or drawing itself, a 3D model a picture of itself, a song its cover, a
   sound a quiet glyph; a tile that is not a picture carries its kind as a word (SVG, 3D, Song, Sound) (default).
 - Under a tile: its title, else its kind, and when it was made.
 - A title is the first clause of its words, at most 60 characters, since a prompt can run for a page (default).

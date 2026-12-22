@@ -1,13 +1,15 @@
 // Rules: information-architecture.md (Explore): everyone's work on one wall, a burst as one stack, found by maker, kind
 // and words; a work opens beside the wall, which stays where it is; a song plays from its tile.
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createNowPlaying } from '../../../design/audio/nowPlaying'
 import type { LibraryItem } from '../../../shared/library'
 import { Bursts, type LibraryBurstPage } from '../../../shared/libraryBursts'
 import { allowModalDialogs } from '../../../test/modalDialogs'
 import { renderInRouter } from '../../../test/renderInRouter'
+import type { MeshViewerProps } from '../../make/client/viewer/MeshViewer'
 import { Explore } from './Explore'
 import type { ExploreApi, ExploreFilter } from './exploreApi'
 
@@ -30,11 +32,14 @@ const item = (id: string, overrides: Partial<LibraryItem> = {}): LibraryItem => 
   face: `/faces/${id}`,
   width: 1360,
   height: 1024,
+  wantsPoster: false,
   ...overrides,
 })
 
 const door = (id: string) =>
   item(id, { title: `A door ${id}`, prompt: 'A tiny pixel sprite of a door' })
+const model = (overrides: Partial<LibraryItem> = {}): LibraryItem =>
+  item('model.m', { kind: 'model', title: null, prompt: null, face: null, ...overrides })
 const fox = item('picture.fox', { title: 'A red fox', prompt: 'A red fox' })
 const song = item('song.s', {
   kind: 'song',
@@ -69,6 +74,10 @@ const apiOf = (
           error: { error: 'No such asset', code: 'not_found' as const },
         }
   }),
+  keepPoster: vi.fn(async (id: string) => ({
+    ok: true as const,
+    value: model({ id, wantsPoster: false, face: '/faces/drawn', width: 640, height: 640 }),
+  })),
 })
 
 const people = [
@@ -157,6 +166,38 @@ describe('Explore', () => {
   it('has nowhere newer to go from the first stack', async () => {
     await show(pageOf([fox, song]), { selected: 'picture.fox' })
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Newer' }).disabled).toBe(true)
+  })
+
+  it('keeps the picture of a 3D model the first time it is shown, and hangs it on the wall', async () => {
+    const drawn = new Blob(['drawn'])
+    const api = apiOf()
+    const Viewer = ({ onShown }: MeshViewerProps) => {
+      useEffect(() => onShown?.(async () => drawn), [onShown])
+      return <p>viewer</p>
+    }
+    await show(pageOf([model({ wantsPoster: true })]), { selected: 'model.m', api, Viewer })
+    await waitFor(() => expect(api.keepPoster).toHaveBeenCalledExactlyOnceWith('model.m', drawn))
+    await waitFor(() =>
+      expect(
+        wall().getByRole('link', { hidden: true }).querySelector('img')?.getAttribute('src'),
+      ).toBe('/faces/drawn'),
+    )
+  })
+
+  it('asks for no picture of a model that has one', async () => {
+    const api = apiOf()
+    const Viewer = ({ onShown }: MeshViewerProps) => <p>{onShown ? 'draws' : 'only shows'}</p>
+    await show(pageOf([model({ face: '/faces/m' })]), { selected: 'model.m', api, Viewer })
+    expect(await screen.findByText('only shows')).toBeDefined()
+  })
+
+  it('draws a picture for a song that has none', async () => {
+    const drawSongPicture = vi.fn(async () => ({ ok: true as const, value: undefined }))
+    const bare = item('song.b', { ...song, id: 'song.b', face: null })
+    await show(pageOf([bare]), { selected: 'song.b', drawSongPicture })
+    await userEvent.click(screen.getByRole('button', { name: 'Draw its picture' }))
+    expect(drawSongPicture).toHaveBeenCalledExactlyOnceWith('b')
+    expect(await screen.findByText('Its picture is being drawn')).toBeDefined()
   })
 
   it('plays a song from its tile, the wall’s other songs following', async () => {

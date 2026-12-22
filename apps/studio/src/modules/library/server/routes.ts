@@ -9,6 +9,7 @@ import { moduleApi } from '../../../shared/apiPaths'
 import {
   LIBRARY_KINDS,
   LIBRARY_PAGE_SIZE,
+  POSTER_MAX_BYTES,
   type LibraryItem,
   type LibraryPage,
 } from '../../../shared/library'
@@ -23,6 +24,7 @@ import {
   type LibraryQuery,
   type StoredFile,
 } from './libraryIndex'
+import { Posters } from './posters'
 
 export type LibraryApp = {
   Bindings: StudioAuthEnv & { STUDIO_DB: D1Database; STUDIO_ASSETS: R2Bucket }
@@ -99,14 +101,18 @@ const serveStored = async (
 }
 
 /** The face `c`’s caller may see: a picture its maker put in is for that member and their agents only. */
-const faceFor = (c: Context<LibraryApp>, { item, face, faceIsPrivate }: IndexedItem) =>
-  faceIsPrivate && (c.get('app') !== null || c.get('uid') !== item.maker?.id) ? null : face
+const faceFor = (c: Context<LibraryApp>, { item, face, faceOf }: IndexedItem) =>
+  faceOf === 'source' && (c.get('app') !== null || c.get('uid') !== item.maker?.id) ? null : face
+
+/** Where a face is served: a kept picture at an address of its own, so no browser goes on showing what it replaced. */
+const facePathOf = ({ item, faceOf }: IndexedItem): string =>
+  `${ITEMS}/${item.id}/face${faceOf === 'poster' ? '?v=poster' : ''}`
 
 /** An item as the API answers it to `c`’s caller: where its file and face are served. */
 const answerFor = (c: Context<LibraryApp>, found: IndexedItem): LibraryItem => ({
   ...found.item,
   file: `${ITEMS}/${found.item.id}/file`,
-  face: faceFor(c, found) ? `${ITEMS}/${found.item.id}/face` : null,
+  face: faceFor(c, found) ? facePathOf(found) : null,
 })
 
 /** What a listing asks for: `kind`, `maker` (a member's id, or `me`), `words`, `cursor` and `limit`. */
@@ -148,6 +154,28 @@ export const libraryRoutes = new Hono<LibraryApp>()
   .get('/items/:id', async (c) => {
     const found = await c.get('libraryIndex').find(c.req.param('id'))
     return found ? c.json(answerFor(c, found)) : refuse(404, 'not_found', 'No such asset')
+  })
+
+  // A 3D model's picture, drawn by the viewer that shows it: the first is kept.
+  .put('/items/:id/poster', async (c) => {
+    const id = c.req.param('id')
+    const found = await c.get('libraryIndex').find(id)
+    if (!found) return refuse(404, 'not_found', 'No such asset')
+    if (found.item.kind !== 'model')
+      return refuse(400, 'bad_request', 'Only a 3D model takes a picture; this asset has its own')
+    if (!found.item.wantsPoster) return refuse(409, 'refused', 'The model has its picture')
+    if (Number(c.req.header('content-length') ?? 0) > POSTER_MAX_BYTES)
+      return refuse(413, 'bad_request', `the picture is over ${POSTER_MAX_BYTES} bytes`)
+    const poster = Posters.read(new Uint8Array(await c.req.arrayBuffer()))
+    if ('reason' in poster) return refuse(poster.status, 'bad_request', poster.reason)
+    const by = { uid: c.get('uid'), at: new Date().toISOString() }
+    const kept = await Posters.keep(c.env, found.item.asset, poster, by)
+    if (!kept) return refuse(409, 'refused', 'The model has its picture')
+    telemetry.trace('library', 'the picture of a 3D model was kept', { id, ...poster.size })
+    const pictured = await c.get('libraryIndex').find(id)
+    return pictured
+      ? c.json(answerFor(c, pictured), 201)
+      : refuse(404, 'not_found', 'No such asset')
   })
 
   .get('/items/:id/:part{file|face}', async (c) => {

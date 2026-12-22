@@ -30,8 +30,11 @@ export type IndexedItem = {
   readonly item: Omit<LibraryItem, 'file' | 'face'>
   readonly file: StoredFile
   readonly face: StoredFile | null
-  /** Whether the face is a picture its maker put in, theirs alone to see (playground.md). */
-  readonly faceIsPrivate: boolean
+  /**
+   * Whose picture the face is: the asset’s own, one kept of it (`poster`), or one its maker put in (`source`), theirs
+   * alone to see (playground.md).
+   */
+  readonly faceOf: 'asset' | 'poster' | 'source'
 }
 
 type Row = {
@@ -52,6 +55,7 @@ type Row = {
   readonly faceLatest: 0 | 1
   readonly width: number | null
   readonly height: number | null
+  readonly hasPoster: 0 | 1
 }
 
 /** A way of making: how its records read as items, each field an SQL expression. */
@@ -84,6 +88,8 @@ type Source = {
   readonly faceLatest: 0 | 1
   /** The face's size, where the record keeps one. */
   readonly size?: { readonly width: string; readonly height: string }
+  /** Whether a picture of it was kept (`assetPoster`), for a source with 3D models. */
+  readonly hasPoster?: string
 }
 
 const iso = (column: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`
@@ -101,6 +107,11 @@ const jobFile = (job: string) => `${jobAsset(job)} || '/latest.' || ${job}.resul
 const doneJob = (job: string, id: string, waiting: string) =>
   `LEFT JOIN graphicsJobs ${job} ON ${job}.id = ${id} AND ${waiting}
      AND ${job}.status = 'done' AND ${job}.resultExt IS NOT NULL`
+
+/** The picture kept of an asset that is none itself (migration 0023). */
+const posterOf = (asset: string) => `LEFT JOIN assetPoster p ON p.asset = ${asset}`
+const POSTER_SIZE = { width: 'p.width', height: 'p.height' } as const
+const HAS_POSTER = 'p.asset IS NOT NULL'
 
 const PLAYGROUND = `'${PLAYGROUND_PROJECT_ID}'`
 
@@ -157,7 +168,8 @@ const SOURCES: ReadonlyArray<Source> = [
     table: 'studioPlaygroundMeshes m',
     newest: 'studioPlaygroundMeshesNewest',
     newestByMaker: 'studioPlaygroundMeshesByMaker',
-    joins: doneJob('j', 'm.id', "m.status = 'pending'"),
+    joins: `${doneJob('j', 'm.id', "m.status = 'pending'")}
+      ${posterOf(`coalesce(m.assetKey, ${jobAsset('j')})`)}`,
     finished: `((m.status = 'done' AND m.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'm.id',
     kind: `'model'`,
@@ -171,8 +183,10 @@ const SOURCES: ReadonlyArray<Source> = [
     madeAt: iso('m.createdAt'),
     fileKey: `coalesce(m.assetKey, ${jobAsset('j')})`,
     fileLatest: 1,
-    faceKey: 'm.pictureKey',
+    faceKey: 'coalesce(p.posterKey, m.pictureKey)',
     faceLatest: 0,
+    size: POSTER_SIZE,
+    hasPoster: HAS_POSTER,
   },
   {
     // A song’s cover is its own run; until the song catches up with it, the cover run’s file stands in.
@@ -226,7 +240,7 @@ const SOURCES: ReadonlyArray<Source> = [
     table: 'graphicsJobs r',
     newest: 'graphicsJobsLibraryRuns',
     newestByMaker: null,
-    joins: '',
+    joins: posterOf(jobAsset('r')),
     finished: `r.status = 'done' AND r.resultExt IS NOT NULL
       AND r.gameId NOT IN (${UNLISTED_PROJECTS.map((project) => `'${project}'`).join(', ')})
       AND r.kind IN ('image', 'edit', 'svg', 'mesh', 'music', 'sound')
@@ -246,13 +260,20 @@ const SOURCES: ReadonlyArray<Source> = [
     madeAt: iso('coalesce(r.completedAt, r.updatedAt)'),
     fileKey: jobFile('r'),
     fileLatest: 0,
-    faceKey: `CASE WHEN r.kind IN ('image', 'edit', 'svg') THEN ${jobFile('r')} END`,
+    faceKey: `CASE WHEN r.kind IN ('image', 'edit', 'svg') THEN ${jobFile('r')} ELSE p.posterKey END`,
     faceLatest: 0,
+    size: POSTER_SIZE,
+    hasPoster: HAS_POSTER,
   },
 ]
 
-/** A 3D model’s face is the picture its maker gave for it, often a photograph of their own. */
-const PRIVATE_FACES = 'model.'
+/** Until its picture is kept, a 3D model’s face is the one its maker gave for it, often a photograph of their own. */
+const SOURCE_FACES = 'model.'
+
+const faceOf = (row: Row): IndexedItem['faceOf'] => {
+  if (row.hasPoster === 1) return 'poster'
+  return row.id.startsWith(SOURCE_FACES) ? 'source' : 'asset'
+}
 
 const itemId = (source: Source): string => `'${source.name}.' || ${source.rowId}`
 
@@ -264,7 +285,8 @@ const read = (source: Source, table: string): string => `
     (SELECT coalesce(w.claimedBy, w.lastWorkerId) FROM graphicsJobs w WHERE w.id = ${source.runId} LIMIT 1) AS machine,
     ${source.madeAt} AS madeAt, ${source.fileKey} AS fileKey, ${source.fileLatest} AS fileLatest,
     ${source.faceKey} AS faceKey, ${source.faceLatest} AS faceLatest,
-    ${source.size?.width ?? 'NULL'} AS width, ${source.size?.height ?? 'NULL'} AS height
+    ${source.size?.width ?? 'NULL'} AS width, ${source.size?.height ?? 'NULL'} AS height,
+    ${source.hasPoster ?? '0'} AS hasPoster
   FROM ${table} ${source.joins} LEFT JOIN user u ON u.id = ${source.uid}
   WHERE ${source.finished}`
 
@@ -326,10 +348,11 @@ const indexedOf = (row: Row): IndexedItem => {
       asset: assetOf(file),
       width: row.width,
       height: row.height,
+      wantsPoster: row.kind === 'model' && row.hasPoster === 0,
     },
     file,
     face: row.faceKey ? { key: row.faceKey, latest: row.faceLatest === 1 } : null,
-    faceIsPrivate: row.id.startsWith(PRIVATE_FACES),
+    faceOf: faceOf(row),
   }
 }
 

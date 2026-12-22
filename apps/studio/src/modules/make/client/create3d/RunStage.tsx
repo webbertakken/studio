@@ -6,6 +6,7 @@ import { ago, instantOf } from '../../../../client/time'
 import { Pill, StateWord } from '../../../../design/controls'
 import type { ParameterDefault } from '../../../../shared/types/modelParameters'
 import type { PlaygroundMesh } from '../../../../shared/types/playground'
+import { keepPosterIfWanted } from '../../../library/client/keepPoster'
 import type { MeshViewerProps } from '../viewer/MeshViewer'
 import { type Stage, Stages } from './stages'
 
@@ -128,6 +129,7 @@ export const RunStage = ({
         modelPath={run.modelPath}
         loadModel={loadGlb}
         label={`3D model made with ${modelName}`}
+        onShown={(draw) => void keepPosterIfWanted(`model.${run.id}`, draw)}
       />
     </Suspense>
   )

@@ -27,6 +27,8 @@ export const librarySearch = z.object({
 })
 
 export type LibraryApi = {
+  /** Keeps `picture` as the picture of the 3D model `id`, unless it has one. */
+  readonly keepPoster: (id: string, picture: Blob) => Promise<ApiResult<LibraryItem>>
   readonly page: (filter: LibraryFilter, cursor?: string) => Promise<ApiResult<LibraryPage>>
   readonly item: (id: string) => Promise<ApiResult<LibraryItem>>
 }
@@ -40,6 +42,11 @@ export const libraryApi: LibraryApi = {
     return callDecoded(`${ITEMS}?${query.toString()}`, decodeLibraryPage)
   },
   item: (id) => callDecoded(`${ITEMS}/${encodeURIComponent(id)}`, decodeLibraryItem),
+  keepPoster: (id, picture) =>
+    callDecoded(`${ITEMS}/${encodeURIComponent(id)}/poster`, decodeLibraryItem, {
+      method: 'PUT',
+      body: picture,
+    }),
 }
 
 /** The first page for the route's loader; a refusal is the route's error. */

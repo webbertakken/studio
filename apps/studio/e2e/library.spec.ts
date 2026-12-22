@@ -1,5 +1,5 @@
 // The Library end to end (information-architecture.md, Library): a 3D model made on a fake worker shows by the picture
-// it was made from, never as a broken picture, opens in the viewer, and the page passes the probes at every viewport.
+// it was made from until its viewer draws it, opens in the viewer, and the page passes the probes at every viewport.
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 import { fakeWorkerStudio } from '../scripts/fakeWorkerWire.ts'
 import { cubeGlb } from './fixtures/glb.ts'
@@ -84,6 +84,13 @@ test('a 3D model shows by its picture and turns in the viewer', async ({ page },
       `/api/v1/library/items/model.${mesh.id}/file`,
     )
     await check(page, 'library-model', testInfo)
+
+    // The viewer that showed the model drew it once: its tile shows the model from now on, not what it was made from.
+    await expect
+      .poll(() => tile.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(640)
+    const item = await page.request.get(`/api/v1/library/items/model.${mesh.id}`)
+    expect(await item.json()).toMatchObject({ wantsPoster: false, width: 640, height: 640 })
   } finally {
     socket.stop()
   }

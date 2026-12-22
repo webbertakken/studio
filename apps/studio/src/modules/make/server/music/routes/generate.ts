@@ -5,6 +5,7 @@
  * GET /jobs: a project's songs, worker songs settled from their queue jobs
  * GET /jobs/:id: one song, settled the same way
  * GET /jobs/:id/cover: the cover drawn for a song
+ * POST /jobs/:id/cover: draw one for a song that has none
  * POST /jobs/:id/poll: how a song is doing (Suno is asked; a worker song is settled)
  * POST /jobs/:id/save: keep a landed Suno song in the studio (a worker song is kept as it lands)
  */
@@ -47,8 +48,10 @@ import {
   listMusicModels,
   queueSongTakes,
   artColumnsOf,
+  rewriteArt,
   settleSongJob,
   songViewOf,
+  wantsCover,
   type MusicModelRow,
   type SongTake,
 } from '../songTakes'
@@ -417,6 +420,24 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
         'Cache-Control': 'private, max-age=31536000, immutable',
       },
     })
+  })
+
+  // A picture for a song that has none: it is older than the drawn covers, or its own did not draw.
+  .post('/jobs/:id/cover', async (c) => {
+    const found = await jobOf(c)
+    if (found.refusal) return found.refusal
+    const database = c.get('database')
+    const job = await settleSongJob(c.env, database, found.row, rolesOf(c))
+    if (!wantsCover(job)) {
+      return c.json(
+        { error: job.coverKey ? 'the song has its picture' : 'its picture is being drawn' },
+        409,
+      )
+    }
+    const lyrics = songViewOf(job).settings?.lyrics ?? ''
+    const art = await artOf(c, job.game, job.prompt, lyrics, job.title ?? undefined)
+    if ('error' in art.cover) return c.json({ error: art.cover.error }, 409)
+    return c.json({ job: songViewOf(await rewriteArt(database, job, art)) }, 202)
   })
 
   .post('/jobs/:id/poll', async (c) => {

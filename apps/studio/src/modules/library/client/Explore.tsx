@@ -3,7 +3,7 @@
 // works made together with it, and the wall stays where it is.
 import { Link } from '@tanstack/react-router'
 import { Sparkles } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { nowPlaying, type NowPlayingStore } from '../../../design/audio/nowPlaying'
 import { useRoom } from '../../../design/useRoom'
 import { Bursts, type LibraryBurst, type LibraryBurstPage } from '../../../shared/libraryBursts'
@@ -11,12 +11,15 @@ import { type Member, personName } from '../../../shared/team'
 import type { WorkerView } from '../../../shared/types/worker'
 import { AssetDetails, type AssetViewer } from './AssetDetails'
 import { BurstStrip } from './BurstStrip'
+import type { DrawSongPicture } from './DrawSongPicture'
 import { type ExploreApi, exploreApi, type ExploreFilter } from './exploreApi'
 import { FindAssets } from './FindAssets'
+import { type DrawModel, keepPosterOf } from './keepPoster'
 import { MadeBy, type Person } from './MadeBy'
 import { OpenWork } from './OpenWork'
 import { ShowMore } from './ShowMore'
 import { usePages } from './usePages'
+import { useRenewed } from './useRenewed'
 import { useSelected } from './useSelected'
 import { Wall } from './Wall'
 
@@ -37,6 +40,8 @@ type ExploreProps = {
   readonly onClose: () => void
   readonly now: Date
   readonly player?: NowPlayingStore
+  /** Asks for the picture of a song that has none; a test hands its own. */
+  readonly drawSongPicture?: DrawSongPicture
   readonly Viewer?: AssetViewer
 }
 
@@ -64,18 +69,31 @@ export const Explore = ({
   onClose,
   now,
   player = nowPlaying,
+  drawSongPicture,
   Viewer,
 }: ExploreProps) => {
   const { pages, next, reading, unread, showMore } = usePages(first, (cursor) =>
     api.bursts(filter, cursor),
   )
+  const { current, renew } = useRenewed()
   const bursts = useMemo(
     () =>
-      pages.reduce<ReadonlyArray<LibraryBurst>>((wall, page) => Bursts.join(wall, page.bursts), []),
-    [pages],
+      pages
+        .reduce<ReadonlyArray<LibraryBurst>>((wall, page) => Bursts.join(wall, page.bursts), [])
+        .map((burst) => ({ ...burst, lead: current(burst.lead) })),
+    [pages, current],
   )
   const leads = useMemo(() => bursts.map((burst) => burst.lead), [bursts])
-  const chosen = useSelected(selected, leads, api)
+  const picked = useSelected(selected, leads, api)
+  const chosen = picked && current(picked)
+  const chosenId = chosen?.id
+  const keepDrawn = useCallback(
+    async (draw: DrawModel) => {
+      const drawn = chosenId ? await keepPosterOf(chosenId, draw, api) : null
+      if (drawn) renew(drawn)
+    },
+    [chosenId, api, renew],
+  )
   const together = bursts.find((burst) => holds(burst, chosen?.id))
   const [lit, setLit] = useState<string | null>(null)
   useRoom(chosen?.face ?? lit ?? leads.find((lead) => lead.face)?.face ?? null)
@@ -146,6 +164,8 @@ export const Explore = ({
                 </Link>
               ) : null
             }
+            drawSongPicture={drawSongPicture}
+            onDrawn={(draw) => void keepDrawn(draw)}
             Viewer={Viewer}
           />
         </OpenWork>

@@ -56,6 +56,7 @@ const api = () => ({
   pollSong: vi.fn(async () => ok({ status: 'pending' })),
   keepSong: vi.fn(async () => ok({ assetKey: 'k' })),
   setParameterDefault: vi.fn(async () => ok({})),
+  drawPicture: vi.fn(async () => ok({})),
 })
 
 const renderMusic = (songs: Song[], calls = api(), withModels = models) => {
@@ -303,6 +304,19 @@ describe('a song by its title', () => {
       screen.getByRole('button', { name: 'Details of Brass Over Mountains · take 2' }),
     )
     expect(screen.getByText(/A long description/)).toBeTruthy()
+  })
+
+  it('draws a picture for a song that has none, and only for such a song', async () => {
+    const { calls, onStarted } = renderMusic([
+      song({ id: 'bare', title: 'Low Tide' }),
+      song({ id: 'drawn', title: 'High Tide', coverPath: '/c' }),
+      song({ id: 'waiting', title: 'Slack Water', coverWaiting: true }),
+    ])
+    const draws = screen.getAllByRole('button', { name: /^Draw a picture for/ })
+    expect(draws.map((button) => button.textContent)).toEqual(['Draw a picture for Low Tide'])
+    await userEvent.click(screen.getByRole('button', { name: 'Draw a picture for Low Tide' }))
+    expect(calls.drawPicture).toHaveBeenCalledWith('bare')
+    expect(onStarted).toHaveBeenCalled()
   })
 
   it('asks a song with the title given, first in the composer', async () => {
