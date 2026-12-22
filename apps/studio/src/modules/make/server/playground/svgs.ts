@@ -7,6 +7,7 @@
 
 import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
+import { SANDBOX_HEADERS, SVG_CONTENT_TYPE } from '../../../../server/storage/sandboxHeaders'
 import { messageOf, PictureFormat } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
@@ -20,9 +21,8 @@ const GAME = PLAYGROUND_PROJECT_ID
 
 /** How a drawing is answered: as SVG, but sandboxed, never sniffed, and saved rather than shown. */
 const DRAWING_HEADERS = {
-  'Content-Type': 'image/svg+xml; charset=utf-8',
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-  'X-Content-Type-Options': 'nosniff',
+  ...SANDBOX_HEADERS,
+  'Content-Type': SVG_CONTENT_TYPE,
   'Cache-Control': 'private, max-age=31536000, immutable',
 } as const
 

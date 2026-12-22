@@ -130,6 +130,7 @@ const Panel = ({
         {titleOf(item)}
       </h2>
       <dl className="facts">
+        <Fact term="Prompt" value={item.prompt === item.title ? null : item.prompt} />
         <Fact term="Made by" value={item.maker?.name} />
         <Fact term="Project" value={projectName(item.project)} />
         <Fact term="Model" value={item.model} />

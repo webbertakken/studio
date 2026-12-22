@@ -176,13 +176,15 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   pictures (local and hosted), drawings and 3D models, songs, sounds, and the runs apps and agents queued (default).
 - A record its maker's page has not yet brought up to its finished job shows by the job's file; an edit waits for its
   blend (default).
+- What a member puts in is theirs alone: an upload is never listed, and the picture a 3D model was made from shows
+  to its maker only; the rest of the team sees a quiet glyph (default).
 - Brainstorm's pictures are private to their maker and never listed; nor are the runs that check machines and models
   (`_bench`, `_warmup`, `_verification`) (default).
 - Each kind has a face: a picture or drawing itself, a 3D model the picture it was made from, a song its cover, a
   sound a quiet glyph; a tile that is not a picture carries its kind as a word (SVG, 3D, Song, Sound) (default).
 - Under a tile: its title, else its kind, and its maker, else its project (an app's or an agent's run has no maker).
-- The panel shows the asset (a picture, a 3D model in the viewer, a song or sound in the audio player), then Made by,
-  project, model, machine and when, with Send to review and Download (default).
+- The panel shows the asset (a picture, a 3D model in the viewer, a song or sound in the audio player), then the prompt
+  when it is not the title, Made by, project, model, machine and when, with Send to review and Download (default).
 - Mine, Favourites, Waiting for review, Sent to an app and the panel's versions and sends join with Review and
   Destinations.
 

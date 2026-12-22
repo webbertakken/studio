@@ -212,7 +212,10 @@
   transition: opacity 150ms var(--ease-standard);
 }
 
+/* The overhang of a first letter (a J) is inside the clipped box, not cut by it. */
 .tile-words > span {
+  margin-inline: -3px;
+  padding-inline: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

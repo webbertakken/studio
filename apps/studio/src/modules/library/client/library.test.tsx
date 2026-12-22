@@ -34,7 +34,12 @@ const model = item('model.m', {
   prompt: null,
   asset: '__prototype__/mesh/m',
 })
-const song = item('song.s', { kind: 'song', title: 'Harbour Lights', maker: null })
+const song = item('song.s', {
+  kind: 'song',
+  title: 'Harbour Lights',
+  prompt: 'slow piano over rain',
+  maker: null,
+})
 const sound = item('sound.x', { kind: 'sound', title: 'A bell', face: null })
 
 const apiOf = (pages: Record<string, LibraryPage> = {}, items: LibraryItem[] = []): LibraryApi => ({
@@ -112,6 +117,7 @@ describe('Library', () => {
     const panel = screen.getByRole('complementary', { name: 'Harbour Lights' })
     expect(panel.querySelector('audio')?.getAttribute('src')).toBe('/files/song.s')
     expect(within(panel).queryByText('Made by')).toBeNull()
+    expect(within(panel).getByText('slow piano over rain')).toBeDefined()
   })
 
   it('reads a selected asset that is not on the pages shown', async () => {

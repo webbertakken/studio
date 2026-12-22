@@ -54,8 +54,10 @@ Everything the UI does goes through the public API, so agents and connected apps
   `sound`; `words` matches title, prompt, project, model and maker. An item's `id` is `<source>.<record id>`.
 - An item answers its `maker` (`{ id, name }`, null for an app's or an agent's run), `asset` (the name Review and
   deliveries take), and where its `file` and `face` (the picture that shows it, or null) are served.
-- `/file` and `/face` need a caller (the face of another's work is the team's); `/file` answers one byte range
-  and names the file after the asset (`Content-Disposition`).
+- `/file` and `/face` need a caller; both answer one byte range and name the file after the asset
+  (`Content-Disposition`). A 3D model's `face` is the picture its maker put in: null for anyone but that member and
+  their agents.
+- Files are answered sandboxed (`Content-Security-Policy: sandbox`, `nosniff`), a drawing as `image/svg+xml`.
 
 ## Projects
 

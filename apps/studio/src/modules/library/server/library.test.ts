@@ -45,9 +45,10 @@ const picture = async (
 ) => {
   await run(
     `INSERT INTO studioPlaygroundImages (id, uid, origin, prompt, modelId, route, runId, status, assetKey, createdAt)
-     VALUES (?, ?, 'generate', ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     uid,
+    extra.origin ?? 'generate',
     extra.prompt ?? `a picture ${id}`,
     extra.model ?? 'z-image-turbo',
     extra.route ?? 'local',
@@ -96,7 +97,7 @@ beforeAll(async () => {
   // A member without a name goes by their e-mail’s name.
   await run(`UPDATE user SET name = '' WHERE id = ?`, owner)
   await run(
-    `INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('maker-1', 'Jay', ?, 1, 0, 0)`,
+    `INSERT INTO user (id, name, email, emailVerified, role, createdAt, updatedAt) VALUES ('maker-1', 'Jay', ?, 1, 'member', 0, 0)`,
     MAKER_EMAIL,
   )
   maker = await uidOf(MAKER_EMAIL)
@@ -110,6 +111,8 @@ beforeAll(async () => {
     prompt: 'A red fox',
   })
   await picture('pic-failed', owner, 3, { status: 'failed' })
+  // What a member puts in is theirs alone: an upload is no work of theirs, nor the team’s to see.
+  await picture('pic-upload', maker, 3, { origin: 'upload', prompt: 'my own photograph' })
   // Make: a drawing and a 3D model made from a picture.
   await run(
     `INSERT INTO studioPlaygroundSvgs (id, uid, modelId, temperature, status, pictureKey, assetKey, createdAt)
@@ -117,7 +120,7 @@ beforeAll(async () => {
     maker,
     at(4),
   )
-  await put('__prototype__/svg/svg-a/latest.svg', '<svg/>', 'image/svg+xml')
+  await put('__prototype__/svg/svg-a/latest.svg', '<svg/>', 'application/octet-stream')
   await run(
     `INSERT INTO studioPlaygroundMeshes (id, uid, modelId, status, pictureKey, assetKey, seed, createdAt)
      VALUES ('mesh-a', ?, 'trellis2-ultrashape', 'done', '__prototype__/run-inputs/mesh-a-picture', '__prototype__/mesh/mesh-a', 1, ?)`,
@@ -261,6 +264,36 @@ describe('the library', () => {
     expect(await text(`${ITEMS}/picture.pic-failed/file`)).toEqual([404, null])
     expect(await text(`${ITEMS}/run.bench-a/file`)).toEqual([404, null])
     expect(await text(`${ITEMS}/nothing/file`)).toEqual([404, null])
+  })
+
+  it('keeps the picture a 3D model was made from to its maker', async () => {
+    const other = await worker.signIn(MAKER_EMAIL)
+    const seen = await worker.request(`${ITEMS}/model.mesh-a`, { cookie: other })
+    expect(await seen.json()).toMatchObject({ id: 'model.mesh-a', face: null })
+    const listed = await worker.request(`${ITEMS}?kind=model`, { cookie: other })
+    const { items } = await listed.json<LibraryPage>()
+    expect(items.map((item) => item.face)).toEqual([null])
+    expect((await worker.request(`${ITEMS}/model.mesh-a/face`, { cookie: other })).status).toBe(404)
+    expect((await worker.request(`${ITEMS}/model.mesh-a/file`, { cookie: other })).status).toBe(200)
+    expect((await worker.request(`${ITEMS}/model.mesh-a/face`, { cookie })).status).toBe(200)
+  })
+
+  it('never serves an upload, not even by its id', async () => {
+    expect((await worker.request(`${ITEMS}/picture.pic-upload`, { cookie })).status).toBe(404)
+    expect((await worker.request(`${ITEMS}/picture.pic-upload/file`, { cookie })).status).toBe(404)
+    expect(ids((await page('?words=my own photograph')).items)).toEqual([])
+  })
+
+  it('draws a drawing stored as plain bytes, and lets no file run as a page of the studio', async () => {
+    for (const part of ['file', 'face']) {
+      const drawing = await worker.request(`${ITEMS}/drawing.svg-a/${part}`, { cookie })
+      expect(drawing.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+    }
+    for (const id of ['drawing.svg-a', 'picture.pic-a', 'run.app-a']) {
+      const { headers } = await worker.request(`${ITEMS}/${id}/file`, { cookie })
+      expect(headers.get('content-security-policy')).toContain('sandbox')
+      expect(headers.get('x-content-type-options')).toBe('nosniff')
+    }
   })
 
   it('names the file after the asset when it is downloaded', async () => {

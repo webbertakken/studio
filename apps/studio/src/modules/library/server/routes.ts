@@ -1,8 +1,9 @@
 // The Library's routes (public-api.md, Library): a page of the team's finished assets, and each one's file and face.
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import type { StudioAuthContext, StudioAuthEnv } from '../../../server/auth'
 import { refuse } from '../../../server/errors'
 import { retryTransientR2Op } from '../../../server/storage/retryTransientR2Op'
+import { SANDBOX_HEADERS, SVG_CONTENT_TYPE } from '../../../server/storage/sandboxHeaders'
 import { serveObject } from '../../../server/storage/serveObject'
 import { moduleApi } from '../../../shared/apiPaths'
 import {
@@ -88,15 +89,21 @@ const serveStored = async (
     telemetry.incident('library', 'an asset’s file is missing from storage', { id: item.id, key })
     return null
   }
+  for (const [name, value] of Object.entries(SANDBOX_HEADERS)) served.headers.set(name, value)
+  if (item.kind === 'drawing' && served.ok) served.headers.set('Content-Type', SVG_CONTENT_TYPE)
   served.headers.set('Content-Disposition', `inline; filename="${fileNameOf(item, key)}"`)
   return served
 }
 
-/** An item as the API answers it: where its file and face are served. */
-const answerOf = ({ item, face }: IndexedItem): LibraryItem => ({
-  ...item,
-  file: `${ITEMS}/${item.id}/file`,
-  face: face ? `${ITEMS}/${item.id}/face` : null,
+/** The face `c`’s caller may see: a picture its maker put in is for that member and their agents only. */
+const faceFor = (c: Context<LibraryApp>, { item, face, faceIsPrivate }: IndexedItem) =>
+  faceIsPrivate && (c.get('app') !== null || c.get('uid') !== item.maker?.id) ? null : face
+
+/** An item as the API answers it to `c`’s caller: where its file and face are served. */
+const answerFor = (c: Context<LibraryApp>, found: IndexedItem): LibraryItem => ({
+  ...found.item,
+  file: `${ITEMS}/${found.item.id}/file`,
+  face: faceFor(c, found) ? `${ITEMS}/${found.item.id}/face` : null,
 })
 
 export const libraryRoutes = new Hono<LibraryApp>()
@@ -115,19 +122,19 @@ export const libraryRoutes = new Hono<LibraryApp>()
       limit: limitOf(c.req.query('limit')),
     })
     return c.json({
-      items: page.items.map(answerOf),
+      items: page.items.map((found) => answerFor(c, found)),
       next: page.next ? Cursor.encode(page.next) : null,
     } satisfies LibraryPage)
   })
 
   .get('/items/:id', async (c) => {
     const found = await c.get('libraryIndex').find(c.req.param('id'))
-    return found ? c.json(answerOf(found)) : refuse(404, 'not_found', 'No such asset')
+    return found ? c.json(answerFor(c, found)) : refuse(404, 'not_found', 'No such asset')
   })
 
   .get('/items/:id/:part{file|face}', async (c) => {
     const found = await c.get('libraryIndex').find(c.req.param('id'))
-    const stored = c.req.param('part') === 'file' ? found?.file : found?.face
+    const stored = found && (c.req.param('part') === 'file' ? found.file : faceFor(c, found))
     if (!found || !stored) return refuse(404, 'not_found', 'No such asset')
     const served = await serveStored(
       c.env.STUDIO_ASSETS,

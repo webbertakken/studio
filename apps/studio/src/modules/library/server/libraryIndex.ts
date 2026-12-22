@@ -19,6 +19,8 @@ export type IndexedItem = {
   readonly item: Omit<LibraryItem, 'file' | 'face'>
   readonly file: StoredFile
   readonly face: StoredFile | null
+  /** Whether the face is a picture its maker put in, theirs alone to see (playground.md). */
+  readonly faceIsPrivate: boolean
 }
 
 /** The columns every source answers, in this order (`made`). */
@@ -64,12 +66,13 @@ const doneJob = (job: string, id: string, waiting: string) =>
 const SOURCES: ReadonlyArray<Source> = [
   {
     // An edit waits ('landed') for its page to blend the frame into the picture: only the record has the picture.
+    // An upload is what its maker put in, not something they made.
     name: 'picture',
     rowId: 'i.id',
     select: `SELECT 'picture.' || i.id, 'picture', i.prompt, i.prompt, i.uid, '${PLAYGROUND_PROJECT_ID}', i.modelId, i.runId,
       ${iso('i.createdAt')}, coalesce(i.assetKey, ${jobAsset('j')}), 1, coalesce(i.assetKey, ${jobAsset('j')}), 1
       FROM studioPlaygroundImages i ${doneJob('j', 'i.runId', "i.status = 'pending' AND i.origin <> 'edit'")}
-      WHERE ((i.status = 'done' AND i.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
+      WHERE i.origin <> 'upload' AND ((i.status = 'done' AND i.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
   },
   {
     name: 'drawing',
@@ -147,6 +150,9 @@ const madeOf = (selects: ReadonlyArray<string>): string =>
             .join('\n UNION ALL \n')})`,
       ).join('\n UNION ALL \n')
 
+/** A 3D model’s face is the picture its maker gave for it, often a photograph of their own. */
+const PRIVATE_FACES = 'model.'
+
 const MADE_COLUMNS =
   'id, kind, title, prompt, uid, project, model, runId, madeAt, fileKey, fileLatest, faceKey, faceLatest'
 
@@ -217,6 +223,7 @@ const indexedOf = (row: Row): IndexedItem => {
     },
     file,
     face: row.faceKey ? { key: row.faceKey, latest: row.faceLatest === 1 } : null,
+    faceIsPrivate: row.id.startsWith(PRIVATE_FACES),
   }
 }
 
