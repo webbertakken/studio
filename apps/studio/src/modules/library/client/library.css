@@ -1,0 +1,84 @@
+/* Library (information-architecture.md, Library): tiles beside a sticky panel; each kind's face, its mark, and the
+   next page under the tiles. The tiles themselves are shared with Home (make.css). */
+
+.library {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.library[data-open] {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+}
+
+.search-field {
+  flex: 1 1 260px;
+  min-width: 0;
+  border-radius: var(--rounded-pill);
+}
+
+.tile-glyph svg {
+  width: 40px;
+  height: 40px;
+  color: var(--room-text-quiet);
+  stroke-width: 1.5;
+}
+
+/* What a tile holds when it is not a picture, said in a word; it stays put whatever the hover does. */
+.tile-mark {
+  position: absolute;
+  top: var(--space-xs);
+  left: var(--space-xs);
+  padding: 2px var(--space-xs);
+  border-radius: var(--rounded-pill);
+  background: oklch(0.12 0.01 var(--room-h) / 0.78);
+  color: var(--room-text);
+}
+
+.library-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-xl);
+}
+
+.library-panel {
+  position: sticky;
+  top: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+}
+
+.library-panel-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--rounded-art);
+  background: var(--room-surface);
+}
+
+.library-close {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  min-width: max(32px, var(--target-min));
+  min-height: max(32px, var(--target-min));
+  border-radius: var(--rounded-pill);
+  color: var(--room-text-quiet);
+}
+
+@media (max-width: 1180px) {
+  .library[data-open] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-panel {
+    position: static;
+    order: -1;
+  }
+}

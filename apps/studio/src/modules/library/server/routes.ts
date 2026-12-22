@@ -1,0 +1,146 @@
+// The Library's routes (public-api.md, Library): a page of the team's finished assets, and each one's file and face.
+import { type Context, Hono } from 'hono'
+import type { StudioAuthContext, StudioAuthEnv } from '../../../server/auth'
+import { refuse } from '../../../server/errors'
+import { retryTransientR2Op } from '../../../server/storage/retryTransientR2Op'
+import { SANDBOX_HEADERS, SVG_CONTENT_TYPE } from '../../../server/storage/sandboxHeaders'
+import { serveObject } from '../../../server/storage/serveObject'
+import { moduleApi } from '../../../shared/apiPaths'
+import {
+  LIBRARY_KINDS,
+  LIBRARY_PAGE_SIZE,
+  type LibraryItem,
+  type LibraryPage,
+} from '../../../shared/library'
+import { telemetry } from '../../../shared/telemetry'
+import {
+  Cursor,
+  type IndexedItem,
+  isLibraryKind,
+  type LibraryIndex,
+  type StoredFile,
+} from './libraryIndex'
+
+export type LibraryApp = {
+  Bindings: StudioAuthEnv & { STUDIO_DB: D1Database; STUDIO_ASSETS: R2Bucket }
+  Variables: StudioAuthContext['Variables'] & { libraryIndex: LibraryIndex }
+}
+
+const MOST_PER_PAGE = 200
+const ITEMS = `${moduleApi('library')}/items`
+
+/** A finished asset's file changes only when its run is made again; a day keeps tiles from asking twice. */
+const cacheHeaders = () => ({ 'Cache-Control': 'private, max-age=86400' })
+
+const limitOf = (text: string | undefined): number => {
+  if (text === undefined) return LIBRARY_PAGE_SIZE
+  const limit = Number(text)
+  return Number.isInteger(limit) && limit >= 1 && limit <= MOST_PER_PAGE
+    ? limit
+    : refuse(400, 'bad_request', `limit is a whole number from 1 to ${MOST_PER_PAGE}`)
+}
+
+/** The key that holds a stored file's bytes: the key itself, or the asset's `latest.*`. */
+const keyOf = async (bucket: R2Bucket, file: StoredFile): Promise<string | null> => {
+  if (!file.latest) return file.key
+  const listed = await retryTransientR2Op(() => bucket.list({ prefix: `${file.key}/latest.` }), {
+    label: `list ${file.key}`,
+  })
+  return listed.objects[0]?.key ?? null
+}
+
+const KIND_WORDS = {
+  picture: 'picture',
+  drawing: 'drawing',
+  model: 'model',
+  song: 'song',
+  sound: 'sound',
+} as const
+
+/** What a downloaded file is called: its words as a slug, else its kind, with its key's extension. */
+export const fileNameOf = (item: IndexedItem['item'], key: string): string => {
+  const slug = (item.title ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  const dot = key.lastIndexOf('.')
+  const extension = dot > key.lastIndexOf('/') ? key.slice(dot) : ''
+  return `${slug || KIND_WORDS[item.kind]}${extension}`
+}
+
+const serveStored = async (
+  bucket: R2Bucket,
+  item: IndexedItem['item'],
+  file: StoredFile,
+  range: string | null,
+): Promise<Response | null> => {
+  const key = await keyOf(bucket, file)
+  if (!key) {
+    telemetry.incident('library', 'an asset’s file is missing from storage', {
+      id: item.id,
+      key: file.key,
+    })
+    return null
+  }
+  const served = await serveObject(bucket, key, range, cacheHeaders)
+  if (!served) {
+    telemetry.incident('library', 'an asset’s file is missing from storage', { id: item.id, key })
+    return null
+  }
+  for (const [name, value] of Object.entries(SANDBOX_HEADERS)) served.headers.set(name, value)
+  if (item.kind === 'drawing' && served.ok) served.headers.set('Content-Type', SVG_CONTENT_TYPE)
+  served.headers.set('Content-Disposition', `inline; filename="${fileNameOf(item, key)}"`)
+  return served
+}
+
+/** The face `c`’s caller may see: a picture its maker put in is for that member and their agents only. */
+const faceFor = (c: Context<LibraryApp>, { item, face, faceIsPrivate }: IndexedItem) =>
+  faceIsPrivate && (c.get('app') !== null || c.get('uid') !== item.maker?.id) ? null : face
+
+/** An item as the API answers it to `c`’s caller: where its file and face are served. */
+const answerFor = (c: Context<LibraryApp>, found: IndexedItem): LibraryItem => ({
+  ...found.item,
+  file: `${ITEMS}/${found.item.id}/file`,
+  face: faceFor(c, found) ? `${ITEMS}/${found.item.id}/face` : null,
+})
+
+export const libraryRoutes = new Hono<LibraryApp>()
+  .get('/items', async (c) => {
+    const kind = c.req.query('kind')
+    if (kind !== undefined && !isLibraryKind(kind))
+      return refuse(400, 'bad_request', `kind is one of ${LIBRARY_KINDS.join(', ')}`)
+    const cursorText = c.req.query('cursor')
+    const after = cursorText === undefined ? null : Cursor.decode(cursorText)
+    if (cursorText !== undefined && after === null)
+      return refuse(400, 'bad_request', 'cursor is the next of an earlier page')
+    const page = await c.get('libraryIndex').page({
+      kind: kind ?? null,
+      words: c.req.query('words') ?? '',
+      after,
+      limit: limitOf(c.req.query('limit')),
+    })
+    return c.json({
+      items: page.items.map((found) => answerFor(c, found)),
+      next: page.next ? Cursor.encode(page.next) : null,
+    } satisfies LibraryPage)
+  })
+
+  .get('/items/:id', async (c) => {
+    const found = await c.get('libraryIndex').find(c.req.param('id'))
+    return found ? c.json(answerFor(c, found)) : refuse(404, 'not_found', 'No such asset')
+  })
+
+  .get('/items/:id/:part{file|face}', async (c) => {
+    const found = await c.get('libraryIndex').find(c.req.param('id'))
+    const stored = found && (c.req.param('part') === 'file' ? found.file : faceFor(c, found))
+    if (!found || !stored) return refuse(404, 'not_found', 'No such asset')
+    const served = await serveStored(
+      c.env.STUDIO_ASSETS,
+      found.item,
+      stored,
+      c.req.header('range') ?? null,
+    )
+    return served ?? refuse(404, 'not_found', 'The asset’s file is missing from storage')
+  })

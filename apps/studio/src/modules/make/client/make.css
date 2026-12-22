@@ -186,10 +186,11 @@
 }
 
 .tile img,
-.tile-sound {
+.tile-glyph {
   display: grid;
   place-items: center;
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
   object-fit: cover;
   background: var(--room-surface);
@@ -211,7 +212,10 @@
   transition: opacity 150ms var(--ease-standard);
 }
 
+/* The overhang of a first letter (a J) is inside the clipped box, not cut by it. */
 .tile-words > span {
+  margin-inline: -3px;
+  padding-inline: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -240,61 +244,9 @@
   }
 }
 
-.library {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-lg);
-  align-items: start;
-}
-
-.library[data-open] {
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-}
-
-.search-field {
-  flex: 1 1 260px;
-  min-width: 0;
-  border-radius: var(--rounded-pill);
-}
-
-.library-panel {
-  position: sticky;
-  top: var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  overflow-wrap: anywhere;
-}
-
-.library-panel-art {
-  width: 100%;
-  border-radius: var(--rounded-art);
-}
-
-.library-audio {
-  width: 100%;
-}
-
-.library-close {
-  align-self: flex-end;
-  display: grid;
-  place-items: center;
-  min-width: max(32px, var(--target-min));
-  min-height: max(32px, var(--target-min));
-  border-radius: var(--rounded-pill);
-  color: var(--room-text-quiet);
-}
-
 @media (max-width: 1180px) {
   .home {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .library[data-open] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .library-panel {
-    position: static;
-    order: -1;
   }
 }
 

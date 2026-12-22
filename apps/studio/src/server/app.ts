@@ -6,6 +6,7 @@ import { appRoutes } from '../modules/apps/server/routes'
 import brainstormModule from '../modules/brainstorm/server/index'
 import generationModule from '../modules/generation/server/index'
 import hostedModule from '../modules/hosted/server/settings/index'
+import libraryModule from '../modules/library/server/index'
 import musicModule from '../modules/make/server/music/index'
 import playgroundModule from '../modules/make/server/playground/index'
 import sfxModule from '../modules/make/server/sfx/index'
@@ -68,6 +69,7 @@ export const createApp = () => {
   app.route('/', hostedModule)
   app.route('/', agentsModule)
   app.route('/', brainstormModule)
+  app.route('/', libraryModule)
   app.route('/api/v1', publicApi())
 
   app.all('/api/*', (context) =>

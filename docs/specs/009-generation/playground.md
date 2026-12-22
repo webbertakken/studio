@@ -105,7 +105,8 @@ in D1, unread.
   A failed run follows its job when the job is run again (Jobs, Run again): pending while it runs, then done or
   failed anew.
 - **Result**: a GLB (40 000 triangles and 1024 px textures unless its settings say otherwise, at most 25 MiB) stored
-  in R2 under `__prototype__/mesh/<runId>`, served to its owner only.
+  in R2 under `__prototype__/mesh/<runId>`; the Playground serves it to its owner, the Library to the team.
+- **Input**: the picture a run was made from is its owner's alone; the Library shows the team the model without it.
 - **Reading**: `GET /playground/api/meshes/models` lists the models; `GET /playground/api/meshes` the account's runs,
   newest first, each with its model, seed, settings, state, stage and times; `POST /playground/api/meshes`
   (multipart: `file`, `modelId`, optional `parameters`) starts one; `GET /playground/api/meshes/:id/model` and
@@ -134,7 +135,7 @@ shapes from a picture (icons, logos, flat art).
 - **Result**: the drawing, cropped to the picture and sized in its pixels, stored in R2 under
   `__prototype__/svg/<runId>` as `application/octet-stream`, so the public asset routes never render it.
 - **Reading**: `GET /playground/api/svgs` lists the account's runs, newest first; `GET /playground/api/svgs/:id`
-  answers one; `GET /playground/api/svgs/:id/drawing` answers the drawing to its owner only, as
+  answers one; `GET /playground/api/svgs/:id/drawing` answers the drawing to its owner (the Library to the team), as
   `image/svg+xml` with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`,
   `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
 - **Kept**: per account in D1 (`studioPlaygroundSvgs`): model, temperature, state, error, picture and drawing

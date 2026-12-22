@@ -30,8 +30,9 @@ import { Jobs } from '../modules/generation/client/Jobs'
 import { Machines } from '../modules/generation/client/Machines'
 import { Models } from '../modules/generation/client/Models'
 import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
+import { Library } from '../modules/library/client/Library'
+import { librarySearch, loadLibrary } from '../modules/library/client/libraryApi'
 import { useCompositeLanded } from '../modules/make/client/editing/useCompositeLanded'
-import { Library } from '../modules/make/client/Library'
 import { loadMake, MakeScreen } from '../modules/make/client/MakeScreen'
 import { playgroundApi } from '../modules/make/client/playgroundApi'
 import { isRunning } from '../modules/make/client/thread'
@@ -275,18 +276,24 @@ const libraryRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/library',
   staticData: { title: 'Library' },
-  validateSearch: z.object({ item: z.string().max(64).optional() }),
-  loader: async () => {
-    const [jobs, machines] = await Promise.all([loadJobs(), loadMachines(false)])
-    return { jobs, machines: machines.workers }
+  validateSearch: librarySearch,
+  loaderDeps: ({ search }) => ({ kind: search.kind, words: search.words }),
+  loader: async ({ deps }) => {
+    const [first, machines] = await Promise.all([loadLibrary(deps), loadMachines(false)])
+    return { first, machines: machines.workers }
   },
   component: function LibraryRoute() {
-    const { jobs, machines } = libraryRoute.useLoaderData()
+    const navigate = useNavigate()
+    const { first, machines } = libraryRoute.useLoaderData()
+    const { item, kind, words } = libraryRoute.useSearch()
     return (
       <Library
-        jobs={jobs}
+        first={first}
+        kind={kind}
+        words={words}
+        selected={item}
         machines={machines}
-        selected={libraryRoute.useSearch().item}
+        onFilter={(next) => void navigate({ to: '/library', search: next, replace: true })}
         now={useNow()}
       />
     )
