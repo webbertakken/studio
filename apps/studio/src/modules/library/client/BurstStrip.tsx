@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import type { LibraryBurst } from '../../../shared/libraryBursts'
+import { FacePicture } from './assets'
 import type { ExploreFilter } from './exploreApi'
 
 export const BurstStrip = ({
@@ -41,7 +42,12 @@ export const BurstStrip = ({
             aria-current={member.id === current ? 'true' : undefined}
           >
             {member.face ? (
-              <img src={member.face} alt="" loading="lazy" width={56} height={56} />
+              <FacePicture
+                item={{ ...member, kind: burst.lead.kind }}
+                face={member.face}
+                width={56}
+                height={56}
+              />
             ) : (
               <span aria-hidden="true">{index + 1}</span>
             )}

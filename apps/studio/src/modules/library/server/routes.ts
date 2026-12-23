@@ -12,6 +12,7 @@ import {
   POSTER_MAX_BYTES,
   type LibraryItem,
   type LibraryPage,
+  takesPoster,
 } from '../../../shared/library'
 import type { LibraryBurstPage } from '../../../shared/libraryBursts'
 import { telemetry } from '../../../shared/telemetry'
@@ -156,22 +157,28 @@ export const libraryRoutes = new Hono<LibraryApp>()
     return found ? c.json(answerFor(c, found)) : refuse(404, 'not_found', 'No such asset')
   })
 
-  // A 3D model's picture, drawn by the viewer that shows it: the first is kept.
+  // The picture kept of an asset, made by the browser that shows it (a 3D model as drawn, a picture made small): the
+  // first is kept.
   .put('/items/:id/poster', async (c) => {
     const id = c.req.param('id')
     const found = await c.get('libraryIndex').find(id)
     if (!found) return refuse(404, 'not_found', 'No such asset')
-    if (found.item.kind !== 'model')
-      return refuse(400, 'bad_request', 'Only a 3D model takes a picture; this asset has its own')
-    if (!found.item.wantsPoster) return refuse(409, 'refused', 'The model has its picture')
+    if (!takesPoster(found.item.kind))
+      return refuse(400, 'bad_request', 'Only a 3D model or a picture takes one')
+    if (!found.item.wantsPoster) return refuse(409, 'refused', 'The asset has its picture')
     if (Number(c.req.header('content-length') ?? 0) > POSTER_MAX_BYTES)
       return refuse(413, 'bad_request', `the picture is over ${POSTER_MAX_BYTES} bytes`)
     const poster = Posters.read(new Uint8Array(await c.req.arrayBuffer()))
     if ('reason' in poster) return refuse(poster.status, 'bad_request', poster.reason)
     const by = { uid: c.get('uid'), at: new Date().toISOString() }
     const kept = await Posters.keep(c.env, found.item.asset, poster, by)
-    if (!kept) return refuse(409, 'refused', 'The model has its picture')
-    telemetry.trace('library', 'the picture of a 3D model was kept', { id, ...poster.size })
+    if (!kept) return refuse(409, 'refused', 'The asset has its picture')
+    telemetry.trace('library', 'the picture of an asset was kept', {
+      id,
+      kind: found.item.kind,
+      bytes: poster.bytes.byteLength,
+      ...poster.size,
+    })
     const pictured = await c.get('libraryIndex').find(id)
     return pictured
       ? c.json(answerFor(c, pictured), 201)

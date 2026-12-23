@@ -4,7 +4,12 @@
 // full (migration 0021), so a page costs what it shows. Brainstorm's pictures are private to their maker
 // (brainstorming.md) and never join it.
 import { BRAINSTORM_GAME_ID, WARM_UP_GAME_ID } from '../../../shared/brainstorm/limits'
-import { LIBRARY_KINDS, type LibraryItem, type LibraryKind } from '../../../shared/library'
+import {
+  LIBRARY_KINDS,
+  type LibraryItem,
+  type LibraryKind,
+  takesPoster,
+} from '../../../shared/library'
 import { personName } from '../../../shared/team'
 import { BENCH_JOB_GAME_ID } from '../../../shared/types/bench'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
@@ -85,10 +90,11 @@ type Source = {
   readonly fileKey: string
   readonly fileLatest: 0 | 1
   readonly faceKey: string
-  readonly faceLatest: 0 | 1
+  /** 1 or 0, or an SQL expression that answers one, for a source whose face is its own or one kept of it. */
+  readonly faceLatest: 0 | 1 | string
   /** The face's size, where the record keeps one. */
   readonly size?: { readonly width: string; readonly height: string }
-  /** Whether a picture of it was kept (`assetPoster`), for a source with 3D models. */
+  /** Whether a picture of it was kept (`assetPoster`), for a source with 3D models or pictures. */
   readonly hasPoster?: string
 }
 
@@ -108,10 +114,12 @@ const doneJob = (job: string, id: string, waiting: string) =>
   `LEFT JOIN graphicsJobs ${job} ON ${job}.id = ${id} AND ${waiting}
      AND ${job}.status = 'done' AND ${job}.resultExt IS NOT NULL`
 
-/** The picture kept of an asset that is none itself (migration 0023). */
+/** The picture kept of an asset (migration 0023): a 3D model as its viewer drew it, or a picture made small. */
 const posterOf = (asset: string) => `LEFT JOIN assetPoster p ON p.asset = ${asset}`
 const POSTER_SIZE = { width: 'p.width', height: 'p.height' } as const
 const HAS_POSTER = 'p.asset IS NOT NULL'
+/** A kept picture has a whole key; a picture's own file is its asset's `latest.*`. */
+const LATEST_UNLESS_KEPT = 'p.asset IS NULL'
 
 const PLAYGROUND = `'${PLAYGROUND_PROJECT_ID}'`
 
@@ -123,7 +131,8 @@ const SOURCES: ReadonlyArray<Source> = [
     table: 'studioPlaygroundImages i',
     newest: 'studioPlaygroundImagesNewest',
     newestByMaker: 'studioPlaygroundImagesByMaker',
-    joins: doneJob('j', 'i.runId', "i.status = 'pending' AND i.origin <> 'edit'"),
+    joins: `${doneJob('j', 'i.runId', "i.status = 'pending' AND i.origin <> 'edit'")}
+      ${posterOf(`coalesce(i.assetKey, ${jobAsset('j')})`)}`,
     finished: `i.origin <> 'upload' AND ((i.status = 'done' AND i.assetKey IS NOT NULL) OR j.id IS NOT NULL)`,
     rowId: 'i.id',
     kind: `'picture'`,
@@ -137,9 +146,10 @@ const SOURCES: ReadonlyArray<Source> = [
     madeAt: iso('i.createdAt'),
     fileKey: `coalesce(i.assetKey, ${jobAsset('j')})`,
     fileLatest: 1,
-    faceKey: `coalesce(i.assetKey, ${jobAsset('j')})`,
-    faceLatest: 1,
+    faceKey: `coalesce(p.posterKey, i.assetKey, ${jobAsset('j')})`,
+    faceLatest: LATEST_UNLESS_KEPT,
     size: { width: 'i.width', height: 'i.height' },
+    hasPoster: HAS_POSTER,
   },
   {
     name: 'drawing',
@@ -260,7 +270,7 @@ const SOURCES: ReadonlyArray<Source> = [
     madeAt: iso('coalesce(r.completedAt, r.updatedAt)'),
     fileKey: jobFile('r'),
     fileLatest: 0,
-    faceKey: `CASE WHEN r.kind IN ('image', 'edit', 'svg') THEN ${jobFile('r')} ELSE p.posterKey END`,
+    faceKey: `coalesce(p.posterKey, CASE WHEN r.kind IN ('image', 'edit', 'svg') THEN ${jobFile('r')} END)`,
     faceLatest: 0,
     size: POSTER_SIZE,
     hasPoster: HAS_POSTER,
@@ -348,7 +358,7 @@ const indexedOf = (row: Row): IndexedItem => {
       asset: assetOf(file),
       width: row.width,
       height: row.height,
-      wantsPoster: row.kind === 'model' && row.hasPoster === 0,
+      wantsPoster: takesPoster(row.kind) && row.hasPoster === 0,
     },
     file,
     face: row.faceKey ? { key: row.faceKey, latest: row.faceLatest === 1 } : null,

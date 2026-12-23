@@ -33,10 +33,16 @@ export type LibraryItem = {
   readonly file: string
   /** Where the picture that shows it is served (a model's picture, a song's cover); null when there is none. */
   readonly face: string | null
-  /** The face's size in pixels, where its record keeps one, so a tile can hold its place before it loads. */
+  /**
+   * The size of the picture that shows it, where its record keeps one, so a tile can hold its place before it loads. A
+   * picture's small version has the same proportions.
+   */
   readonly width: number | null
   readonly height: number | null
-  /** A 3D model nobody’s viewer has drawn yet: the browser that shows it first keeps its picture for the team. */
+  /**
+   * No picture is kept of it yet: the browser that shows it first keeps one for the team, of a 3D model as its viewer
+   * draws it, of a picture a small version.
+   */
   readonly wantsPoster: boolean
 }
 
@@ -46,7 +52,10 @@ export type LibraryPage = {
   readonly next: string | null
 }
 
-/** The largest picture of a 3D model that is kept, in bytes. */
+/** Whether a picture is kept of an asset of `kind`: a 3D model has none itself, and a picture's own is large. */
+export const takesPoster = (kind: LibraryKind): boolean => kind === 'model' || kind === 'picture'
+
+/** The largest picture that is kept of an asset, in bytes. */
 export const POSTER_MAX_BYTES = 1024 * 1024
 
 /** How many items one page holds unless asked for fewer. */

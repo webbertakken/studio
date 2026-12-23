@@ -3,6 +3,7 @@
 import { AudioLines, Box, Music } from 'lucide-react'
 import type { LibraryItem, LibraryKind } from '../../../shared/library'
 import { projectName } from '../../../shared/projectNames'
+import { type SmallPictures, smallPictures } from './smallPictures'
 
 /** An asset's name when it has no words of its own. */
 const KIND_NAMES: Record<LibraryKind, string> = {
@@ -44,14 +45,42 @@ export const madeByOf = (item: LibraryItem, me?: string): string => {
 
 export const isHeard = (item: LibraryItem): boolean => item.kind === 'song' || item.kind === 'sound'
 
+/** The picture that shows an asset, small: a picture without a small version shows whole, and gives one. */
+export const FacePicture = ({
+  item,
+  face,
+  width,
+  height,
+  small = smallPictures,
+}: {
+  item: Pick<LibraryItem, 'id' | 'kind' | 'wantsPoster'>
+  face: string
+  width: number
+  height: number
+  /** Where small versions are made; a test hands its own. */
+  small?: SmallPictures<HTMLImageElement>
+}) => (
+  <img
+    src={face}
+    alt=""
+    loading="lazy"
+    width={width}
+    height={height}
+    onLoad={
+      item.kind === 'picture' && item.wantsPoster
+        ? ({ currentTarget }) => void small.offer(item.id, currentTarget)
+        : undefined
+    }
+  />
+)
+
 /** An asset's face: the picture that shows it, else a quiet glyph of its kind. */
 export const Face = ({ item }: { item: LibraryItem }) => {
   if (item.face)
     return (
-      <img
-        src={item.face}
-        alt=""
-        loading="lazy"
+      <FacePicture
+        item={item}
+        face={item.face}
         width={item.width ?? 512}
         height={item.height ?? 512}
       />
