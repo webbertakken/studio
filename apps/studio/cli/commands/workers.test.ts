@@ -9,6 +9,7 @@ import { runCli } from '../main'
 const STUDIO = 'https://studio.test'
 const HELD_ID = 'b1adff14-a81c-4404-a65b-b56060fb2e32'
 const FREE_ID = 'c2bd0e25-0000-4000-8000-000000000000'
+const OFFLINE_ID = '34fe7c72-0000-4000-8000-000000000000'
 const REASON = 'RAM pressure: sd-cli holds 21-27 GB'
 
 const worker = (overrides: Partial<WorkerView>): WorkerView => ({
@@ -32,6 +33,7 @@ const worker = (overrides: Partial<WorkerView>): WorkerView => ({
 })
 
 let workers: WorkerView[]
+let releasedJobIds: string[]
 let sent: { method: string; path: string; body: unknown }[]
 let out: string[]
 let error: string[]
@@ -58,6 +60,8 @@ const run = (...argv: string[]) =>
           pausedBy: paused ? 'agent-cli (on behalf of 7d3e91ab)' : null,
         })
       }
+      if (method === 'DELETE' && path === `/api/v1/generation/workers/${OFFLINE_ID}`)
+        return Response.json({ ok: true, releasedJobIds })
       return Response.json({ error: 'not found' }, { status: 404 })
     }) as unknown as typeof fetch,
     tokenFile,
@@ -88,6 +92,7 @@ beforeEach(async () => {
       pausedBy: 'agent-cli (on behalf of 7d3e91ab)',
     }),
   ]
+  releasedJobIds = []
   sent = []
   out = []
   error = []
@@ -172,6 +177,73 @@ describe('yarn studio workers pause', () => {
     expect(error).toEqual([
       'c2bd names 2 workers: c2bd0e25 LAPTOP; c2bd9999 NAS; nothing was sent',
       'fix: give more characters of the id',
+    ])
+  })
+})
+
+describe('yarn studio workers remove', () => {
+  beforeEach(() => {
+    workers = [...workers, worker({ id: OFFLINE_ID, machineName: 'bb-c9', status: 'offline' })]
+  })
+
+  it('removes an offline worker by a unique prefix, naming it', async () => {
+    expect(await run('workers', 'remove', '34fe')).toBe(0)
+
+    expect(out).toEqual(['- 34fe7c72 bb-c9'])
+    expect(sent.at(-1)).toEqual({
+      method: 'DELETE',
+      path: `/api/v1/generation/workers/${OFFLINE_ID}`,
+      body: null,
+    })
+  })
+
+  it('removes a disabled worker, which is offered nothing', async () => {
+    workers = [worker({ id: OFFLINE_ID, machineName: 'bb-c9', status: 'disabled' })]
+    expect(await run('workers', 'remove', '34fe')).toBe(0)
+    expect(sent.map((request) => request.method)).toEqual(['GET', 'DELETE'])
+  })
+
+  it('names the jobs the studio took back from it', async () => {
+    releasedJobIds = ['62ca10f2-3c0f-45c8-9931-96d4172da15c']
+    expect(await run('workers', 'remove', '34fe')).toBe(0)
+    expect(out).toEqual(['- 34fe7c72 bb-c9 · back in the queue: 62ca10f2'])
+  })
+
+  it('prints the studio answer with --json', async () => {
+    expect(await run('workers', 'remove', '34fe', '--json')).toBe(0)
+    expect(JSON.parse(out[0] ?? '')).toEqual({ workerId: OFFLINE_ID, releasedJobIds: [] })
+  })
+
+  it('shows the change on --dry-run and writes nothing', async () => {
+    expect(await run('workers', 'remove', '34fe', '--dry-run')).toBe(0)
+    expect(out).toEqual(['would - 34fe7c72 bb-c9 (dry run; nothing was sent)'])
+    expect(sent.map((request) => request.method)).toEqual(['GET'])
+  })
+
+  it.each(['online', 'idle'] as const)('refuses a worker that is %s', async (status) => {
+    workers = [worker({ id: HELD_ID, machineName: 'PCWebber', status })]
+    expect(await run('workers', 'remove', 'b1ad')).toBe(2)
+    expect(error).toEqual([
+      `PCWebber is ${status}: a worker is removed while it is offline; nothing was sent`,
+      'fix: yarn studio workers pause b1adff14 --reason "<why>"',
+    ])
+    expect(sent.map((request) => request.method)).toEqual(['GET'])
+  })
+
+  it('refuses an offline worker that still holds a job', async () => {
+    workers = [
+      worker({ id: OFFLINE_ID, machineName: 'bb-c9', status: 'offline', currentJobId: 'job-1' }),
+    ]
+    expect(await run('workers', 'remove', '34fe')).toBe(2)
+    expect(error[0]).toBe('bb-c9 still holds job job-1; nothing was sent')
+    expect(sent.map((request) => request.method)).toEqual(['GET'])
+  })
+
+  it('refuses an unknown id with the list as the fix', async () => {
+    expect(await run('workers', 'remove', 'ffff')).toBe(3)
+    expect(error).toEqual([
+      'No worker starts with ffff; nothing was sent',
+      'fix: yarn studio workers list',
     ])
   })
 })

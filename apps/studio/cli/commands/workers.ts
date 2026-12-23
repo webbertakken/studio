@@ -1,8 +1,8 @@
 /**
- * `workers list`, `workers pause <id> --reason <text>` and `workers resume <id> [--reason <text>]`:
- * the studio's worker pool and its hold (docs/specs/015-studio/worker-pool.md#vocabulary). A pause
- * is a withdrawal, so it carries a reason the studio keeps on the worker and in the audit log
- * (agent-access.md#withdrawals-and-reasons). Pausing and resuming are admin routes.
+ * `workers list`, `workers pause <id> --reason <text>`, `workers resume <id> [--reason <text>]` and
+ * `workers remove <id>`: the studio's worker pool and its hold (docs/specs/009-generation/worker-pool.md#vocabulary).
+ * A pause is a withdrawal, so it carries a reason the studio keeps on the worker and in the audit log
+ * (docs/specs/007-team/team.md). Pausing, resuming and removing are admin routes.
  */
 
 import { RESOLVE_PREFIX_MIN } from '../../src/shared/agentAccess/index'
@@ -135,8 +135,55 @@ const workersResumeCommand: Command = {
   run: (context) => setHold(context, workersResumeCommand, false),
 }
 
+const removalAnswer = Codec.object({ releasedJobIds: Codec.array(Codec.string) })
+
+/** Refuses a worker that may still take or run a job: a pause is what stops one that is there. */
+const requireGone = (worker: WorkerView): void => {
+  const pauseFirst = `yarn studio workers pause ${shortId(worker.id)} --reason "<why>"`
+  if (worker.status === 'online' || worker.status === 'idle') {
+    throw usage(
+      `${worker.machineName} is ${worker.status}: a worker is removed while it is offline`,
+      pauseFirst,
+    )
+  }
+  if (worker.currentJobId !== null) {
+    throw usage(`${worker.machineName} still holds job ${worker.currentJobId}`, pauseFirst)
+  }
+}
+
+const workersRemoveCommand: Command = {
+  path: ['workers', 'remove'],
+  usage: '<id>',
+  summary: 'remove an offline worker: it must register again to return (admin)',
+  flags: { 'dry-run': 'show the change only' },
+  run: async (context) => {
+    const reference = operand(context, workersRemoveCommand, 0, 'worker id')
+    requirePrefix(reference)
+    const client = context.client()
+    const worker = resolveWorker(await listWorkers(client), reference)
+    requireGone(worker)
+    const change = `- ${shortId(worker.id)} ${worker.machineName}`
+    if (context.args.flags['dry-run'] === true) {
+      return {
+        lines: [`would ${change} (dry run; nothing was sent)`],
+        json: { dryRun: true, workerId: worker.id },
+      }
+    }
+    const { releasedJobIds } = await client.deleteJson(
+      `${API}/${encodeURIComponent(worker.id)}`,
+      removalAnswer,
+    )
+    const released =
+      releasedJobIds.length === 0
+        ? ''
+        : ` · back in the queue: ${releasedJobIds.map((jobId) => shortId(jobId)).join(', ')}`
+    return { lines: [`${change}${released}`], json: { workerId: worker.id, releasedJobIds } }
+  },
+}
+
 export const workerCommands: ReadonlyArray<Command> = [
   workersListCommand,
   workersPauseCommand,
   workersResumeCommand,
+  workersRemoveCommand,
 ]

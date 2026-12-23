@@ -381,6 +381,8 @@ the offer's `modelSource.cliDefaults`, as it is.
   the worker had claimed (`releaseClaimsHeldBy`: back to `queued`, no attempt counted) and calls
   `notifyJobCreated` for each, so the remaining workers pick them up. The response lists them as
   `releasedJobIds`.
+- `yarn studio workers remove <id>` calls it from an agent shell, for a worker that is offline or disabled and holds
+  no job; one that is there is paused instead (default).
 
 ## Worker logs
 
