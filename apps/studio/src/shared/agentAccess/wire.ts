@@ -22,6 +22,7 @@ export const STUDIO_AUDIT_ACTIONS = [
   'modelParameterDefaultChanged',
   'workerPaused',
   'workerResumed',
+  'workerRemoved',
 ] as const
 export type StudioAuditAction = (typeof STUDIO_AUDIT_ACTIONS)[number]
 

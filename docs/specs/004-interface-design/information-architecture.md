@@ -252,6 +252,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   the last two ask for the sign-in again.
 - Machines asking to join are let in or turned away (with a reason their owner sees) by the owner; the owner pauses a
   machine with an optional reason and resumes it.
+- The owner removes a machine that is offline and holds no job (Webber, 23 December 2026). Remove asks once, in the
+  card, and says that the machine leaves the studio and asks to join again if it comes back (default).
 
 ## States
 

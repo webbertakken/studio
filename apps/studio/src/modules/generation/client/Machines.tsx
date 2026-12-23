@@ -1,7 +1,8 @@
 // Machines (information-architecture.md, Jobs, Machines, Models, Settings): one sentence first,
 // then the machines asking to join (the owner approves or turns them away), then a card per
-// machine: what it does now, its memory, its models, and Pause or Resume for the owner.
-import { useId, useState } from 'react'
+// machine: what it does now, its memory, its models, and for the owner Pause or Resume, and Remove
+// once it is offline.
+import { type ReactNode, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, SectionHeading, StateWord } from '../../../design/controls'
@@ -15,6 +16,10 @@ const counted = (count: number) => numberWords[count] ?? String(count)
 /** Whether a machine takes work now: connected, switched on and not paused. */
 export const takesWork = (machine: Pick<WorkerView, 'status' | 'paused'>): boolean =>
   (machine.status === 'online' || machine.status === 'idle') && machine.paused !== true
+
+/** Whether a machine may be removed: gone, with no job in its hands (worker-pool.md). */
+const removable = (machine: Pick<WorkerView, 'status' | 'currentJobId'>): boolean =>
+  machine.status === 'offline' && machine.currentJobId === null
 
 /** The page's first sentence: how many machines take work. */
 export const machinesSentence = (
@@ -57,7 +62,7 @@ type MachinesProps = {
   readonly owner: boolean
   readonly machines: ReadonlyArray<WorkerView>
   readonly joins: ReadonlyArray<PendingWorkerView>
-  readonly api: Pick<GenerationApi, 'approveJoin' | 'rejectJoin' | 'setPaused'>
+  readonly api: Pick<GenerationApi, 'approveJoin' | 'rejectJoin' | 'setPaused' | 'remove'>
   readonly onChanged: () => Promise<void>
   readonly now?: Date
 }
@@ -148,6 +153,51 @@ const JoinRow = ({
   )
 }
 
+/** A machine's controls with Remove among them; pressed, it asks its one question in their place. */
+const Removable = ({
+  machineName,
+  busy,
+  onRemove,
+  children,
+}: {
+  readonly machineName: string
+  readonly busy: boolean
+  readonly onRemove: () => void
+  readonly children: ReactNode
+}) => {
+  const [question, setQuestion] = useState<'not asked' | 'open' | 'answered'>('not asked')
+  // Each press replaces the button it was made on, so focus goes on to what took its place.
+  return question === 'open' ? (
+    <fieldset className="row-confirm">
+      <legend className="visually-hidden">Remove {machineName}</legend>
+      <span>
+        Remove {machineName}? It leaves the studio. If it comes back, it asks to join again.
+      </span>
+      <span className="row-actions">
+        <Pill variant="primary" disabled={busy} onClick={onRemove}>
+          Remove
+        </Pill>
+        {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
+        <Pill variant="quiet" autoFocus onClick={() => setQuestion('answered')}>
+          Keep
+        </Pill>
+      </span>
+    </fieldset>
+  ) : (
+    <span className="row-actions">
+      {children}
+      <Pill
+        variant="quiet"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus={question === 'answered'}
+        onClick={() => setQuestion('open')}
+      >
+        Remove
+      </Pill>
+    </span>
+  )
+}
+
 const MachineCard = ({
   machine,
   owner,
@@ -166,6 +216,19 @@ const MachineCard = ({
   const pause = async () => {
     if (await settle(() => api.setPaused(machine.id, true, reason.trim()))) setPausing(false)
   }
+  const hold = machine.paused ? (
+    <Pill
+      variant="secondary"
+      disabled={busy}
+      onClick={() => void settle(() => api.setPaused(machine.id, false, ''))}
+    >
+      Resume
+    </Pill>
+  ) : (
+    <Pill variant="quiet" onClick={() => setPausing(true)}>
+      Pause
+    </Pill>
+  )
   return (
     <li className="machine-card surface">
       <div className="machine-card-head">
@@ -178,17 +241,7 @@ const MachineCard = ({
         version {machine.agentVersion}
       </p>
       {owner ? (
-        machine.paused ? (
-          <span className="row-actions">
-            <Pill
-              variant="secondary"
-              disabled={busy}
-              onClick={() => void settle(() => api.setPaused(machine.id, false, ''))}
-            >
-              Resume
-            </Pill>
-          </span>
-        ) : pausing ? (
+        pausing && !machine.paused ? (
           <form
             className="machine-pause"
             onSubmit={(event) => {
@@ -214,12 +267,16 @@ const MachineCard = ({
               Keep running
             </Pill>
           </form>
+        ) : removable(machine) ? (
+          <Removable
+            machineName={machine.machineName}
+            busy={busy}
+            onRemove={() => void settle(() => api.remove(machine.id))}
+          >
+            {hold}
+          </Removable>
         ) : (
-          <span className="row-actions">
-            <Pill variant="quiet" onClick={() => setPausing(true)}>
-              Pause
-            </Pill>
-          </span>
+          <span className="row-actions">{hold}</span>
         )
       ) : null}
       {refusal ? (

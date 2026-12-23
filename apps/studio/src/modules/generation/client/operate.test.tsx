@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { GlobalJobView, PendingWorkerView, WorkerView } from '../../../shared/types/worker'
+import type { GenerationApi } from './generationApi'
 import { Jobs, runStateOf, runTitleOf } from './Jobs'
 import { Machines, machinesSentence, takesWork } from './Machines'
 import { candidatesFor, Models, routeWords } from './Models'
@@ -235,6 +236,7 @@ describe('Machines', () => {
       approveJoin: vi.fn(async () => ok),
       rejectJoin: vi.fn(async () => ok),
       setPaused: vi.fn(async () => ok),
+      remove: vi.fn(async () => ok),
     }
     render(
       <Machines
@@ -254,15 +256,122 @@ describe('Machines', () => {
     render(
       <Machines
         owner={false}
-        machines={[machine({ currentJobId: 'job-1' })]}
+        machines={[machine({ currentJobId: 'job-1' }), machine({ id: 'w2', status: 'offline' })]}
         joins={[]}
-        api={{ approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn() }}
+        api={{ approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn(), remove: vi.fn() }}
         onChanged={vi.fn()}
         now={now}
       />,
     )
     expect(screen.getByText('Running a job now.')).toBeDefined()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+// worker-pool.md, `DELETE /workers/:id`; information-architecture.md, Machines.
+describe('removing a machine', () => {
+  const gone = machine({ id: 'w9', machineName: 'bb-c9', status: 'offline' })
+
+  const renderMachines = (
+    machines: ReadonlyArray<WorkerView>,
+    remove: GenerationApi['remove'] = vi.fn(async () => ok),
+  ) => {
+    const onChanged = vi.fn(async () => undefined)
+    render(
+      <Machines
+        owner
+        machines={machines}
+        joins={[]}
+        api={{ approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn(), remove }}
+        onChanged={onChanged}
+        now={now}
+      />,
+    )
+    return { remove, onChanged }
+  }
+
+  it.each([
+    ['takes work', machine({})],
+    ['is between jobs', machine({ status: 'idle' })],
+    ['has sharing switched off', machine({ status: 'disabled' })],
+    ['went offline with a job in its hands', machine({ status: 'offline', currentJobId: 'job-1' })],
+  ])('is not offered on a machine that %s', (_, present) => {
+    renderMachines([present])
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  })
+
+  it('is offered on an offline machine, a paused one too', () => {
+    renderMachines([gone, machine({ id: 'w2', status: 'offline', paused: true })])
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2)
+  })
+
+  it('asks once, says what happens, and changes nothing when the machine is kept', async () => {
+    const { remove, onChanged } = renderMachines([gone])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    const question = screen.getByRole('group', { name: 'Remove bb-c9' })
+    expect(question.textContent).toContain(
+      'Remove bb-c9? It leaves the studio. If it comes back, it asks to join again.',
+    )
+    expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Keep' }))
+    expect(remove).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove' }))
+    expect(remove).not.toHaveBeenCalled()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('removes that machine once the owner says so, and reads the machines again', async () => {
+    const { remove, onChanged } = renderMachines([machine({}), gone])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    const question = screen.getByRole('group', { name: 'Remove bb-c9' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('w9')
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('says why when the studio refuses', async () => {
+    const { onChanged } = renderMachines(
+      [gone],
+      vi.fn(async () => ({
+        ok: false as const,
+        status: 403,
+        error: { error: 'Only the owner may do this', code: 'refused' as const },
+      })),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    const question = screen.getByRole('group', { name: 'Remove bb-c9' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+
+    expect(screen.getByRole('alert').textContent).toBe('Only the owner may do this')
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('takes the question back when the machine returns while it is asked', async () => {
+    const props = {
+      owner: true,
+      joins: [],
+      api: { approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn(), remove: vi.fn() },
+      onChanged: vi.fn(async () => undefined),
+      now,
+    }
+    const { rerender } = render(<Machines {...props} machines={[gone]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    rerender(<Machines {...props} machines={[{ ...gone, status: 'online' }]} />)
+
+    expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
+
+    rerender(<Machines {...props} machines={[gone]} />)
+
+    expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
+    expect(document.activeElement).toBe(document.body)
   })
 })
 

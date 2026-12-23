@@ -72,6 +72,8 @@ export const generationApi = {
       method: 'PATCH',
       ...jsonBody(reason === '' ? { paused } : { paused, reason }),
     }),
+  remove: (workerId: string) =>
+    callDecoded(`${BASE}/workers/${workerId}`, decodeAnything, { method: 'DELETE' }),
 } as const
 
 export type GenerationApi = typeof generationApi
