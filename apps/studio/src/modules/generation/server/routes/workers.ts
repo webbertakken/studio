@@ -284,8 +284,12 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
   .delete('/workers/:id', requireStudioAdmin, async (c) => {
     const id = c.req.param('id')
     const database = c.get('database')
-    const result = await database.delete(studioWorkers).where(eq(studioWorkers.id, id)).run()
-    if (!result.meta.changes) return c.json({ error: 'worker not found' }, 404)
+    const removed = await database
+      .delete(studioWorkers)
+      .where(eq(studioWorkers.id, id))
+      .returning({ machineName: studioWorkers.machineName })
+      .get()
+    if (!removed) return c.json({ error: 'worker not found' }, 404)
     // Close any live WS session immediately (4004 worker_deleted) so the
     // deleted worker's already-open socket stops receiving offers. The DB
     // delete already invalidates future token auth; this closes the gap for
@@ -296,6 +300,13 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     for (const job of released) {
       await notifyJobCreated(c.env.WORKER_CONNECTIONS, job)
     }
+    await c.get('auditLog').record({
+      actor: c.get('actor'),
+      action: 'workerRemoved',
+      target: `worker:${id}`,
+      detail: { machineName: removed.machineName, releasedJobs: released.length },
+    })
+    c.set('audited', true)
     return c.json({ ok: true, releasedJobIds: released.map((job) => job.jobId) })
   })
 

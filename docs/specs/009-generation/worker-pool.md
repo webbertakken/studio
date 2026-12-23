@@ -381,6 +381,11 @@ the offer's `modelSource.cliDefaults`, as it is.
   the worker had claimed (`releaseClaimsHeldBy`: back to `queued`, no attempt counted) and calls
   `notifyJobCreated` for each, so the remaining workers pick them up. The response lists them as
   `releasedJobIds`.
+- Only the owner in person may call it; an agent never acts with the owner's role and gets `403 owner_only`.
+- It is audited (`workerRemoved`, target `worker:<id>`, detail `{ machineName, releasedJobs }`).
+- The Machines page offers it on an offline machine that holds no job (Webber, 23 December 2026).
+- A removed worker that connects again is answered `404 worker not found`; it then asks to join by itself (its version
+  0.4.18 or newer), so nothing is installed anew.
 
 ## Worker logs
 
