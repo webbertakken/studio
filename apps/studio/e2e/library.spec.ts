@@ -1,6 +1,7 @@
 // The Library end to end (information-architecture.md, Library): a 3D model made on a fake worker shows by the picture
-// it was made from until its viewer draws it, opens in the viewer, and the page passes the probes at every viewport.
-import { expect, type Page, test, type TestInfo } from '@playwright/test'
+// it was made from until its viewer draws it, opens in the viewer; a picture shows as a tile by its small version and
+// opens whole; and the page passes the probes at every viewport.
+import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test'
 import { fakeWorkerStudio } from '../scripts/fakeWorkerWire.ts'
 import { cubeGlb } from './fixtures/glb.ts'
 import { probePage } from './probes'
@@ -17,20 +18,23 @@ const check = async (page: Page, name: string, testInfo: TestInfo) => {
   expect(findings, `${name} probes`).toEqual([])
 }
 
-// A 64 x 48 PNG, solid teal, as the picture a model is made from.
-const picturePng = (page: Page) =>
-  page.evaluate(async () => {
+/** A PNG, solid teal: by default 64 x 48, as the picture a model is made from. */
+const picturePng = (page: Page, size = { width: 64, height: 48 }) =>
+  page.evaluate(async ({ width, height }) => {
     const canvas = document.createElement('canvas')
-    canvas.width = 64
-    canvas.height = 48
+    canvas.width = width
+    canvas.height = height
     const context = canvas.getContext('2d')
     if (!context) throw new Error('no 2d context')
     context.fillStyle = '#2a8f87'
-    context.fillRect(0, 0, 64, 48)
+    context.fillRect(0, 0, width, height)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('no png')
     return [...new Uint8Array(await blob.arrayBuffer())]
-  })
+  }, size)
+
+const widthOf = (image: Locator) =>
+  image.evaluate((element: HTMLImageElement) => element.naturalWidth)
 
 test.beforeEach(async ({ page }) => {
   await page.request.post('/api/v1/development/sign-in', { data: { email: OWNER_EMAIL } })
@@ -94,6 +98,56 @@ test('a 3D model shows by its picture and turns in the viewer', async ({ page },
   } finally {
     socket.stop()
   }
+})
+
+test('a picture shows as a tile by its small version and opens whole', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one viewport is enough for the flow')
+  const studio = fakeWorkerStudio(new URL(testInfo.project.use.baseURL ?? '').origin)
+  const worker = await studio.register(await studio.ownerCookie(OWNER_EMAIL))
+  const socket = await studio.connect(worker.workerId, worker.authToken)
+  const prompt = `Teal field ${Date.now()}`
+  const library = `/library?words=${encodeURIComponent(prompt)}`
+  const tile = page.getByRole('list', { name: 'Library' }).getByRole('link').first()
+  await page.goto('/library')
+  const bytes = new Uint8Array(await picturePng(page, { width: 1184, height: 880 }))
+  const listed = async () => {
+    const answer = await page.request.get(`/api/v1${library.replace('?', '/items?')}`)
+    return ((await answer.json()) as { items: { id: string; wantsPoster: boolean }[] }).items[0]
+  }
+  try {
+    const started = await page.request.post('/api/v1/playground/images/generate', {
+      data: { prompt },
+    })
+    expect(started.ok(), await started.text()).toBe(true)
+    // A local studio may still hold jobs queued before: each is completed in turn until this one is in the library.
+    while (!(await listed())) {
+      const jobId = await socket.nextOffer()
+      socket.send({ type: 'accept', jobId })
+      await studio.completeWith(
+        worker,
+        jobId,
+        { bytes, contentType: 'image/png', ext: 'png' },
+        prompt,
+      )
+      socket.send({ type: 'readyForMore' })
+    }
+  } finally {
+    socket.stop()
+  }
+
+  // Nobody has shown it yet: its tile shows the picture itself, and gives the small version.
+  await page.goto(library)
+  await expect.poll(() => widthOf(tile.locator('img'))).toBe(1184)
+  await expect.poll(async () => (await listed())?.wantsPoster).toBe(false)
+
+  await page.goto(library)
+  await expect.poll(() => widthOf(tile.locator('img'))).toBe(640)
+  await tile.click()
+  const opened = page.getByRole('complementary').getByRole('img', { name: prompt })
+  await expect.poll(() => widthOf(opened)).toBe(1184)
+  await check(page, 'library-picture', testInfo)
 })
 
 test('the library passes the probes', async ({ page }, testInfo) => {
