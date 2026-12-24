@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { isPrivateAssetKey } from '../../../../server/storage/privateAssets'
 import type { GlobalJobView } from '../../../../shared'
 import { moduleApi } from '../../../../shared/apiPaths'
@@ -213,6 +214,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
     }
     const gameId = body.projectId ?? 'adhoc'
     const id = body.id ?? crypto.randomUUID()
+    const refusal = AssetFolder.refusal({ game: gameId, type: body.task.kind, name: id })
+    if (refusal !== null) return c.json({ error: refusal, code: 'bad_asset' }, 400)
     const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
     const vramGbEstimate = body.vramGbEstimate ?? 0
     const database = c.get('database')

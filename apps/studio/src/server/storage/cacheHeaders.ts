@@ -14,3 +14,8 @@ export const latestCacheHeaders = (etag: string): Record<string, string> => ({
   'Cache-Control': 'public, max-age=300',
   ETag: etag,
 })
+
+/** A year in its owner's browser alone, for a file that never changes under its address. */
+export const ownerCacheHeaders = (): Record<string, string> => ({
+  'Cache-Control': 'private, max-age=31536000, immutable',
+})

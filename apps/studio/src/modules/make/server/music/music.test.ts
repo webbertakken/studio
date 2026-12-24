@@ -5,6 +5,7 @@ import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { uploadAsset } from '../../../../server/storage'
 import { putLatestAsset } from '../../../../server/storage/putLatestAsset'
+import { mp3Of, wavOf, webpOf } from '../../../../server/test/mediaBytes'
 import type { SongRecord } from '../../../../shared/music/songs'
 import {
   OWNER_EMAIL,
@@ -162,8 +163,7 @@ describe('a song from a music model', () => {
       game: PROJECT,
       type: 'music',
       name: landed,
-      data: new ArrayBuffer(3),
-      contentType: 'audio/mpeg',
+      data: mp3Of(),
       ext: 'mp3',
       createdBy: 'worker:w1',
     })
@@ -231,8 +231,7 @@ describe('a song from a music model', () => {
       game: PROJECT,
       type: 'music',
       name: id,
-      data: new ArrayBuffer(3),
-      contentType: 'audio/wav',
+      data: wavOf(),
       ext: 'wav',
       createdBy: 'worker:w1',
     })
@@ -393,8 +392,7 @@ describe('a song\u2019s title and cover', () => {
       game: PROJECT,
       type: 'image',
       name: runId,
-      data: new ArrayBuffer(4),
-      contentType: 'image/webp',
+      data: webpOf(),
       ext: 'webp',
     })
     await createGraphicsDatabase(worker.env.STUDIO_DB)

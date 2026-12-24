@@ -6,8 +6,8 @@
  */
 
 import { Hono, type Context } from 'hono'
-import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
-import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
+import { ownerCacheHeaders } from '../../../../server/storage/cacheHeaders'
+import { serveLatest, serveObject } from '../../../../server/storage/serveObject'
 import { isPlainObject, Json, messageOf, PictureFormat, Result } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
@@ -171,28 +171,18 @@ export const meshRoutes = new Hono<PlaygroundApp>()
   .get('/meshes/:id/model', async (c) => {
     const mesh = await c.get('meshRepository').get(c.get('uid'), c.req.param('id'))
     if (!mesh?.assetKey) return c.json({ error: 'not found' }, 404)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, mesh.assetKey)
-    if (!object) return c.json({ error: 'the model is missing from storage' }, 404)
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': 'model/gltf-binary',
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
+    const model = await serveLatest(c.env.STUDIO_ASSETS, mesh.assetKey, {
+      cacheHeaders: ownerCacheHeaders,
     })
+    return model ?? c.json({ error: 'the model is missing from storage' }, 404)
   })
 
   // A run's picture, for its owner.
   .get('/meshes/:id/picture', async (c) => {
     const mesh = await c.get('meshRepository').get(c.get('uid'), c.req.param('id'))
     if (!mesh) return c.json({ error: 'not found' }, 404)
-    const object = await retryTransientR2Op(() => c.env.STUDIO_ASSETS.get(mesh.pictureKey), {
-      label: `get ${mesh.pictureKey}`,
+    const picture = await serveObject(c.env.STUDIO_ASSETS, mesh.pictureKey, {
+      cacheHeaders: ownerCacheHeaders,
     })
-    if (!object) return c.json({ error: 'the picture is missing from storage' }, 404)
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
-    })
+    return picture ?? c.json({ error: 'the picture is missing from storage' }, 404)
   })

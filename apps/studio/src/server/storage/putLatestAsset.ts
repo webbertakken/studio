@@ -4,24 +4,16 @@
  * are made once and never rolled back (Brainstorming's pictures), so a completion stores a picture
  * with one put instead of `uploadAsset`'s five calls in a row.
  */
+import { admitAsset, type IncomingAsset } from './admitAsset'
 import { buildLatestKey } from './assetPath'
 import { retryTransientR2Op } from './retryTransientR2Op'
 
-export type LatestAssetInput = {
-  readonly game: string
-  readonly type: string
-  readonly name: string
-  readonly data: ArrayBuffer
-  readonly contentType: string
-  readonly ext: string
-}
-
 /** Write `data` to the asset's `latest.<ext>` key; answers the key. */
-export async function putLatestAsset(bucket: R2Bucket, input: LatestAssetInput): Promise<string> {
+export async function putLatestAsset(bucket: R2Bucket, input: IncomingAsset): Promise<string> {
+  const contentType = admitAsset(input)
   const key = buildLatestKey(input.game, input.type, input.name, input.ext)
-  await retryTransientR2Op(
-    () => bucket.put(key, input.data, { httpMetadata: { contentType: input.contentType } }),
-    { label: `put ${key}` },
-  )
+  await retryTransientR2Op(() => bucket.put(key, input.data, { httpMetadata: { contentType } }), {
+    label: `put ${key}`,
+  })
   return key
 }

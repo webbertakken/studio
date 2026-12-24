@@ -3,6 +3,8 @@
 import { and, asc, eq, lte } from 'drizzle-orm'
 import { open } from '../../../server/crypto/seal'
 import type { Database } from '../../../server/db/database'
+import { AssetFolder } from '../../../server/storage/assetFolder'
+import { AssetMedia } from '../../../server/storage/assetMedia'
 import { getAssetMeta } from '../../../server/storage/assetMeta'
 import { moduleApi } from '../../../shared/apiPaths'
 import { telemetry } from '../../../shared/telemetry'
@@ -22,9 +24,6 @@ export const RETRY_DELAYS_MS: ReadonlyArray<number> = [
 
 const ATTEMPT_TIMEOUT_MS = 15_000
 const REASON_MAX = 500
-
-/** An asset folder: `<project>/<kind>/<name>`, each a safe segment. */
-export const ASSET_FOLDER = /^[a-zA-Z0-9_-]{1,64}\/[a-z][a-z0-9_]{0,31}\/[a-zA-Z0-9._-]{1,128}$/
 
 export type DeliveryView = {
   readonly id: string
@@ -106,7 +105,7 @@ const payloadOf = async (world: DeliveryWorld, row: DeliveryRow, latest: R2Objec
       kind,
       name,
       url: `${world.studioOrigin}${moduleApi('generation')}/assets/${latest.key}`,
-      contentType: latest.httpMetadata?.contentType ?? null,
+      contentType: AssetMedia.servedTypeOf(latest),
       bytes: latest.size,
     },
     versions: meta?.versions ?? [],
@@ -222,7 +221,7 @@ export const sendAsset = async (
     readonly actorId: string
   },
 ): Promise<DeliveryOutcome<DeliveryView>> => {
-  if (!ASSET_FOLDER.test(input.asset))
+  if (!AssetFolder.isOne(input.asset))
     return refused('bad_asset', 'An asset is named <project>/<kind>/<name>')
   const app = await world.db
     .select()

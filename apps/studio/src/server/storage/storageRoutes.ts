@@ -15,6 +15,7 @@ import { Codec, decodedBody } from '../../shared/kernel'
 import { requireStudioAdmin } from '../auth/adminAccess'
 import { studioAuthMiddleware } from '../auth/studioAuthMiddleware'
 import type { StudioAuthEnv, StudioAuthContext } from '../auth/types'
+import { AssetFolder } from './assetFolder'
 import { getAssetMeta } from './assetMeta'
 import { buildVersionedKey, buildLatestKey } from './assetPath'
 import { summariseBucketUsage, type R2ObjectSummary } from './bucketUsage'
@@ -62,12 +63,10 @@ export const assetDownloadRoutes = new Hono<{ Bindings: StorageEnv }>()
     // The `latest.*` alias is a single object read concurrently by every game client + the editor
     // + the reconcile loop, so it routinely trips R2's per-object read limit (10058); `serveObject` retries the
     // transient blips instead of surfacing a broken image.
-    const served = await serveObject(
-      c.env.STUDIO_ASSETS,
-      key,
-      c.req.header('range') ?? null,
-      (etag) => (isLatest ? latestCacheHeaders(etag) : versionedCacheHeaders()),
-    )
+    const served = await serveObject(c.env.STUDIO_ASSETS, key, {
+      range: c.req.header('range') ?? null,
+      cacheHeaders: (etag) => (isLatest ? latestCacheHeaders(etag) : versionedCacheHeaders()),
+    })
     return served ?? c.notFound()
   })
 
@@ -80,12 +79,10 @@ export const assetDownloadRoutes = new Hono<{ Bindings: StorageEnv }>()
     if (!key || isPrivateAssetKey(key)) return c.notFound()
 
     const isVersioned = /\/v\d+\.\w+$/.test(key)
-    const served = await serveObject(
-      c.env.STUDIO_ASSETS,
-      key,
-      c.req.header('range') ?? null,
-      (etag) => (isVersioned ? versionedCacheHeaders() : latestCacheHeaders(etag)),
-    )
+    const served = await serveObject(c.env.STUDIO_ASSETS, key, {
+      range: c.req.header('range') ?? null,
+      cacheHeaders: (etag) => (isVersioned ? versionedCacheHeaders() : latestCacheHeaders(etag)),
+    })
     return served ?? c.notFound()
   })
 
@@ -119,8 +116,7 @@ export const storageRoutes = new Hono<{ Bindings: StorageEnv } & StudioAuthConte
       type,
       name,
       data,
-      contentType: file.type || 'application/octet-stream',
-      ext: extension,
+      ext: extension.toLowerCase(),
       createdBy: uid,
     })
 
@@ -170,6 +166,7 @@ export const storageRoutes = new Hono<{ Bindings: StorageEnv } & StudioAuthConte
       return c.json({ error: 'Missing required fields: version, ext' }, 400)
     }
 
+    AssetFolder.hold({ game, type, name, ext: body.ext })
     const meta = await getAssetMeta(c.env.STUDIO_ASSETS, game, type, name)
     if (!meta) {
       return c.json({ error: 'Asset not found' }, 404)

@@ -25,12 +25,11 @@ vi.mock('../../../../server/storage', async () => {
           name: string
           ext: string
           data: ArrayBuffer
-          contentType: string
         },
       ) => {
         bucket.objects.set(`${input.game}/${input.type}/${input.name}/latest.${input.ext}`, {
           bytes: new Uint8Array(input.data),
-          contentType: input.contentType,
+          contentType: `image/${input.ext}`,
         })
         return { version: 1, versionedKey: 'k', latestKey: 'l' }
       },
