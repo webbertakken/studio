@@ -3,16 +3,12 @@
  * the undo of an upload whose change was refused (a recomposite whose served photos could not be
  * derived), so the alias again shows what the stored `latest.*?v=N` path names.
  */
+import { AssetFolder } from './assetFolder'
 import { getAssetMeta, updateAssetMeta } from './assetMeta'
 import { buildLatestKey, buildVersionedKey } from './assetPath'
 import { retryTransientR2Op } from './retryTransientR2Op'
 
-export type LatestAsset = {
-  readonly game: string
-  readonly type: string
-  readonly name: string
-  readonly ext: string
-}
+export type LatestAsset = AssetFolder & { readonly ext: string }
 
 /** Copy version `version` onto the latest alias; false when that version's object is gone. */
 export async function rollbackLatest(
@@ -20,6 +16,7 @@ export async function rollbackLatest(
   asset: LatestAsset,
   version: number,
 ): Promise<boolean> {
+  AssetFolder.hold(asset)
   const { game, type, name, ext } = asset
   const meta = await getAssetMeta(bucket, game, type, name)
   if (!meta?.versions.some((entry) => entry.version === version)) return false

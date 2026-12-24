@@ -6,7 +6,8 @@
  */
 
 import { Hono } from 'hono'
-import { readLatestAsset } from '../../../server/shared/readLatestAsset'
+import { ownerCacheHeaders } from '../../../server/storage/cacheHeaders'
+import { serveLatest } from '../../../server/storage/serveObject'
 import {
   BRAINSTORM_GAME_ID,
   MAX_QUEUED_PICTURES,
@@ -142,15 +143,10 @@ export const pictureRoutes = new Hono<BrainstormApp>()
       .get('brainstormRepository')
       .pictures.getPicture(c.get('uid'), c.req.param('id'))
     if (row === null) return c.json(NOT_FOUND, 404)
-    const object = await readLatestAsset(
+    const picture = await serveLatest(
       c.env.STUDIO_ASSETS,
       `${BRAINSTORM_GAME_ID}/image/${row.id}`,
+      { cacheHeaders: ownerCacheHeaders },
     )
-    if (object === null) return c.json(NOT_FOUND, 404)
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': object.httpMetadata?.contentType ?? 'image/webp',
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
-    })
+    return picture ?? c.json(NOT_FOUND, 404)
   })

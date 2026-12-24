@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { decodeValue } from '../../shared/kernel/testing'
 import { decodeAssetMeta, type AssetMeta } from '../../shared/types/asset'
+import { webpOf } from '../test/mediaBytes'
 import { uploadAsset } from './uploadAsset'
 
 type StoredObject = { body: ArrayBuffer; contentType?: string | undefined; etag: string }
@@ -99,14 +100,13 @@ describe('uploadAsset', () => {
   })
 
   it('creates v1 on first upload', async () => {
-    const data = new TextEncoder().encode('image-data').buffer
+    const data = webpOf('image-data')
 
     const result = await uploadAsset(bucket, {
       game: 'game-of-elements',
       type: 'creatures',
       name: 'golem-stone',
       data,
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: 'uid123',
     })
@@ -143,14 +143,13 @@ describe('uploadAsset', () => {
       'application/json',
     )
 
-    const data = new TextEncoder().encode('new-image-data').buffer
+    const data = webpOf('new-image-data')
 
     const result = await uploadAsset(bucket, {
       game: 'game-of-elements',
       type: 'creatures',
       name: 'golem-stone',
       data,
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: 'uid456',
     })
@@ -171,14 +170,13 @@ describe('uploadAsset', () => {
   })
 
   it('writes both versioned and latest keys', async () => {
-    const data = new TextEncoder().encode('img').buffer
+    const data = webpOf('img')
 
     await uploadAsset(bucket, {
       game: 'game-of-elements',
       type: 'creatures',
       name: 'golem-stone',
       data,
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: 'uid123',
     })
@@ -191,14 +189,13 @@ describe('uploadAsset', () => {
     // The old copy-via-get path (put versioned -> get versioned -> put latest) triggered R2
     // "simultaneous reads on the same object" (10058) by reading a hot, just-written key. The
     // latest copy must come straight from the in-memory source data instead.
-    const data = new TextEncoder().encode('img').buffer
+    const data = webpOf('img')
 
     await uploadAsset(bucket, {
       game: 'game-of-elements',
       type: 'creatures',
       name: 'golem-stone',
       data,
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: 'uid123',
     })
@@ -213,7 +210,7 @@ describe('uploadAsset', () => {
     // backoff resolves on the next macrotask instead of a real delay.
     vi.useRealTimers()
     vi.spyOn(Math, 'random').mockReturnValue(0)
-    const data = new TextEncoder().encode('img').buffer
+    const data = webpOf('img')
 
     // Fail the first put attempt with a transient 10058 rate-limit; the retry then uses the base
     // mock implementation and succeeds.
@@ -226,7 +223,6 @@ describe('uploadAsset', () => {
       type: 'creatures',
       name: 'golem-stone',
       data,
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: 'uid123',
     })
@@ -241,13 +237,13 @@ describe('uploadAsset', () => {
     game: 'game-of-elements',
     type: 'creatures',
     name: 'golem-stone',
-    data: new TextEncoder().encode(body).buffer,
-    contentType: 'image/webp',
+    data: webpOf(body),
     ext: 'webp',
     createdBy,
   })
   const readMeta = (): AssetMeta => decodeStoredMeta(store.get(`${ASSET_DIR}/_meta.json`))
-  const readBody = (key: string) => new TextDecoder().decode(store.get(key)!.body)
+  const readBody = (key: string) =>
+    new TextDecoder().decode(store.get(key)!.body).replace(/^RIFF0000WEBP/, '')
 
   it('takes the next unused version after a rollback instead of overwriting one', async () => {
     const rolledBack: AssetMeta = {

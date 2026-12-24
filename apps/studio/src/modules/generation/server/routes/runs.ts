@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
+import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import {
   Codec,
@@ -52,7 +53,6 @@ const decodeRun = Codec.object({
 /** A run as its caller asks for it. */
 type RunRequest = typeof decodeRun extends Decoder<infer Run> ? Run : never
 
-const PROJECT = /^[a-zA-Z0-9_-]{1,64}$/
 const RUN_ID = /^[a-zA-Z0-9_-]{1,128}$/
 
 const fileOf = async (value: File | string | null) => {
@@ -96,8 +96,8 @@ const readRunForm = async (form: FormData | null): Promise<RunForm> => {
   const decoded = decodeRun(typeof field === 'string' ? jsonOrNull(field, Codec.unknown) : null)
   if (!decoded.ok) return refused(400, 'the run field must be a run as JSON')
   const run = decoded.value
-  if (!PROJECT.test(run.project))
-    return refused(400, 'a project is 1 to 64 letters, digits, - or _')
+  const projectRefusal = AssetFolder.projectRefusal(run.project)
+  if (projectRefusal !== null) return refused(400, projectRefusal)
   if (run.parameters !== undefined && !isPlainObject(run.parameters))
     return refused(400, 'parameters are values by key')
   const runId = run.runId ?? crypto.randomUUID()

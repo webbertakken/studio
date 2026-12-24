@@ -65,7 +65,7 @@ Everything the UI does goes through the public API, so agents and connected apps
   picture of a 3D model and answers the item; the first one stays, a later one is `409`.
 - `POST /music/jobs/:id/cover` draws a picture for a song that has none (`202 { job }`); a song that has one, or whose
   picture is being drawn, is `409`.
-- Files are answered sandboxed (`Content-Security-Policy: sandbox`, `nosniff`), a drawing as `image/svg+xml`.
+- Files are answered as every asset is ([Asset files](#asset-files)), a drawing as `image/svg+xml`.
 
 ## Projects
 
@@ -74,6 +74,21 @@ Everything the UI does goes through the public API, so agents and connected apps
 - Stored rows and the worker wire keep the field `gameId` (or `game` for music and sound jobs): released studio-workers
   read it in every offer, and production rows copy across unchanged. Answers carry the stored names.
 - An asset key starts with its project: `<project>/<kind>/<name>/latest.<ext>`.
+
+## Asset files
+
+- The studio decides what an asset is, from its extension and its first bytes; the type its sender names counts for
+  nothing.
+- It keeps pictures (`webp`, `png`, `jpg`, `jpeg`, `gif`), sounds (`wav`, `mp3`, `ogg`), films (`mp4`, `webm`), 3D models
+  (`glb`), converted models (`onnx`) and, under the kind `svg` only, passive drawings (`svg`). Anything else is
+  refused `415` with the reason.
+- An `onnx` or `svg` file is kept as opaque bytes (`application/octet-stream`).
+- The parts of an asset key hold one shape, on an upload, a worker's result, a queued job and a rollback, else `400`:
+  project `[a-zA-Z0-9_-]{1,64}`, kind `[a-z][a-z0-9_]{0,31}`, name `[a-zA-Z0-9._-]{1,128}` (never `.` or `..`),
+  extension `[a-zA-Z0-9]{1,16}`.
+- One function (`serveObject`) answers every stored file, on the public download and on the signed-in routes. A type the
+  studio does not keep is answered as opaque bytes; every answer says `X-Content-Type-Options: nosniff`; every file but a
+  sound or a film carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`.
 
 ## Asset reads
 

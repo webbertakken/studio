@@ -3,10 +3,11 @@
 import { and, asc, count, eq } from 'drizzle-orm'
 import { user } from '../../../server/auth/schema'
 import type { Database } from '../../../server/db/database'
+import { AssetFolder } from '../../../server/storage/assetFolder'
 import { moduleApi } from '../../../shared/apiPaths'
 import type { ReviewItem, ReviewQueue, Verdict } from '../../../shared/review'
 import { telemetry } from '../../../shared/telemetry'
-import { ASSET_FOLDER, latestFileOf } from '../../apps/server/deliveries'
+import { latestFileOf } from '../../apps/server/deliveries'
 import { recordAudit } from '../../team/server/team'
 import { type ReviewStatus, reviewItem } from './schema'
 
@@ -55,7 +56,7 @@ export const sendToReview = async (
   },
   now: Date,
 ): Promise<ReviewOutcome<ReviewItem>> => {
-  if (!ASSET_FOLDER.test(input.asset))
+  if (!AssetFolder.isOne(input.asset))
     return refused('bad_asset', 'An asset is named <project>/<kind>/<name>')
   if (!(await latestFileOf(world.bucket, input.asset)))
     return refused('asset_not_found', `No asset ${input.asset}`)

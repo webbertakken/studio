@@ -18,8 +18,10 @@ import type { MusicDatabase } from '../../../../../server/db/musicClient'
 import { studioMusicJobs, type StudioMusicJob } from '../../../../../server/db/musicSchema'
 import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
-import { readLatestAsset } from '../../../../../server/shared/readLatestAsset'
 import { uploadAsset } from '../../../../../server/storage'
+import { AssetFolder } from '../../../../../server/storage/assetFolder'
+import { ownerCacheHeaders } from '../../../../../server/storage/cacheHeaders'
+import { serveLatest } from '../../../../../server/storage/serveObject'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { SongWords } from '../../../../../shared/music/songWords'
 import { ModelParameters } from '../../../../../shared/types/modelParameters'
@@ -371,7 +373,6 @@ async function saveSuno(c: MusicContext, job: StudioMusicJob) {
     type: 'music',
     name: job.id,
     data: await audioResponse.arrayBuffer(),
-    contentType: 'audio/mpeg',
     ext: 'mp3',
     createdBy: c.get('uid'),
   })
@@ -393,6 +394,8 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     const project = request.project?.trim()
     if (!prompt) return c.json({ error: 'Prompt is required' }, 400)
     if (!project) return c.json({ error: 'Project is required' }, 400)
+    const refusal = AssetFolder.projectRefusal(project)
+    if (refusal !== null) return c.json({ error: refusal }, 400)
 
     // No model named: Suno when its key is set, else the first enabled music model (IA, Make: Music).
     const chosen =
@@ -435,14 +438,8 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (found.refusal) return found.refusal
     const key = found.row.coverKey
     if (key === null) return c.json({ error: 'the song has no cover yet' }, 404)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, key)
-    if (!object) return c.json({ error: 'the cover is missing from storage' }, 404)
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': object.httpMetadata?.contentType ?? 'image/webp',
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
-    })
+    const cover = await serveLatest(c.env.STUDIO_ASSETS, key, { cacheHeaders: ownerCacheHeaders })
+    return cover ?? c.json({ error: 'the cover is missing from storage' }, 404)
   })
 
   // A picture for a song that has none: it is older than the drawn covers, or its own did not draw.

@@ -537,7 +537,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
     const kind = memberOf(WORKER_TASK_KINDS, row.kind)
     if (kind === null) return c.json({ error: `model "${id}" has an unknown kind` }, 400)
     const verification = buildVerificationTask(kind, id, new URL(c.req.url).origin)
-    const jobId = `verify-${id}-${Date.now()}`
+    const jobId = `verify-${id.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 100)}-${Date.now()}`
     // A verification job needs at least what the model itself needs (a mesh model's whole budget).
     const vramGbEstimate = Math.max(verification.vramGbEstimate, row.vramGbEstimate)
     await database

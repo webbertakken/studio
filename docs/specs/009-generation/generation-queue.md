@@ -115,8 +115,8 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
 ## Completion
 
 - **Binary results** (image, audio, video, a mesh's GLB, an SVG run's drawing, a conversion's ONNX file) arrive at
-  `POST /workers/:id/jobs/:jobId/complete` as multipart. The route checks ownership, extension and
-  size (see [studio-access.md](../007-team/team.md)), uploads through `uploadAsset` to the manifest's
+  `POST /workers/:id/jobs/:jobId/complete` as multipart. The route checks ownership, size and
+  what the file is ([Asset files](../003-system-architecture/public-api.md#asset-files)), uploads through `uploadAsset` to the manifest's
   `assetName` (or `<gameId>/<kind>/<jobId>` for ad-hoc jobs; a game in `UNVERSIONED_ASSET_GAMES`,
   `brainstorm`, is written with one R2 put to its `latest` key, `putLatestAsset`, with no versions), a
   warm-up job (game id `_warmup`, [brainstorming](../008-brainstorm/brainstorming.md#speed)) stores nothing, stores the form's `generationMeta`

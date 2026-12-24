@@ -63,10 +63,8 @@ Locked down by tests:
 The one worker path still on HTTP, `POST /workers/:id/jobs/:jobId/complete` (multipart), enforces:
 
 - **Job ownership**: the job must be `claimedBy` the calling worker, else `409`.
-- **Media allowlist**: only known media extensions (webp/png/jpg/jpeg/gif/wav/mp3/ogg/mp4/webm) are
-  accepted (`415` otherwise); SVG/HTML/JS are rejected. The stored R2 content-type is derived from
-  the validated extension, never from the worker-supplied `file.type` (prevents stored XSS on the
-  assets domain).
+- **What the file is**: the media the studio keeps, by extension and first bytes, else `415`
+  ([Asset files](../../../docs/specs/003-system-architecture/public-api.md#asset-files)); a drawing from an `svg` job only.
 - **Size cap**: files over 25 MiB are rejected `413` before being buffered into memory / R2.
 
-Locked down by `routes/queue.completeHardening.test.ts`.
+Locked down by `routes/jobResult.test.ts`.

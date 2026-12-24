@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { anyInstanceOf } from '../../shared/kernel/testing'
+import { webpOf } from '../test/mediaBytes'
 import { putLatestAsset } from './putLatestAsset'
 
 describe('putLatestAsset', () => {
@@ -9,8 +10,7 @@ describe('putLatestAsset', () => {
       game: 'brainstorm',
       type: 'image',
       name: 'p1',
-      data: new Uint8Array([1]).buffer,
-      contentType: 'image/webp',
+      data: webpOf(),
       ext: 'webp',
     })
     expect(key).toBe('brainstorm/image/p1/latest.webp')
@@ -35,8 +35,7 @@ describe('putLatestAsset', () => {
       game: 'brainstorm',
       type: 'image',
       name: 'p1',
-      data: new ArrayBuffer(1),
-      contentType: 'image/webp',
+      data: webpOf(),
       ext: 'webp',
     })
     expect(put).toHaveBeenCalledTimes(2)

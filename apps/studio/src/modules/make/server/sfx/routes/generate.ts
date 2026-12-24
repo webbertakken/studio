@@ -15,6 +15,7 @@ import { studioSfxJobs, type StudioSfxJob } from '../../../../../server/db/sfxSc
 import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
 import { uploadAsset } from '../../../../../server/storage'
+import { AssetFolder } from '../../../../../server/storage/assetFolder'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { Text } from '../../../../../shared/kernel'
 import {
@@ -145,7 +146,6 @@ async function elevenLabsTake(
       type: 'sfx',
       name: job.id,
       data: result.audioBuffer,
-      contentType: 'audio/mpeg',
       ext: 'mp3',
       createdBy: c.get('uid'),
     })
@@ -313,6 +313,8 @@ export const generateRoutes = new Hono<SfxApp>()
     if (!game?.trim()) {
       return c.json({ error: 'Project is required' }, 400)
     }
+    const refusal = AssetFolder.projectRefusal(game)
+    if (refusal !== null) return c.json({ error: refusal }, 400)
 
     const job = { id: crypto.randomUUID(), game, prompt }
     // No model named: ElevenLabs when its key is set, else the first enabled sound model (IA, Make: Sound).
