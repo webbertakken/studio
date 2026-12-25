@@ -212,6 +212,14 @@ describe('a song', () => {
     })
   })
 
+  it('opens what was asked for by keyboard, and settles nothing with that press', async () => {
+    const { user, onMoment } = open()
+    await user.keyboard('1v')
+    const asked = row('Low Tide').getByText('What was asked for')
+    for (const code of ['Enter', 'Space']) expect(fireEvent.keyDown(asked, { code })).toBe(true)
+    expect(onMoment).not.toHaveBeenCalled()
+  })
+
   it('is heard under the game, or alone', async () => {
     const { user } = open()
     const how = within(screen.getByRole('group', { name: 'How a song is heard' }))

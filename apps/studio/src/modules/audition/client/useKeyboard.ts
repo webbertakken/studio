@@ -19,7 +19,8 @@ export const useKeyboard = (
       const asked = Keys.read(event)
       if (asked === null) return
       // Enter and Space press the button that a person walked to by keyboard.
-      const isOnButton = event.target instanceof HTMLElement && event.target.closest('button, a')
+      const isOnButton =
+        event.target instanceof HTMLElement && event.target.closest('button, a, summary') !== null
       if (isOnButton && (event.code === 'Enter' || event.code === 'Space')) return
       event.preventDefault()
       if (event.repeat) return

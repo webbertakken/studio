@@ -280,7 +280,8 @@
   .song-mix .more-three {
     width: 100%;
   }
-  .song-mix .song-under {
+  .song-mix .song-under,
+  .song-from {
     display: none;
   }
   .song-mix .more-three button {
