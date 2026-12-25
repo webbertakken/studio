@@ -183,6 +183,10 @@ Every record lies in one database, so whatever somebody without a session can ad
 - Yarn holds a version behind a tag (`next`, `canary`) to no age, `latest` aside, so no package is asked for by one.
 - The shared Renovate preset (`webbertakken/.github`) waits as long, and gives the reason.
 - A security fix that cannot wait is Webber's to let in: `npmPreapprovedPackages` then names its exact version.
+- A package comes in by an install that somebody asked for. Bun would run a script that imports a missing one with
+  the newest npm has under that name; `auto = "disable"` in the `bunfig.toml` of the folder it runs in makes it an error.
+- `@studio` is somebody else's on npm, so `npmScopes` in `.yarnrc.yml` sends it to an address that cannot answer.
+- `yarn <program>` runs the installed one. `npx` would take the newest there is, however young.
 
 ## Observability
 
