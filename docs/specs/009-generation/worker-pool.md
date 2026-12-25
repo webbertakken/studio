@@ -198,21 +198,21 @@ runtime answers `ping` with `pong` without waking the object.
 
 ## Outcomes
 
-| Worker says, or event                                        | Effect on the job                                                                               |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `accept`                                                     | None (the claim already stands)                                                                 |
-| Multipart `/complete`, then the HTTP route                   | `done`; `notifyJobCompleted` offers the next job                                                |
-| `completeJson`                                               | `done` with `resultJson`; `completeAck`                                                         |
-| `fail` with `retryable`                                      | Attempt counted; [tried again](./generation-queue.md#trying-again), at once or later; `failAck` |
-| `fail` without `retryable`                                   | `failed`; `failAck`                                                                             |
-| `reject` with code `busy`, `paused` or `insufficient_memory` | Back to `queued` with no attempt counted, and no immediate re-offer                             |
-| `reject` with code `model_switched_off`                      | The same, and the worker is offered no job of that model for a while                            |
-| `reject` for any other reason                                | Attempt counted, as a retryable failure; the next job is offered                                |
-| Socket closes while holding a job                            | Attempt counted, as a retryable failure; `workersChanged`                                       |
-| `hello` names the job it still holds                         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted                      |
-| Socket already closed when the offer is sent                 | Same release at once (`transient` log), since its close may be past                             |
-| Operator deletes the worker                                  | Back to `queued` with no attempt counted, and offered to other workers                          |
-| Worker idle, D1 still holds its claim                        | See [stale claims](#stale-claims): back to `queued`, or failed after a day                      |
+| Worker says, or event                                        | Effect on the job                                                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `accept`                                                     | None (the claim already stands)                                                                                   |
+| Multipart `/complete`, then the HTTP route                   | `done`; `notifyJobCompleted` offers the next job                                                                  |
+| `completeJson`                                               | `done` with `resultJson`; `completeAck`                                                                           |
+| `fail` with `retryable`                                      | Attempt counted; [tried again](./generation-queue.md#trying-again), at once or later; `failAck`                   |
+| `fail` without `retryable`                                   | `failed`; `failAck`                                                                                               |
+| `reject` with code `busy`, `paused` or `insufficient_memory` | Back to `queued` with no attempt counted, and no immediate re-offer                                               |
+| `reject` with code `model_switched_off`                      | The same, and the worker is offered no job of that model for a while                                              |
+| `reject` for any other reason                                | Attempt counted, as a retryable failure; the next job is offered                                                  |
+| Socket closes while holding a job                            | Attempt counted, as a retryable failure, or [the job's end](#a-job-that-takes-its-machine-down); `workersChanged` |
+| `hello` names the job it still holds                         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted                                        |
+| Socket already closed when the offer is sent                 | Same release at once (`transient` log), since its close may be past                                               |
+| Operator deletes the worker                                  | Back to `queued` with no attempt counted, and offered to other workers                                            |
+| Worker idle, D1 still holds its claim                        | See [stale claims](#stale-claims): back to `queued`, or failed after a day                                        |
 
 A handler acts on the session as it is after its awaits, never on the copy it began with. A job's
 end (`endJob`) frees the worker's slot only while the slot still holds that job. An offer
@@ -262,6 +262,22 @@ Workers without a reject `code` are classified by their reason text. Every state
 `jobsChanged` for the job's game. The job states themselves are specified in
 [generation-queue.md](./generation-queue.md).
 
+### A job that takes its machine down
+
+A job can end the program that makes it: one that reserves more memory than there is takes the whole worker down, with
+every other job it runs. Handed on, it would do the same to the next machine, for each of its
+[twelve tries](./generation-queue.md#trying-again).
+
+- A job's `losses` (migration 0034) count the machines that went away without a word while they made it: the socket
+  closed without a goodbye (`wasClean` is false), or the heartbeat stopped. A worker that is stopped, or whose computer
+  shuts down, says goodbye and is no loss.
+- The first loss is an attempt like any other, for a computer may be switched off or lose its network.
+- The second ends the job (`MOST_LOSSES`), whichever machine it was: `failed`, in words that say so and that Retry starts
+  it anew.
+- A worker that is [back with the job](#a-job-in-flight-across-a-reconnect) goes on with it and the loss is taken off, so
+  deploys and a network that blinks never add up.
+- A job queued anew has no losses.
+
 ### A job in flight across a reconnect
 
 A socket can drop while its worker runs a job: a deploy restarts the Durable Object, a network blinks.
@@ -270,14 +286,16 @@ studio gives the claim back instead of offering that job, or another.
 
 - `hello` carries `currentJobId`, optional: the job the worker still runs, or whose outcome it has
   not had acknowledged. Absent or `null`: none.
-- The studio gives the claim back (`giveClaimBack`, `candidateSelection.ts`) in two cases:
+- The studio gives the claim back (`giveClaimBack`, `candidateSelection.ts`) in three cases:
   - the row is still claimed by this worker (a restart dropped the socket without a close). Nothing
     is written;
   - the row is `queued`, unclaimed, last claimed by this worker (`lastWorkerId`), with a counted
-    attempt: the drop released it and nobody took it since. It is claimed again and the attempt the
-    release counted is taken off, since the same run goes on. Its stage is kept.
-- Any other row is not given back: another worker claimed it, it is done or failed, its operator
-  cancelled it, or it was queued anew (retry and enqueue set the attempts to 0).
+    attempt: the drop released it and nobody took it since. It is claimed again and the attempt and
+    the loss the release counted are taken off, since the same run goes on. Its stage is kept;
+  - the row is `failed` because this drop was its [second loss](#a-job-that-takes-its-machine-down),
+    and nobody resolved it since. It is claimed again in the same way.
+- Any other row is not given back: another worker claimed it, it is done or failed for another
+  reason, its operator cancelled it, or it was queued anew (retry and enqueue set the attempts to 0).
 - `welcome` answers with `currentJobId`: the job the studio counts as this worker's, or `null`. The
   session's slot holds that job, so its `progress`, `completeJson` and `fail` are taken as before
   the drop, and so is its `/complete`.

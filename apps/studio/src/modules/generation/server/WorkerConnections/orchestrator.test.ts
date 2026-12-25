@@ -206,7 +206,7 @@ describe('hello + welcome', () => {
     ).resolves.not.toThrow()
 
     expect(fake.releaseClaim).toHaveBeenCalledWith(
-      objectContaining({ jobId: 'job-1', workerId: 'w-1' }),
+      objectContaining({ jobId: 'job-1', workerId: 'w-1', isLost: false }),
     )
     expect(fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
     sink.expectTelemetry({ channel: 'transient', scope: 'workerConnections' })
@@ -935,8 +935,15 @@ describe('handleWebSocketClose', () => {
         gameId: ctx.job.gameId,
         workerId: 'w-1',
         previousAttempts: ctx.job.attempts,
+        isLost: true,
       }),
     )
+  })
+
+  it('counts no loss when the worker said goodbye', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketClose(ctx.ws.ws, 1000, 'session ended', true)
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(objectContaining({ isLost: false }))
   })
 
   it('ignores a close for an unknown ws (idempotent)', async () => {
@@ -1091,7 +1098,12 @@ describe('handleAlarm', () => {
 
     expect(ctx.fake.releaseClaim).toHaveBeenCalledTimes(1)
     expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(
-      objectContaining({ jobId: ctx.job.id, workerId: 'w-1', reason: 'heartbeat timeout' }),
+      objectContaining({
+        jobId: ctx.job.id,
+        workerId: 'w-1',
+        reason: 'heartbeat timeout',
+        isLost: true,
+      }),
     )
     expect(ctx.fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
   })

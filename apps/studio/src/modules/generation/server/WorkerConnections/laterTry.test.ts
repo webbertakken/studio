@@ -117,6 +117,7 @@ describe('a job one machine failed and another declines', () => {
         previousAttempts,
         maxAttempts: 3,
         reason: 'dropped',
+        isLost: false,
       })
     }
     const row = await studio.env.STUDIO_DB.prepare('SELECT failedOn FROM graphicsJobs').first<{

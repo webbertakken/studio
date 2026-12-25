@@ -61,6 +61,8 @@ export const graphicsJobs = sqliteTable(
     retryAt: text('retryAt'),
     /** JSON `FailedOn`: the machines it failed on, each with when (migration 0026). */
     failedOn: text('failedOn'),
+    /** How often a machine went away without a word while it made the job (migration 0034). */
+    losses: integer('losses').notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.id] })],
 )

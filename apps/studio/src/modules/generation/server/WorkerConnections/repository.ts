@@ -71,6 +71,7 @@ export type WorkerConnectionsRepository = {
     previousAttempts: number
     maxAttempts: number
     reason: string
+    isLost: boolean
   }): Promise<void>
 
   /**

@@ -269,6 +269,7 @@ describe('createRepository', () => {
       previousAttempts: 0,
       maxAttempts: 3,
       reason: 'dropped',
+      isLost: false,
     })
     const setCall = fake.calls.find((c) => c.op === 'update.set')
     const set = setCall?.payload as Record<string, unknown>
