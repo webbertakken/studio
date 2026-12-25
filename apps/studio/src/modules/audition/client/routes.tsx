@@ -53,10 +53,12 @@ const GameScreen = ({
   game,
   people,
   moment,
+  round,
 }: {
   readonly game: OpenGame
   readonly people: readonly GamePerson[]
   readonly moment: string | undefined
+  readonly round: string | undefined
 }) => {
   const navigate = useNavigate()
   const { sheet } = game
@@ -68,6 +70,8 @@ const GameScreen = ({
     withSound[0]
   if (here === undefined) return <p className="aud-games">This game has no moment with a sound.</p>
   const { id, may } = game.game
+  const show = (search: { readonly moment: string; readonly round?: string }) =>
+    void navigate({ to: '/audition/$game', params: { game: id }, search })
   return (
     <SoundsPage
       key={id}
@@ -75,9 +79,9 @@ const GameScreen = ({
       sheet={sheet}
       moment={here.id}
       client={auditionClient}
-      onMoment={(to) =>
-        void navigate({ to: '/audition/$game', params: { game: id }, search: { moment: to } })
-      }
+      round={round}
+      onMoment={(to) => show({ moment: to })}
+      onRound={(from, to) => show({ moment: from, round: to })}
       onGames={() => void navigate({ to: '/audition' })}
       access={
         may === 'owns' ? (
@@ -103,13 +107,17 @@ const gameRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/audition/$game',
   staticData: { title: 'Audition', ownHead: true },
-  validateSearch: z.object({ moment: z.string().max(64).optional() }),
+  validateSearch: z.object({
+    moment: z.string().max(64).optional(),
+    round: z.string().max(64).optional(),
+  }),
   loader: ({ params }) => loadGame(params.game),
   // What is chosen lives in the page once it is open; reading the game again would only start it anew.
   staleTime: Infinity,
   gcTime: 0,
   component: function GameRoute() {
-    return <GameScreen {...gameRoute.useLoaderData()} moment={gameRoute.useSearch().moment} />
+    const { moment, round } = gameRoute.useSearch()
+    return <GameScreen {...gameRoute.useLoaderData()} moment={moment} round={round} />
   },
 })
 

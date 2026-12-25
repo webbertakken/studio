@@ -17,11 +17,11 @@ const COMMAND = {
   settle: { label: 'Next moment', key: 'Enter', icon: <Check aria-hidden /> },
   undo: { label: 'Undo', key: '⌫', icon: <Undo2 aria-hidden /> },
 } as const satisfies Record<
-  Command,
+  Exclude<Command, 'round'>,
   { label: string; key: string; icon: ReactNode; onlyDesk?: boolean }
 >
-const LISTENING: readonly Command[] = ['back', 'all', 'on', 'today']
-const CHOOSING: readonly Command[] = ['pool', 'settle', 'undo']
+const LISTENING: readonly (keyof typeof COMMAND)[] = ['back', 'all', 'on', 'today']
+const CHOOSING: readonly (keyof typeof COMMAND)[] = ['pool', 'settle', 'undo']
 
 type SlideProps = {
   readonly label: string

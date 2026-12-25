@@ -13,7 +13,7 @@ const CODES = ROWS.flat()
 const LABELS: Readonly<Record<string, string>> = { Semicolon: ';' }
 
 /** What a key asks for besides a sound. */
-export type Command = 'all' | 'back' | 'on' | 'today' | 'pool' | 'settle' | 'undo'
+export type Command = 'all' | 'back' | 'on' | 'today' | 'pool' | 'settle' | 'undo' | 'round'
 
 const COMMANDS: Readonly<Record<string, Command>> = {
   Space: 'all',
@@ -23,6 +23,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   KeyV: 'pool',
   Enter: 'settle',
   Backspace: 'undo',
+  KeyB: 'round',
 }
 
 type Press = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>

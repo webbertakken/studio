@@ -67,7 +67,10 @@ const sound = z.strictObject({
     .strictObject({ usual: z.number().min(0), most: z.number().min(0).optional(), per: line })
     .optional(),
   loop: z.boolean().default(false),
-  /** How loud the game plays it: its loudest tenth of a second in decibels of full scale, a held one whole. */
+  /**
+   * How loud the game plays it, in K-weighted dB over its loudest tenth of a second. Without it a chosen sound stands in
+   * a round as loud as today's does, so a game names it where today's sound is too loud, too soft or missing.
+   */
   level: z.number().min(-60).max(0).optional(),
   /** Sounds of one family are heard close together and must be told apart by ear. */
   family: line.optional(),

@@ -15,8 +15,12 @@ import { createEars, type Ears, type Known } from './ears'
 import { type Command, Keys } from './keys'
 import { MomentPicture, type PictureView } from './MomentPicture'
 import { MomentWords } from './momentWords'
+import { RoundBar } from './round/RoundBar'
+import { RoundDesk } from './round/RoundDesk'
+import { useRounds } from './round/useRounds'
 import { SoundBar } from './SoundBar'
 import { createSoundsDesk, type SoundsDesk } from './soundsDesk'
+import { createSoundShelf } from './soundShelf'
 import { SoundsRow } from './SoundsRow'
 import { Strip } from './Strip'
 import { newId, useSoundMaker } from './useSoundMaker'
@@ -86,8 +90,12 @@ type Props = {
   readonly game: OpenGame
   readonly sheet: CueSheet
   readonly moment: string
+  /** The round that stands on the screen in the place of the moment. */
+  readonly round?: string | undefined
   readonly client: AuditionClient
   readonly onMoment: (moment: string) => void
+  /** Opens a round, from a moment that is come back to. */
+  readonly onRound: (from: string, round: string) => void
   readonly onGames: () => void
   /** Who may open the game, for its owner. */
   readonly access: ReactNode
@@ -95,10 +103,11 @@ type Props = {
 }
 
 export const SoundsPage = (props: Props) => {
-  const { game, sheet, moment: asked, client, onMoment, onGames, access } = props
+  const { game, sheet, moment: asked, client, onMoment, onRound, onGames, access } = props
   const { id, name, may } = game.game
   const mayChoose = may !== 'listens'
-  const [ears] = useState(() => props.openEars?.() ?? createEars(fetchBytes))
+  const [shelf] = useState(() => createSoundShelf(fetchBytes))
+  const [ears] = useState(() => props.openEars?.() ?? createEars(shelf))
   const urlOf = useMemo(() => (file: string) => client.fileUrl(id, file), [client, id])
   const [desk] = useState(() =>
     createSoundsDesk(game, asked, {
@@ -138,6 +147,17 @@ export const SoundsPage = (props: Props) => {
   }, [desk, asked])
   useEffect(() => desk.leave, [desk])
 
+  const { players, shown } = useRounds({
+    game,
+    sheet,
+    shelf,
+    desk,
+    urlOf,
+    shown: props.round,
+    onMoment,
+  })
+  const inRound = shown?.commands
+
   const commands = useMemo(
     (): Readonly<Record<Command, () => void>> => ({
       back: () => desk.walk(-1),
@@ -153,16 +173,26 @@ export const SoundsPage = (props: Props) => {
         const back = desk.undo()
         if (back !== null) onMoment(back)
       },
+      round: () => {
+        const [first] = players
+        if (first !== undefined) onRound(desk.get().moment, first.round.id)
+      },
     }),
-    [desk, onMoment],
+    [desk, players, onMoment, onRound],
   )
   const onCommand = useMemo(
     () => (command: Command) => {
-      if (mayChoose || !['pool', 'settle', 'undo'].includes(command)) commands[command]()
+      if (inRound !== undefined) inRound[command]?.()
+      else if (mayChoose || !['pool', 'settle', 'undo'].includes(command)) commands[command]()
     },
-    [commands, mayChoose],
+    [commands, inRound, mayChoose],
   )
-  const onPlace = useMemo(() => (place: number) => desk.press(desk.thirty()[place]), [desk])
+  const onPlace = useMemo(
+    () => (place: number) => {
+      if (inRound === undefined) desk.press(desk.thirty()[place])
+    },
+    [desk, inRound],
+  )
   useKeyboard(onPlace, onCommand)
 
   const moment = desk.moments.find((one) => one.id === state.moment) ?? desk.moments[0]
@@ -200,56 +230,77 @@ export const SoundsPage = (props: Props) => {
       </header>
       <div className="app-body way-desk">
         <Strip
+          rounds={players.map((one) => one.round)}
+          cover={coverUrl}
           groups={groups}
-          here={moment.id}
+          here={shown?.player.round.id ?? moment.id}
           choiceAt={desk.choiceAt}
           urlOf={pathUrl}
           onOpen={onMoment}
+          onRound={(to) => onRound(moment.id, to)}
         />
-        <div className="desk-one">
-          <section className="row" data-tab="sounds" data-live aria-label={moment.name}>
-            <header className="row-head">
-              <h2>{moment.name}</h2>
-              <p>{MomentWords.metaOf(moment)}</p>
-              {desk.choiceAt(moment.id).settled ? <span className="row-done">Settled</span> : null}
-            </header>
-            <MomentPicture
-              key={moment.id}
-              moment={moment}
-              round={MomentWords.placesOf(sheet, moment.id)}
-              view={view}
-              onView={setView}
-              urlOf={pathUrl}
-              sounding={state.sounding}
-              onPress={desk.all}
-            />
-            <SoundsRow
-              desk={desk}
-              known={known}
-              mayChoose={mayChoose}
-              moment={moment}
-              maker={maker}
-              learn={learn}
-            />
-          </section>
-        </div>
+        {shown !== null ? (
+          <RoundDesk
+            key={shown.player.round.id}
+            player={shown.player}
+            film={shown.film}
+            narrator={sheet.voices[0]?.name}
+            choiceAt={desk.choiceAt}
+            mayChoose={mayChoose}
+            onStepIn={() => onCommand('settle')}
+          />
+        ) : (
+          <div className="desk-one">
+            <section className="row" data-tab="sounds" data-live aria-label={moment.name}>
+              <header className="row-head">
+                <h2>{moment.name}</h2>
+                <p>{MomentWords.metaOf(moment)}</p>
+                {desk.choiceAt(moment.id).settled ? (
+                  <span className="row-done">Settled</span>
+                ) : null}
+              </header>
+              <MomentPicture
+                key={moment.id}
+                moment={moment}
+                round={MomentWords.placesOf(sheet, moment.id)}
+                view={view}
+                onView={setView}
+                urlOf={pathUrl}
+                sounding={state.sounding}
+                onPress={desk.all}
+              />
+              <SoundsRow
+                desk={desk}
+                known={known}
+                mayChoose={mayChoose}
+                moment={moment}
+                maker={maker}
+                learn={learn}
+              />
+            </section>
+          </div>
+        )}
       </div>
       <output className="aud-notice">
         {state.notice === null ? null : <span>{state.notice}</span>}
       </output>
-      <SoundBar
-        state={state}
-        isIn={isIn}
-        mayChoose={mayChoose}
-        isShut={{
-          today: desk.today() === null,
-          pool: hand === null || hand.kind === 'today',
-          undo: !desk.canUndo(),
-          all: desk.thirty().length === 0,
-        }}
-        onCommand={onCommand}
-        onBend={desk.bend}
-      />
+      {shown === null ? (
+        <SoundBar
+          state={state}
+          isIn={isIn}
+          mayChoose={mayChoose}
+          isShut={{
+            today: desk.today() === null,
+            pool: hand === null || hand.kind === 'today',
+            undo: !desk.canUndo(),
+            all: desk.thirty().length === 0,
+          }}
+          onCommand={onCommand}
+          onBend={desk.bend}
+        />
+      ) : (
+        <RoundBar player={shown.player} choiceAt={desk.choiceAt} onCommand={onCommand} />
+      )}
     </div>
   )
 }
