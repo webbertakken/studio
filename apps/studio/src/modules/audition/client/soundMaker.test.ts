@@ -151,7 +151,7 @@ describe('the sound the same words begin from', () => {
   it('is the one in hand as it was made, and the slider says how far they go from it', async () => {
     const [near, ...others] = await startsAt(0.2)
     expect(others).toEqual([])
-    expect(near).toEqual({ file: source.take, denoise: AnotherTry.denoiseOf(0.2) })
+    expect(near).toEqual({ file: source.take, denoise: AnotherTry.placeOf(0.2).denoise })
   })
 
   it('is none at the end of the slider, nor in a row from before it had one', async () => {

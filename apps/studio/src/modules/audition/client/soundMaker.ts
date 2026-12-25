@@ -127,7 +127,7 @@ const standsIn = ({
 
 const startOf = ({ way, far, source }: SoundRow): SoundStart | null => {
   if (way !== 'again' || far === undefined || source === undefined) return null
-  const denoise = AnotherTry.denoiseOf(far)
+  const { denoise } = AnotherTry.placeOf(far)
   return denoise === null ? null : { file: source.take, denoise }
 }
 

@@ -110,8 +110,8 @@ One moment stands on the screen: what happens on the left, what may be heard on 
 - Under them stands the pool, 1 to 8, each with a way out. A ninth is refused in words.
 - Then come three ways to more, each its own button with one slider from "a little" to "a lot":
   - **Bent a little**: the same sound at other pitches and lengths, there at once;
-  - **Same words, another try**: the same words made again, begun from the sound in hand, from nearly that sound to a far
-    relative of it. At the end of the slider they begin from the words alone;
+  - **Same words, another try**: the same words made again. Its slider has three places, which say what one gets: "Nearly
+    the same" and "A near relative" begin from the sound in hand, "New tries of the same words" from the words alone;
   - **Other words**: new words for the same moment, from close to these to far from them.
 - "Ten more" says before it is pressed how long it takes. The ten stand under the thirty in a row of their own.
 - A sound is refined from any sound: ten more of one, ten more of one of those, and so on. There is no most.

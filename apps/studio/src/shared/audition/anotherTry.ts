@@ -1,16 +1,19 @@
 /**
- * How the same words are made again (docs/specs/010-audition/audition.md, Sounds): begun from the sound in hand, which
- * is changed the more the farther the slider stands, or at its end from the words alone.
+ * How the same words are made again (docs/specs/010-audition/audition.md, Sounds): begun from the sound in hand, near
+ * it at two distances, or from the words alone.
  */
 
-/** The least the model changes a sound: at 0 it would answer the sound itself. */
-const LEAST = 0.05
+/** From the first place of the slider to the last, 0 to 1; `denoise` says how much of the sound is made anew. */
+const PLACES = [
+  { far: 0, denoise: 0.1, name: 'Nearly the same' },
+  // Farther than this a short sound often comes back as another thing: measured on four sounds, three seeds each.
+  { far: 0.5, denoise: 0.2, name: 'A near relative' },
+  { far: 1, denoise: null, name: 'New tries of the same words' },
+] as const
 
-/** How much of the sound they begin from is made anew, above 0 to 1; null when they begin from the words alone. */
-const denoiseOf = (far: number): number | null => (far >= 1 ? null : Math.max(LEAST, far))
+const STEP = 1 / (PLACES.length - 1)
 
-/** What the end of the slider is called; null for every place before it, which is only farther or nearer. */
-const nameOf = (far: number): string | null =>
-  denoiseOf(far) === null ? 'from the words alone' : null
+const placeOf = (far: number): (typeof PLACES)[number] =>
+  PLACES[Math.round(far / STEP)] ?? PLACES[0]
 
-export const AnotherTry = { denoiseOf, nameOf } as const
+export const AnotherTry = { PLACES, STEP, placeOf } as const

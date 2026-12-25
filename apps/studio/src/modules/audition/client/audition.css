@@ -1056,6 +1056,14 @@ button.app-people {
   min-width: 5ch;
   font-variant-numeric: tabular-nums;
 }
+/* As wide for each name, so that the slider stays where the thumb holds it. */
+.dial[data-named] output {
+  flex: none;
+  inline-size: 13ch;
+  color: var(--room-text);
+  line-height: 1.2;
+  white-space: normal;
+}
 .pad-making {
   display: grid;
   place-content: center;

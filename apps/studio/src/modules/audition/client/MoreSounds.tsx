@@ -34,23 +34,51 @@ type Props = Pick<PadsProps, 'desk' | 'known'> & {
 
 const percentOf = (far: number): string => `${Math.round(far * 100)} %`
 
-/** What a distance is called, for a way whose slider means more than more of the same. */
-const nameOfFar = (way: Way, far: number): string | null => {
-  if (way === 'words') return OtherWords.distanceOf(far).name
-  return way === 'again' ? AnotherTry.nameOf(far) : null
+/** How far a way goes, as its slider says it. */
+const farWords = (way: Way, far: number): string => {
+  if (way === 'again') return AnotherTry.placeOf(far).name
+  return way === 'words' ? `${percentOf(far)}: ${OtherWords.distanceOf(far).name}` : percentOf(far)
 }
 
-const farWords = (way: Way, far: number): string =>
-  [percentOf(far), nameOfFar(way, far)].filter((words) => words !== null).join(': ')
+type FarProps = {
+  readonly way: Way
+  readonly far: number
+  readonly isShut: boolean
+  readonly onFar: (far: number) => void
+}
+
+/** How far from the sound the ten will lie; the same words have three places, each with its name. */
+const HowFar = ({ way, far, isShut, onFar }: FarProps) => {
+  const isNamed = way === 'again'
+  return (
+    <label className="dial" data-named={isNamed || undefined}>
+      {isNamed ? null : <span>A little</span>}
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={isNamed ? AnotherTry.STEP * 100 : 1}
+        value={Math.round(far * 100)}
+        disabled={isShut}
+        aria-label="How far from it"
+        aria-valuetext={farWords(way, far)}
+        title={way === 'words' ? OtherWords.distanceOf(far).name : undefined}
+        onChange={(event) => onFar(Number(event.target.value) / 100)}
+      />
+      {isNamed ? null : <span>A lot</span>}
+      <output>{isNamed ? farWords(way, far) : percentOf(far)}</output>
+    </label>
+  )
+}
 
 const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
   const [way, setWay] = useState<Way>('bend')
-  const [percent, setPercent] = useState(20)
+  const [asked, setAsked] = useState(0.2)
   const { hand, moment } = desk.get()
   const { asking } = maker.get()
   const source = desk.source()
   const isShut = source === null
-  const far = percent / 100
+  const far = way === 'again' ? AnotherTry.placeOf(asked).far : asked
 
   const tenMore = () => {
     if (way === 'bend') {
@@ -84,22 +112,7 @@ const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
             </button>
           ))}
         </fieldset>
-        <label className="dial">
-          <span>A little</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={percent}
-            disabled={isShut}
-            aria-label="How far from it"
-            aria-valuetext={farWords(way, far)}
-            title={nameOfFar(way, far) ?? undefined}
-            onChange={(event) => setPercent(Number(event.target.value))}
-          />
-          <span>A lot</span>
-          <output>{percentOf(far)}</output>
-        </label>
+        <HowFar way={way} far={far} isShut={isShut} onFar={setAsked} />
         <button
           type="button"
           className="more-go"
@@ -139,9 +152,11 @@ const ToCome = ({ wanted, waits }: MakingRow) =>
     </span>
   ))
 
-/** How a row was asked for: the way and how far. */
-const askedOf = ({ way, far }: SoundRow): string =>
-  far === undefined ? WAYS[way].name : `${WAYS[way].name}, ${farWords(way, far)}`
+/** How a row was asked for: the way and how far, or for the same words what one gets. */
+const askedOf = ({ way, far }: SoundRow): string => {
+  if (far === undefined) return WAYS[way].name
+  return way === 'again' ? farWords(way, far) : `${WAYS[way].name}, ${farWords(way, far)}`
+}
 
 /** How the sound a row was made from was bent itself; null for one as it was made. */
 const bentOf = ({ source }: SoundRow): string | null => {

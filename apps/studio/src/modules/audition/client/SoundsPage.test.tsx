@@ -206,11 +206,26 @@ describe('three ways to more', () => {
     expect(makeSound).toHaveBeenCalledTimes(10)
     const [, task] = makeSound.mock.lastCall ?? []
     expect(task?.initAudioUrl).toBe(`data:audio/wav;base64,${base64Of(struck)}`)
-    expect(task?.denoise).toBe(AnotherTry.denoiseOf(0.2))
+    expect(task?.denoise).toBe(AnotherTry.placeOf(0).denoise)
     expect(document.querySelectorAll('.pad-making')).toHaveLength(0)
-    expect(document.querySelector('.more-row')?.textContent).toContain(
-      'Same words, another try, 20 %',
-    )
+    const row = document.querySelector('.more-row')?.textContent
+    expect(row).toContain('Nearly the same')
+    expect(row).not.toContain('%')
+  })
+
+  it('gives the same words three places by name, and keeps the distance of the other ways', async () => {
+    const { user } = open()
+    await user.keyboard('1')
+    const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'How far from it' })
+    const dial = () => slider.closest('.dial')?.textContent
+    fireEvent.change(slider, { target: { value: '40' } })
+    expect(dial()).toBe('A littleA lot40 %')
+    await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
+    expect(dial()).toBe('A near relative')
+    expect(slider.value).toBe('50')
+    await user.click(screen.getByRole('button', { name: 'Other words' }))
+    expect(dial()).toBe('A littleA lot40 %')
+    expect(slider.value).toBe('40')
   })
 
   it('makes them from the words alone at the end of the slider, and says so', async () => {
@@ -219,7 +234,7 @@ describe('three ways to more', () => {
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
     const slider = screen.getByRole('slider', { name: 'How far from it' })
     fireEvent.change(slider, { target: { value: '100' } })
-    expect(slider.getAttribute('aria-valuetext')).toBe('100 %: from the words alone')
+    expect(slider.getAttribute('aria-valuetext')).toBe('New tries of the same words')
     await user.click(screen.getByRole('button', { name: /Ten more/ }))
     expect(await screen.findByRole('button', { name: /^Rope 0, try 10/ })).toBeTruthy()
     const [, task] = makeSound.mock.lastCall ?? []
