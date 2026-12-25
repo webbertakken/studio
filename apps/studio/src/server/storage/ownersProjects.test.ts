@@ -81,6 +81,10 @@ beforeAll(async () => {
   }
   for (const key of [...Object.values(KEY), `${PROJECT}/sound/gull/latest.wav`])
     await studio.env.STUDIO_ASSETS.put(key, 'bytes', { httpMetadata: { contentType: 'audio/wav' } })
+  await studio.env.STUDIO_ASSETS.put(
+    `${PROJECT}/sound/gull/_meta.json`,
+    JSON.stringify({ currentVersion: 1, versions: [] }),
+  )
 })
 
 afterAll(() => studio.dispose())
@@ -153,10 +157,9 @@ describe('a project whose name ends in -audition', () => {
     })
     expect(await statusesOf('/generation/jobs/gull')).toEqual(ONLY_THE_OWNER)
     expect(await statusesOf('/generation/runs/gull?route=local')).toEqual(ONLY_THE_OWNER)
-    expect(await statusesOf(`/generation/assets/${PROJECT}/sound/gull/versions`)).toMatchObject({
-      agent: 404,
-      friend: 404,
-    })
+    expect(await statusesOf(`/generation/assets/${PROJECT}/sound/gull/versions`)).toEqual(
+      ONLY_THE_OWNER,
+    )
     expect((await send('/generation/jobs/reef/retry', friend, {})).status).toBe(404)
     const cancelled = await send('/generation/jobs/tide/cancel', friend, {})
     expect(await cancelled.json()).toEqual({ status: 'unchanged' })

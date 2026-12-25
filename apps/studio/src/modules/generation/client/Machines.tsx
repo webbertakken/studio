@@ -10,7 +10,7 @@ import { type Member, personName } from '../../../shared/team'
 import type { PendingWorkerView, WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
 
-const numberWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+const numberWords = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 
 const counted = (count: number) => numberWords[count] ?? String(count)
 
@@ -34,7 +34,7 @@ export const machinesSentence = (
   if (taking === machines.length) return `All ${machines.length} machines are taking work.`
   const total =
     machines.length < numberWords.length ? counted(machines.length).toLowerCase() : machines.length
-  return `${counted(taking)} of ${total} machines ${taking === 1 ? 'is' : 'are'} taking work.`
+  return `${counted(taking)} of ${total} machines ${taking > 1 ? 'are' : 'is'} taking work.`
 }
 
 const machineState = (machine: WorkerView): { state: RunState; words: string } => {

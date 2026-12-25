@@ -47,7 +47,9 @@ beforeAll(async () => {
         notificationRoutes(orchestrator).fetch(new Request(url, init)),
     }),
   } as unknown as DurableObjectNamespace
-  studio = await startStudioWorker({ WORKER_CONNECTIONS: hub })
+  // More machines join here within a minute than one address may ask for.
+  const REGISTER_REQUEST_RATE_LIMIT = { limit: async () => ({ success: true }) }
+  studio = await startStudioWorker({ WORKER_CONNECTIONS: hub, REGISTER_REQUEST_RATE_LIMIT })
   const cookie = await studio.signIn(OWNER_EMAIL)
   const { id } = await (await studio.request('/api/v1/me', { cookie })).json<{ id: string }>()
   owner = { cookie, id }

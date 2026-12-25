@@ -32,6 +32,7 @@ export const registeredWorker = async (
       },
     }),
   })
+  if (!request.ok) throw new Error(`${machineName} may not ask to join: ${request.status}`)
   const { requestId } = await request.json<{ requestId: string }>()
   const cookie = await studio.signIn(OWNER_EMAIL)
   await studio.request(`/api/v1/generation/workers/pending/${requestId}/approve`, {

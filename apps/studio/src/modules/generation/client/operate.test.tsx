@@ -45,6 +45,9 @@ describe('Machines', () => {
         machine({ status: 'idle' }),
       ]),
     ).toBe('Two of four machines are taking work.')
+    expect(machinesSentence([machine({ paused: true }), machine({ status: 'offline' })])).toBe(
+      'None of two machines is taking work.',
+    )
     expect(takesWork(machine({ status: 'disabled' }))).toBe(false)
   })
 
