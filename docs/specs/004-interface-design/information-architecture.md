@@ -73,7 +73,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
     `generate` model draws (local or hosted). Each take has a cover of its own: one world, but another subject, place or
     hour, so the takes are told apart at a glance.
   - The songs are queued before their covers, since a cover takes over a minute to draw. A song never waits on its cover,
-    and at most a few seconds on its title: past that the description names it, and a cover that does not draw leaves a
+    and at most a few seconds on its title: past that, or past the free neurons of the day
+    ([Budget](../008-brainstorm/brainstorming.md)), the description names it, and a cover that does not draw leaves a
     quiet note square.
   - A song without a picture (its own did not draw, or it is older than the drawn covers) offers Draw its picture, in
     its row and in its details in the Library and Explore; a song nobody named is named by the same call.

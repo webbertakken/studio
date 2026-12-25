@@ -12,7 +12,7 @@ const takes = (letter: string, count: number) =>
   Array.from({ length: count }, (_, place) => ({
     place,
     name: `${letter}${place}`,
-    prompt: `the words of ${letter}${place}`,
+    prompt: `the words of ${letter}${place}. TrackType: SFX`,
     model: 'stable-audio-3-small-sfx',
     seed: place,
     file: file(letter, place),
@@ -84,6 +84,13 @@ describe('a press on a sound', () => {
     })
     expect(desk.get()).toMatchObject({ hand: { name: 'a3' }, sounding: { seconds: 0.5 } })
     expect(desk.get().heard.has(`boat.docks/${file('a', 3)}`)).toBe(true)
+  })
+
+  it('shows the words a person reads, and keeps them whole for the model', () => {
+    const { desk } = deskOf()
+    desk.press(desk.thirty()[3])
+    expect(desk.thirty()[3]?.words).toBe('the words of a3.')
+    expect(desk.source()?.prompt).toBe('the words of a3. TrackType: SFX')
   })
 
   it('says so when a sound cannot be loaded', async () => {
@@ -240,14 +247,14 @@ describe('a sound that was just made from another', () => {
     stretch: 1,
     row: { id: 'row9', way: 'words' as const, from: 'a0' },
   }
-  const take = { ...takes('c', 31)[30]!, prompt: 'an oar' }
+  const take = { ...takes('c', 31)[30]!, prompt: 'an oar. TrackType: SFX' }
 
   it('stands under the thirty with its words, is saved, and is no step to take back', async () => {
     const { desk, save, settled } = deskOf()
     desk.press(desk.thirty()[0])
     desk.pool()
     desk.arrive('boat.docks', made, take)
-    expect(desk.more()).toMatchObject([{ name: 'Oar on a rail', words: 'an oar' }])
+    expect(desk.more()).toMatchObject([{ name: 'Oar on a rail', words: 'an oar.' }])
     expect(desk.thirty()).toHaveLength(30)
     desk.undo()
     expect(desk.choiceAt('boat.docks')).toMatchObject({ pool: [], more: [made] })

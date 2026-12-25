@@ -6,6 +6,7 @@ import {
   SoundChoice,
   THIRTY,
 } from '../../../shared/audition/soundChoice'
+import { SoundPrompt } from '../../../shared/audition/soundPrompt'
 import type { Ears, Voice } from './ears'
 import { type HeldSound, MomentChoice } from './momentChoice'
 
@@ -78,7 +79,7 @@ const soundOfTake = ({ file, name, prompt }: Take): StandingSound => ({
   kind: 'take',
   file,
   name,
-  words: prompt,
+  words: SoundPrompt.bare(prompt),
   semitones: 0,
   stretch: 1,
 })
@@ -139,7 +140,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
       kind: 'more',
       file: take,
       name,
-      words: takeOf(moment, take)?.prompt ?? '',
+      words: SoundPrompt.bare(takeOf(moment, take)?.prompt ?? ''),
       semitones,
       stretch,
     }))

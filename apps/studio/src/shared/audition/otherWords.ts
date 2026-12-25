@@ -3,6 +3,7 @@ import { firstJsonObject, textOf } from '../brainstorm/wordsAnswer'
 import { Result } from '../kernel'
 import type { SoundIdea } from './auditionApi'
 import type { CueSheet, Moment } from './cueSheet'
+import { SoundPrompt } from './soundPrompt'
 
 /**
  * Ten new ideas for a moment, from close to a sound a person likes to far from it (docs/specs/010-audition/audition.md,
@@ -15,9 +16,6 @@ export const TEN = 10
 /** The longest prompt that is kept, in characters: two sentences of a sound library's label. */
 const PROMPT_MOST = 400
 const NAME_MOST = 32
-
-/** What the sound model is told besides an idea's words: the tag its library gives a sound effect. */
-const TAG = 'TrackType: SFX'
 
 type Message = { readonly role: 'system' | 'user'; readonly content: string }
 
@@ -89,7 +87,7 @@ const messages = (
         ? []
         : [`What should be heard: ${moment.sound.heard}.`]),
       '',
-      `He likes this sound: ${from.name}. It was asked for with: "${bare(from.prompt)}"`,
+      `He likes this sound: ${from.name}. It was asked for with: "${SoundPrompt.bare(from.prompt)}"`,
       ...distanceOf(far).asks,
       ...(heard.length === 0 ? [] : [`He has these already: ${heard.join(', ')}.`]),
       '',
@@ -103,11 +101,6 @@ const messages = (
     ].join('\n'),
   },
 ]
-
-const bare = (prompt: string): string => prompt.replace(TAG, '').trim()
-
-/** An idea as the sound model is asked for it. */
-const promptOf = (prompt: string): string => `${bare(prompt).replace(/[.\s]*$/u, '.')} ${TAG}`
 
 const name = z.string().trim().min(2).max(NAME_MOST)
 const prompt = z.string().trim().min(12).max(PROMPT_MOST)
@@ -130,14 +123,16 @@ const read = (answer: unknown): Result<readonly SoundIdea[], { readonly message:
   const ideas = reading.data.ideas.slice(0, TEN)
   const names = new Set(ideas.map((one) => one.name.toLowerCase()))
   if (names.size < TEN) return Result.fail({ message: `fewer than ${TEN} names apart` })
-  return Result.ok(ideas.map((one) => ({ name: one.name, prompt: promptOf(one.prompt) })))
+  return Result.ok(ideas.map((one) => ({ name: one.name, prompt: SoundPrompt.tagged(one.prompt) })))
 }
 
 /** What a local studio answers, which has no words model. */
 const fixed = (from: SoundIdea): readonly SoundIdea[] =>
   Array.from({ length: TEN }, (_, index) => ({
     name: `Way ${index + 1}`,
-    prompt: promptOf(`${bare(from.prompt)} Recorded another way, number ${index + 1}`),
+    prompt: SoundPrompt.tagged(
+      `${SoundPrompt.bare(from.prompt)} Recorded another way, number ${index + 1}`,
+    ),
   }))
 
 export const OtherWords = { distanceOf, messages, read, fixed } as const
