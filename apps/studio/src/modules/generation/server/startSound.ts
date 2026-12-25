@@ -1,7 +1,7 @@
 import { AssetMedia } from '../../../server/storage/assetMedia'
 import type { WorkerTaskPayload } from '../../../shared'
 import { bytesFromBase64 } from '../../../shared/kernel'
-import { SoundLimits } from '../../../shared/types/sound'
+import { INLINE_SOUND, SoundLimits } from '../../../shared/types/sound'
 import { RunInputs } from './roles/runInputs'
 
 /**
@@ -9,15 +9,14 @@ import { RunInputs } from './roles/runInputs'
  * studio by its address, or a WAV that comes with the request, which is kept as a private input of its job.
  */
 
-const INLINE = 'data:audio/wav;base64,'
-const NOT_INLINE = `initAudioUrl must be a sound of this studio, or a WAV written as ${INLINE}...`
+const NOT_INLINE = `initAudioUrl must be a sound of this studio, or a WAV written as ${INLINE_SOUND}...`
 
 const bytesIn = (inline: string): Uint8Array<ArrayBuffer> | null =>
-  inline.startsWith(INLINE) ? bytesFromBase64(inline.slice(INLINE.length)) : null
+  inline.startsWith(INLINE_SOUND) ? bytesFromBase64(inline.slice(INLINE_SOUND.length)) : null
 
 /** How many bytes it holds, told without reading them. */
 const sizeOf = (inline: string): number =>
-  Math.floor((inline.slice(INLINE.length).replace(/=+$/, '').length * 3) / 4)
+  Math.floor((inline.slice(INLINE_SOUND.length).replace(/=+$/, '').length * 3) / 4)
 
 const isInline = (address: string): boolean => address.startsWith('data:')
 

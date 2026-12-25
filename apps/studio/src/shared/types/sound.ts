@@ -24,6 +24,9 @@ export const SoundLimits = {
   maxStartBytes: 4_000_000,
 } as const
 
+/** How a sound that comes with a request is written: this, and then its WAV in base64. */
+export const INLINE_SOUND = 'data:audio/wav;base64,'
+
 /** Text-to-sound task: the words, and optionally its length, seed, loop and format. */
 export type WorkerSoundTaskPayload = {
   readonly kind: 'sound'

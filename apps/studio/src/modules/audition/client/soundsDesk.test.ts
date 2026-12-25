@@ -240,8 +240,8 @@ describe('refining', () => {
     desk.bend({ stretch: 1.5 })
     expect(desk.begin('again', 0.4)).toMatchObject({
       source: { take: file('a', 0), semitones: -4, stretch: 1.5 },
+      far: 0.4,
     })
-    expect(desk.begin('again', 0.4)).not.toHaveProperty('far')
   })
 
   it('walks the page as it stands: the thirty, then the latest row, its source before its ten', async () => {

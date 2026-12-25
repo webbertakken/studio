@@ -338,7 +338,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
       way,
       from: hand.name,
       source: { take: hand.file, semitones: hand.semitones, stretch: hand.stretch },
-      ...(way === 'again' ? {} : { far }),
+      far,
       at: world.clock(),
     }
   }

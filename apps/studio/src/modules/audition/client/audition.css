@@ -910,9 +910,6 @@ button.app-people {
   font-size: var(--text-label);
   white-space: nowrap;
 }
-.dial[data-off] input {
-  opacity: 0.35;
-}
 .dial input[data-zones]::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 8px;

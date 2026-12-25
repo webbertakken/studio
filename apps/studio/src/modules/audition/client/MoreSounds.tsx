@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AnotherTry } from '../../../shared/audition/anotherTry'
 import { OtherWords } from '../../../shared/audition/otherWords'
 import type { SoundRow, Way } from '../../../shared/audition/soundChoice'
 import { SoundNames } from '../../../shared/audition/soundNames'
@@ -33,8 +34,14 @@ type Props = Pick<PadsProps, 'desk' | 'known'> & {
 
 const percentOf = (far: number): string => `${Math.round(far * 100)} %`
 
+/** What a distance is called, for a way whose slider means more than more of the same. */
+const nameOfFar = (way: Way, far: number): string | null => {
+  if (way === 'words') return OtherWords.distanceOf(far).name
+  return way === 'again' ? AnotherTry.nameOf(far) : null
+}
+
 const farWords = (way: Way, far: number): string =>
-  way === 'words' ? `${percentOf(far)}: ${OtherWords.distanceOf(far).name}` : percentOf(far)
+  [percentOf(far), nameOfFar(way, far)].filter((words) => words !== null).join(': ')
 
 const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
   const [way, setWay] = useState<Way>('bend')
@@ -43,8 +50,6 @@ const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
   const { asking } = maker.get()
   const source = desk.source()
   const isShut = source === null
-  // The same words made again have no distance: only another beginning.
-  const isDialOff = isShut || way === 'again'
   const far = percent / 100
 
   const tenMore = () => {
@@ -79,21 +84,21 @@ const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
             </button>
           ))}
         </fieldset>
-        <label className="dial" data-off={way === 'again' || undefined}>
+        <label className="dial">
           <span>A little</span>
           <input
             type="range"
             min={0}
             max={100}
             value={percent}
-            disabled={isDialOff}
+            disabled={isShut}
             aria-label="How far from it"
             aria-valuetext={farWords(way, far)}
-            title={way === 'words' ? farWords(way, far) : undefined}
+            title={nameOfFar(way, far) ?? undefined}
             onChange={(event) => setPercent(Number(event.target.value))}
           />
           <span>A lot</span>
-          <output>{way === 'again' ? '' : percentOf(far)}</output>
+          <output>{percentOf(far)}</output>
         </label>
         <button
           type="button"
