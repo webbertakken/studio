@@ -180,6 +180,13 @@ describe('the paths under /api/auth', () => {
     },
   )
 
+  it('are not opened by HEAD, which the server hands on as a GET', async () => {
+    const cookie = await studio.signIn(OWNER_EMAIL)
+    for (const path of ['/api/auth/sign-out', '/api/auth/magic-link/verify?token=x'])
+      expect((await studio.request(path, { method: 'HEAD', cookie })).status).toBe(404)
+    expect((await studio.request('/api/v1/me', { cookie })).status).toBe(200)
+  })
+
   it('take a body as JSON alone, which no form of another site can send', async () => {
     const answer = await studio.request(SOCIAL, {
       method: 'POST',

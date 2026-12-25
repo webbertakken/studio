@@ -129,6 +129,8 @@ export const authDoor = async (context: DoorContext): Promise<Response> => {
   if (request.method === 'GET')
     return OPENED.has(path) ? authServer(env).handler(request) : noSuchRoute()
 
+  if (request.method !== 'POST') return noSuchRoute()
+
   const post = async (answer: (server: AuthServer) => Promise<Response>): Promise<Response> => {
     if (!(await withinNetworkRate(env.AUTH_RATE_LIMIT, 'auth', request)))
       return refuse(429, 'unavailable', 'Too many tries from here; wait a minute')
