@@ -1,17 +1,19 @@
 // better-auth on D1 with Google and a sign-in link by e-mail (architecture.md, Auth). Admission runs in the database
-// hooks, so no path into a session skips it: Google's callback, the link and the development sign-in alike.
+// hooks, so no path into a session skips it: Google's callback, the link and the development sign-in alike. Requests
+// reach it through the door alone (authDoor.ts).
 import { APIError, type BetterAuthOptions, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { magicLink } from 'better-auth/plugins/magic-link'
 import { eq } from 'drizzle-orm'
-import { type Admission } from '../../modules/team/server/admission'
+import type { Admission } from '../../modules/team/server/admission'
 import { admit, judgeAdmission } from '../../modules/team/server/team'
+import { SIGN_IN_PAGE } from '../../shared/signIn'
 import { telemetry } from '../../shared/telemetry'
 import { database } from '../db/database'
 import { type StudioEnv, isDevelopment } from '../env'
 import { ownerProfileMapping } from './ownerSignInEmails'
 import { account, session, user, verification } from './schema'
-import { SIGN_IN_LINK_LIFETIME_S, sendSignInLink } from './signInLink'
+import { mailSignInLink, SIGN_IN_LINK_LIFETIME_S } from './signInLink'
 
 /** Where better-auth answers; outside the public API, which it is not part of. */
 export const AUTH_BASE_PATH = '/api/auth'
@@ -31,6 +33,9 @@ export class AuthNotConfigured extends Error {
     this.name = 'AuthNotConfigured'
   }
 }
+
+/** The largest value a sign-in under way may keep in the database, in characters: a link's is an e-mail and a word. */
+const SIGN_IN_VALUE_MOST = 1024
 
 const WITHOUT_PROVIDER_TOKENS = {
   idToken: null,
@@ -102,15 +107,19 @@ export const authOptions = (env: StudioEnv) => {
           magicLink({
             expiresIn: SIGN_IN_LINK_LIFETIME_S,
             storeToken: 'hashed',
-            rateLimit: { window: 60, max: 3 },
-            sendMagicLink: ({ email, url }) => sendSignInLink(env, db, { email, url }, new Date()),
+            sendMagicLink: ({ email, url }) => mailSignInLink(env, { email, url }),
           }),
         ]
       : [],
     user: { additionalFields: { role: { type: 'string', required: false, input: false } } },
+    // Google's answer is matched to the browser that began by a cookie that browser holds, never by a row here.
+    account: { storeStateStrategy: 'cookie' },
     advanced: { ipAddress: { disableIpTracking: true } },
+    // Off, because it counts nothing without the visitor's address: the door counts by network (authDoor.ts), and
+    // the links to one e-mail are counted in the database (linkAllowance.ts).
+    rateLimit: { enabled: false },
     telemetry: { enabled: false },
-    onAPIError: { errorURL: '/sign-in' },
+    onAPIError: { errorURL: SIGN_IN_PAGE },
     databaseHooks: {
       user: {
         create: {
@@ -146,6 +155,17 @@ export const authOptions = (env: StudioEnv) => {
             )
             if (admission.kind === 'refused') refuseSignIn(admission, person.email)
             return { data: { ...candidate, ipAddress: null, userAgent: null } }
+          },
+        },
+      },
+      verification: {
+        create: {
+          before: async ({ identifier, value }) => {
+            if (identifier.length + value.length <= SIGN_IN_VALUE_MOST) return undefined
+            telemetry.incident('auth', 'a sign-in wanted to keep more than it may; refused', {
+              length: value.length,
+            })
+            return false
           },
         },
       },

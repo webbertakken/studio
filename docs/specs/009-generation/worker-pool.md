@@ -70,6 +70,10 @@ inference capacity.
 
 1. The worker files `POST /graphics/api/workers/register-request` and polls until an operator
    approves it in the Workers section (details in [studio-access.md](../007-team/team.md)).
+   Anyone may ask, so every field that is kept has a length, the body holds at most 32 KB, and a network asks at
+   most 10 times a minute. At most 50 computers wait at once, 5 of one network (default); the next is `429`,
+   which a worker answers by asking again later. The owner's list shows 100 requests, those that wait first.
+   A request that waited 7 days, or was turned away 30 days ago, is cleared; a computer still waiting asks anew.
 2. It opens `GET /graphics/api/workers/:id/connect` with its bearer token. The route forwards the
    upgrade to the singleton Durable Object (`idFromName('global')`) at `/connect` with an
    `X-Worker-Id` header (`forwardConnect` in `doClient.ts`).
@@ -406,7 +410,7 @@ the offer's `modelSource.cliDefaults`, as it is.
 
 A `logBatch` frame carries up to 200 entries (`ingestLogs`, `workerLogStore.ts`). They are written
 to the D1 `workerLogs` table in chunks of 50 and mirrored into the in-memory log buffer the
-dashboard's log viewer reads.
+dashboard's log viewer reads. A message is kept up to 4,000 characters.
 
 ## Relocation
 

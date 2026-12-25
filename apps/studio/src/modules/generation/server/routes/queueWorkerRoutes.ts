@@ -11,6 +11,7 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
+import { defer } from '../../../../server/shared/defer'
 import { formText } from '../../../../server/shared/formText'
 import { uploadAsset } from '../../../../server/storage'
 import type { IncomingAsset } from '../../../../server/storage/admitAsset'
@@ -33,7 +34,6 @@ import type { WorkerApp } from '../types'
 import { VERIFICATION_GAME_ID, writeLiveCheckResult } from '../verification/liveCheck'
 import { requireWorkerToken } from '../workerAuth'
 import { notifyJobCompleted } from '../WorkerConnections/doClient'
-import { defer } from './queueTasks'
 import { nowIso } from './timestamps'
 
 /** Reject uploads larger than this before buffering the file into memory / R2. */

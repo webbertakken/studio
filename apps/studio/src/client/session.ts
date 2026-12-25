@@ -1,6 +1,7 @@
 // Who is signed in, for the router. Google, the sign-in link and sign-out go through better-auth's client.
 import { magicLinkClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
+import { SIGN_IN_PAGE, SIGNED_IN_PAGE } from '../shared/signIn'
 import { type Me, meSchema, type SignInMethods, signInMethodsSchema } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
 import { callApi } from './api'
@@ -19,8 +20,8 @@ export const loadMe = async (): Promise<Me | null> => {
 export const continueWithGoogle = async (): Promise<boolean> => {
   const { error } = await authClient.signIn.social({
     provider: 'google',
-    callbackURL: '/',
-    errorCallbackURL: '/sign-in',
+    callbackURL: SIGNED_IN_PAGE,
+    errorCallbackURL: SIGN_IN_PAGE,
   })
   return !error
 }
@@ -39,8 +40,8 @@ export const loadSignInMethods = async (): Promise<SignInMethods> => {
 export const emailSignInLink = async (email: string): Promise<boolean> => {
   const { error } = await authClient.signIn.magicLink({
     email,
-    callbackURL: '/',
-    errorCallbackURL: '/sign-in',
+    callbackURL: SIGNED_IN_PAGE,
+    errorCallbackURL: SIGN_IN_PAGE,
   })
   return !error
 }

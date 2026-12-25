@@ -1,6 +1,6 @@
 /**
- * Deciding a worker registration request (studio-access.md, "Worker registration"): a pending
- * request is approved or rejected exactly once.
+ * A computer's request to join (worker-pool.md, "Joining the pool"): written down while there is
+ * room for one more, and approved or rejected exactly once.
  *
  * Each decision is one write conditional on the request still being pending, so two operators (or
  * one double click) never issue two workers, and a rejection never lands on a request that already
@@ -8,9 +8,10 @@
  * the worker row is copied from the request only when this approval's decision is the one stored.
  */
 
-import { and, eq, getTableColumns, is, SQL, sql, type Table } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, is, SQL, sql, type Table } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
 import { studioWorkers, workerRegistrationRequests } from '../../../server/db/graphicsSchema'
+import { DAY_MS } from '../../../shared/kernel'
 import { nowIso } from './routes/timestamps'
 import { hashToken, mintToken } from './workerAuth'
 
@@ -23,7 +24,41 @@ export type RegistrationApproval =
   | { readonly outcome: 'approved'; readonly workerId: string }
   | RegistrationRefusal
 
+/** What a computer says of itself, and where it asked from. */
+export type RegistrationRequest = Pick<
+  typeof workerRegistrationRequests.$inferSelect,
+  | 'installId'
+  | 'registrationSecretHash'
+  | 'machineName'
+  | 'username'
+  | 'label'
+  | 'agentVersion'
+  | 'engine'
+  | 'vramTotalGb'
+  | 'vramThresholdGb'
+  | 'supportedModels'
+  | 'sourceIp'
+  | 'sourceNetwork'
+  | 'userAgent'
+  | 'machineId'
+>
+
 export type RegistrationRejection = { readonly outcome: 'rejected' } | RegistrationRefusal
+
+export type RegistrationAsk =
+  | { readonly outcome: 'waiting'; readonly requestId: string }
+  | { readonly outcome: 'full' }
+
+/** Computers that may wait to be let in at once, and those of one network among them. */
+export const WAITING_MOST = 50
+export const WAITING_MOST_OF_A_NETWORK = 5
+
+/** The requests the owner's list shows: every one that waits, then the latest decided. */
+export const LISTED_MOST = 100
+
+/** How long a request waits, and how long a refusal is remembered; a computer still waiting then asks again. */
+export const WAITING_KEPT_DAYS = 7
+export const REJECTED_KEPT_DAYS = 30
 
 const requests = workerRegistrationRequests
 
@@ -46,6 +81,59 @@ export class WorkerRegistrationStore {
 
   constructor(database: GraphicsDatabase) {
     this.database = database
+  }
+
+  /**
+   * Writes a request down, unless its install waits already or too many do. The count and the write are one
+   * statement, so requests sent at once never pass the most.
+   */
+  async ask(request: RegistrationRequest): Promise<RegistrationAsk> {
+    const id = `rr-${crypto.randomUUID()}`
+    const { installId, sourceNetwork } = request
+    const waiting = sql`SELECT COUNT(*) FROM workerRegistrationRequests WHERE status = 'pending'`
+    await this.database.run(sql`
+      INSERT INTO workerRegistrationRequests
+        (id, installId, registrationSecretHash, machineName, username, label, agentVersion, engine, vramTotalGb,
+         vramThresholdGb, supportedModels, sourceIp, sourceNetwork, userAgent, machineId)
+      SELECT ${id}, ${installId}, ${request.registrationSecretHash}, ${request.machineName}, ${request.username},
+        ${request.label}, ${request.agentVersion}, ${request.engine}, ${request.vramTotalGb},
+        ${request.vramThresholdGb}, ${request.supportedModels}, ${request.sourceIp}, ${sourceNetwork},
+        ${request.userAgent}, ${request.machineId}
+      WHERE (${waiting} AND installId = ${installId}) = 0
+        AND (${waiting}) < ${WAITING_MOST}
+        AND (${waiting} AND sourceNetwork = ${sourceNetwork}) < ${WAITING_MOST_OF_A_NETWORK}
+    `)
+    const known = await this.database
+      .select({ id: requests.id })
+      .from(requests)
+      .where(and(eq(requests.installId, installId), eq(requests.status, 'pending')))
+      .get()
+    return known ? { outcome: 'waiting', requestId: known.id } : { outcome: 'full' }
+  }
+
+  /** The requests for the owner to look at, waiting ones first. */
+  list() {
+    return this.database
+      .select()
+      .from(requests)
+      .orderBy(
+        asc(sql`CASE ${requests.status} WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END`),
+        desc(requests.requestedAt),
+      )
+      .limit(LISTED_MOST)
+      .all()
+  }
+
+  /** Clears requests that were never let in, once they are old; answers how many. */
+  async clearOld(now: Date): Promise<number> {
+    const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString()
+    const cleared = await this.database.run(sql`
+      DELETE FROM workerRegistrationRequests
+      WHERE (status = 'pending' AND datetime(requestedAt) < datetime(${daysAgo(WAITING_KEPT_DAYS)}))
+        OR (status = 'rejected'
+          AND datetime(COALESCE(decidedAt, requestedAt)) < datetime(${daysAgo(REJECTED_KEPT_DAYS)}))
+    `)
+    return cleared.meta.changes
   }
 
   /**

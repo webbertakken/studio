@@ -18,7 +18,8 @@ import { JWKS_PATH, moduleApi } from '../shared/apiPaths'
 import type { SignInMethods } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
 import { publicJwks } from './auth/appTokens'
-import { AUTH_BASE_PATH, AuthNotConfigured, authSecret, authServer } from './auth/authServer'
+import { authDoor } from './auth/authDoor'
+import { AUTH_BASE_PATH, AuthNotConfigured, authSecret } from './auth/authServer'
 import { type CallerContext, resolveCaller } from './caller'
 import type { StudioEnv } from './env'
 import { ApiRefusal, answerRefusal } from './errors'
@@ -36,15 +37,7 @@ const publicApi = () => {
 export const createApp = () => {
   const app = new Hono<{ Bindings: StudioEnv }>()
 
-  app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, (context) => {
-    try {
-      return authServer(context.env).handler(context.req.raw)
-    } catch (error) {
-      if (!(error instanceof AuthNotConfigured)) throw error
-      telemetry.incident('auth', 'auth is not configured', { error })
-      throw new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio')
-    }
-  })
+  app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, authDoor)
 
   // Connected apps verify their tokens against this key (connected-apps.md, Session handoff).
   app.get(JWKS_PATH, async (context) =>

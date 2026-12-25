@@ -209,8 +209,10 @@ The words are written by a language model on Workers AI, called by the studio Wo
   checked as strictly.
   An answer that does not read is asked for again once, then once from the second model, then the
   part fails (`wordsUnreadable`).
-- **Budget**: every call records the neurons Workers AI reports for it. A day's calls (UTC) may
-  spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
+- **Budget**: every call is written down before it goes out, with the most neurons it can spend, in one
+  statement with the look at the budget and the rate; calls asked for at once so count each other. Its
+  answer sets it right with the neurons Workers AI reports; a call that ran out of time keeps the most.
+  A day's calls (UTC) may spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
   (`wordsBudgetSpent`) until the next day, and the top bar says so. The free neurons are the account's, so Audition's
   "Other words" and the names of songs are counted in the same sum and stop at the same line; a song is then named by
   its description. An expansion (directions, two
@@ -279,9 +281,10 @@ The budgets hold with two workers online that hold the picture model warm and wh
 nothing else. They rest on these:
 
 - **Few round trips.** A part's route reads the query with its brainstorm in one statement, runs its
-  other reads together (the claim, the tree the words are told about, the words' rate and budget, the
-  picture model and room), writes its rows and settles its part in one batch, and answers from the
-  rows it wrote. The directions wait on five D1 round trips, 0.19 s before the words model is called.
+  other reads together (the claim, the tree the words are told about, the picture model and room), writes
+  the words' call down under its rate and budget, writes its rows and settles its part in one batch, and
+  answers from the rows it wrote. The directions wait on six D1 round trips of about 0.04 s, four of them
+  before the words model is called.
   The page and the CLI read the view while the focus is being set, and show each part's answer at
   once instead of reading the view again. Every picture and queue read finds its rows through an
   index (migration 0083; `OWNED_BY`).

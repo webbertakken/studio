@@ -6,14 +6,10 @@ import {
   TEXT_MODEL,
   WORD_CALLS_PER_MINUTE,
 } from '../../../shared/brainstorm/limits'
-import {
-  SYSTEM_PROMPT,
-  type WordsContext,
-  type WordsRequest,
-} from '../../../shared/brainstorm/prompts'
-import type { PlayerUid } from '../../../shared/kernel'
+import { SYSTEM_PROMPT } from '../../../shared/brainstorm/prompts'
 import { aPlayerUid } from '../../../shared/kernel/testing'
 import { installTelemetrySink } from '../../../test/telemetrySink'
+import { recordWordCall } from './wordCall.fixture'
 import { WordCallRepository } from './wordCallRepository'
 import { Words, type WordsDependencies } from './words'
 import type { WordsModel } from './wordsModel'
@@ -64,14 +60,6 @@ const modelAnswering = (...answers: unknown[]) => {
   return { run }
 }
 
-/** A route's order: admitted (rate and budget), then written. */
-const admitThenWrite = async (
-  dependencies: WordsDependencies,
-  uid: PlayerUid,
-  request: WordsRequest,
-  context: WordsContext,
-) => Words.write(dependencies, uid, request, context, await Words.admit(dependencies, uid))
-
 beforeEach(() => {
   database = migratedTestDatabase()
   calls = new WordCallRepository(database)
@@ -80,57 +68,52 @@ beforeEach(() => {
 })
 afterEach(() => sink.uninstall())
 
-describe('Words.admit', () => {
-  it('admits a studio with no model without reading D1 (brainstorming.md, Words)', async () => {
-    const callsSince = vi.spyOn(calls, 'callsSince')
-    expect(await Words.admit(dependencies(null, { mode: 'development' }), WEBBER)).toBeNull()
-    expect(callsSince).not.toHaveBeenCalled()
+describe('calls sent at the same moment', () => {
+  const askAtOnce = (model: WordsModel, count: number) => {
+    const shared = dependencies(model)
+    return Promise.all(
+      Array.from({ length: count }, () =>
+        Words.write(shared, WEBBER, { call: 'directions' }, CONTEXT),
+      ),
+    )
+  }
+  const spend = (neurons: number) =>
+    recordWordCall(calls, {
+      id: 'spent',
+      uid: aPlayerUid('other'),
+      day: '2026-11-14',
+      call: 'ideas',
+      model: TEXT_MODEL,
+      ok: true,
+      neurons,
+      promptTokens: 0,
+      completionTokens: 0,
+      ms: 1,
+      createdAt: '2026-11-14T00:00:00.000Z',
+    })
+  const refusalsOf = (written: Awaited<ReturnType<typeof askAtOnce>>) =>
+    written.flatMap((one) => (one.ok ? [] : [one.violation.code]))
+
+  it('count each other against the day’s budget (brainstorming.md, Words: Budget)', async () => {
+    await spend(DAILY_NEURON_BUDGET - 1)
+    const run = vi.fn<WordsModel['run']>(async () => good)
+    const written = await askAtOnce({ run }, 5)
+    expect(refusalsOf(written)).toEqual(Array(4).fill('wordsBudgetSpent'))
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
-  it('reads the rate and the budget together (brainstorming.md, Speed)', async () => {
-    let pending = 0
-    let together = 0
-    const track = async <T>(read: () => Promise<T>) => {
-      pending += 1
-      together = Math.max(together, pending)
-      await Promise.resolve()
-      const value = await read()
-      pending -= 1
-      return value
-    }
-    const callsSince = calls.callsSince.bind(calls)
-    const spentNeurons = calls.spentNeurons.bind(calls)
-    vi.spyOn(calls, 'callsSince').mockImplementation((...args) => track(() => callsSince(...args)))
-    vi.spyOn(calls, 'spentNeurons').mockImplementation((...args) =>
-      track(() => spentNeurons(...args)),
-    )
-    expect(await Words.admit(dependencies(modelAnswering(good)), WEBBER)).toBeNull()
-    expect(together).toBe(2)
-  })
-
-  it('passes a refusal it read on to the write, which calls nothing', async () => {
-    const model = modelAnswering(good)
-    const written = await Words.write(
-      dependencies(model),
-      WEBBER,
-      { call: 'directions' },
-      CONTEXT,
-      { code: 'wordsTooFast', message: 'Too fast.' },
-    )
-    expect(!written.ok && written.violation.code).toBe('wordsTooFast')
-    expect(model.run).not.toHaveBeenCalled()
+  it('count each other against the operator’s rate (brainstorming.md, Words: Rate)', async () => {
+    const run = vi.fn<WordsModel['run']>(async () => good)
+    const written = await askAtOnce({ run }, WORD_CALLS_PER_MINUTE + 3)
+    expect(refusalsOf(written)).toEqual(Array(3).fill('wordsTooFast'))
+    expect(run).toHaveBeenCalledTimes(WORD_CALLS_PER_MINUTE)
   })
 })
 
 describe('Words.write', () => {
   it('reads the first model’s answer and records its neurons (brainstorming.md, Words)', async () => {
     const model = modelAnswering(good)
-    const written = await admitThenWrite(
-      dependencies(model),
-      WEBBER,
-      { call: 'directions' },
-      CONTEXT,
-    )
+    const written = await Words.write(dependencies(model), WEBBER, { call: 'directions' }, CONTEXT)
     expect(written.ok && written.value.call).toBe('directions')
     expect(model.run).toHaveBeenCalledTimes(1)
     const [modelId, input] = model.run.mock.calls[0]!
@@ -148,12 +131,7 @@ describe('Words.write', () => {
 
   it('asks the first model again, then the second, recording every attempt', async () => {
     const model = modelAnswering(bad, new Error('capacity'), good)
-    const written = await admitThenWrite(
-      dependencies(model),
-      WEBBER,
-      { call: 'directions' },
-      CONTEXT,
-    )
+    const written = await Words.write(dependencies(model), WEBBER, { call: 'directions' }, CONTEXT)
     expect(written.ok).toBe(true)
     expect(model.run.mock.calls.map(([id]) => id)).toEqual([
       TEXT_MODEL,
@@ -174,7 +152,7 @@ describe('Words.write', () => {
   })
 
   it('fails as wordsUnreadable when no attempt reads', async () => {
-    const written = await admitThenWrite(
+    const written = await Words.write(
       dependencies(modelAnswering(bad, bad, bad)),
       WEBBER,
       { call: 'directions' },
@@ -185,7 +163,7 @@ describe('Words.write', () => {
 
   it('gives up on an attempt at its timeout', async () => {
     const model = { run: vi.fn<WordsModel['run']>(() => new Promise(() => undefined)) }
-    const written = await admitThenWrite(
+    const written = await Words.write(
       dependencies(model, { timeoutMs: 5 }),
       WEBBER,
       { call: 'directions' },
@@ -193,10 +171,12 @@ describe('Words.write', () => {
     )
     expect(!written.ok && written.violation.code).toBe('wordsUnreadable')
     expect(model.run).toHaveBeenCalledTimes(3)
+    // Nobody knows what an unanswered call spent: it counts as the most it could.
+    expect((await rows()).every((row) => row.neurons > 40)).toBe(true)
   })
 
   it('refuses past the day’s neuron budget, spending nothing (brainstorming.md, Words: Budget)', async () => {
-    await calls.recordWordCall({
+    await recordWordCall(calls, {
       id: 'x',
       uid: aPlayerUid('other'),
       day: '2026-11-14',
@@ -210,19 +190,14 @@ describe('Words.write', () => {
       createdAt: '2026-11-14T00:00:00.000Z',
     })
     const model = modelAnswering(good)
-    const written = await admitThenWrite(
-      dependencies(model),
-      WEBBER,
-      { call: 'directions' },
-      CONTEXT,
-    )
+    const written = await Words.write(dependencies(model), WEBBER, { call: 'directions' }, CONTEXT)
     expect(!written.ok && written.violation.code).toBe('wordsBudgetSpent')
     expect(model.run).not.toHaveBeenCalled()
   })
 
   it('refuses the operator’s call past the rate (brainstorming.md, Words: Rate)', async () => {
     for (let index = 0; index < WORD_CALLS_PER_MINUTE; index += 1)
-      await calls.recordWordCall({
+      await recordWordCall(calls, {
         id: `r${index}`,
         uid: WEBBER,
         day: '2026-11-14',
@@ -235,7 +210,7 @@ describe('Words.write', () => {
         ms: 1,
         createdAt: '2026-11-14T11:59:30.000Z',
       })
-    const written = await admitThenWrite(
+    const written = await Words.write(
       dependencies(modelAnswering(good)),
       WEBBER,
       { call: 'directions' },
@@ -245,7 +220,7 @@ describe('Words.write', () => {
   })
 
   it('writes fixed words that quote the query in development, calling nothing', async () => {
-    const written = await admitThenWrite(
+    const written = await Words.write(
       dependencies(null, { mode: 'development' }),
       WEBBER,
       { call: 'directions' },
@@ -259,13 +234,13 @@ describe('Words.write', () => {
 
   it('writes fixed pictures and ideas of the right counts in development', async () => {
     const development = dependencies(null, { mode: 'development' })
-    const pictures = await admitThenWrite(
+    const pictures = await Words.write(
       development,
       WEBBER,
       { call: 'pictures', lens: 'deep' },
       CONTEXT,
     )
-    const ideas = await admitThenWrite(
+    const ideas = await Words.write(
       development,
       WEBBER,
       { call: 'ideas', direction: 'Wider' },
@@ -278,7 +253,7 @@ describe('Words.write', () => {
   })
 
   it('writes eight fixed angles of two prompts in development, unlike the taken ones (brainstorming.md, Gallery view)', async () => {
-    const written = await admitThenWrite(
+    const written = await Words.write(
       dependencies(null, { mode: 'development' }),
       WEBBER,
       { call: 'angles', taken: ['Way 1', 'Way 2'] },
@@ -292,17 +267,12 @@ describe('Words.write', () => {
 
   it('lets the angles call write longer: eight angles of two prompts', async () => {
     const model = modelAnswering(good)
-    await admitThenWrite(dependencies(model), WEBBER, { call: 'angles', taken: [] }, CONTEXT)
+    await Words.write(dependencies(model), WEBBER, { call: 'angles', taken: [] }, CONTEXT)
     expect(model.run.mock.calls[0]?.[1]).toMatchObject({ max_tokens: 1600 })
   })
 
   it('refuses a production studio without the binding as an incident', async () => {
-    const written = await admitThenWrite(
-      dependencies(null),
-      WEBBER,
-      { call: 'directions' },
-      CONTEXT,
-    )
+    const written = await Words.write(dependencies(null), WEBBER, { call: 'directions' }, CONTEXT)
     expect(!written.ok && written.violation.code).toBe('wordsNotConfigured')
     sink.expectTelemetry({ channel: 'incident', fieldsContaining: { code: 'wordsNotConfigured' } })
   })

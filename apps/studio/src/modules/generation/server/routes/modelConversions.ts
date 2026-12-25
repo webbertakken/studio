@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { defer } from '../../../../server/shared/defer'
 import { OwnersProjects } from '../../../../server/storage/ownersProjects'
 import { JobMaker, jobReaderOf, jobsOpenTo } from '../../../../server/storage/privateProjects'
 /**
@@ -25,7 +26,7 @@ import { jobStatusOf } from '../jobStatus'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
-import { defer, extractPromptFromTask } from './queueTasks'
+import { extractPromptFromTask } from './taskPrompt'
 
 const KIND = 'model_convert'
 

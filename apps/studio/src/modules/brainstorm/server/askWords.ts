@@ -1,9 +1,9 @@
 /**
- * Asking the studio's words model (docs/specs/008-brainstorm/brainstorming.md, Words): the rate and budget checks, then
- * up to three attempts (the first model twice, then the second), each raced against a timeout and recorded with the
- * neurons it spent; the first answer that reads wins. The account's free neurons are one sum, so every part of the
- * studio that asks a words model asks here: with `ask`, or, where it has an order of models of its own, with
- * `budgetSpent` and `attempt`.
+ * Asking the studio's words model (docs/specs/008-brainstorm/brainstorming.md, Words): up to three attempts (the first
+ * model twice, then the second), each written down under the rate and the budget before it goes out, raced against a
+ * timeout and set right with the neurons it spent; the first answer that reads wins. The account's free neurons are one
+ * sum, so every part of the studio that asks a words model asks here: with `ask`, or, where it has an order of models
+ * of its own, with `attempt`.
  */
 import { retryableD1 } from '../../../server/db/withD1Retry'
 import {
@@ -21,11 +21,12 @@ import {
   MINUTE_MS,
   type PlayerUid,
   Result,
+  TimeoutError,
   withTimeout,
 } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
 import { WordCallRepository } from './wordCallRepository'
-import { type WordsModel, type WordsModelId, wordsModelOf } from './wordsModel'
+import { mostNeuronsOf, type WordsModel, type WordsModelId, wordsModelOf } from './wordsModel'
 
 /** Varied answers each time the same thing is asked, unless the question says how varied. */
 const TEMPERATURE = 0.9
@@ -40,9 +41,6 @@ type WordsRefusalCode =
 
 export type WordsRefusal = { readonly code: WordsRefusalCode; readonly message: string }
 
-/** Whether a words call may be made: the refusal that stops it, or null. */
-export type WordsAdmission = WordsRefusal | null
-
 export type WordsDependencies = {
   /** Workers AI, or null when the Worker has no AI binding. */
   readonly model: WordsModel | null
@@ -55,7 +53,11 @@ export type WordsDependencies = {
   readonly timeoutMs?: number
 }
 
+/** Why an answer does not read. */
 type Unread = { readonly message: string }
+
+/** Why an attempt gave no answer; `refusal` when it was not made, and no other may be. */
+type Missed = Unread & { readonly refusal?: WordsRefusal }
 
 /** What is asked: by which name it is counted, its messages, how long its answer may be, and how that reads. */
 type AttemptedQuestion<Answer> = {
@@ -92,50 +94,77 @@ const refusal = (code: WordsRefusalCode): WordsRefusal => ({
   message: REFUSAL_SENTENCES[code],
 })
 
-/** One attempt: the answer of a model read for the question, recorded with what it spent, or why it did not read. */
+const REFUSAL_OF = { tooFast: 'wordsTooFast', budgetSpent: 'wordsBudgetSpent' } as const
+
+/**
+ * One attempt: the answer of a model read for the question, or why there is none. The call is written down with the most
+ * it can spend before it goes out, and set right after it. One that ran out of time, or did not say what it spent, keeps
+ * the most.
+ */
 const attempt = async <Answer>(
   dependencies: WordsDependencies & { readonly model: WordsModel },
   uid: PlayerUid,
   question: AttemptedQuestion<Answer>,
   { model, number }: Attempt,
-): Promise<Result<Answer, Unread>> => {
+): Promise<Result<Answer, Missed>> => {
   const { call, messages, maxTokens, temperature = TEMPERATURE } = question
-  const started = dependencies.now().getTime()
+  const input = { messages, max_tokens: maxTokens, temperature }
+  const id = dependencies.newId()
+  const start = dependencies.now()
+  const started = start.getTime()
+  const most = mostNeuronsOf(model, input)
+  const admission = await dependencies.calls.reserve(
+    {
+      id,
+      uid,
+      day: CalendarDate.fromEpochMs(started),
+      call,
+      model,
+      neurons: most,
+      createdAt: start.toISOString(),
+    },
+    {
+      dayNeurons: DAILY_NEURON_BUDGET,
+      calls: WORD_CALLS_PER_MINUTE,
+      since: new Date(started - MINUTE_MS).toISOString(),
+    },
+  )
+  if (admission !== 'reserved') {
+    const stopped = refusal(REFUSAL_OF[admission])
+    telemetry.trace('brainstorm', 'words not asked', { call, model, code: stopped.code })
+    return Result.fail({ message: stopped.message, refusal: stopped })
+  }
   let answer: unknown = null
   let reason: string | null = null
+  let spent = most
   try {
     answer = await withTimeout(
-      dependencies.model.run(model, { messages, max_tokens: maxTokens, temperature }),
+      dependencies.model.run(model, input),
       dependencies.timeoutMs ?? WORDS_TIMEOUT_MS,
       model,
     )
   } catch (error) {
     reason = messageOf(error)
+    if (!(error instanceof TimeoutError)) spent = 0
   }
   const read = reason === null ? question.read(answer) : null
   if (read !== null && !read.ok) reason = read.violation.message
   const ms = dependencies.now().getTime() - started
   const usage = usageOf(answer)
+  const neurons = usage.neurons > 0 ? usage.neurons : spent
   const ok = read?.ok === true
-  const now = dependencies.now()
-  await dependencies.calls.recordWordCall({
-    id: dependencies.newId(),
-    uid,
-    day: CalendarDate.fromEpochMs(now.getTime()),
-    call,
-    model,
+  await dependencies.calls.settle(id, {
     ok,
-    neurons: usage.neurons,
+    neurons,
     promptTokens: usage.promptTokens,
     completionTokens: usage.completionTokens,
     ms,
-    createdAt: now.toISOString(),
   })
   telemetry.trace('brainstorm', 'words written', {
     call,
     model,
     ms,
-    neurons: usage.neurons,
+    neurons,
     ok,
     attempt: number,
   })
@@ -145,32 +174,11 @@ const attempt = async <Answer>(
   return Result.fail({ message })
 }
 
-/** Whether the free neurons of the day are spent, by every part of the studio together. */
-const budgetSpent = async ({ calls, now }: WordsDependencies): Promise<boolean> =>
-  (await calls.spentNeurons(CalendarDate.fromEpochMs(now().getTime()))) >= DAILY_NEURON_BUDGET
-
-/**
- * Whether `uid` may call the model now: its calls in the last minute and the day's neurons, read together. A studio with
- * no model calls nothing, so it is admitted without a read.
- */
-const admit = async (dependencies: WordsDependencies, uid: PlayerUid): Promise<WordsAdmission> => {
-  if (dependencies.model === null) return null
-  const minuteAgo = new Date(dependencies.now().getTime() - MINUTE_MS)
-  const [recent, spent] = await Promise.all([
-    dependencies.calls.callsSince(uid, minuteAgo.toISOString()),
-    budgetSpent(dependencies),
-  ])
-  if (recent >= WORD_CALLS_PER_MINUTE) return refusal('wordsTooFast')
-  if (spent) return refusal('wordsBudgetSpent')
-  return null
-}
-
-/** The answer to a question of `uid`, or the refusal that stopped it. `admission` is what `admit` answered. */
+/** The answer to a question of `uid`, or the refusal that stopped it. */
 const ask = async <Answer>(
   dependencies: WordsDependencies,
   uid: PlayerUid,
   question: WordsQuestion<Answer>,
-  admission: WordsAdmission,
 ): Promise<Result<Answer, WordsRefusal>> => {
   const { model } = dependencies
   if (model === null) {
@@ -181,13 +189,13 @@ const ask = async <Answer>(
     })
     return Result.fail(refusal('wordsNotConfigured'))
   }
-  if (admission !== null) return Result.fail(admission)
   for (const [index, id] of ATTEMPTS.entries()) {
     const asked = { model: id, number: index + 1 }
     const answer = await attempt({ ...dependencies, model }, uid, question, asked)
     if (answer.ok) return answer
+    if (answer.violation.refusal) return Result.fail(answer.violation.refusal)
   }
   return Result.fail(refusal('wordsUnreadable'))
 }
 
-export const AskWords = { admit, ask, attempt, budgetSpent } as const
+export const AskWords = { ask, attempt } as const
