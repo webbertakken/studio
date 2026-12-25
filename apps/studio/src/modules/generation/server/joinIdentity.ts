@@ -4,7 +4,7 @@
  */
 
 /** The first studio-worker that shows the code of its request while it waits. */
-const SHOWS_CODE_SINCE = [0, 4, 67] as const
+const SHOWS_CODE_SINCE = [0, 4, 69] as const
 
 /** Whether a studio-worker of this version shows its code; a version nobody can read shows none. */
 export const showsCode = (agentVersion: string): boolean => {
