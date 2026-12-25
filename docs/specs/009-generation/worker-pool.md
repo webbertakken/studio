@@ -316,8 +316,10 @@ it gave the studio, and a reinstall keeps its history.
   `completedAt`. Jobs deleted before then are not in it.
 - On `hello` with a machine id, the studio tags that worker's untagged ledger rows with it. A worker's
   contribution is the sum over the rows of its worker id, and of every row tagged with its machine
-  id: per kind, plus `since`, the earliest day.
-- `welcome` carries it as `contribution: { total: { <kind>: <jobs> }, since: <day> | null }`. When
+  id: per kind, plus `since`, the earliest day, and `days`, the last 371 days one by one (the 53
+  weeks a worker's Home page shows).
+- `welcome` carries it as `contribution: { total: { <kind>: <jobs> }, since: <day> | null, days:
+  { <day>: { <kind>: <jobs> } } }`; a day without jobs is not listed. When
   the read fails, `welcome` leaves it out and the studio logs `degraded` (`workerConnections`,
   "contribution unavailable"); the hello carries on.
 - "Today" is the worker's to count, on its own clock; the studio's days are UTC and only order the

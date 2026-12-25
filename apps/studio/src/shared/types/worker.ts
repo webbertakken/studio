@@ -226,11 +226,13 @@ export type PendingWorkerView = {
 
 /**
  * The jobs a worker, and every worker on its machine, completed for the studio, per kind; `since`
- * is the earliest UTC day counted (worker-pool.md#contribution).
+ * is the earliest UTC day counted and `days` the past year's, each per kind
+ * (worker-pool.md#contribution).
  */
 export type WorkerContribution = {
   readonly total: Readonly<Record<string, number>>
   readonly since: string | null
+  readonly days: Readonly<Record<string, Readonly<Record<string, number>>>>
 }
 
 /** A single chat message)| null
