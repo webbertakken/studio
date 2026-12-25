@@ -2,6 +2,7 @@
 // latest ten stand first, each row behind the sound it came from, past any number of rows. Narration: a line is written
 // anew where it stands, one is added, and both are there again after a reload and after a look at the other tab. A line is
 // said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
+// Music: a song is really heard, from any second, and is there again once its place is settled.
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
@@ -11,15 +12,15 @@ const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
 const API = '/api/v1/audition'
 const RATE = 16_000
 
-/** A struck tone, another for each pitch. */
-const struck = (pitch: number): Buffer =>
+/** A struck tone of half a second, another for each pitch; a longer one is struck twice a second. */
+const struck = (pitch: number, seconds = 0.5): Buffer =>
   Buffer.from(
     Wav.write({
       rate: RATE,
       samples: Float32Array.from(
-        { length: RATE / 2 },
+        { length: RATE * seconds },
         (_, index) =>
-          Math.exp(-index / (600 + pitch * 60)) *
+          Math.exp(-(index % (RATE / 2)) / (600 + pitch * 60)) *
           Math.sin((index / RATE) * 2 * Math.PI * (180 + pitch * 25)) *
           0.6,
       ),
@@ -65,6 +66,27 @@ const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
     }),
   )
   return game
+}
+
+/** Files a song of eight seconds for the harbour. */
+const composed = async (request: APIRequestContext, game: string, title: string, pitch: number) => {
+  const filed = await request.post(`${API}/games/${game}/songs`, {
+    multipart: {
+      song: JSON.stringify({
+        moment: 'harbour',
+        title,
+        about: '120 beats a minute',
+        prompt: 'Low water and a slow bell.',
+        model: 'ace-music-v1-flash',
+        seed: pitch,
+        seconds: 8,
+        level: -24,
+        shape: Array.from({ length: 80 }, (_, bar) => (bar % 5 === 0 ? 100 : 40)),
+      }),
+      file: { name: 'song.wav', mimeType: 'audio/wav', buffer: struck(pitch, 8) },
+    },
+  })
+  expect(filed.ok(), await filed.text()).toBe(true)
 }
 
 const signIn = async (page: Page) => {
@@ -198,4 +220,31 @@ test('a line is written anew and another is added, and both stay', async ({ page
   await page.reload()
   await expect(page.getByRole('tab', { name: /^Narration/ })).toHaveText('Narration 1 / 1')
   await expect(field(3, 'English')).toHaveValue('Mind the step!')
+})
+
+test('a song is heard, put in and settled, and stays', async ({ page }, testInfo) => {
+  await signIn(page)
+  const game = await pushedGame(page.request)
+  await composed(page.request, game, 'Low Tide', 2)
+  await composed(page.request, game, 'The Last Ferry', 9)
+  await page.goto(`/audition/${game}?tab=music&moment=harbour`)
+  const second = page.getByRole('slider', { name: 'Low Tide, from any second' })
+  const seconds = async () => Number(await second.inputValue())
+
+  await page.getByRole('button', { name: 'Play Low Tide' }).click()
+  await expect(page.getByRole('button', { name: 'Hold Low Tide' })).toBeVisible()
+  await expect.poll(seconds).toBeGreaterThan(0)
+  await second.fill('5')
+  await expect.poll(seconds).toBeGreaterThan(5)
+  await expect(page.getByRole('link', { name: 'ACE Music' }).first()).toBeVisible()
+  await check(page, 'heard', testInfo)
+
+  await page.getByRole('button', { name: 'Put The Last Ferry in the game' }).click()
+  await page.getByRole('button', { name: 'Put Low Tide in the game' }).click()
+  await expect(page.getByRole('button', { name: 'Put Low Tide in the game' })).toHaveText(/2nd/)
+  await page.getByRole('button', { name: /^Next place/ }).click()
+  await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
+  await check(page, 'settled', testInfo)
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
 })

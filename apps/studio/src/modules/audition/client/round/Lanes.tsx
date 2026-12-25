@@ -104,7 +104,7 @@ type SongNameProps = {
 }
 
 const SongName = ({ song, place }: SongNameProps) => (
-  <span className="lane-name">
+  <span className="lane-name" data-song>
     <span>{song?.title ?? `${place}: no song yet`}</span>
     {song === null || song.model === null ? null : <Maker model={song.model} />}
   </span>

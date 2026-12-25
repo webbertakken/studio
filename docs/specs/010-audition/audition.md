@@ -163,6 +163,26 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
 
 `1` to `9` say a line, `Space` says them all or holds, `Z` and `X` go back and on, and `Backspace` undoes.
 
+### Music
+
+- The places with music stand in the strip. A place says how long a player hears it on end, how many songs the game would
+  like there, and what plays before it.
+- Each song is a row: its name, what a musician would say of it, its length and its shape. A press or its number plays it.
+  A press on the shape plays from that second. A held song goes on where it was held, and the next one follows at its end.
+- A song is heard under the game: a filmed round of that place plays over it again and again, with its sounds and its
+  narrator. One press plays the song alone, in the same second. A place that no round was filmed of is heard alone.
+- A song of minutes is judged in seconds, by itself:
+  - **All of it in 30 seconds**: six places from its first second to its last;
+  - **Where the loop closes**: its last six seconds and its first six, as the game's own player joins them;
+  - **Coming from** the place before: the song chosen there, or else its first, goes over into this one as the sheet says.
+- The game plays the songs that were put in in turn, in that order. `Enter` settles the place, with the song in hand when
+  nothing was put in.
+- A song made with ACE Music names it with a link wherever it is played, here and in the round, as its licence asks. The
+  game does the same.
+
+`1` to `0` play a song, `Space` plays or holds, `Z` and `X` go back and on, `C` changes between the game and the song
+alone, `V` puts the song in hand in or takes it out, and `Backspace` undoes.
+
 ### The round
 
 - A round of the game is a place of its own, to judge everything together: its film, large, with a ring where each moment
@@ -180,7 +200,8 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
 
 - Thirty sounds stand at one loudness, and today's sound beside them at the same one, so that louder never wins.
 - In a scene everything plays at the game's own levels: a chosen sound is as loud there as the one it replaces.
-- Music is judged under the game, below its sounds and its narrator. One press plays the song alone, at the same level.
+- Music plays 10 dB under the narrator, however loud a song was made, and at 0.3 of that while he speaks. The song alone
+  plays at the same level.
 
 ## Money
 
