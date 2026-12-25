@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { type StudioWorker, startStudioWorker } from '../../../../test/worker/studioWorker'
+import { isLeftToOthers } from './candidateSelection'
+import { FailedOn } from './failedOn'
 import { createRepository, type WorkerConnectionsRepository } from './repository'
 import { capabilities } from './test/testHarness'
 
@@ -67,5 +69,59 @@ describe('a job that ran out of attempts in a row', () => {
   it('is not kept when no machine could ever do it', async () => {
     await failedTimes(1, false)
     expect(await stateOf()).toEqual({ status: 'failed', retryAt: null })
+  })
+})
+
+// worker-pool.md, "Another try, another worker": 25 December, one machine declined four songs and another failed them,
+// by turns, until every attempt was spent.
+describe('a job one machine failed and another declines', () => {
+  const failing = {
+    workerId: 'w-1',
+    capabilities: capabilities(),
+    currentJobId: null,
+    paused: false,
+    connectedAt: 1,
+  }
+  const declining = { ...failing, workerId: 'w-2' }
+
+  const offeredTo = async (workerId: string) =>
+    (
+      await repository.findQueuedJobForWorker(capabilities(), [], (job) =>
+        isLeftToOthers([failing, declining], job, workerId, Date.now()),
+      )
+    )?.id ?? null
+
+  it('does not go back to the machine that failed it', async () => {
+    await repository.claimJobForWorker({ ...JOB, workerId: 'w-1' })
+    await repository.failJob({
+      ...JOB,
+      workerId: 'w-1',
+      error: 'no space left on the disk',
+      retryable: true,
+      previousAttempts: 0,
+      maxAttempts: 3,
+    })
+    await repository.claimJobForWorker({ ...JOB, workerId: 'w-2' })
+    await repository.requeueJob(JOB)
+
+    expect(await offeredTo('w-1')).toBeNull()
+    expect(await offeredTo('w-2')).toBe(JOB.jobId)
+  })
+
+  it('remembers every machine that failed it, a dropped one too', async () => {
+    for (const [previousAttempts, workerId] of ['w-1', 'w-2'].entries()) {
+      await repository.claimJobForWorker({ ...JOB, workerId })
+      await repository.releaseClaim({
+        ...JOB,
+        workerId,
+        previousAttempts,
+        maxAttempts: 3,
+        reason: 'dropped',
+      })
+    }
+    const row = await studio.env.STUDIO_DB.prepare('SELECT failedOn FROM graphicsJobs').first<{
+      failedOn: string
+    }>()
+    expect(Object.keys(FailedOn.read(row?.failedOn ?? null)).toSorted()).toEqual(['w-1', 'w-2'])
   })
 })

@@ -152,11 +152,15 @@ runtime answers `ping` with `pong` without waking the object.
 - **Worker to job.** `offerNextFor` runs on a `hello` that names no job, after every completion, failure or permanent
   reject, on `readyForMore`, and on any heartbeat that reports the worker idle while it holds no
   reservation. It takes the oldest queued job (by `updatedAt`) the worker fits.
-- **Another try, another worker** (`isLeftToOthers`): a worker is not offered a job whose last counted attempt failed on
-  it while another connected worker could take that job, now or once it is free (held, unavailable, too small or
-  without the engine does not count). The other picks it up as it frees, or on its next idle heartbeat. When no other
-  worker could, the same one tries again. What breaks on one machine (five songs, three attempts each within 1.4
-  seconds, all on the one whose Python environment was broken) then does not spend every attempt there.
+- **Another try, another worker** (`isLeftToOthers`): a job remembers each worker it failed on, and when (`failedOn`). A
+  worker is not offered a job it failed in the last 30 minutes while another connected worker, one the job did not fail
+  on, could take it, now or once it is free (held, unavailable, too small or without the engine does not count). The
+  other picks it up as it frees, or on its next idle heartbeat.
+  - When no other worker could, the same one tries again. What breaks on one machine then does not spend every attempt
+    there.
+  - A worker that declines a job has not failed it. The last worker of a job is no measure: a decline changes it, and on
+    25 December four songs went to and fro between a machine that declined them and one that failed them.
+  - The 30 minutes end the wait for a worker that is there and only ever declines.
 - **Claiming** is an optimistic in-memory reservation followed by a D1 compare-and-set
   (`claimJobForWorker`: `status = 'queued' AND claimedBy IS NULL`). A lost race releases the
   reservation and tries the next candidate, up to five times. The reservation stops concurrent

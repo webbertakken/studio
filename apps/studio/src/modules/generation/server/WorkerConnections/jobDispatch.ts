@@ -102,7 +102,7 @@ export class JobDispatch {
       const candidate = (await this.repo.findQueuedJobForWorker(
         fresh.capabilities,
         ModelRefusals.active(fresh.refusedModels, this.clock()),
-        (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId),
+        (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId, this.clock()),
       )) as StoredJob | null
       if (!candidate) return
       const session = store.get(caller.workerId)
