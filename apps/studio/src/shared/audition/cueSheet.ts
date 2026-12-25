@@ -210,6 +210,7 @@ const shape = z.strictObject({
 export type CueSheet = z.infer<typeof shape>
 export type Moment = z.infer<typeof moment>
 export type MomentSound = z.infer<typeof sound>
+export type MomentMusic = z.infer<typeof music>
 export type SpokenLine = z.infer<typeof spokenLine>
 export type Scene = z.infer<typeof scene>
 

@@ -1,3 +1,4 @@
+import { DUCKED } from '../../../../shared/audition/ear/heard'
 import { bentBuffer, type Decoded, type SoundShelf } from '../soundShelf'
 import type { Channel, Laid, RoundEars } from './roundPlayer'
 
@@ -6,6 +7,8 @@ import type { Channel, Laid, RoundEars } from './roundPlayer'
 const FADE_SECONDS = 0.008
 /** A held sound and a song go away over this long, so that their end is no click. */
 const ENDING_SECONDS = 0.03
+/** The music gives way to the narrator, and comes back, over about this long. */
+const DUCK_SECONDS = 0.12
 
 type Playing = {
   readonly channel: Channel
@@ -18,6 +21,8 @@ export const createRoundEars = (shelf: SoundShelf): RoundEars => {
   const bent = new Map<string, AudioBuffer>()
   const voices = new Map<Channel, GainNode>()
   const playing = new Set<Playing>()
+  const shut = new Set<Channel>()
+  let isDucked = false
 
   const voiceOf = (channel: Channel): GainNode => {
     const known = voices.get(channel)
@@ -36,6 +41,16 @@ export const createRoundEars = (shelf: SoundShelf): RoundEars => {
     const buffer = bentBuffer(shelf.context(), sound.buffer, { semitones, stretch })
     bent.set(name, buffer)
     return buffer
+  }
+
+  /** Brings a voice to where it stands: shut, under the narrator, or as it is. */
+  const bring = (channel: Channel, seconds: number) => {
+    const open = channel === 'music' && isDucked ? DUCKED : 1
+    voiceOf(channel).gain.setTargetAtTime(
+      shut.has(channel) ? 0 : open,
+      shelf.context().currentTime,
+      seconds,
+    )
   }
 
   return {
@@ -77,11 +92,15 @@ export const createRoundEars = (shelf: SoundShelf): RoundEars => {
         playing.delete(one)
       }
     },
-    open: (channel, isOpen) =>
-      void voiceOf(channel).gain.setTargetAtTime(
-        isOpen ? 1 : 0,
-        shelf.context().currentTime,
-        FADE_SECONDS,
-      ),
+    open: (channel, isOpen) => {
+      if (isOpen) shut.delete(channel)
+      else shut.add(channel)
+      bring(channel, FADE_SECONDS)
+    },
+    duck: (isOn) => {
+      if (isOn === isDucked) return
+      isDucked = isOn
+      bring('music', DUCK_SECONDS)
+    },
   }
 }

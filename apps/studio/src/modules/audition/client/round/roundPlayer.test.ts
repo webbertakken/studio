@@ -6,7 +6,7 @@ import { docks, harbour, lamp, readSheet } from '../../../../shared/audition/har
 import { Script } from '../../../../shared/audition/scriptChoice'
 import { SoundChoice } from '../../../../shared/audition/soundChoice'
 import { RoundPlan } from './roundPlan'
-import { createRoundPlayer, type Laid } from './roundPlayer'
+import { createRoundPlayer, type Laid, type RoundSong } from './roundPlayer'
 
 const horn = {
   ...lamp,
@@ -53,9 +53,17 @@ const chosen = (...takes: string[]): ChosenSound => ({
   pool: takes.map((take) => ({ id: take, take, name: take, semitones: 0, stretch: 1, gain: 1 })),
 })
 
-const open = async (choices: Record<string, ChosenSound> = {}, script = Script.none) => {
+type Asked = { readonly songs?: readonly RoundSong[]; readonly loops?: boolean }
+
+const open = async (
+  choices: Record<string, ChosenSound> = {},
+  script = Script.none,
+  { songs = [], loops = false }: Asked = {},
+) => {
   const laid: Laid[] = []
   const said: string[] = []
+  const asked: string[] = []
+  let isDucked = false
   const frames: (() => void)[] = []
   const film = {
     currentTime: 0,
@@ -68,14 +76,22 @@ const open = async (choices: Record<string, ChosenSound> = {}, script = Script.n
   if (round === undefined) throw new Error('no round')
   const player = createRoundPlayer(round, {
     ears: {
-      ready: async (url) => (url.includes('lost') ? null : { level: -26, peak: 0.5, seconds: 3 }),
+      ready: async (url) => {
+        asked.push(url)
+        return url.includes('lost') ? null : { level: -26, peak: 0.5, seconds: 3 }
+      },
       wake: () => undefined,
       lay: (sound) => laid.push(sound),
       hush: (channel) => said.push(`hush ${channel ?? 'all'}`),
       open: (channel, isOpen) => said.push(`${channel} ${isOpen ? 'on' : 'off'}`),
+      duck: (isOn) => {
+        isDucked = isOn
+      },
     },
     urlOf: (file) => `/${file}`,
     poolAt: (moment) => choices[moment]?.pool ?? [],
+    songsAt: () => songs,
+    loops,
     lineAt: (moment, line) => {
       const own = sheet.moments.find((one) => one.id === moment)
       const lines = own === undefined ? [] : Script.linesOf(own, script)
@@ -88,15 +104,28 @@ const open = async (choices: Record<string, ChosenSound> = {}, script = Script.n
   })
   player.attach(film)
   await player.open()
+  const drawFrame = (second: number) => {
+    film.currentTime = second
+    for (const run of frames.splice(0, frames.length)) run()
+  }
   /** Runs the film on to a second, a frame at a time. */
   const runTo = (second: number) => {
-    while (film.currentTime < second && frames.length > 0) {
-      film.currentTime = Math.min(second, film.currentTime + 1 / 60)
-      for (const run of frames.splice(0, frames.length)) run()
-    }
+    while (film.currentTime < second && frames.length > 0)
+      drawFrame(Math.min(second, film.currentTime + 1 / 60))
   }
   const urls = () => laid.map((one) => one.url)
-  return { player, film, laid, said, runTo, urls, choices }
+  return {
+    player,
+    film,
+    laid,
+    said,
+    runTo,
+    drawFrame,
+    urls,
+    choices,
+    asked,
+    isDucked: () => isDucked,
+  }
 }
 
 /** The second of the round a sound was laid at: it is laid a little ahead of its place. */
@@ -244,6 +273,58 @@ describe('the three voices', () => {
     player.toggle()
     runTo(3)
     expect(urls()).toEqual(['/songs/night.mp3'])
+  })
+})
+
+describe('the music of the round', () => {
+  const songs = ['ferry', 'tide'].map((file) => ({
+    file,
+    title: `The ${file}`,
+    model: 'an-organ',
+    level: -20,
+  }))
+
+  it('is the first song that was chosen, as loud as in the game, and no more is fetched', async () => {
+    const { player, laid, runTo, asked } = await open({}, Script.none, { songs })
+    player.toggle()
+    runTo(1)
+    expect(laid).toMatchObject([{ url: '/ferry', channel: 'music', lasts: near(20) }])
+    expect(laid[0]?.gain).toBeCloseTo(0.5)
+    expect(asked).not.toContain('/tide')
+    const [lane] = player.round.songs
+    expect(lane && player.songIn(lane)).toMatchObject({ title: 'The ferry', model: 'an-organ' })
+    player.changeSides()
+    expect(lane && player.songIn(lane)).toMatchObject({ title: 'Low tide', model: null })
+    expect(laid.at(-1)?.url).toBe('/songs/night.mp3')
+  })
+
+  it('gives way while the narrator speaks', async () => {
+    const { player, runTo, isDucked } = await open()
+    player.from(5)
+    runTo(5.8)
+    expect(isDucked()).toBe(false)
+    runTo(6.2)
+    expect(isDucked()).toBe(true)
+    runTo(10)
+    expect(isDucked()).toBe(false)
+  })
+})
+
+describe('a round that something else is heard over', () => {
+  it('begins anew at its end', async () => {
+    const { player, film, laid, runTo, drawFrame } = await open({}, Script.none, { loops: true })
+    player.from(19)
+    runTo(19.9)
+    drawFrame(19.96)
+    expect(player.get()).toMatchObject({ isPlaying: true, at: 0 })
+    expect(film.currentTime).toBe(0)
+    laid.length = 0
+    runTo(2.3)
+    expect(laid.map(({ url }) => url)).toEqual([
+      '/songs/night.mp3',
+      '/now/rope.mp3',
+      '/now/rope.mp3',
+    ])
   })
 })
 

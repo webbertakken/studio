@@ -41,7 +41,7 @@ export type MomentGroup = {
 /** The moments with one matter under their headings, in the game's own order; a heading without any is left out. */
 const groupsOf = (
   sheet: CueSheet,
-  matter: 'sound' | 'narration' = 'sound',
+  matter: 'sound' | 'narration' | 'music' = 'sound',
 ): readonly MomentGroup[] =>
   sheet.groups
     .map(({ id, name }) => ({

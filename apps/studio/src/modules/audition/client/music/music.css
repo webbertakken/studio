@@ -1,0 +1,309 @@
+/* The music of a game (docs/specs/010-audition/audition.md, Music): a song a row, its shape the way to any second of it. */
+.desk-one .row[data-tab='music'] {
+  --picture: 42%;
+  align-items: start;
+}
+.row[data-tab='music'] :is(.round-film, .moment-picture) {
+  position: sticky;
+  top: 0;
+}
+.songs {
+  min-width: 0;
+}
+.song-mix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-bottom: 12px;
+}
+.song-mix .more-three button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.song-mix kbd {
+  color: var(--room-text-quiet);
+  font-size: 0.8125rem;
+  font-weight: 480;
+}
+.song-under {
+  padding-bottom: 12px;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.song-mix .song-under {
+  padding: 0;
+}
+.song-from {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 10px 12px;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.song-from b {
+  color: var(--room-text);
+  font-weight: 580;
+}
+.song-from svg {
+  width: 16px;
+  height: 16px;
+}
+
+.song {
+  --at: 0%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 12px 12px 6px;
+  border-top: 1px solid var(--room-hairline);
+}
+.song:first-child {
+  border-top: 0;
+}
+.song[data-open] {
+  border-color: transparent;
+  border-radius: var(--rounded-surface);
+  background: oklch(1 0 0 / 0.045);
+}
+.song[data-open] + .song {
+  border-color: transparent;
+}
+.song[data-open] .line-play {
+  border-color: transparent;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+}
+.song-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  min-width: 0;
+}
+.song-name h3 {
+  font-size: 1.0625rem;
+  font-variation-settings: 'wdth' 108;
+  font-weight: 620;
+}
+.song-name p {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.song-maker {
+  flex: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.song-maker:hover {
+  color: var(--room-text);
+}
+.song-time {
+  min-width: 4ch;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.song-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 128px;
+  min-height: 38px;
+  padding: 0 14px 0 11px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--rounded-pill);
+  background: var(--fill-quiet);
+  color: var(--room-text);
+  font-size: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.song-in:hover {
+  background: var(--fill-hover);
+}
+.song-in[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+}
+.song-in svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+.song-in small {
+  font-size: inherit;
+  font-weight: 480;
+}
+
+.wave {
+  position: relative;
+  grid-column: 2 / -1;
+  height: 48px;
+  color: var(--room-text-quiet);
+}
+.wave svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.6;
+}
+.wave path {
+  fill: currentColor;
+}
+.wave .wave-past {
+  color: var(--work-light);
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+.song[data-open] .wave svg {
+  opacity: 1;
+}
+/* The line that runs through the song. */
+.song[data-open] .wave::before {
+  position: absolute;
+  inset: -2px auto -2px var(--at);
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--room-text);
+  content: '';
+}
+/* A song that loops comes back from its end to its beginning. */
+.wave[data-loops]::after {
+  position: absolute;
+  inset: 0 -7px 0 auto;
+  width: 7px;
+  border: 1px solid var(--edge-strong);
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  content: '';
+}
+.audition .wave input[type='range'] {
+  --thumb: 2px;
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  border-radius: 4px;
+}
+.audition .wave input[type='range']::-webkit-slider-runnable-track {
+  height: 100%;
+  background: none;
+}
+.audition .wave input[type='range']::-moz-range-track {
+  height: 100%;
+  background: none;
+}
+.audition .wave input[type='range']::-webkit-slider-thumb {
+  height: 100%;
+  margin-top: 0;
+  opacity: 0;
+}
+.audition .wave input[type='range']::-moz-range-thumb {
+  height: 100%;
+  opacity: 0;
+}
+.audition .wave input[type='range']:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 3px;
+}
+
+.song .line-tools {
+  grid-column: 2 / -1;
+  padding-bottom: 0;
+}
+.song-words[open] {
+  flex-basis: 100%;
+}
+.song-words {
+  font-size: var(--text-label);
+}
+.song-words summary {
+  width: fit-content;
+  min-height: 38px;
+  padding: 0 13px;
+  color: var(--room-text-quiet);
+  font-weight: 560;
+  line-height: 38px;
+  cursor: pointer;
+}
+.song-words summary:hover {
+  color: var(--room-text);
+}
+.song-words p {
+  max-width: 78ch;
+  padding: 0 13px 10px;
+  color: var(--room-text-quiet);
+}
+.music-level {
+  max-width: 26ch;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+
+@media (max-width: 1100px) {
+  .music-level {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .desk-one .row[data-tab='music'] {
+    --picture: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row[data-tab='music'] :is(.round-film, .moment-picture) {
+    position: relative;
+    justify-self: center;
+    width: 100%;
+    max-width: calc(34dvh * 1500 / 938);
+  }
+}
+@media (max-width: 760px) {
+  .song-mix .more-three {
+    width: 100%;
+  }
+  .song-mix .more-three button {
+    flex: 1;
+    justify-content: center;
+  }
+  .song {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    padding-inline: 4px 10px;
+  }
+  .song-name {
+    display: grid;
+  }
+  .wave {
+    grid-column: 1 / -1;
+    margin-inline: 4px 6px;
+  }
+  .song-in {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 6px;
+  }
+  .song .line-tools {
+    grid-column: 1 / -1;
+    gap: 2px;
+  }
+  .song :is(.line-tools > button, summary) {
+    min-height: 44px;
+  }
+  .song-in {
+    min-height: 44px;
+  }
+}
+@media (hover: none) {
+  .song-mix kbd {
+    display: none;
+  }
+}

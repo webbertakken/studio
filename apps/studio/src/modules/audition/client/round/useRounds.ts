@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { OpenGame } from '../../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../../shared/audition/cueSheet'
-import { Script } from '../../../../shared/audition/scriptChoice'
 import type { Command } from '../keys'
 import type { SoundsDesk } from '../soundsDesk'
 import type { SoundShelf } from '../soundShelf'
-import { createRoundEars } from './roundEars'
 import { RoundPlan } from './roundPlan'
-import { createRoundPlayer, type RoundPlayer } from './roundPlayer'
+import type { RoundPlayer } from './roundPlayer'
+import { createRoundPlayers } from './roundPlayers'
 
 type World = {
   readonly game: OpenGame
@@ -33,39 +32,15 @@ export type Rounds = {
   } | null
 }
 
-const nextFrame = (run: () => void) => {
-  const frame = requestAnimationFrame(run)
-  return () => cancelAnimationFrame(frame)
-}
-
-/** Every line of the game as it stands: written anew, said again or never said. */
-const standingLines = ({ game, sheet }: Pick<World, 'game' | 'sheet'>) =>
-  new Map(
-    sheet.moments.map((moment) => [
-      moment.id,
-      Script.linesOf(moment, game.scripts[moment.id] ?? Script.none),
-    ]),
-  )
-
-const createPlayers = ({ game, sheet, shelf, desk, urlOf }: World): readonly RoundPlayer[] => {
-  const lines = standingLines({ game, sheet })
-  return RoundPlan.of(sheet)
-    .filter(({ film }) => game.files[film] !== undefined)
-    .map((round) =>
-      createRoundPlayer(round, {
-        ears: createRoundEars(shelf),
-        // A sheet names its files by their paths, a choice names its takes by their bytes.
-        urlOf: (file) => urlOf(game.files[file] ?? file),
-        poolAt: (moment) => desk.choiceAt(moment).pool,
-        lineAt: (moment, line) => lines.get(moment)?.find((one) => one.id === line) ?? null,
-        frame: nextFrame,
-      }),
-    )
-}
-
 export const useRounds = (world: World): Rounds => {
-  const { game, desk, urlOf, onMoment, onLeave } = world
-  const [players] = useState(() => createPlayers(world))
+  const { game, sheet, desk, urlOf, onMoment, onLeave } = world
+  const [players] = useState(() =>
+    createRoundPlayers({
+      ...world,
+      rounds: RoundPlan.of(sheet),
+      poolAt: (moment) => desk.choiceAt(moment).pool,
+    }),
+  )
   const player = players.find((one) => one.round.id === world.shown)
   const film = player === undefined ? undefined : game.files[player.round.film]
 

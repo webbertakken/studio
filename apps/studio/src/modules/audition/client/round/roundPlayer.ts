@@ -1,3 +1,5 @@
+import type { Song } from '../../../../shared/audition/auditionApi'
+import { Heard } from '../../../../shared/audition/ear/heard'
 import type { StandingLine } from '../../../../shared/audition/scriptChoice'
 import type { PooledSound } from '../../../../shared/audition/soundChoice'
 import {
@@ -43,10 +45,22 @@ export type RoundEars = {
   /** Ends what is heard of one voice, or of all. */
   readonly hush: (channel?: Channel) => void
   readonly open: (channel: Channel, isOpen: boolean) => void
+  /** Plays the music lower while the narrator speaks. */
+  readonly duck: (isOn: boolean) => void
 }
 
 export type RoundFilm = Pick<HTMLVideoElement, 'currentTime' | 'seeking' | 'ended' | 'pause'> & {
   readonly play: () => Promise<unknown>
+}
+
+export type RoundSong = Pick<Song, 'file' | 'title' | 'model' | 'level'>
+
+/** A song as it is heard in the round; `model` is what made it, null for the game's own. */
+type PlayedSong = {
+  readonly file: string
+  readonly title: string
+  readonly model: string | null
+  readonly gain: number
 }
 
 export type RoundWorld = {
@@ -55,6 +69,10 @@ export type RoundWorld = {
   readonly urlOf: (file: string) => string | null
   /** What was chosen for a moment, as it stands now. */
   readonly poolAt: (moment: string) => readonly PooledSound[]
+  /** The songs that were chosen for a place, in the order they play. */
+  readonly songsAt: (moment: string) => readonly RoundSong[]
+  /** Whether it begins anew at its end, for as long as it is needed. */
+  readonly loops?: boolean
   /** A line as it stands now, with what was written and said anew; null when the game has it no more. */
   readonly lineAt: (moment: string, line: string) => StandingLine | null
   /** Calls back at the next frame; answers how to call it off. */
@@ -170,7 +188,20 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
         }
   }
 
-  /** Every file the round may be heard with, on either side. */
+  /** The songs of a place on one side: today's while nothing is chosen. */
+  const songsOf = ({ moment }: Lane, isToday: boolean): readonly PlayedSong[] => {
+    const chosenSongs = isToday ? [] : world.songsAt(moment.id)
+    return chosenSongs.length > 0
+      ? chosenSongs.map((song) => ({ ...song, gain: Heard.songGainOf(song) }))
+      : (moment.music?.now ?? []).map(({ src, title }) => ({
+          file: src,
+          title,
+          model: null,
+          gain: 1,
+        }))
+  }
+
+  /** Every file the round may be heard with, on either side. Of the songs only those it has a place for. */
   const files = (): readonly string[] => [
     ...new Set([
       ...round.sounds.flatMap(({ moment }) => [
@@ -180,7 +211,13 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
       ...round.lines.flatMap((said) =>
         [todayOf(said), chosenOf(said)].flatMap((spoken) => spoken?.file ?? []),
       ),
-      ...round.songs.flatMap(({ moment }) => (moment.music?.now ?? []).map((one) => one.src)),
+      ...round.songs.flatMap((place) =>
+        [true, false].flatMap((isToday) =>
+          songsOf(place, isToday)
+            .slice(0, place.hits.length)
+            .map((one) => one.file),
+        ),
+      ),
     ]),
   ]
 
@@ -207,20 +244,20 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
   }
 
   /** A song plays until the next one, or to the end of the round. */
-  const songAt = ({ moment }: Lane, turn: number, hit: Hit): Placed | null => {
-    const songs = moment.music?.now ?? []
+  const songAt = (lane: Lane, turn: number, hit: Hit): Placed | null => {
+    const songs = songsOf(lane, state.isToday)
     const song = songs[turn % Math.max(1, songs.length)]
-    const begins = round.songs.flatMap((lane) => lane.hits.map((one) => one.at))
+    const begins = round.songs.flatMap(({ hits }) => hits.map((one) => one.at))
     const next = Math.min(round.seconds, ...begins.filter((at) => at > hit.at))
     return song === undefined
       ? null
       : {
-          file: song.src,
+          file: song.file,
           channel: 'music',
           hit,
           ...AS_IT_IS,
-          gain: hit.gain,
-          loops: moment.music?.loop ?? false,
+          gain: hit.gain * song.gain,
+          loops: lane.moment.music?.loop ?? false,
           ends: hit.until ?? next,
         }
   }
@@ -271,6 +308,7 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
     const saying = sayingAt(now)
     if (passed.length > 0 || saying !== state.saying)
       set({ heard: [...state.heard, ...passed].slice(-PLACES_KEPT), saying })
+    world.ears.duck(saying !== null && !state.off.has('narrator'))
     heardTo = Math.max(heardTo, now)
   }
 
@@ -298,6 +336,10 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
       laidTo = to
       tell(now)
       if (film.ended || now >= round.seconds - END) {
+        if (world.loops) {
+          start(0)
+          return
+        }
         hold(0)
         film.currentTime = 0
         return
@@ -387,6 +429,9 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
     saysFor: (said: Said): number => measured(spokenIn(said)?.file ?? '')?.seconds ?? LINE_SECONDS,
     /** The words that are heard of a line on this side; null for one that is not said. */
     wordsOf: (said: Said): string | null => spokenIn(said)?.words ?? null,
+    /** The song a place begins with on this side; null while it has none. */
+    songIn: (lane: Lane): Pick<PlayedSong, 'title' | 'model'> | null =>
+      songsOf(lane, state.isToday)[0] ?? null,
     /** How many lines of the round are said anew, or never. */
     linesAnew: (): number => round.lines.filter(isAnew).length,
     /** Plays on from a second, with the moment in hand that was pressed there. */
@@ -410,9 +455,13 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
       set({ isToday: !state.isToday })
       if (film === null || !state.isPlaying || !isTakenUp) return
       const now = film.currentTime
-      const changed: readonly Channel[] = round.lines.some(isAnew)
-        ? ['sounds', 'narrator']
-        : ['sounds']
+      const changed: readonly Channel[] = [
+        'sounds',
+        ...(round.lines.some(isAnew) ? (['narrator'] as const) : []),
+        ...(round.songs.some(({ moment }) => world.songsAt(moment.id).length > 0)
+          ? (['music'] as const)
+          : []),
+      ]
       for (const channel of changed) {
         world.ears.hush(channel)
         takeUp(channel, now, now)

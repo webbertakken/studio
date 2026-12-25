@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { ChosenSound } from '../../../../shared/audition/auditionApi'
 import { handsFree } from '../handsFree'
+import { Maker } from '../music/Maker'
 import type { Hit } from './roundPlan'
 import type { Channel, RoundPlayer } from './roundPlayer'
 import { RoundWords } from './roundWords'
@@ -96,6 +97,18 @@ const Lane = ({ player, channel, name, isHere = false, moment, children }: LaneP
     </div>
   )
 }
+
+type SongNameProps = {
+  readonly song: ReturnType<RoundPlayer['songIn']>
+  readonly place: string
+}
+
+const SongName = ({ song, place }: SongNameProps) => (
+  <span className="lane-name">
+    <span>{song?.title ?? `${place}: no song yet`}</span>
+    {song === null || song.model === null ? null : <Maker model={song.model} />}
+  </span>
+)
 
 const share = (part: number, whole: number) => `${Math.min(100, (part / whole) * 100)}%`
 
@@ -206,18 +219,14 @@ export const Lanes = ({ player, choiceAt, narrator }: Props) => {
       {round.songs.length === 0 ? null : (
         <>
           <Head player={player} channel="music" name="Music" about="under the game" />
-          {round.songs.map(({ moment, hits }) => (
+          {round.songs.map((lane) => (
             <Lane
-              key={moment.id}
+              key={lane.moment.id}
               player={player}
               channel="music"
-              name={
-                <span className="lane-name">
-                  <span>{moment.music?.now?.[0]?.title ?? `${moment.name}: no song yet`}</span>
-                </span>
-              }
+              name={<SongName song={player.songIn(lane)} place={lane.moment.name} />}
             >
-              {hits.map((hit) => tick(hit, 'song'))}
+              {lane.hits.map((hit) => tick(hit, 'song'))}
             </Lane>
           ))}
         </>

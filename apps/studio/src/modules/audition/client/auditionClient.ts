@@ -17,6 +17,7 @@ import {
   studioVoice,
   tenIdeas,
 } from '../../../shared/audition/auditionApi'
+import type { MusicChoice } from '../../../shared/audition/musicChoice'
 import type { ScriptChoice } from '../../../shared/audition/scriptChoice'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
 import { pageSchema } from '../../../shared/team'
@@ -63,6 +64,11 @@ export const auditionClient = {
     }),
   write: (game: string, moment: string, choice: ScriptChoice, revision: number) =>
     callApi(`${GAMES}/${game}/scripts/${moment}`, keptChoice, {
+      method: 'PUT',
+      ...jsonBody({ choice, revision }),
+    }),
+  chooseMusic: (game: string, place: string, choice: MusicChoice, revision: number) =>
+    callApi(`${GAMES}/${game}/music/${place}`, keptChoice, {
       method: 'PUT',
       ...jsonBody({ choice, revision }),
     }),
