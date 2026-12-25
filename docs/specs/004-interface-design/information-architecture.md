@@ -7,13 +7,15 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Navigation
 
-- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Library, Explore, Review (with its count),
-  Jobs.
+- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Audition, Library, Explore, Review (with
+  its count), Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
 - Phones have a top bar (page title, queue pill) and a bottom bar: Home, Make, Library, Review, More.
 - Brainstorm sits after Make in the rail and in More on phones (default).
+- Audition sits after Brainstorm, in More on phones too; its pages follow
+  [audition.md](../010-audition/audition.md) (The face).
 - Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
 - More holds Explore, Jobs, Machines, Models, Settings and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.

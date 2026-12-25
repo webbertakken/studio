@@ -895,7 +895,7 @@ button.app-people {
   min-width: 0;
 }
 .more[data-shut] .more-tools {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 .dial {
   display: flex;
@@ -1385,6 +1385,7 @@ button.app-people {
     grid-auto-rows: 72px;
   }
   .thirty:not(.thirty-one) .aud-pad-name {
+    max-height: 2.3em;
     -webkit-line-clamp: 2;
   }
   .aud-outline {

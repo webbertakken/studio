@@ -36,7 +36,15 @@ const scenes = [
   },
 ]
 
-const gameFor = (may: Standing): OpenGame => {
+/** What was put in before the page is opened. */
+const chosen = {
+  pool: [{ id: 'one', take: file(7), name: 'Rope 7', semitones: 0, stretch: 1, gain: 1 }],
+  more: [],
+  settled: false,
+  revision: 1,
+}
+
+const gameFor = (may: Standing, sounds: OpenGame['sounds']): OpenGame => {
   const { moments } = readSheet()
   const sheet = readSheet({
     moments: moments.map((one) => (one.id === 'boat.docks' ? { ...one, picture } : one)),
@@ -60,11 +68,11 @@ const gameFor = (may: Standing): OpenGame => {
         file: file(place),
       })),
     },
-    sounds: {},
+    sounds,
   }
 }
 
-const open = (may: Standing = 'owns') => {
+const open = (may: Standing = 'owns', sounds: OpenGame['sounds'] = {}) => {
   let revision = 0
   let filed = 100
   const choose = vi.fn(
@@ -83,7 +91,7 @@ const open = (may: Standing = 'owns') => {
     fileTake: vi.fn(async () => ok({ file: file((filed += 1)) })),
     fileUrl: (_game: string, name: string) => `/files/${name}`,
   } satisfies Partial<AuditionClient>
-  const game = gameFor(may)
+  const game = gameFor(may, sounds)
   if (game.sheet === null) throw new Error('no sheet')
   const page = render(
     <SoundsPage
@@ -131,14 +139,14 @@ describe('one moment on the screen', () => {
   })
 
   it('lets a listener hear everything and change nothing', async () => {
-    const { user, choose, onMoment } = open('listens')
+    const { user, choose, onMoment } = open('listens', { 'boat.docks': chosen })
     await user.keyboard('3v')
     expect(await screen.findByText('A rope, 2.')).toBeTruthy()
     await user.keyboard('{Enter}{Backspace}')
-    expect(pool()).toEqual([])
+    expect(pool()).toEqual(['Rope 7'])
     expect(choose).not.toHaveBeenCalled()
     expect(onMoment).not.toHaveBeenCalled()
-    for (const name of [/Ten more/, /Next moment/, /Undo/, /^Put/])
+    for (const name of [/Ten more/, /Next moment/, /Undo/, /^Put/, /^Take .* out/])
       expect(screen.queryByRole('button', { name })).toBeNull()
   })
 })
