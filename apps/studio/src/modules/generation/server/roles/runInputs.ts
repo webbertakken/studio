@@ -1,17 +1,17 @@
 /**
- * The private files a local run works on (generation-queue.md, Run inputs): the picture its maker put in, and an
- * edit's mask. Each lies under a name with a key of its own, and its worker's address carries that key, so knowing a
+ * The private files a local run works on (generation-queue.md, Run inputs): the picture its maker put in, an edit's
+ * mask, and the sound another one is varied from. Each lies under a name with a key of its own, and its worker's address carries that key, so knowing a
  * run's id tells neither. Only the worker is told the address.
  */
 import { Json } from '../../../../shared/kernel'
 
-export type RunInput = 'picture' | 'mask'
+export type RunInput = 'picture' | 'mask' | 'sound'
 
 /** Where an input is stored, and the URL its worker fetches it from while its job is in flight. */
 export type PlacedRunInput = { readonly storageKey: string; readonly url: string }
 
-const FILE = /^(?:picture|mask)(-[0-9a-f]{32})?$/
-const ADDRESS = /\/run-input\/([^/?#\s]+\/(?:picture|mask)(?:-[0-9a-f]{32})?)$/
+const FILE = /^(?:picture|mask|sound)(-[0-9a-f]{32})?$/
+const ADDRESS = /\/run-input\/([^/?#\s]+\/(?:picture|mask|sound)(?:-[0-9a-f]{32})?)$/
 const ADDRESS_IN_TEXT = /[^\s"'()]*\/run-input\/[^\s"'()]*/g
 
 const urlOf = (origin: string, address: string): string =>

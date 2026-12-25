@@ -20,6 +20,8 @@ export const SoundLimits = {
   defaultSeconds: 5,
   /** The largest seed: the worker reads it as a whole number, and 2^31 - 1 fits every reader. */
   maxSeed: 2_147_483_647,
+  /** The largest sound that may come with a request to be varied: 20 seconds of 48 kHz stereo 16-bit WAV fit. */
+  maxStartBytes: 4_000_000,
 } as const
 
 /** Text-to-sound task: the words, and optionally its length, seed, loop and format. */

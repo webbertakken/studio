@@ -128,7 +128,7 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
 
 ## Run inputs
 
-- A run's own files, the picture its maker put in and an edit's mask, are private: they lie at
+- A run's own files, the picture its maker put in, an edit's mask and the sound another one is varied from, are private: they lie at
   `<project>/run-inputs/<run id>-<input>-<key>`, the key random and each input's own (`RunInputs`).
 - Its worker fetches one, without a credential, from `/api/v1/playground/run-input/<run id>/<input>-<key>`, while the job
   is `queued` or `claimed`. No other route serves it to anybody but its maker.

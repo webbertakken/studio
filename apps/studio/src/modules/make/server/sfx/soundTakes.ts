@@ -20,6 +20,7 @@ import {
 } from '../../../../shared/types/sound'
 import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
 import type { OwnHolder } from '../../../generation/server/modelParameterStore'
+import { StartSound } from './startSound'
 
 /** The queue's folder for a sound job's takes: its kind (generation-queue.md, "Completion"). */
 const SOUND_ASSET_TYPE = 'sound'
@@ -67,7 +68,7 @@ export type SoundTake = {
   readonly start: SoundStart | null
 }
 
-/** A sound to vary: its absolute address, and how far to go from it. */
+/** A sound to vary: its absolute address or the sound itself (`StartSound`), and how far to go from it. */
 export type SoundStart = { readonly initAudioUrl: string; readonly denoise?: number | undefined }
 
 /** The sound a job's latest take varied: its queue job holds the task as it was sent. */
@@ -94,9 +95,12 @@ export async function queueSoundTake(
     readonly model: string
     /** Whose parameter overrides the take is made with, over the team's. */
     readonly own: OwnHolder
+    /** The studio's own origin, from which a worker fetches the sound to vary. */
+    readonly origin: string
   },
   take: SoundTake,
 ): Promise<void> {
+  const { start } = take
   const task: WorkerSoundTaskPayload = {
     kind: 'sound',
     prompt: take.prompt,
@@ -104,8 +108,10 @@ export async function queueSoundTake(
     seed: take.seed,
     loop: take.loop,
     ext: SOUND_EXTENSION,
-    ...(take.start === null ? {} : { initAudioUrl: take.start.initAudioUrl }),
-    ...(take.start?.denoise === undefined ? {} : { denoise: take.start.denoise }),
+    ...(start === null
+      ? {}
+      : { initAudioUrl: await StartSound.addressFor(env.STUDIO_ASSETS, job, start.initAudioUrl) }),
+    ...(start?.denoise === undefined ? {} : { denoise: start.denoise }),
   }
   await enqueueGraphicsJob(
     env,
@@ -125,8 +131,8 @@ export async function queueSoundTake(
     seconds: take.seconds,
     seed: take.seed,
     loop: take.loop,
-    varied: take.start !== null,
-    denoise: take.start?.denoise ?? null,
+    varied: start !== null,
+    denoise: start?.denoise ?? null,
   })
 }
 

@@ -1,6 +1,7 @@
 // Rules: models-and-profiles.md, "Sound model": a sound varied from another sound of this studio.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { SOUND_MODEL_ID } from '../../../../shared/types/sound'
+import { base64Of } from '../../../../shared/kernel'
+import { SOUND_MODEL_ID, SoundLimits } from '../../../../shared/types/sound'
 import {
   OWNER_EMAIL,
   type StudioWorker,
@@ -42,6 +43,46 @@ const endTake = (id: string) =>
   worker.env.STUDIO_DB.prepare("UPDATE graphicsJobs SET status = 'failed' WHERE id = ?")
     .bind(id)
     .run()
+
+const wav = (length: number) =>
+  Uint8Array.from({ length }, (_, at) => 'RIFF....WAVE'.charCodeAt(at) || at % 251)
+const inline = (bytes: Uint8Array) => `data:audio/wav;base64,${base64Of(bytes)}`
+
+describe('a start sound that comes with the request', () => {
+  it('is kept for its worker alone, at an address nobody else is told', async () => {
+    const bytes = wav(2000)
+    const id = await idOf(await generate({ initAudioUrl: inline(bytes), denoise: 0.1 }))
+    const { pathname } = new URL(String((await queuedTask(id))['initAudioUrl']))
+    expect(pathname).toMatch(new RegExp(`/run-input/${id}/sound-[0-9a-f]{32}$`))
+
+    const forWorker = await worker.request(pathname)
+    expect(forWorker.headers.get('content-type')).toBe('audio/wav')
+    expect(new Uint8Array(await forWorker.arrayBuffer())).toEqual(bytes)
+
+    const jobs = await worker.request('/api/v1/sfx/jobs', { cookie })
+    expect(await jobs.text()).not.toContain('run-input')
+    expect((await worker.request(pathname.slice(0, -33))).status).toBe(404)
+  })
+
+  it('is varied again on a reroll', async () => {
+    const id = await idOf(await generate({ initAudioUrl: inline(wav(400)), denoise: 0.1 }))
+    const first = (await queuedTask(id))['initAudioUrl']
+    await endTake(id)
+    await idOf(await post(`jobs/${id}/regenerate`, {}))
+    expect((await queuedTask(id))['initAudioUrl']).toBe(first)
+  })
+
+  it.each([
+    ['one that is no WAV', inline(new Uint8Array(400))],
+    ['one that cannot be read', 'data:audio/wav;base64,*'],
+    ['another kind of file', 'data:audio/mpeg;base64,SUQz'],
+    ['one that is too large', inline(wav(SoundLimits.maxStartBytes + 1))],
+  ])('is refused as %s', async (_, initAudioUrl) => {
+    const response = await generate({ initAudioUrl })
+    expect(response.status).toBe(400)
+    expect((await response.json<{ error: string }>()).error).toContain('WAV')
+  })
+})
 
 describe('a sound varied from a start sound', () => {
   it('queues the start sound by its absolute address, and how far to go from it', async () => {

@@ -1,0 +1,57 @@
+import { AssetMedia } from '../../../../server/storage/assetMedia'
+import { bytesFromBase64 } from '../../../../shared/kernel'
+import { SoundLimits } from '../../../../shared/types/sound'
+import { RunInputs } from '../../../generation/server/roles/runInputs'
+
+/**
+ * The sound another one is varied from (docs/specs/009-generation/models-and-profiles.md, "Sound model"): one of this
+ * studio by its address, or a WAV that comes with the request, which is kept as a private input of its job.
+ */
+
+const INLINE = 'data:audio/wav;base64,'
+const NOT_INLINE = `initAudioUrl must be a sound of this studio, or a WAV written as ${INLINE}...`
+
+const bytesIn = (inline: string): Uint8Array<ArrayBuffer> | null =>
+  inline.startsWith(INLINE) ? bytesFromBase64(inline.slice(INLINE.length)) : null
+
+/** How many bytes it holds, told without reading them. */
+const sizeOf = (inline: string): number =>
+  Math.floor((inline.slice(INLINE.length).replace(/=+$/, '').length * 3) / 4)
+
+const isInline = (address: string): boolean => address.startsWith('data:')
+
+const inlineRefusal = (inline: string): string | null => {
+  if (sizeOf(inline) > SoundLimits.maxStartBytes)
+    return `initAudioUrl may be a WAV of ${SoundLimits.maxStartBytes} bytes at most`
+  const data = bytesIn(inline)?.buffer
+  if (data === undefined) return NOT_INLINE
+  return AssetMedia.contentTypeOf({ type: 'sound', ext: 'wav', data }).ok ? null : NOT_INLINE
+}
+
+export const StartSound = {
+  /** The address as a job may hold it, from what a request asked `here`, or why it is refused. */
+  read: (
+    asked: string,
+    here: string,
+  ): { readonly address: string } | { readonly refusal: string } => {
+    if (isInline(asked)) {
+      const refusal = inlineRefusal(asked)
+      return refusal === null ? { address: asked } : { refusal }
+    }
+    const url = URL.parse(asked, here)
+    return url?.origin === new URL(here).origin ? { address: url.href } : { refusal: NOT_INLINE }
+  },
+
+  /** Where the worker of `job` fetches the sound: a sound that came with the request is stored for it first. */
+  addressFor: async (
+    bucket: R2Bucket,
+    job: { readonly id: string; readonly game: string; readonly origin: string },
+    address: string,
+  ): Promise<string> => {
+    const bytes = isInline(address) ? bytesIn(address) : null
+    if (bytes === null) return address
+    const place = RunInputs.place(job.origin, { gameId: job.game, runId: job.id }, 'sound')
+    await bucket.put(place.storageKey, bytes, { httpMetadata: { contentType: 'audio/wav' } })
+    return place.url
+  },
+} as const

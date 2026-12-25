@@ -40,6 +40,7 @@ import {
   type SoundStart,
   type SoundTake,
 } from '../soundTakes'
+import { StartSound } from '../startSound'
 
 export type SfxEnv = StudioAuthEnv & {
   ASSETS: Fetcher
@@ -103,7 +104,7 @@ const seedRefusal = (seed: number): string | null =>
     : `seed must be a whole number from 0 to ${SoundLimits.maxSeed}, not ${seed}`
 
 /**
- * The sound a request varies, or why it is refused: a sound of this studio, by its address there.
+ * The sound a request varies, or why it is refused.
  * What the request leaves out comes from `stored`, so a reroll varies the same sound as far.
  */
 function soundStartOf(
@@ -112,11 +113,9 @@ function soundStartOf(
   here: string,
 ): SoundStart | null | string {
   const asked = request.initAudioUrl
-  const start = asked === undefined ? null : URL.parse(asked, here)
-  if (asked !== undefined && start?.origin !== new URL(here).origin) {
-    return 'initAudioUrl must be a sound of this studio'
-  }
-  const initAudioUrl = start?.href ?? stored?.initAudioUrl
+  const start = asked === undefined ? null : StartSound.read(asked, here)
+  if (start !== null && 'refusal' in start) return start.refusal
+  const initAudioUrl = start?.address ?? stored?.initAudioUrl
   const { denoise } = request
   if (denoise !== undefined && !isSoundDenoise(denoise)) {
     return `denoise must be above 0 and at most 1, not ${denoise}`
@@ -228,6 +227,7 @@ async function generateWithModel(
       game: job.game,
       model: model.id,
       own: OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+      origin: c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin,
     },
     take,
   )
@@ -308,6 +308,7 @@ async function regenerateWithModel(
       game: stored.game,
       model: model.id,
       own: OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+      origin: c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin,
     },
     take,
   )
