@@ -66,6 +66,7 @@ const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
   const write = vi.fn(async () => ({ ok: true as const, value: { revision: 1 } }))
   const onMoment = vi.fn()
   const onRound = vi.fn()
+  const onTab = vi.fn()
   const play = vi.fn(async () => 2)
   render(
     <NarrationPage
@@ -82,7 +83,7 @@ const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
         { tab: 'sounds', settled: 0, of: 2 },
         { tab: 'narration', settled: 0, of: 2 },
       ]}
-      onTab={vi.fn()}
+      onTab={onTab}
       onMoment={onMoment}
       onRound={onRound}
       onGames={vi.fn()}
@@ -90,7 +91,7 @@ const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
       openEars={() => ({ play, hush: vi.fn(), ready: async () => null })}
     />,
   )
-  return { user: userEvent.setup(), write, onMoment, onRound, play }
+  return { user: userEvent.setup(), write, onMoment, onRound, onTab, play }
 }
 
 const field = (line: number, language = 'English') =>
@@ -177,6 +178,15 @@ describe('the moments that speak', () => {
     await user.keyboard('b')
     expect(onRound).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'An evening' })).toBeNull()
+  })
+})
+
+describe('the tabs', () => {
+  it('take every press, so that the last one wins while another page is still on its way', async () => {
+    const { user, onTab } = open()
+    await user.click(screen.getByRole('tab', { name: /^Sounds/ }))
+    await user.click(screen.getByRole('tab', { name: /^Narration/ }))
+    expect(onTab.mock.calls).toEqual([['sounds'], ['narration']])
   })
 })
 

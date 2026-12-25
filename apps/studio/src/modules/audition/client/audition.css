@@ -1408,7 +1408,7 @@ button.app-people {
     flex: 1;
     justify-content: center;
     gap: 6px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 2px;
   }
   .app-tabs small {

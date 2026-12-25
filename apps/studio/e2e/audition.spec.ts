@@ -152,6 +152,7 @@ test('a line is written anew and another is added, and both stay', async ({ page
   await check(page, 'added', testInfo)
 
   await page.getByRole('tab', { name: /^Sounds/ }).click()
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(/^Sounds/)
   await page.getByRole('tab', { name: /^Narration/ }).click()
   await expect(field(1, 'English')).toHaveValue('Home at last, and the soup is still warm.')
   await expect(field(3, 'English')).toHaveValue('Mind the step!')

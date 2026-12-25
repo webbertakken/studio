@@ -34,9 +34,7 @@ export const GameHead = ({ name, cover, here, tabs, onTab, onGames, access }: Pr
           type="button"
           role="tab"
           aria-selected={tab === here}
-          onClick={() => {
-            if (tab !== here) onTab(tab)
-          }}
+          onClick={() => onTab(tab)}
         >
           {TABS[tab]}{' '}
           <small>
