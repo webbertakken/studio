@@ -166,9 +166,10 @@ describe('retry', () => {
 
     await worker.request(`${JOBS}/${id}/retry`, { method: 'POST', cookie })
 
-    const shown = await worker.request(`${JOBS}/${id}`, { cookie })
-    const { task } = await shown.json<{ task: string }>()
-    expect(JSON.parse(task)).toEqual({
+    const queued = await worker.env.STUDIO_DB.prepare('SELECT task FROM graphicsJobs WHERE id = ?')
+      .bind(id)
+      .first<{ task: string }>()
+    expect(JSON.parse(queued?.task ?? '')).toEqual({
       kind: 'svg',
       imageUrl: `${TEST_ORIGIN}/api/v1/playground/run-input/${id}/picture`,
       temperature: 0,

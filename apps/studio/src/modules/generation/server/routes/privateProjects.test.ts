@@ -86,6 +86,11 @@ beforeAll(async () => {
      VALUES ('minis', 'https://studio-app.minis.gg', '{}', 'approved', '["jobs:run","jobs:read"]', ?, 0, 0)`,
     makerId,
   )
+  await run(
+    `INSERT INTO appMember (appId, memberId, allowedBy, allowedAt, installedAt) VALUES ('minis', ?, ?, 0, 1)`,
+    makerId,
+    makerId,
+  )
   const { token } = await issueAppToken(
     { rootSecret: authSecret(worker.env), issuer: TEST_ORIGIN },
     { appId: 'minis', memberId: makerId, scopes: ['jobs:run', 'jobs:read'] },
