@@ -38,9 +38,9 @@ const kindWords: Record<string, string> = {
   mesh: 'Model',
 }
 
-/** What a run is called: its prompt, else its kind. */
-export const runTitleOf = (job: Pick<GlobalJobView, 'prompt' | 'kind'>): string =>
-  job.prompt?.trim() || kindWords[job.kind] || job.kind
+/** What a run is called: its prompt, else its kind; another member's private run is called that. */
+export const runTitleOf = (job: Pick<GlobalJobView, 'prompt' | 'kind' | 'isPrivate'>): string =>
+  job.isPrivate ? 'Private run' : job.prompt?.trim() || kindWords[job.kind] || job.kind
 
 type JobsProps = {
   readonly jobs: ReadonlyArray<GlobalJobView>
@@ -58,6 +58,18 @@ const resolutionLine = (job: GlobalJobView, now: Date): string | undefined =>
   job.resolvedAt
     ? `Resolved by ${job.resolvedBy ?? 'someone'} ${ago(job.resolvedAt, now)}: ${job.resolution ?? ''}`
     : undefined
+
+const mayCancel = (job: GlobalJobView): boolean =>
+  !job.isPrivate && (job.status === 'pending' || job.status === 'queued')
+
+/** The id a run goes by, to look it up with; another member's private run has none to tell. */
+const RunId = ({ job }: { job: GlobalJobView }) =>
+  job.isPrivate ? null : (
+    <>
+      <dt>Run</dt>
+      <dd className="tabular">{job.id}</dd>
+    </>
+  )
 
 const JobRow = ({
   job,
@@ -110,7 +122,7 @@ const JobRow = ({
             Run again
           </Pill>
         ) : null}
-        {job.status === 'pending' || job.status === 'queued' ? (
+        {mayCancel(job) ? (
           <Pill variant="quiet" disabled={busy} onClick={() => void act(() => api.cancel(job.id))}>
             Cancel
           </Pill>
@@ -119,8 +131,7 @@ const JobRow = ({
       <details className="job-details">
         <summary className="text-link">Details</summary>
         <dl className="facts">
-          <dt>Run</dt>
-          <dd className="tabular">{job.id}</dd>
+          <RunId job={job} />
           <dt>Kind</dt>
           <dd>{job.kind}</dd>
           <dt>Memory</dt>

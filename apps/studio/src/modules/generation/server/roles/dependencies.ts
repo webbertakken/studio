@@ -41,6 +41,7 @@ export const runRoleDependenciesOf = (
           status: graphicsJobs.status,
           lastError: graphicsJobs.lastError,
           gameId: graphicsJobs.gameId,
+          maker: graphicsJobs.maker,
         })
         .from(graphicsJobs)
         .where(eq(graphicsJobs.id, jobId))

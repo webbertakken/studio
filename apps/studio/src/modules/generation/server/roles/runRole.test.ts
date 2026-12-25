@@ -1,14 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { HostedCall } from '../../../../shared/hosted/calls'
-import { anyInstanceOf, objectContaining } from '../../../../shared/kernel/testing'
+import { anyInstanceOf, objectContaining, stringMatching } from '../../../../shared/kernel/testing'
 import { PICTURE_SCHEMA } from '../../../../test/pictureParameters'
-import {
-  readRun,
-  removalInstruction,
-  runRole,
-  runInputKey,
-  type RunRoleDependencies,
-} from './runRole'
+import { readRun, removalInstruction, runRole, type RunRoleDependencies } from './runRole'
 
 const defaults = { remove: 'lama', change: 'flux-3', generate: 'z-image-turbo' }
 
@@ -127,7 +121,9 @@ describe('runRole', () => {
         kind: 'image',
         prompt:
           'Remove the red bicycle and its shadow and reflection. Keep everything else in the image exactly the same.',
-        refImageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/run-ideogram/picture',
+        refImageUrl: stringMatching(
+          /^https:\/\/studio\.minis\.gg\/api\/v1\/playground\/run-input\/run-ideogram\/picture-\w{32}$/,
+        ),
         seed: 3,
       },
     })
@@ -150,12 +146,12 @@ describe('runRole', () => {
       seed: 1,
     })
     expect(dependencies.putInput).toHaveBeenCalledWith(
-      runInputKey('__prototype__', 'run-2', 'picture'),
+      stringMatching(/^__prototype__\/run-inputs\/run-2-picture-\w{32}$/),
       picture.bytes,
       'image/webp',
     )
     expect(dependencies.putInput).toHaveBeenCalledWith(
-      runInputKey('__prototype__', 'run-2', 'mask'),
+      stringMatching(/^__prototype__\/run-inputs\/run-2-mask-\w{32}$/),
       anyInstanceOf(Uint8Array),
       'image/png',
     )
@@ -163,8 +159,8 @@ describe('runRole', () => {
       objectContaining({
         model: 'lama-removal',
         task: objectContaining({
-          initImageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/run-2/picture',
-          maskUrl: 'https://studio.minis.gg/api/v1/playground/run-input/run-2/mask',
+          initImageUrl: stringMatching(/\/run-input\/run-2\/picture-\w{32}$/),
+          maskUrl: stringMatching(/\/run-input\/run-2\/mask-\w{32}$/),
         }),
       }),
     )
@@ -330,6 +326,7 @@ describe('readRun', () => {
         status: 'done',
         lastError: null,
         gameId: '__prototype__',
+        maker: null,
       })),
       gateway: {
         submit: vi.fn(),

@@ -15,6 +15,7 @@ const SECOND = '860174c2-1888-44e8-8c72-d2dee39793e6'
 
 const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   id: FIRST,
+  isPrivate: false,
   gameId: '__prototype__',
   kind: 'svg',
   model: 'unlimited-svg',

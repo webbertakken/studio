@@ -29,6 +29,7 @@ import { EditShape } from '../../../../shared/types/editShape'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { ModelRole } from '../../../../shared/types/modelRoles'
 import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
+import { RunInputs } from '../../../generation/server/roles/runInputs'
 import { readRun, runRole, type RoleRunResult } from '../../../generation/server/roles/runRole'
 import { viewOf, type StoredPlaygroundImage } from './repository'
 import type { PlaygroundApp } from './types'
@@ -444,24 +445,24 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
   })
 
 /**
- * A local run's input for the worker that runs it (no studio credentials): the run id is the
+ * A local run's input for the worker that runs it (no studio credentials): the key in its address is the
  * capability, served only while its job is queued or running.
  */
 export const runInputRoutes = new Hono<PlaygroundApp>().get(
   '/run-input/:runId/:input',
   async (c) => {
     const { runId, input } = c.req.param()
-    if (input !== 'picture' && input !== 'mask') return c.notFound()
     const job = await c.get('runRoleDeps').readLocalJob(runId)
-    if (!job || (job.status !== 'queued' && job.status !== 'claimed')) {
+    const inFlight = job?.status === 'queued' || job?.status === 'claimed'
+    const key = job && inFlight ? RunInputs.storageKey(job, runId, input) : null
+    if (key === null) {
       telemetry.trace('roles', 'run input refused', {
         runId,
-        input,
+        input: input.split('-')[0],
         status: job?.status ?? null,
       })
       return c.notFound()
     }
-    const key = `${job.gameId}/run-inputs/${runId}-${input}`
     const served = await serveObject(c.env.STUDIO_ASSETS, key, {
       cacheHeaders: () => ({ 'Cache-Control': 'private, no-store' }),
     })

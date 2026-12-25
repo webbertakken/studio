@@ -96,7 +96,8 @@ export const queuePictures = async (
   await enqueueGraphicsJobs(
     c.env,
     pictures.map(pictureJobOf),
-    OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+    // A brainstorm is its member's, whoever calls for them.
+    OverrideHolder.ownOf(c.get('uid'), null),
   )
   telemetry.trace('brainstorm', 'pictures queued', {
     count: pictures.length,
@@ -125,11 +126,7 @@ export const pictureRoutes = new Hono<BrainstormApp>()
     if (!(await pictureRoomFor(repository, uid, 1))) return refuse(c, 'pictureLimit')
     const picture: StoredPicture = { ...row, modelId, seed: JobSeed.fresh() }
     await repository.pictures.requeuePicture(uid, picture.id, picture.seed, modelId)
-    await enqueueGraphicsJobs(
-      c.env,
-      [pictureJobOf(picture)],
-      OverrideHolder.ownOf(uid, c.get('app')),
-    )
+    await enqueueGraphicsJobs(c.env, [pictureJobOf(picture)], OverrideHolder.ownOf(uid, null))
     telemetry.trace('brainstorm', 'picture retried', { model: modelId, slot: row.slot })
     const stored = await repository.pictures.getPicture(uid, picture.id)
     return stored === null

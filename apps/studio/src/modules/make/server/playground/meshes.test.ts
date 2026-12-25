@@ -8,11 +8,13 @@ import {
   aPlayerUid,
   decodeValue,
   stringContaining,
+  stringMatching,
 } from '../../../../shared/kernel/testing'
 import type { Role } from '../../../../shared/roles'
 import { ModelParameters, type ParameterSchema } from '../../../../shared/types/modelParameters'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
+import { runInputPathOf } from '../../../../test/runInputPath'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import { meshRoutes } from './meshes'
 import { MeshRepository } from './meshRepository'
@@ -32,7 +34,7 @@ const PICTURE = new Uint8Array([...pngHeader(640, 480), 1])
 const GLB = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0])
 
 let objects: Map<string, Stored>
-let jobs: Map<string, PictureRunJob & { gameId: string }>
+let jobs: Map<string, PictureRunJob & { gameId: string; maker?: string }>
 let queued: { jobId: string; gameId: string; model: string; task: WorkerTaskPayload }[]
 let ids: number
 let enqueueFails: boolean
@@ -97,7 +99,12 @@ const dependencies = (): PictureRunDependencies => ({
   enqueue: vi.fn<PictureRunDependencies['enqueue']>(async (input) => {
     if (enqueueFails) throw new Error('model "pixal3d" is not in the studio registry')
     queued.push(input)
-    jobs.set(input.jobId, { status: 'queued', lastError: null, gameId: input.gameId })
+    jobs.set(input.jobId, {
+      status: 'queued',
+      lastError: null,
+      gameId: input.gameId,
+      maker: 'member:webber',
+    })
   }),
   readJob: async (jobId) => jobs.get(jobId) ?? null,
   putInput: async (key, bytes, contentType) => {
@@ -290,11 +297,15 @@ describe('the 3D mode', () => {
     expect(job).toMatchObject({ jobId: 'mesh-1', gameId: '__prototype__', model: 'pixal3d' })
     expect(job.task).toMatchObject({
       kind: 'mesh',
-      imageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/mesh-1/picture',
+      imageUrl: stringMatching(
+        /^https:\/\/studio\.minis\.gg\/api\/v1\/playground\/run-input\/mesh-1\/picture-\w{32}$/,
+      ),
       ext: 'glb',
     })
-    const input = await app.request('/run-input/mesh-1/picture', {}, env())
+    const input = await app.request(runInputPathOf(queued[0]), {}, env())
     expect(input.status).toBe(200)
+    // The run's id alone tells nobody where its picture is.
+    expect((await app.request('/run-input/mesh-1/picture', {}, env())).status).toBe(404)
     expect(input.headers.get('content-type')).toBe('image/png')
     expect(new Uint8Array(await input.arrayBuffer())).toEqual(PICTURE)
   })
@@ -321,7 +332,7 @@ describe('the 3D mode', () => {
     const picture = await app.request('/meshes/mesh-1/picture', {}, env())
     expect(picture.status).toBe(200)
     // A finished job's input is no longer served to workers.
-    expect((await app.request('/run-input/mesh-1/picture', {}, env())).status).toBe(404)
+    expect((await app.request(runInputPathOf(queued[0]), {}, env())).status).toBe(404)
   })
 
   it("settles a failed run with the worker's reason", async () => {

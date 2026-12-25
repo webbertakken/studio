@@ -9,6 +9,7 @@ import { user } from '../../../server/auth/schema'
 import { type CallerContext, requireCaller, requireScope } from '../../../server/caller'
 import { database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
+import { isPrivateAssetKey } from '../../../server/storage/privateAssets'
 import { sessionScopes } from '../../../shared/scopes'
 import {
   addApp,
@@ -90,6 +91,7 @@ export const appRoutes = new Hono<CallerContext>()
   .post('/apps/:id/destinations/:destinationId/deliveries', async (context) => {
     const caller = requireScope(context.get('caller'), 'assets:deliver')
     const { asset } = await parseBody(context.req.raw, newDelivery)
+    if (isPrivateAssetKey(asset)) return refuse(404, 'asset_not_found', `No asset ${asset}`)
     const delivery = settleDelivery(
       await sendAsset(deliveryWorld(context.env), {
         appId: context.req.param('id'),

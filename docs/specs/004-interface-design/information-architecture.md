@@ -237,7 +237,9 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 - Jobs lists runs newest first, filtered by state (a segmented control with counts) and by project; details (ids,
   memory, attempts) expand.
-- A run records no maker yet, so Jobs has no Mine filter until runs carry one (default).
+- Jobs has no Mine filter (default).
+- Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
+  only while a machine is busy with it or about to be, as "Private run", with nothing to press.
 - A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
 - Resolved failures stay hidden until the "Show resolved failures" switch is on; each then says who resolved it, when
   and why.

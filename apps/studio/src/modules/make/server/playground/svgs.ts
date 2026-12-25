@@ -12,7 +12,7 @@ import { messageOf, PictureFormat } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
-import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
+import { RunInputs } from '../../../generation/server/roles/runInputs'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import { svgViewOf, type StoredPlaygroundSvg } from './svgRepository'
 import type { PlaygroundApp } from './types'
@@ -87,7 +87,11 @@ export const svgRoutes = new Hono<PlaygroundApp>()
     if ('error' in model) return c.json({ error: model.error }, model.status)
     const dependencies = c.get('svgDependencies')
     const id = c.get('newId')()
-    const pictureKey = runInputKey(GAME, id, 'picture')
+    const { storageKey: pictureKey, url: imageUrl } = RunInputs.place(
+      dependencies.origin,
+      { gameId: GAME, runId: id },
+      'picture',
+    )
     await dependencies.putInput(
       pictureKey,
       picture.bytes,
@@ -115,7 +119,7 @@ export const svgRoutes = new Hono<PlaygroundApp>()
         prompt: '',
         task: {
           kind: 'svg',
-          imageUrl: runInputUrl(dependencies.origin, id, 'picture'),
+          imageUrl,
           temperature: temperature.value,
           ext: SVG_EXTENSION,
         },
