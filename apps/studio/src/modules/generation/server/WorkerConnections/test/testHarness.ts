@@ -146,7 +146,6 @@ export function makeFakeRepository(): {
   const setWorkerCurrentJob = vi.fn(async () => undefined)
   const findQueuedJobForWorker = vi.fn(async () => null)
   const claimJobForWorker = vi.fn(async () => false)
-  const machinesFor = vi.fn(async () => null)
   const releaseClaim = vi.fn(async () => undefined)
   const settleStaleClaims = vi.fn(async () => ({
     requeued: [] as unknown[],
@@ -183,7 +182,6 @@ export function makeFakeRepository(): {
     persistLastSeen,
     setWorkerCurrentJob,
     findQueuedJobForWorker: findQueuedJobForWorker,
-    machinesFor,
     claimJobForWorker,
     releaseClaim,
     settleStaleClaims: settleStaleClaims as never,

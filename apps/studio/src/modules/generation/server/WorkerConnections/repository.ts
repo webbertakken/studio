@@ -11,7 +11,6 @@ import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerContribution, WorkerLogEntry } from '../../../../shared'
 import { countCompletion, readContribution, tagContributions } from '../contribution'
-import { OwnMachines } from '../ownMachines'
 import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
@@ -52,14 +51,10 @@ export type WorkerConnectionsRepository = {
    * the jobs it leaves to others.
    */
   findQueuedJobForWorker(
-    workerId: string,
     capabilities: WorkerCapabilities,
     refusedModels: readonly string[],
-    isLeftToOthers: (job: QueuedJobRow) => Promise<boolean> | boolean,
+    isLeftToOthers: (job: QueuedJobRow) => boolean,
   ): Promise<QueuedJobRow | null>
-
-  /** The machines that may do this job (worker-pool.md, Own machines); null when any may. */
-  machinesFor(job: { gameId: string; jobId: string }): Promise<ReadonlySet<string> | null>
 
   claimJobForWorker(args: { jobId: string; gameId: string; workerId: string }): Promise<boolean>
 
@@ -195,12 +190,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .run()
     },
 
-    findQueuedJobForWorker(workerId, capabilities, refusedModels, isLeftToOthers) {
-      return findQueuedJobForWorker(database, workerId, capabilities, refusedModels, isLeftToOthers)
-    },
-
-    machinesFor(job) {
-      return OwnMachines.idsFor(database, job)
+    findQueuedJobForWorker(capabilities, refusedModels, isLeftToOthers) {
+      return findQueuedJobForWorker(database, capabilities, refusedModels, isLeftToOthers)
     },
 
     claimJobForWorker(args) {

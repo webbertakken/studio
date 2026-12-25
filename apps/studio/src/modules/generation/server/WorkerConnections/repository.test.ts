@@ -227,7 +227,6 @@ describe('createRepository', () => {
     const fake = makeFakeDatabase()
     const repository = createRepository(fake.database)
     const result = await repository.findQueuedJobForWorker(
-      'w-1',
       capabilities({ taskKinds: [] }),
       [],
       () => false,

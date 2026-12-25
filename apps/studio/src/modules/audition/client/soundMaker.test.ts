@@ -172,15 +172,39 @@ describe('a sound that is not good', () => {
 })
 
 describe('a row under way', () => {
-  const waiting = { status: 'queued', waitsFor: 'Waits for a machine of your own: desk.' }
+  const waiting = { status: 'queued' }
 
-  it('says what it waits for, and counts what is still to come', async () => {
+  it('says that every machine is busy, and counts what is still to come', async () => {
     const { maker, look } = studioOf()
     look.mockResolvedValue({ ok: true, value: waiting })
     await maker.ten(asked)
-    await vi.waitFor(() => expect(maker.get().rows[0]?.waits).toBe(waiting.waitsFor))
+    await vi.waitFor(() => expect(maker.get().rows[0]?.waits).toBe('Waits for a free machine.'))
     expect(maker.underway('boat.docks')).toBe(10)
     expect(maker.underway('lamp.lit')).toBe(0)
+    maker.leave()
+  })
+
+  it('says nothing of it while a machine is only just being found', async () => {
+    const { maker, look, idle } = studioOf()
+    const said = new Set<string | null | undefined>()
+    maker.listen(() => said.add(maker.get().rows[0]?.waits))
+    const looks = new Map<string, number>()
+    look.mockImplementation(async (job) => {
+      looks.set(job, (looks.get(job) ?? 0) + 1)
+      return { ok: true, value: (looks.get(job) ?? 0) > 4 ? { status: 'done' } : waiting }
+    })
+    await maker.ten(asked)
+    await idle()
+    expect(said).toEqual(new Set([undefined, null]))
+  })
+
+  it('no longer says so once a machine is at it', async () => {
+    const { maker, look } = studioOf()
+    look.mockResolvedValue({ ok: true, value: waiting })
+    await maker.ten(asked)
+    await vi.waitFor(() => expect(maker.get().rows[0]?.waits).toBe('Waits for a free machine.'))
+    look.mockResolvedValue({ ok: true, value: { status: 'running' } })
+    await vi.waitFor(() => expect(maker.get().rows[0]?.waits).toBeNull())
     maker.leave()
   })
 

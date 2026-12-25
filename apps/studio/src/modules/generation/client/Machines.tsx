@@ -207,7 +207,7 @@ const Removable = ({
 }
 
 /**
- * Whose a machine is (worker-pool.md, Own machines). The choice stands while it is saved, and goes back when it is
+ * Whose a machine is (worker-pool.md, Shared machines). The choice stands while it is saved, and goes back when it is
  * refused; the field keeps the focus throughout.
  */
 const BelongsTo = ({
@@ -372,11 +372,6 @@ export const Machines = ({
       {machines.length > 0 ? (
         <section aria-labelledby="machines-all">
           <SectionHeading id="machines-all">Machines</SectionHeading>
-          {owner ? (
-            <p className="quiet machines-private">
-              A private sound is made only on a machine that belongs to whoever asked for it.
-            </p>
-          ) : null}
           <ul className="machine-cards">
             {machines.map((machine) => (
               <MachineCard

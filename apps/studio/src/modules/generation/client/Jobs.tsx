@@ -67,7 +67,7 @@ const RunId = ({ job }: { job: GlobalJobView }) =>
     </>
   )
 
-/** Why a run failed, when it is tried again, what it waits for, and who resolved it. */
+/** Why a run failed, when it is tried again, and who resolved it. */
 const JobOutcome = ({ job, now }: { job: GlobalJobView; now: Date }) => {
   const resolved = resolutionLine(job, now)
   const nextTry = nextTryWords(job, now)
@@ -77,7 +77,6 @@ const JobOutcome = ({ job, now }: { job: GlobalJobView; now: Date }) => {
       {(job.status === 'failed' || nextTry) && job.lastError ? (
         <span className={resolved ? 'job-reason quiet' : 'job-reason'}>{job.lastError}</span>
       ) : null}
-      {job.waitsFor ? <span className="quiet job-reason">{job.waitsFor}</span> : null}
       {resolved ? <span className="quiet job-resolution">{resolved}</span> : null}
     </>
   )

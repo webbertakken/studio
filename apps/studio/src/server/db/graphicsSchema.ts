@@ -199,7 +199,7 @@ export const studioWorkers = sqliteTable('studioWorkers', {
   pausedBy: text('pausedBy'),
   supportedModels: text('supportedModels').notNull().default('[]'),
   authTokenHash: text('authTokenHash').notNull(),
-  /** Whose machine it is, as the studio's owner says (migration 0027, worker-pool.md, Own machines); null while unsaid. */
+  /** Whose machine it is, as the studio's owner says (migration 0027, worker-pool.md, Shared machines); null while unsaid. */
   ownerUid: text('ownerUid'),
   lastHeartbeatAt: text('lastHeartbeatAt'),
   currentJobId: text('currentJobId'),

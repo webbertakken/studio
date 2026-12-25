@@ -233,10 +233,6 @@
   overflow-wrap: anywhere;
 }
 
-.machines-private {
-  margin: 0 0 var(--space-md);
-}
-
 .machine-owner {
   display: flex;
   align-items: center;

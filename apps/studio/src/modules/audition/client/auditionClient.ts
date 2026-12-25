@@ -23,7 +23,6 @@ const JOBS = '/generation/jobs'
 /** What Audition reads of a job in the studio's queue. */
 const soundJob = z.object({
   status: z.string(),
-  waitsFor: z.string().optional(),
   lastError: z.string().nullish(),
 })
 

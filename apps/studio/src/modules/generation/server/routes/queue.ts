@@ -36,7 +36,6 @@ import { withParameterDefaults } from '../enqueue'
 import { QUEUED_ANEW, QUEUED_ANEW_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
 import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
-import { OwnMachines } from '../ownMachines'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import { RunInputs } from '../roles/runInputs'
 import type { GraphicsApp } from '../types'
@@ -213,16 +212,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
       resolvedBy: row.resolvedBy,
       resolution: row.resolution,
     })
-    const waitedFor = rows.some(isWaitingForOwnMachine)
-      ? await OwnMachines.waitedFor(c.get('database'), c.get('uid'))
-      : null
     const jobs = await Promise.all(
-      rows.map(async (row) => {
-        if (!isJobOpenTo(caller, row)) return veiled(viewOf(row))
-        return waitedFor !== null && isWaitingForOwnMachine(row)
-          ? { ...viewOf(row), waitsFor: waitedFor }
-          : viewOf(row)
-      }),
+      rows.map(async (row) => (isJobOpenTo(caller, row) ? viewOf(row) : veiled(viewOf(row)))),
     )
     return c.json({ jobs })
   })
@@ -313,9 +304,6 @@ export const queueRoutes = new Hono<GraphicsApp>()
       ...row,
       task: RunInputs.leftOut(row.task),
       status: jobStatusOf(row.status),
-      ...(isWaitingForOwnMachine(row)
-        ? { waitsFor: await OwnMachines.waitedFor(c.get('database'), c.get('uid')) }
-        : {}),
     })
   })
 
@@ -502,9 +490,6 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .run()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
   })
-
-const isWaitingForOwnMachine = (row: { readonly gameId: string; readonly status: string }) =>
-  jobStatusOf(row.status) === 'queued' && OwnMachines.isAsked(row.gameId)
 
 type FinishedJob = {
   readonly gameId: string

@@ -161,12 +161,10 @@ runtime answers `ping` with `pong` without waking the object.
   - A worker that declines a job has not failed it. The last worker of a job is no measure: a decline changes it, and on
     25 December four songs went to and fro between a machine that declined them and one that failed them.
   - The 30 minutes end the wait for a worker that is there and only ever declines.
-- **Own machines** (`ownMachines.ts`): a machine shows the words of its jobs to whoever sits at it. So a job of
-  `audition` goes only to a machine that belongs to its maker. Whose a machine is stands in `studioWorkers.ownerUid`
-  (migration 0027). The studio's owner sets it, no agent, on the machine's card or by
-  `PUT /workers/:id/owner` with `{ "uid": member | null }`; what a machine says about itself proves nothing. A machine
-  without an owner gets no such job. The claim itself asks for the owner, so no way of offering gets round it. Until
-  such a machine is free the job waits, and `waitsFor` on the job says for which.
+- **Shared machines:** every machine makes every member's work, whosever the machine is, a private sound of
+  `audition` too. So whoever sits at a machine can read the words of the job it makes. Whose a machine is stands in
+  `studioWorkers.ownerUid` (migration 0027). The studio's owner sets it, no agent, on the machine's card or by
+  `PUT /workers/:id/owner` with `{ "uid": member | null }`. It is a name on the card and decides no job.
 - **Claiming** is an optimistic in-memory reservation followed by a D1 compare-and-set
   (`claimJobForWorker`: `status = 'queued' AND claimedBy IS NULL`). A lost race releases the
   reservation and tries the next candidate, up to five times. The reservation stops concurrent

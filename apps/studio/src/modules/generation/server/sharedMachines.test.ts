@@ -1,9 +1,8 @@
-// Rules: worker-pool.md, Own machines: a sound for a game that is not public is made on its maker's own machines, or it
-// waits and says why. The routes, the dispatcher and D1 are the real ones; only the sockets are not.
+// Rules: worker-pool.md, Shared machines: every machine makes every member’s work, a private sound too, whosever it is.
+// The routes, the dispatcher and D1 are the real ones; only the sockets are not.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
-import type { GlobalJobView } from '../../../shared/types/worker'
-import { installTelemetrySink, type TelemetrySinkHandle } from '../../../test/telemetrySink'
+import { installTelemetrySink } from '../../../test/telemetrySink'
 import { registeredWorker } from '../../../test/worker/registeredWorker'
 import {
   OWNER_EMAIL,
@@ -34,12 +33,11 @@ type Who = { readonly cookie?: string; readonly headers?: Record<string, string>
 
 let studio: StudioWorker
 let orchestrator: WorkerConnectionsOrchestrator
-let telemetry: TelemetrySinkHandle
 let owner: Who & { readonly id: string }
 let friend: Who & { readonly id: string }
 
 beforeAll(async () => {
-  telemetry = installTelemetrySink()
+  installTelemetrySink()
   const hub = {
     idFromName: () => 'global',
     get: () => ({
@@ -109,83 +107,37 @@ const queue = async (projectId: string, who: Who = owner): Promise<string> => {
   return (await response.json<{ id: string }>()).id
 }
 
-const waitsFor = async (id: string) => {
-  const one = await studio.request(`${API}/jobs/${id}`, owner)
-  const { waitsFor: said } = await one.json<{ waitsFor?: string }>()
-  const listed = await studio.request(`${API}/jobs/all`, owner)
-  const { jobs } = await listed.json<{ jobs: GlobalJobView[] }>()
-  expect(jobs.find((job) => job.id === id)?.waitsFor).toBe(said)
-  return said
-}
-
 describe('a private sound', () => {
-  it('goes to its maker’s machine, whoever’s turn it is', async () => {
-    const theirs = await machine('friend-pc', friend.id)
-    const nobodys = await machine('desk')
-    const own = await machine('studio-pc', owner.id)
+  it.each([
+    ['a teammate’s machine', () => friend.id],
+    ['a machine nobody is named for', () => undefined],
+    ['its maker’s machine', () => owner.id],
+  ])('is made on %s', async (_whose, uid) => {
+    const { offers } = await machine('desk', uid())
     const id = await queue('audition', await agentOf(studio, owner.cookie!))
-    await vi.waitFor(() => expect(own.offers()).toEqual([id]))
-    expect([...theirs.offers(), ...nobodys.offers()]).toEqual([])
-    const decisions = telemetry.entries.map((entry) => JSON.stringify(entry)).join('\n')
-    expect(decisions).toContain('not a machine of its maker')
+    await vi.waitFor(() => expect(offers()).toEqual([id]))
   })
 
-  it('waits when none is known as its maker’s, says so, and starts once one is', async () => {
-    const desk = await machine('desk')
-    const theirs = await machine('friend-pc', friend.id)
-    const id = await queue('audition')
-    for (const other of [desk, theirs]) await other.beats()
-    expect([...desk.offers(), ...theirs.offers()]).toEqual([])
-    expect(await waitsFor(id)).toContain('no machine is known as yours yet')
-
-    await give(desk.workerId, owner.id)
-    expect(await waitsFor(id)).toBe('Waits for a machine of your own: desk.')
-    await theirs.beats()
-    await desk.beats()
-    expect(theirs.offers()).toEqual([])
-    expect(desk.offers()).toEqual([id])
-    expect(await waitsFor(id)).toBeUndefined()
-  })
-
-  it('is refused by the claim itself, for every machine but its maker’s', async () => {
-    const id = await queue('audition')
-    const repository = createRepository(createGraphicsDatabase(studio.env.STUDIO_DB))
-    const claims = async (workerId: string) =>
-      repository.claimJobForWorker({ gameId: 'audition', jobId: id, workerId })
-    const { workerId: nobodys } = await registeredWorker(studio, 'desk')
-    const { workerId: theirs } = await registeredWorker(studio, 'friend-pc')
-    await give(theirs, friend.id)
-    expect([await claims(nobodys), await claims(theirs), await claims('no-such')]).toEqual([
-      false,
-      false,
-      false,
-    ])
-    await give(nobodys, owner.id)
-    expect(await claims(nobodys)).toBe(true)
-  })
-
-  it('holds up no other job behind it', async () => {
-    const theirs = await machine('friend-pc', friend.id)
-    await queue('audition')
-    await theirs.beats()
-    const shared = await queue('harbour')
-    await vi.waitFor(() => expect(theirs.offers()).toEqual([shared]))
-    expect(await waitsFor(shared)).toBeUndefined()
-
-    await theirs.fails(shared)
-    await theirs.beats()
-    expect(theirs.offers()).toEqual([shared, shared])
-  })
-
-  it('is tried again on the same machine when only others’ machines are left', async () => {
+  it('goes to a teammate’s machine that comes free while its maker’s is busy', async () => {
     const own = await machine('studio-pc', owner.id)
+    const first = await queue('audition')
+    await vi.waitFor(() => expect(own.offers()).toEqual([first]))
+    const second = await queue('audition')
     const theirs = await machine('friend-pc', friend.id)
+    await theirs.beats()
+    expect(theirs.offers()).toEqual([second])
+    expect(own.offers()).toEqual([first])
+  })
+
+  it('is tried again on a teammate’s machine when its maker’s failed it', async () => {
+    const own = await machine('studio-pc', owner.id)
     const id = await queue('audition')
     await vi.waitFor(() => expect(own.offers()).toEqual([id]))
+    const theirs = await machine('friend-pc', friend.id)
     await own.fails(id)
-    await own.beats()
-    expect(own.offers()).toEqual([id, id])
-    expect(theirs.offers()).toEqual([])
+    await theirs.beats()
+    expect(theirs.offers()).toEqual([id])
+    expect(own.offers()).toEqual([id])
   })
 })
 

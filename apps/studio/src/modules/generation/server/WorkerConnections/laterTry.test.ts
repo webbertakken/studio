@@ -21,7 +21,7 @@ const stateOf = () =>
   studio.env.STUDIO_DB.prepare('SELECT status, retryAt FROM graphicsJobs').first()
 
 const offered = async () =>
-  (await repository.findQueuedJobForWorker('w1', capabilities(), [], () => false))?.id ?? null
+  (await repository.findQueuedJobForWorker(capabilities(), [], () => false))?.id ?? null
 
 const failedTimes = (attempts: number, retryable = true) =>
   repository.failJob({
@@ -86,7 +86,7 @@ describe('a job one machine failed and another declines', () => {
 
   const offeredTo = async (workerId: string) =>
     (
-      await repository.findQueuedJobForWorker(workerId, capabilities(), [], (job) =>
+      await repository.findQueuedJobForWorker(capabilities(), [], (job) =>
         isLeftToOthers([failing, declining], job, workerId, Date.now()),
       )
     )?.id ?? null

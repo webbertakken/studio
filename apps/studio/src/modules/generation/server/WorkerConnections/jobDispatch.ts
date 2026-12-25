@@ -6,7 +6,6 @@ import {
   pickWorkerForJob,
   type ConnectedWorker,
   type QueuedJob,
-  type QueuedJobRow,
 } from './candidateSelection'
 import { ModelRefusals } from './modelRefusals'
 import { parseModelSourceJson } from './parseModelSource'
@@ -101,10 +100,9 @@ export class JobDispatch {
       // A paused worker keeps its connection but takes no new job.
       if (fresh.paused) return
       const candidate = (await this.repo.findQueuedJobForWorker(
-        fresh.workerId,
         fresh.capabilities,
         ModelRefusals.active(fresh.refusedModels, this.clock()),
-        (job) => this.isLeftToOthers(job, fresh.workerId),
+        (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId, this.clock()),
       )) as StoredJob | null
       if (!candidate) return
       const session = store.get(caller.workerId)
@@ -137,9 +135,8 @@ export class JobDispatch {
    * and CAS-claim it for them.  Loses-race iterations skip the
    * losing worker and try the next-best.
    */
-  async dispatchToBestCandidate(notice: QueuedJob): Promise<void> {
+  async dispatchToBestCandidate(job: QueuedJob): Promise<void> {
     const store = this.getStore()
-    const job: QueuedJob = { ...notice, onlyOn: await this.repo.machinesFor(notice) }
     const tried = new Set<string>()
     for (let attempt = 0; attempt < 5; attempt++) {
       const candidates = store
@@ -202,16 +199,6 @@ export class JobDispatch {
       })
       return
     }
-  }
-
-  /** `isLeftToOthers`, asking whose machines may have the job only when there is another worker to leave it to. */
-  private async isLeftToOthers(job: QueuedJobRow, workerId: string): Promise<boolean> {
-    const now = this.clock()
-    if (!isLeftToOthers(this.connectedWorkers(), job, workerId, now)) return false
-    const onlyOn = await this.repo.machinesFor({ gameId: job.gameId, jobId: job.id })
-    return (
-      onlyOn === null || isLeftToOthers(this.connectedWorkers(), { ...job, onlyOn }, workerId, now)
-    )
   }
 
   /** Every worker that said hello, as the matcher reads it. */
