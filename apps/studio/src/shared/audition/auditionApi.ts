@@ -85,7 +85,11 @@ export type SettledSound = {
   readonly pool: readonly (SoundChoice['pool'][number] &
     Pick<Take, 'prompt' | 'model' | 'seed'> & { readonly licence: string | null })[]
 }
-export type Pulled = { readonly sounds: readonly SettledSound[] }
+export type Pulled = {
+  /** The loudness every sound is handed out at, times its own gain: K-weighted dB over its loudest tenth of a second. */
+  readonly heardDb: number
+  readonly sounds: readonly SettledSound[]
+}
 
 /** The folder every game's files lie in; the public download serves nothing of it. */
 export const AUDITION_FOLDER = 'audition'

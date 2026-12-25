@@ -97,6 +97,15 @@ describe('a song\u2019s words', () => {
     expect(words.run).toHaveBeenCalledTimes(1)
   })
 
+  it('draw the scene the model wrote for a song whose maker named it in two words', async () => {
+    const words = answering({
+      [SONG_WORDS_MODELS[0]]: { response: '{"title": "Loose Change", "imagePrompt": "coins"}' },
+    })
+    const named = await songWordsFor(counted(words), MAKER, { ...song, title: 'Loose Change' }, 1)
+    expect(named).toEqual({ title: 'Loose Change', coverPrompts: ['coins'] })
+    expect(words.run).toHaveBeenCalledTimes(1)
+  })
+
   it('come from the next model when the first fails or does not read', async () => {
     const words = answering({
       [SONG_WORDS_MODELS[0]]: new Error('5028: deprecated'),

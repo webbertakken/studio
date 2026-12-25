@@ -18,6 +18,7 @@ import {
   type Standing,
 } from '../../../shared/audition/auditionApi'
 import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
+import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games, noSuchGame } from './games'
 import { Push } from './push'
@@ -67,15 +68,19 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     const pulled = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game.id)
     return context.json(pulled satisfies Pulled)
   })
-  .get('/pull/files/:file', async (context) => {
+  .get('/pull/sounds/:moment/:sound', async (context) => {
     const game = await ofKey(context)
+    const { moment, sound } = context.req.param()
     const { sounds } = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game.id)
-    const file = context.req.param('file')
-    const isSettled = sounds.some(({ pool }) => pool.some((one) => one.take === file))
-    const answer = isSettled
-      ? await GameFiles.answer(context.env.STUDIO_ASSETS, game.id, file, context.req.raw)
-      : null
-    return answer ?? refuse(404, 'not_found', 'No such settled sound')
+    const settled = sounds
+      .find((one) => one.moment === moment)
+      ?.pool.find((one) => one.id === sound)
+    if (settled === undefined) return refuse(404, 'not_found', 'No such settled sound')
+    const finished = await FinishedSound.finish(context.env.STUDIO_ASSETS, game.id, settled)
+    return context.body(finished, 200, {
+      'Content-Type': 'audio/wav',
+      'Cache-Control': 'private, no-store',
+    })
   })
 
 /** The game of the address with what the caller may do with it, or the one 404. */

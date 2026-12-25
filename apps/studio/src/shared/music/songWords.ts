@@ -48,6 +48,12 @@ const words = (text: string) =>
     .map((word) => word.replace(/^[-]+|[-]+$/gu, ''))
     .filter((word) => word.length > 0)
 
+/** The first three words of a title that was written, or null when it has fewer. */
+const threeWordsOf = (title: unknown): string | null => {
+  const named = typeof title === 'string' ? words(title).slice(0, 3) : []
+  return named.length < 3 ? null : named.join(' ')
+}
+
 export type SongNaming = {
   /** The maker's title, or null to have the studio name the song. */
   readonly title: string | null
@@ -133,13 +139,17 @@ export const SongWords = {
   },
 
   /**
-   * The title (its first three words) and a prompt for each of `pictures` of an answer, or null for one that does not
-   * read. A take the answer wrote no scene for gets another view of the first.
+   * The title and a prompt for each of `pictures` of an answer, or null for one that does not read. The title is the
+   * one the maker `given`, whatever the answer calls the song, else the answer's first three words. A take the answer
+   * wrote no scene for gets another view of the first.
    */
-  read: (answer: unknown, pictures: number): SongWordsAnswer | null => {
+  read: (
+    answer: unknown,
+    pictures: number,
+    given: string | null = null,
+  ): SongWordsAnswer | null => {
     const value = firstJsonObject(textOf(answer))
     if (!isPlainObject(value)) return null
-    const title = value.title
     const written = value.imagePrompts ?? value.imagePrompt ?? value.image_prompt ?? value.prompt
     const scenes = [written]
       .flat()
@@ -147,11 +157,10 @@ export const SongWords = {
       .map((scene) => scene.trim().slice(0, PROMPT_MAX))
       .filter((scene) => scene !== '')
     const [first] = scenes
-    if (typeof title !== 'string' || first === undefined) return null
-    const named = words(title).slice(0, 3)
-    if (named.length < 3) return null
+    const title = given ?? threeWordsOf(value.title)
+    if (title === null || first === undefined) return null
     return {
-      title: named.join(' '),
+      title,
       imagePrompts: Array.from(
         { length: pictures },
         (_, take) => scenes[take] ?? viewOf(first, take),

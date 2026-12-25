@@ -45,6 +45,10 @@ it, neither a sheet, a line, a prompt nor a picture.
 - A game that asks `look` and hears of no change is up to date. So its own check needs no file of its own.
 - `GET /audition/pull` answers what is settled: per moment its pool, and per sound its file, tuning, words, prompt, model
   and licence. The game writes that into its repository as one change. It never loads from the studio while it is played.
+- `GET /audition/pull/sounds/<moment>/<id>` hands out one settled sound as it was heard when it was chosen: a WAV file at
+  its pitch, its length and its loudness, computed as the page does. Every sound stands at one loudness, which the pull
+  names as `heardDb`, times its own gain. So a game raises all sounds of a moment by one number: as loud as the sound
+  they replace.
 - The first push names the game. A sheet of another game is refused.
 
 | The game                                  | The choice                                              |

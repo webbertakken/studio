@@ -1,7 +1,7 @@
 // Rules: audition.md, Sounds: a sound bent a little is the same sound at another pitch or another length, never both by
 // accident.
 import { describe, expect, it } from 'vitest'
-import { bentSamples } from './stretch'
+import { bentSamples } from './bend'
 
 const RATE = 44_100
 const tone = (hertz: number, seconds: number) =>

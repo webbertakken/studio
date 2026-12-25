@@ -1,9 +1,9 @@
-import { Decibels } from '../../../shared/audition/ear/decibels'
+import { bentSamples } from '../../../shared/audition/ear/bend'
+import { Heard } from '../../../shared/audition/ear/heard'
 import { Level } from '../../../shared/audition/ear/level'
 import { Shape } from '../../../shared/audition/ear/shape'
 import { Sound } from '../../../shared/audition/ear/sound'
 import type { BentSound } from '../../../shared/audition/soundChoice'
-import { bentSamples } from './stretch'
 
 /**
  * Plays a sound the moment it is asked for (docs/specs/010-audition/audition.md, Sounds; Loudness): what a moment holds
@@ -33,7 +33,6 @@ type Decoded = Known & {
   readonly peak: number
 }
 
-const LOUDNESS_DB = -26.6
 const OUTLINE_STEPS = 24
 const FADE_SECONDS = 0.008
 
@@ -47,10 +46,6 @@ const read = (buffer: AudioBuffer): Decoded => {
     peak: Sound.peak(sound),
   }
 }
-
-/** What lays a sound at the one loudness, times its own gain, and never past what a speaker can say. */
-const gainOf = ({ level, peak }: Decoded, gain: number): number =>
-  Math.min(Decibels.toAmplitude(LOUDNESS_DB - level) * gain, 1 / Math.max(peak, 1e-6))
 
 const bentBuffer = (context: AudioContext, from: AudioBuffer, voice: Voice): AudioBuffer => {
   if (voice.semitones === 0 && voice.stretch === 1) return from
@@ -111,7 +106,7 @@ export const createEars = (
       const source = context.createBufferSource()
       const gain = context.createGain()
       source.buffer = bentBuffer(context, sound.buffer, voice)
-      gain.gain.value = gainOf(sound, voice.gain)
+      gain.gain.value = Heard.gainOf(sound, voice.gain)
       source.connect(gain).connect(context.destination)
       source.start()
       playing = { source, gain }

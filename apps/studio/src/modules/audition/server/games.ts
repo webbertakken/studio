@@ -21,6 +21,7 @@ import {
   type Take,
 } from '../../../shared/audition/auditionApi'
 import { CueSheet } from '../../../shared/audition/cueSheet'
+import { HEARD_DB } from '../../../shared/audition/ear/heard'
 import { licenceOf } from '../../../shared/audition/licences'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
 import { sha256Hex } from '../../../shared/kernel'
@@ -237,6 +238,7 @@ const settled = async (db: Database, gameId: string): Promise<Pulled> => {
   ])
   const made = new Map(takes.map((one) => [`${one.momentId}/${one.file}`, one]))
   return {
+    heardDb: HEARD_DB,
     sounds: sounds.map((row) => ({
       moment: row.momentId,
       settledAt: row.changedAt.toISOString(),

@@ -1,6 +1,8 @@
 // Rules: docs/specs/010-audition/audition.md, The push.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenGame, Pulled, PushLook } from '../../../shared/audition/auditionApi'
+import { Heard, HEARD_DB } from '../../../shared/audition/ear/heard'
+import { Wav } from '../../../shared/audition/ear/wav'
 import { docks, harbour, lamp, storm } from '../../../shared/audition/harbourLights.fixture'
 import {
   OWNER_EMAIL,
@@ -210,6 +212,9 @@ describe('what was chosen, after a push', () => {
 })
 
 describe('a pull', () => {
+  const finished = (moment: string, id: string) =>
+    audition.byKey(key, 'GET', `/pull/sounds/${moment}/${id}`)
+
   it('answers what is settled, each sound with its words, its model and its licence', async () => {
     await audition.push(key)
     const file = await audition.make(game, owner, { place: 4 })
@@ -217,6 +222,7 @@ describe('a pull', () => {
     await audition.choose(game, owner, 'boat.docks', { files: [file] })
     await audition.choose(game, owner, 'lamp.lit', { files: [open], settled: false })
     const pulled = await audition.answerOf<Pulled>(await audition.byKey(key, 'GET', '/pull'), 200)
+    expect(pulled.heardDb).toBe(HEARD_DB)
     expect(pulled.sounds).toMatchObject([
       {
         moment: 'boat.docks',
@@ -234,7 +240,39 @@ describe('a pull', () => {
         ],
       },
     ])
-    expect((await audition.byKey(key, 'GET', `/pull/files/${file}`)).status).toBe(200)
-    expect((await audition.byKey(key, 'GET', `/pull/files/${open}`)).status).toBe(404)
+  })
+
+  it('hands out a settled sound as it was heard when it was chosen', async () => {
+    await audition.push(key)
+    const rate = 44_100
+    const samples = Float32Array.from({ length: rate / 5 }, (_, at) => Math.sin(at / 16))
+    const sound = Wav.write({ rate, samples }).buffer
+    const file = await audition.make(game, owner, { sound })
+    const tuning = { semitones: 3, stretch: 1.5, gain: 0.5 }
+    await audition.choose(game, owner, 'boat.docks', { files: [file], tuning })
+
+    const answer = await finished('boat.docks', file)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get('Content-Type')).toBe('audio/wav')
+    expect(new Uint8Array(await answer.arrayBuffer())).toEqual(
+      Wav.write(Heard.heard(Wav.read(new Uint8Array(sound))!, tuning)),
+    )
+  })
+
+  it('hands out no sound that is still open, nor one of another moment', async () => {
+    await audition.push(key)
+    const file = await audition.make(game, owner)
+    const open = await audition.make(game, owner, { moment: 'lamp.lit' })
+    await audition.choose(game, owner, 'boat.docks', { files: [file] })
+    await audition.choose(game, owner, 'lamp.lit', { files: [open], settled: false })
+    expect((await finished('lamp.lit', open)).status).toBe(404)
+    expect((await finished('boat.docks', open)).status).toBe(404)
+  })
+
+  it('says so when a sound is no WAV file', async () => {
+    await audition.push(key)
+    const file = await audition.make(game, owner)
+    await audition.choose(game, owner, 'boat.docks', { files: [file] })
+    expect((await finished('boat.docks', file)).status).toBe(415)
   })
 })

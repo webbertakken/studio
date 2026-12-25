@@ -67,4 +67,16 @@ const answer = async (
   })
 }
 
-export const GameFiles = { namesOf, keep, answer } as const
+/** A file's bytes, or null when the game has no such file. */
+const read = async (
+  bucket: R2Bucket,
+  gameId: string,
+  name: string,
+): Promise<Uint8Array<ArrayBuffer> | null> => {
+  const kept = await retryTransientR2Op(() => bucket.get(folderOf(gameId) + name), {
+    label: 'read a file of a game',
+  })
+  return kept === null ? null : new Uint8Array(await kept.arrayBuffer())
+}
+
+export const GameFiles = { namesOf, keep, answer, read } as const

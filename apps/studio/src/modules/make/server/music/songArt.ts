@@ -49,7 +49,7 @@ const wordsQuestion = (song: SongNaming, takes: number) => ({
   maxTokens: WORDS_TOKENS.title + WORDS_TOKENS.cover * takes,
   temperature: WORDS_TEMPERATURE,
   read: (answer: unknown) => {
-    const read = SongWords.read(answer, takes)
+    const read = SongWords.read(answer, takes, song.title)
     return read === null
       ? Result.fail({ message: `the answer did not read: ${answerExcerpt(answer)}` })
       : Result.ok(read)
@@ -83,7 +83,7 @@ export async function songWordsFor(
             model: id,
             misses,
           })
-        return { title: song.title ?? answer.value.title, coverPrompts: answer.value.imagePrompts }
+        return { title: answer.value.title, coverPrompts: answer.value.imagePrompts }
       }
       misses.push(`${id}: ${answer.violation.message}`)
     }
