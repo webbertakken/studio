@@ -588,6 +588,7 @@ export class WorkerConnectionsOrchestrator {
     await this.repo.failJob({
       jobId,
       gameId: session.currentJob.gameId,
+      workerId: session.workerId,
       error,
       retryable,
       previousAttempts: session.currentJob.attempts,

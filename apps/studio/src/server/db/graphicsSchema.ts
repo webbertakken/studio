@@ -59,6 +59,8 @@ export const graphicsJobs = sqliteTable(
     maker: text('maker'),
     /** A queued job that ran out of attempts is offered to no machine before this time (migration 0025). */
     retryAt: text('retryAt'),
+    /** JSON `FailedOn`: the machines it failed on, each with when (migration 0026). */
+    failedOn: text('failedOn'),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.id] })],
 )

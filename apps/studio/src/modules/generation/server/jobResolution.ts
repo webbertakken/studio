@@ -5,12 +5,13 @@
  */
 import { sql } from 'drizzle-orm'
 
-/** A job queued anew is no longer resolved, and waits for no later try. */
+/** A job queued anew is no longer resolved, waits for no later try, and has failed nowhere. */
 export const QUEUED_ANEW = {
   resolvedAt: null,
   resolvedBy: null,
   resolution: null,
   retryAt: null,
+  failedOn: null,
 } as const
 
 /** The same for an upsert's `set`, which writes SQL. */
@@ -19,4 +20,5 @@ export const QUEUED_ANEW_SQL = {
   resolvedBy: sql`NULL`,
   resolution: sql`NULL`,
   retryAt: sql`NULL`,
+  failedOn: sql`NULL`,
 } as const

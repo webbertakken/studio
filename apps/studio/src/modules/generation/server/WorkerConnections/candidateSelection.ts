@@ -16,6 +16,7 @@ import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
 import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
+import { FailedOn } from './failedOn'
 import { parseModelSourceJson } from './parseModelSource'
 import type { CurrentJob } from './sessionStore'
 
@@ -161,26 +162,28 @@ function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean;
   return { eligible: true, reason: 'eligible' }
 }
 
-/** What tells whether a queued job is another try, and after which worker. */
+/** A queued job with the workers it failed on. */
 type TriedJob = WorkAsked & {
-  readonly attempts: number
-  readonly lastWorkerId: string | null
+  readonly failedOn: string | null
 }
 
 /**
  * Whether `workerId` leaves this job to another worker (worker-pool.md, "Another try, another
- * worker"): its last attempt failed on `workerId`, and another connected worker could take it, now
- * or once it is free. What breaks on one machine then does not spend every attempt there.
+ * worker"): it failed on `workerId` lately, and another connected worker it did not fail on could
+ * take it, now or once it is free. What breaks on one machine then does not spend every attempt there.
  */
 export function isLeftToOthers(
   workers: readonly ConnectedWorker[],
   job: TriedJob,
   workerId: string,
+  now: number,
 ): boolean {
-  if (job.attempts === 0 || job.lastWorkerId !== workerId) return false
+  const failedOn = FailedOn.read(job.failedOn)
+  if (!FailedOn.isRecent(failedOn, workerId, now)) return false
   return workers.some(
     (other) =>
-      other.workerId !== workerId && eligibilityOf({ ...other, currentJobId: null }, job).eligible,
+      !FailedOn.isRecent(failedOn, other.workerId, now) &&
+      eligibilityOf({ ...other, currentJobId: null }, job).eligible,
   )
 }
 
@@ -358,10 +361,12 @@ export async function releaseClaim(
     reason: string
   },
 ): Promise<void> {
+  const now = Date.now()
   await database
     .update(graphicsJobs)
     .set({
-      ...nextTry({ ...args, retryable: true, now: Date.now() }),
+      ...nextTry({ ...args, retryable: true, now }),
+      failedOn: FailedOn.with(args.workerId, now),
       lastError: RunInputs.unsaid(args.reason),
       claimedBy: null,
       claimedAt: null,
