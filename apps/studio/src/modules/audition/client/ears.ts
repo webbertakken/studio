@@ -34,7 +34,7 @@ type Decoded = Known & {
 }
 
 const LOUDNESS_DB = -26.6
-const OUTLINE_STEPS = 14
+const OUTLINE_STEPS = 24
 const FADE_SECONDS = 0.008
 
 const read = (buffer: AudioBuffer): Decoded => {

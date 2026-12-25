@@ -239,6 +239,7 @@
   max-height: 34px;
   align-self: center;
   fill: var(--work-light);
+  opacity: 0.8;
 }
 .aud-pad[data-heard] .aud-outline {
   opacity: 0.45;
@@ -1281,7 +1282,9 @@ button.app-people {
   }
   .side-word {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
   }
   .more-tools {
     flex-wrap: wrap;
@@ -1378,6 +1381,12 @@ button.app-people {
   .desk-one .thirty {
     grid-auto-rows: 64px;
   }
+  .desk-one .thirty-one {
+    grid-auto-rows: 72px;
+  }
+  .thirty:not(.thirty-one) .aud-pad-name {
+    -webkit-line-clamp: 2;
+  }
   .aud-outline {
     height: 13px;
   }
@@ -1427,7 +1436,7 @@ button.app-people {
   }
   .aud-bar .aud-commands {
     display: grid;
-    grid-template-columns: repeat(4, auto);
+    grid-template-columns: repeat(5, auto);
     justify-content: space-between;
   }
 }

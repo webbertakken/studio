@@ -15,7 +15,7 @@ const COMMAND = {
   today: { label: 'Today’s', key: 'C', icon: <History aria-hidden /> },
   pool: { label: 'Put it in', key: 'V', icon: <Plus aria-hidden /> },
   settle: { label: 'Next moment', key: 'Enter', icon: <Check aria-hidden /> },
-  undo: { label: 'Undo', key: '⌫', icon: <Undo2 aria-hidden />, onlyDesk: true },
+  undo: { label: 'Undo', key: '⌫', icon: <Undo2 aria-hidden /> },
 } as const satisfies Record<
   Command,
   { label: string; key: string; icon: ReactNode; onlyDesk?: boolean }
