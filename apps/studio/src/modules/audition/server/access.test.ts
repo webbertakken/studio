@@ -276,6 +276,45 @@ describe('choosing', () => {
     expect(strange.status).toBe(400)
   })
 
+  it('keeps every sound that was made while refining, however many', async () => {
+    const files = Array.from(
+      { length: 120 },
+      (_, index) => `${String(index).padStart(64, '0')}.wav`,
+    )
+    await studio.env.STUDIO_DB.batch(
+      files.map((name, index) =>
+        studio.env.STUDIO_DB.prepare(
+          `INSERT INTO auditionTake (gameId, momentId, file, place, name, prompt, model, seed, madeBy, madeAt)
+           SELECT gameId, 'lamp.lit', ?, ?, name, prompt, model, seed, madeBy, madeAt FROM auditionTake LIMIT 1`,
+        ).bind(name, 30 + (index % 10)),
+      ),
+    )
+    const more = files.map((take, index) => ({
+      id: `row${Math.floor(index / 10)}.${index % 10}`,
+      take,
+      name: `Rope ${index}`,
+      row: {
+        id: `row${Math.floor(index / 10)}`,
+        way: 'words',
+        from: 'Rope',
+        source: { take: files[0], semitones: -3, stretch: 1.2 },
+        far: 0.4,
+        at: 1_766_600_000_000 + index,
+      },
+    }))
+    const kept = await audition.call(`/games/${game}/sounds/lamp.lit`, {
+      method: 'PUT',
+      ...owner,
+      body: JSON.stringify({ choice: { pool: [], more, settled: false }, revision: 0 }),
+    })
+    expect(kept.status).toBe(200)
+    const { sounds } = await audition.answerOf<OpenGame>(
+      await audition.call(`/games/${game}`, owner),
+      200,
+    )
+    expect(sounds['lamp.lit']?.more).toMatchObject(more)
+  })
+
   it('refuses a ninth sound, one twice, and a settled moment without a sound', async () => {
     const nine = Array.from({ length: 9 }, () => file)
     for (const files of [nine, [file, file], []])

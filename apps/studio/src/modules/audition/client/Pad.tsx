@@ -1,6 +1,7 @@
 import { Check, Plus, X } from 'lucide-react'
+import { memo } from 'react'
 import { handsFree } from './handsFree'
-import type { DeskState, StandingSound } from './soundsDesk'
+import type { DeskState, SoundsDesk, StandingSound } from './soundsDesk'
 
 /** One sound as a pad: its key, its outline and its name; it says by shape whether it was heard and whether it is in. */
 
@@ -33,6 +34,7 @@ const Outline = ({ shape }: { readonly shape: readonly number[] }) => (
 )
 
 type Props = {
+  readonly desk: Pick<SoundsDesk, 'press' | 'pool'>
   readonly sound: StandingSound
   readonly name: string
   readonly label: string | null
@@ -41,14 +43,14 @@ type Props = {
   readonly isIn: boolean
   readonly isInHand: boolean
   readonly mayChoose: boolean
+  /** What is heard now, when it is this sound; else null. */
   readonly sounding: DeskState['sounding']
-  readonly onPress: () => void
-  readonly onPool: () => void
 }
 
-export const Pad = (props: Props) => {
-  const { sound, name, label, shape, isHeard, isIn, isInHand, mayChoose, sounding } = props
-  const isSounding = sounding?.id === sound.id && sounding.seconds > 0
+/** Drawn anew only when something of its own changed, as a page of refined sounds holds a thousand and more. */
+export const Pad = memo(function Pad(props: Props) {
+  const { desk, sound, name, label, shape, isHeard, isIn, isInHand, mayChoose, sounding } = props
+  const isSounding = sounding !== null && sounding.seconds > 0
   return (
     <div className="pad-place">
       <button
@@ -61,7 +63,7 @@ export const Pad = (props: Props) => {
           .filter((word) => word !== null)
           .join(', ')}
         {...handsFree}
-        onClick={props.onPress}
+        onClick={() => desk.press(sound)}
       >
         {isSounding ? (
           <span
@@ -86,11 +88,11 @@ export const Pad = (props: Props) => {
           aria-label={isIn ? `Take ${sound.name} out of the pool` : `Put ${sound.name} in the pool`}
           title={isIn ? 'Out of the pool, V' : 'In the pool, V'}
           {...handsFree}
-          onClick={props.onPool}
+          onClick={desk.pool}
         >
           {isIn ? <X aria-hidden /> : <Plus aria-hidden />}
         </button>
       ) : null}
     </div>
   )
-}
+})

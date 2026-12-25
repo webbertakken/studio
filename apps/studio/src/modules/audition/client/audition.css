@@ -907,7 +907,7 @@ button.app-people {
   font-size: var(--text-label);
   white-space: nowrap;
 }
-.dial[data-off] {
+.dial[data-off] input {
   opacity: 0.35;
 }
 .dial input[data-zones]::-webkit-slider-runnable-track {
@@ -1001,8 +1001,60 @@ button.app-people {
 .more-rows {
   display: contents;
 }
+/* A row off the screen is not laid out, so that hundreds cost no more than a few. The room round it is for outlines. */
 .more-row {
-  scroll-margin-block: 16px;
+  margin: -5px;
+  padding: 5px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 83px;
+  scroll-margin-block: 76px 16px;
+}
+.more-from {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.more-from[data-kept] {
+  grid-template-columns: minmax(84px, 116px) minmax(0, 1fr);
+}
+.more-from .side-word {
+  justify-items: start;
+}
+.more-from .side-word b {
+  max-width: 100%;
+}
+.side-word .more-asked {
+  color: var(--room-text);
+}
+.more-go small {
+  font-size: 0.8125rem;
+  font-weight: 480;
+}
+.more-source .pad-place {
+  height: 73px;
+}
+.more-source .aud-pad {
+  height: 100%;
+  align-content: start;
+  gap: 2px;
+  padding: 6px 7px;
+}
+.more-source .aud-pad-head {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.more-source .aud-outline {
+  height: 14px;
+}
+.more-source .aud-pad-name {
+  font-size: 0.75rem;
+  line-height: 1.15;
+}
+.dial output {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
 }
 .pad-making {
   display: grid;
@@ -1020,7 +1072,7 @@ button.app-people {
 }
 .more-clear {
   min-height: 24px;
-  margin-left: 8px;
+  margin-left: -4px;
   padding: 0 4px;
   border: 0;
   border-radius: 6px;
@@ -1241,6 +1293,19 @@ button.app-people {
     grid-template-columns: 58px 84px 50px;
   }
 }
+/* However far down the rows go, ten more of any of them is one press away. */
+@media (min-width: 1101px) and (min-height: 700px) {
+  .desk-one {
+    scroll-padding-top: 64px;
+  }
+  .row-under > .more {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    padding-block: 8px;
+    background: var(--room-ground);
+  }
+}
 @media (max-width: 1100px) {
   .row {
     --picture: 100%;
@@ -1382,7 +1447,7 @@ button.app-people {
     grid-auto-rows: 64px;
   }
   .desk-one .thirty-one {
-    grid-auto-rows: 72px;
+    grid-auto-rows: 78px;
   }
   .thirty:not(.thirty-one) .aud-pad-name {
     max-height: 2.3em;
@@ -1505,5 +1570,29 @@ button.app-people {
   }
   .ring {
     animation: none;
+  }
+}
+@media (pointer: coarse) {
+  .more-three button,
+  .more-go,
+  .more-clear,
+  .app-people {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+  }
+  .more-clear {
+    text-align: left;
+  }
+  .audition input[type='range'] {
+    height: var(--target-min);
+  }
+  .pad-add {
+    width: var(--target-min);
+    height: var(--target-min);
+  }
+}
+@media (max-width: 340px) {
+  .thirty-one .aud-pad {
+    padding-inline: 3px;
   }
 }

@@ -5,6 +5,9 @@ import type { SoundsDesk, StandingSound } from './soundsDesk'
 
 /** Sounds side by side, each on its pad. */
 
+/** A sound that is not here yet has no shape. */
+export const NO_SHAPE: Known['shape'] = []
+
 export type PadsProps = {
   readonly desk: SoundsDesk
   readonly sounds: readonly StandingSound[]
@@ -22,17 +25,16 @@ export const Pads = ({ desk, sounds, known, mayChoose, nameOf, labels }: PadsPro
     return (
       <Pad
         key={sound.id}
+        desk={desk}
         sound={sound}
         name={nameOf?.(sound) ?? sound.name}
         label={labels ? Keys.labelOf(place) : null}
-        shape={known.get(sound.file)?.shape ?? []}
+        shape={known.get(sound.file)?.shape ?? NO_SHAPE}
         isHeard={heard.has(`${moment}/${sound.id}`)}
         isIn={isIn}
         isInHand={isInHand}
         mayChoose={mayChoose}
-        sounding={sounding}
-        onPress={() => desk.press(sound)}
-        onPool={desk.pool}
+        sounding={sounding?.id === sound.id ? sounding : null}
       />
     )
   })

@@ -19,7 +19,10 @@ const struck = Wav.write({
 const silence = Wav.write({ rate: RATE, samples: new Float32Array(RATE) })
 
 const rope: SoundIdea = { name: 'Rope on wood', prompt: 'A wet rope thrown on planks.' }
-const asked = { moment: 'boat.docks', way: 'again' as const, from: rope, far: 0.5, before: 0 }
+const source = { take: `${'a'.repeat(64)}.wav`, semitones: 0, stretch: 1 }
+const row = { id: 'row', way: 'again' as const, from: 'Rope on wood', source, at: 7 }
+const asked = { moment: 'boat.docks', row, from: rope, names: ['Rope on wood'] }
+const askedWords = { ...asked, row: { ...row, way: 'words' as const, far: 0.9 } }
 
 /** A studio whose queue has done every job at once, unless a test says otherwise. */
 const studioOf = (keeps: { rows: unknown } = { rows: [] }) => {
@@ -66,7 +69,6 @@ const studioOf = (keeps: { rows: unknown } = { rows: [] }) => {
     file,
     wait: () => new Promise((resolve) => setTimeout(resolve)),
     seed: () => (seeds += 1),
-    newId: () => 'row',
     kept: {
       read: () => keeps.rows,
       write: (rows) => {
@@ -85,7 +87,7 @@ const studioOf = (keeps: { rows: unknown } = { rows: [] }) => {
 describe('the same words, another try', () => {
   it('makes ten with the same words, each from another beginning', async () => {
     const { maker, queue, arrived, idle } = studioOf()
-    await maker.ten({ ...asked, before: 2 })
+    await maker.ten({ ...asked, names: ['Rope on wood', 'Rope on wood, try 2', 'Oar, try 9'] })
     await idle()
 
     const orders = queue.mock.calls.map(([order]) => order)
@@ -100,7 +102,24 @@ describe('the same words, another try', () => {
     expect(arrived).toHaveBeenCalledTimes(10)
     expect(arrived.mock.calls[0]?.[1]).toMatchObject({
       id: 'row.0',
-      row: { id: 'row', way: 'again', from: 'Rope on wood' },
+      row,
+    })
+  })
+
+  it('goes on from a sound that was bent, and from the tries that are still being made', async () => {
+    const { maker, look, arrived } = studioOf()
+    look.mockResolvedValue({ ok: true, value: { status: 'running' } })
+    await maker.ten(asked)
+    const bent = { ...row, id: 'next', source: { ...source, semitones: -3, stretch: 1.4 } }
+    await maker.ten({ ...asked, row: bent, from: { ...rope, name: 'Rope on wood, try 4' } })
+    look.mockResolvedValue({ ok: true, value: { status: 'done' } })
+    await vi.waitFor(() => expect(arrived).toHaveBeenCalledTimes(20))
+    const next = arrived.mock.calls.map(([, sound]) => sound).filter((one) => one.row.id === 'next')
+    expect(next[0]).toMatchObject({
+      name: 'Rope on wood, try 11',
+      semitones: -3,
+      stretch: 1.4,
+      row: bent,
     })
   })
 
@@ -122,7 +141,7 @@ describe('the same words, another try', () => {
 describe('other words', () => {
   it('asks for ideas first, as far off as the slider stands', async () => {
     const { maker, ideas, queue, arrived, idle } = studioOf()
-    const asking = maker.ten({ ...asked, way: 'words', far: 0.9 })
+    const asking = maker.ten(askedWords)
     expect(maker.get().asking).toBe('words')
     await asking
     expect(maker.get().asking).toBeNull()
@@ -135,7 +154,7 @@ describe('other words', () => {
   it('says why there are none, and queues nothing', async () => {
     const { maker, ideas, queue, say } = studioOf()
     ideas.mockResolvedValueOnce({ ok: false, why: 'Today’s words are used up' })
-    await maker.ten({ ...asked, way: 'words' })
+    await maker.ten(askedWords)
     expect(say).toHaveBeenCalledWith('Today’s words are used up')
     expect(queue).not.toHaveBeenCalled()
     expect(maker.get()).toEqual({ rows: [], asking: null })
@@ -179,8 +198,8 @@ describe('a row under way', () => {
     look.mockResolvedValue({ ok: true, value: waiting })
     await maker.ten(asked)
     await vi.waitFor(() => expect(maker.get().rows[0]?.waits).toBe('Waits for a free machine.'))
-    expect(maker.underway('boat.docks')).toBe(10)
-    expect(maker.underway('lamp.lit')).toBe(0)
+    expect(maker.get().rows[0]).toMatchObject({ ...asked.row, moment: 'boat.docks' })
+    expect(maker.get().rows[0]?.wanted).toHaveLength(10)
     maker.leave()
   })
 

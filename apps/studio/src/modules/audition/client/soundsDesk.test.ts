@@ -49,6 +49,7 @@ const deskOf = (game = gameOf()) => {
     save,
     look,
     now: () => clock,
+    clock: () => 1_000 + clock + ids,
     newId: () => `row${(ids += 1)}`,
     after: (milliseconds: number, run: () => void) => {
       const one = { at: clock + milliseconds, run }
@@ -202,6 +203,58 @@ describe('the choice of a moment', () => {
     desk.pool()
     desk.bendTen(0.5)
     expect([names(), desk.more()]).toEqual([[], []])
+  })
+})
+
+describe('refining', () => {
+  it('goes from a sound to one of its ten and on, each row knowing what it came from', () => {
+    const { desk } = deskOf()
+    desk.press(desk.thirty()[0])
+    for (let step = 0; step < 12; step += 1) {
+      desk.bendTen(0)
+      const [latest] = desk.rows()
+      desk.press(desk.more().find((one) => one.id === `${latest?.id}.0`))
+    }
+    expect(desk.more()).toHaveLength(120)
+    expect(desk.get().notice).toBeNull()
+    const [latest, before] = desk.rows()
+    expect(latest).toMatchObject({
+      way: 'bend',
+      far: 0,
+      from: 'a0, higher',
+      source: { semitones: 11 },
+    })
+    expect(before).toMatchObject({ source: { semitones: 10 } })
+    expect(desk.sourceOf(latest!)).toMatchObject({ file: file('a', 0), semitones: 11 })
+  })
+
+  it('goes on from the sound as the sliders have it', () => {
+    const { desk } = deskOf()
+    desk.press(desk.thirty()[0])
+    desk.bend({ semitones: -4 })
+    desk.bend({ stretch: 1.5 })
+    expect(desk.begin('again', 0.4)).toMatchObject({
+      source: { take: file('a', 0), semitones: -4, stretch: 1.5 },
+    })
+    expect(desk.begin('again', 0.4)).not.toHaveProperty('far')
+  })
+
+  it('walks the page as it stands: the thirty, then the latest row, its source before its ten', async () => {
+    const { desk } = deskOf()
+    desk.press(desk.thirty()[1])
+    desk.bendTen(0.2)
+    desk.bendTen(0.6)
+    const [latest, older] = desk.rows()
+    const hand = () => desk.get().hand?.id
+    desk.press(desk.thirty().at(-1))
+    desk.walk(1)
+    expect(hand()).toBe(`${latest?.id}.0`)
+    desk.press(desk.sourceOf(older!))
+    desk.walk(1)
+    expect(hand()).toBe(`${older?.id}.0`)
+    desk.press(desk.sourceOf(older!))
+    desk.walk(-1)
+    expect(hand()).toBe(`${latest?.id}.9`)
   })
 })
 

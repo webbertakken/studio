@@ -2,7 +2,14 @@ import { z } from 'zod'
 import type { NewTake, SoundIdea, Take } from '../../../shared/audition/auditionApi'
 import type { Moment, MomentSound } from '../../../shared/audition/cueSheet'
 import { TEN } from '../../../shared/audition/otherWords'
-import { type MadeSound, THIRTY, type Way } from '../../../shared/audition/soundChoice'
+import {
+  type MadeSound,
+  type SoundRow,
+  soundRow,
+  THIRTY,
+  type Way,
+} from '../../../shared/audition/soundChoice'
+import { SoundNames } from '../../../shared/audition/soundNames'
 import { type ReadyTake, Take as Takes } from '../../../shared/audition/take'
 
 /**
@@ -39,10 +46,9 @@ const wanted = z.object({
 type Wanted = z.infer<typeof wanted>
 
 const makingRow = z.object({
-  id: z.string(),
-  moment: z.string(),
+  ...soundRow.shape,
   way: z.enum(['again', 'words']),
-  from: z.string(),
+  moment: z.string(),
   wanted: z.array(wanted),
 })
 /** A row that is being made: the sounds that are still to come, in the order they are looked for. */
@@ -81,7 +87,6 @@ export type MakerWorld = {
   readonly file: (take: NewTake, wav: Uint8Array<ArrayBuffer>) => Promise<Answer<string>>
   readonly wait: (milliseconds: number) => Promise<void>
   readonly seed: () => number
-  readonly newId: () => string
   /** The rows under way, as this browser keeps them. */
   readonly kept: { readonly read: () => unknown; readonly write: (rows: unknown) => void }
   readonly momentOf: (id: string) => Moment | undefined
@@ -99,13 +104,20 @@ export type MakerState = {
 
 type Asked = {
   readonly moment: string
-  readonly way: Exclude<Way, 'bend'>
-  /** The sound the ten are made from: its name and its words. */
+  readonly row: SoundRow & { readonly way: Exclude<Way, 'bend'> }
+  /** The take the ten are made from: its name and its words. */
   readonly from: SoundIdea
-  readonly far: number
-  /** How many sounds with the same words the moment has already, so that their names go on. */
-  readonly before: number
+  /** The names of the sounds the moment has already, so that the tries go on from there. */
+  readonly names: readonly string[]
 }
+
+/** What a sound says of the row it stands in. */
+const standsIn = ({
+  moment: _moment,
+  wanted: _wanted,
+  waits: _waits,
+  ...row
+}: MakingRow): SoundRow => row
 
 const many = (count: number): string => (count === 1 ? 'One sound' : `${count} sounds`)
 
@@ -176,9 +188,10 @@ export const createSoundMaker = (world: MakerWorld) => {
         id: `${row.id}.${place}`,
         take: filed.value,
         name,
-        semitones: 0,
-        stretch: 1,
-        row: { id: row.id, way: row.way, from: row.from },
+        // It goes on from the sound it was made from, and so is bent as that one was.
+        semitones: row.source?.semitones ?? 0,
+        stretch: row.source?.stretch ?? 1,
+        row: standsIn(row),
       },
       { ...take, file: filed.value },
     )
@@ -246,11 +259,6 @@ export const createSoundMaker = (world: MakerWorld) => {
       }
     },
     get: () => state,
-    /** How many sounds of a moment are still to come. */
-    underway: (moment: string): number =>
-      state.rows
-        .filter((one) => one.moment === moment)
-        .reduce((sum, one) => sum + one.wanted.length, 0),
     /** Goes on with what was under way when the page was last open. */
     open: () => {
       isOpen = true
@@ -263,17 +271,23 @@ export const createSoundMaker = (world: MakerWorld) => {
     leave: () => {
       isOpen = false
     },
-    ten: async ({ moment: id, way, from, far, before }: Asked): Promise<void> => {
+    ten: async ({ moment: id, row: begun, from, names }: Asked): Promise<void> => {
       const moment = world.momentOf(id)
       if (moment === undefined || state.asking !== null) return
-      set({ asking: way })
+      set({ asking: begun.way })
+      const tried = SoundNames.lastTry(from.name, [
+        ...names,
+        ...state.rows
+          .filter((one) => one.moment === id)
+          .flatMap((one) => one.wanted.map(({ name }) => name)),
+      ])
       const ideas: Answer<readonly SoundIdea[]> =
-        way === 'words'
-          ? await world.ideas(id, from, far)
+        begun.way === 'words'
+          ? await world.ideas(id, from, begun.far ?? 0)
           : {
               ok: true,
               value: Array.from({ length: TEN }, (_, index) => ({
-                name: `${from.name}, try ${before + index + 1}`,
+                name: SoundNames.nthTry(from.name, tried + index + 1),
                 prompt: from.prompt,
               })),
             }
@@ -285,14 +299,7 @@ export const createSoundMaker = (world: MakerWorld) => {
       const refusal = ideas.ok ? orders.find((one) => !one.ok) : ideas
       if (refusal !== undefined && !refusal.ok) world.say(refusal.why)
       if (queued.length === 0) return
-      const row = {
-        id: world.newId(),
-        moment: id,
-        way,
-        from: from.name,
-        wanted: queued,
-        waits: null,
-      }
+      const row: MakingRow = { ...begun, moment: id, wanted: queued, waits: null }
       setRows([...state.rows, row])
       void work(row.id)
     },

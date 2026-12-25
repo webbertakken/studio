@@ -23,7 +23,7 @@ const joinedOf = (rows: readonly SoundRow[]): Pick<SoundRow, 'pool' | 'more'> =>
   const choices = rows.map(storedChoiceOf)
   return {
     pool: JSON.stringify(apart(choices.flatMap((one) => one.pool))),
-    more: JSON.stringify(apart(choices.flatMap((one) => one.more)).slice(0, PLACES)),
+    more: JSON.stringify(apart(choices.flatMap((one) => one.more))),
   }
 }
 

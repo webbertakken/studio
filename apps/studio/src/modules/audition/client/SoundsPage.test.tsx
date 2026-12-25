@@ -163,6 +163,25 @@ describe('three ways to more', () => {
     expect(screen.queryByRole('button', { name: /^Rope 0, higher, not heard/ })).toBeNull()
   })
 
+  it('puts the latest ten first, behind the sound they came from and how they were asked for', async () => {
+    const { user } = open()
+    const rows = () => [...document.querySelectorAll<HTMLElement>('.more-row')]
+    const more = screen.getByRole('button', { name: /Ten more/ })
+    await user.keyboard('1')
+    for (let step = 0; step < 5; step += 1) {
+      await user.click(more)
+      expect(rows()).toHaveLength(step + 1)
+      const [latest] = rows()
+      const [source, , , lower] = within(latest!).getAllByRole('button')
+      expect(source?.getAttribute('aria-label')).toBe(step === 0 ? 'Rope 0' : 'Rope 0, lower')
+      await user.click(lower!)
+    }
+    const [latest] = rows()
+    expect(latest?.textContent).toContain('Bent a little, 20 %')
+    expect(latest?.textContent).toContain('From pitch −8')
+    expect(rows().at(-1)?.textContent).not.toContain('From pitch')
+  })
+
   it('makes the same words again, and says beforehand how long that takes', async () => {
     const { user, makeSound } = open()
     await user.keyboard('1')
@@ -180,7 +199,7 @@ describe('three ways to more', () => {
     await user.click(screen.getByRole('button', { name: 'Other words' }))
     expect(
       screen.getByRole('slider', { name: 'How far from it' }).getAttribute('aria-valuetext'),
-    ).toBe('The same thing, another way')
+    ).toBe('20 %: The same thing, another way')
   })
 })
 
