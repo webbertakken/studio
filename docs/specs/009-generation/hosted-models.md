@@ -97,8 +97,8 @@ a removal without an object name) is refused before anything is sent (`invalid-r
 ## Calls
 
 A **hosted call** is one paid request, a row in `studioHostedCalls`: its provider, bench model and
-endpoint, mode, game, who asked, the asset it fills, its estimate and cost, the provider's task id
-and polling address, its status and error, and its times.
+endpoint, mode, game, who asked, its maker (as a job keeps it), the asset it fills, its estimate and
+cost, the provider's task id and polling address, its status and error, and its times.
 
 | Status      | Meaning                                                                 |
 | ----------- | ----------------------------------------------------------------------- |
@@ -170,6 +170,9 @@ Models) shows **Hosted providers**, one card per provider:
 - the spend this month in euros (with dollars beside it), the cap and a meter of spend against cap;
 - the calls this month, how many were refused and how many failed;
 - the last 10 calls per provider: when, which model, the status with its reason, and the cost (default).
+
+The provider's own words for a failure can repeat the prompt: they are told with the run alone, to whoever may read it
+(public-api.md, Private projects), never in this list, which leaves out a call's id too.
 
 Every studio member sees the section; only admins change a cap (the field and Save are theirs
 alone). It shows "No spend this month" for a provider without calls, placeholder cards while

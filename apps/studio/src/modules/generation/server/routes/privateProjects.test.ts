@@ -11,6 +11,7 @@ import {
   OWNER_EMAIL,
   type StudioWorker,
   startStudioWorker,
+  TEST_ORIGIN,
 } from '../../../../test/worker/studioWorker'
 
 const API = '/api/v1/generation'
@@ -217,6 +218,41 @@ describe("a private project's job", () => {
   })
 })
 
+describe("a private project's model conversion", () => {
+  const TASK = {
+    kind: 'model_convert',
+    source: 'hf:zarqankhn/quickdraw-345-tflite@f978d83cfc41fa3c76435a4c96417e055220c735',
+    file: 'quickdraw_model_int8.tflite',
+    labels: 'labels.txt',
+    converter: 'tf2onnx',
+    opset: 13,
+    gateSet: { dataset: 'quickdraw-raw', drawingsPerWord: 100, seed: 3577 },
+    recipe: 'quickdraw-issue-19',
+    polarities: ['inkOnDark', 'darkOnLight'],
+    referenceCount: 20,
+  }
+
+  it('is read by its maker, and unknown to everybody else', async () => {
+    const id = await made(maker)
+    await run(
+      "UPDATE graphicsJobs SET kind = 'model_convert', status = 'failed', lastError = ? WHERE id = ?",
+      WORDS,
+      id,
+    )
+    const path = `/model-conversions/${id}?project=brainstorm`
+
+    expect(await (await read(path, maker)).text()).toContain(WORDS)
+    for (const other of [owner, app]) expect((await read(path, other)).status).toBe(404)
+  })
+
+  it('is made in the owner’s projects by nobody else', async () => {
+    const answer = await post('/model-conversions', maker, { projectId: 'x-audition', task: TASK })
+
+    expect(answer.status).toBe(403)
+    expect(await answer.json()).toMatchObject({ code: 'owner_only' })
+  })
+})
+
 describe("a private project's run at a hosted provider", () => {
   /** Starts a hosted run; without a provider's key it is refused, and its call keeps why. */
   const called = async (auth: Auth, project = 'brainstorm') => {
@@ -264,7 +300,10 @@ describe("a private project's run at a hosted provider", () => {
 
   it('gives its id, and the file under it, to nobody else', async () => {
     const id = await called(maker)
-    await worker.env.STUDIO_ASSETS.put(`brainstorm/image/${id}/v1.webp`, WORDS)
+    await worker.env.STUDIO_ASSETS.put(
+      `brainstorm/image/${id}/_meta.json`,
+      JSON.stringify({ currentVersion: 1, versions: [] }),
+    )
     const again = new FormData()
     again.set(
       'run',

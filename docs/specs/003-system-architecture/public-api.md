@@ -7,6 +7,7 @@ Everything the UI does goes through the public API, so agents and connected apps
 - Base path `/api/v1`; JSON in and out; files as multipart in and as streams out.
 - Callers: a member's session (cookie), an agent token, an app token (Bearer); one middleware resolves all three.
 - Every route names its scope; a token without it is refused `403` with `{ error, code: "scope_missing", scope }`.
+- A route that names none is closed to app tokens ([What an app reaches](#what-an-app-reaches)).
 - Errors are `{ error, code }` with a stable `code`; a transient infrastructure failure is `503` with `Retry-After`.
 - Lists page by cursor (`?cursor=`, `limit` up to 100) and answer `{ items, nextCursor }`.
 - A breaking change makes `/api/v2`; `/api/v1` keeps working until no caller used it for 30 days.
@@ -69,6 +70,19 @@ Everything the UI does goes through the public API, so agents and connected apps
   picture is being drawn, is `409`.
 - Files are answered as every asset is ([Asset files](#asset-files)), a drawing as `image/svg+xml`.
 
+## What an app reaches
+
+- A connected app acts for a member with the scopes the owner approved, and reads and changes only what the member
+  shares with the team. What is the member's alone is no app's, whatever its scopes, its server token included.
+- The member's alone are every brainstorm, their Playground (what they put in, and their runs with their failures), their
+  favourites, and their agents' access.
+- One rule says it for every module (`studioModule`): a module names the groups an app reaches and the scopes they
+  take (`appRoutes`). Every other group is closed, and so is a module that says nothing.
+- A closed route answers an app `403` with `code: "members_only"`, the same whether or not the thing it names exists.
+- Open to apps are generation, music, sound, the Library and the hosted providers' spend, without the favourites.
+- The queue and the Library are the team's: an app reads there what every member reads, the jobs and the finished assets
+  of the Playground among them. The picture a member put in for a 3D model stays theirs.
+
 ## Projects
 
 - A project is the id every job, asset and model-role override is filed under (`adhoc` when a job names none).
@@ -123,6 +137,7 @@ Everything the UI does goes through the public API, so agents and connected apps
   agents included, or the connected app whose token did; an app never reads a member's.
 - To everybody else, the owner included, its id answers as one that does not exist: reading, replacing, retrying,
   cancelling and resolving the job, reading its run, and uploading, listing or rolling back its file.
+- A run is private wherever it ran: a call to a hosted provider keeps its maker as a job does.
 - The queue shows others such a job while a machine is or is about to be busy with it, as a private run
   (`isPrivate`): its project, kind, model, machine, state and times, without its words, error, file or id.
   `GET /workers` names it `private`.

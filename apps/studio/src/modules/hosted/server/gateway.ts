@@ -44,6 +44,8 @@ export type HostedSubmitInput = {
   readonly mode: BenchMode
   readonly gameId: string
   readonly requestedBy: string
+  /** Whose the call is (`JobMaker.stored`): in a private project, the only one who reads it. */
+  readonly maker: string
   /** `{game}/{type}/{name}` the finished picture is stored under. */
   readonly assetName: string
   readonly request: HostedRequestInput
@@ -183,6 +185,7 @@ export const createHostedGateway = (dependencies: HostedGatewayDependencies): Ho
       mode: input.mode,
       gameId: input.gameId,
       requestedBy: input.requestedBy,
+      maker: input.maker,
       assetName: input.assetName,
       estimateMicroUsd: listedPriceMicroUsd(input.modelId, input.mode, createdAt),
       month: monthOf(createdAt),

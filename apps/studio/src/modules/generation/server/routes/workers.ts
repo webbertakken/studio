@@ -25,7 +25,7 @@ import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
 import { user } from '../../../../server/auth/schema'
 import { database as studioDatabase } from '../../../../server/db/database'
 import { studioWorkers, workerRegistrationRequests } from '../../../../server/db/graphicsSchema'
-import { JobMaker, jobsClosedTo } from '../../../../server/storage/privateProjects'
+import { jobReaderOf, jobsClosedTo } from '../../../../server/storage/privateProjects'
 import {
   PENDING_WORKER_STATUSES,
   type AutoRegisterRequestResponse,
@@ -210,7 +210,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     const hidden = await jobsClosedTo(
       c.env.STUDIO_DB,
       rows.map(jobIdOf).filter((id) => id !== null),
-      { maker: JobMaker.of({ uid: c.get('uid'), app: c.get('app') }), role: c.get('role') },
+      jobReaderOf(c),
     )
 
     const workers: WorkerView[] = rows.map((row) => {
