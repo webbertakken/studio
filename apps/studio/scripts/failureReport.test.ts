@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { causeOf, type FailedJob, groupFailures, reportLines } from './failureReport'
+import { causeOf, type FailedJob, groupFailures, machineOf, reportLines } from './failureReport'
 
 const job = (overrides: Partial<FailedJob> = {}): FailedJob => ({
   id: 'song-1',
@@ -12,6 +12,7 @@ const job = (overrides: Partial<FailedJob> = {}): FailedJob => ({
   updatedAt: '2026-12-25T01:42:00.000Z',
   machineName: 'desk',
   agentVersion: '0.4.59',
+  nextUpdateCheck: 'up to date at 0.4.59',
   ...overrides,
 })
 
@@ -22,6 +23,35 @@ describe('causeOf', () => {
     )
     expect(causeOf('job eb904667-1682-4985-98b6-4d08ffd2eacf is gone')).toBe('job <id> is gone')
     expect(causeOf(null)).toBe('no reason given')
+  })
+})
+
+describe('machineOf', () => {
+  it('names the version that failed, and the one the machine runs now', () => {
+    for (const nextUpdateCheck of [
+      'up to date at 0.4.57',
+      'update available 0.4.57 -> 0.4.58; applying',
+      'update 0.4.57 -> 0.4.58 waits for the running job to end',
+    ]) {
+      expect(machineOf(job({ nextUpdateCheck }))).toBe('desk (failed on 0.4.57, now 0.4.59)')
+    }
+  })
+
+  it('names one version while the machine still runs the one that failed', () => {
+    expect(machineOf(job())).toBe('desk (0.4.59)')
+  })
+
+  it('never passes the version of now off as the one that failed', () => {
+    for (const nextUpdateCheck of [null, 'check failed: no route to 10.0.0.1']) {
+      expect(machineOf(job({ nextUpdateCheck }))).toBe('desk (now 0.4.59)')
+    }
+  })
+
+  it('says when no machine, or no version, is known', () => {
+    expect(machineOf(job({ machineName: null, agentVersion: null }))).toBe('no machine')
+    expect(machineOf(job({ agentVersion: null, nextUpdateCheck: null }))).toBe(
+      'desk (unknown version)',
+    )
   })
 })
 

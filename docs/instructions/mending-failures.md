@@ -3,8 +3,8 @@
 How an agent keeps the job queue free of failures, unattended. The queue tries a failed job again by itself
 ([Trying again](../specs/009-generation/generation-queue.md#trying-again)), so a mended cause clears its jobs too.
 
-1. `yarn workspace @studio/app failures` prints the open failures by cause, with the machines, their worker version and
-   the last log lines. It only reads. "No open failures." ends the run here.
+1. `yarn workspace @studio/app failures` prints the open failures by cause, with the machines, the worker
+   version that failed, the one that runs now and the last log lines. It only reads. "No open failures." ends the run here.
 2. Take the group with the most jobs, or the latest. Look for an open pull request or a release under way that mends it
    already, in this repository and in [studio-worker](https://github.com/webbertakken/studio-worker). If there is one,
    see it through instead of starting another.
