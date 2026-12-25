@@ -211,7 +211,8 @@ The words are written by a language model on Workers AI, called by the studio Wo
   part fails (`wordsUnreadable`).
 - **Budget**: every call records the neurons Workers AI reports for it. A day's calls (UTC) may
   spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
-  (`wordsBudgetSpent`) until the next day, and the top bar says so. An expansion (directions, two
+  (`wordsBudgetSpent`) until the next day, and the top bar says so. The free neurons are the account's, so Audition's
+  "Other words" are counted in the same sum. An expansion (directions, two
   lenses, four ideas) costs about 136 neurons, so the budget is about 66 expansions a day.
 - **Rate**: an operator may make 60 calls a minute; the next is refused (`wordsTooFast`).
 - **Development and tests** never call Workers AI: a local studio (`MODE=development`, no `AI`

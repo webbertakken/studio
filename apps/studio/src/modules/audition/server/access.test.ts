@@ -68,6 +68,7 @@ describe('a member without access', () => {
     ['POST', `/games/${game}/key`],
     ['POST', `/games/${game}/takes`, {}],
     ['PUT', `/games/${game}/sounds/boat.docks`, { choice: {}, revision: 0 }],
+    ['POST', `/games/${game}/sounds/boat.docks/ideas`, {}],
     ['PUT', `/games/${game}/people/${stranger.id}`, { may: 'chooses' }],
     ['DELETE', `/games/${game}/people/${stranger.id}`],
   ]

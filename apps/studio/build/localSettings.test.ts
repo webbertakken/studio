@@ -33,7 +33,12 @@ describe('localSettings', () => {
 describe('the Worker configuration', () => {
   it('takes the local settings over its own in development', () => {
     const { env } = configFor('development', file).worker
-    expect(env).toMatchObject({ ...worker.env, ...localSettings(file) })
+    const { AI: _, ...own } = worker.env
+    expect(env).toEqual({ ...own, ...localSettings(file) })
+  })
+
+  it('binds no Workers AI in development, so that its words are fixed ones', () => {
+    expect(configFor('development', file).worker.env).not.toHaveProperty('AI')
   })
 
   it.each(['production', undefined])('ignores the local settings in mode %s', (mode) => {

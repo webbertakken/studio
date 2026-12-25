@@ -329,4 +329,4 @@ const files = (sheet: CueSheet): readonly string[] => [
   ),
 ]
 
-export const CueSheet = { read, files, linesOf } as const
+export const CueSheet = { shape, read, files, linesOf } as const

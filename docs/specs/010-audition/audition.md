@@ -96,15 +96,21 @@ One moment stands on the screen: what happens on the left, what may be heard on 
 
 - The moment's film plays beside the thirty, and starts anew with each sound, so that the two meet at the instant it is
   heard. A ring marks the place.
+- The film is shown close by, or in the round it was filmed in. There each sound meets the next place the moment has.
 - The thirty stand in three rows of ten, each a pad with its key, its shape and its name. A press plays it at once and
   takes it in hand. A pad that was heard has a dot, one in the pool is filled and has a tick.
 - `Space` plays all thirty in reading order and holds again. What is heard is in hand, so one key keeps it.
 - Under them stands the pool, 1 to 8, each with a way out. A ninth is refused in words.
 - Then come three ways to more, each its own button with one slider from "a little" to "a lot":
   - **Bent a little**: the same sound at other pitches and lengths, there at once;
-  - **Same words, another try**: the same words made again;
+  - **Same words, another try**: the same words made again, each from another beginning. The slider rests;
   - **Other words**: new words for the same moment, from close to these to far from them.
 - "Ten more" says before it is pressed how long it takes. The ten stand under the thirty, up to thirty more.
+- What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static or cut sound
+  is made anew, twice at most.
+- A row that is being made says what it waits for, goes on without the page, and stands there when the same browser opens
+  the game again. It is no step to undo.
+- "Clear" takes a row away. What the pool holds of it stays there.
 - `Enter` settles the moment and goes to the next one that is open. A change to a settled moment opens it again.
 
 | Key                                | What it does                                   |
@@ -138,6 +144,9 @@ One moment stands on the screen: what happens on the left, what may be heard on 
 ## Money
 
 - Sounds and songs are made on the team's own machines and cost nothing.
+- Other words come from the words model that Brainstorm asks, one call a press. The calls are counted with Brainstorm's
+  and stop with them (brainstorming.md, Budget), before the account's free neurons of the day are spent. By the model's
+  price and the length of a call, a press costs 35 to 50 neurons, so the budget holds about 200.
 - A spoken line is made by a hosted voice and counted in characters. The number stands on the button before it is
   pressed, with how long the line will last and whether it fits its moment.
 - The owner sets a ceiling of characters a month for each person and game; it begins at 0. One statement checks and
