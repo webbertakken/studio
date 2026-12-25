@@ -1,6 +1,6 @@
 import type { ChosenSound, OpenGame, Take } from '../../../shared/audition/auditionApi'
 import type { Moment } from '../../../shared/audition/cueSheet'
-import { SoundChoice } from '../../../shared/audition/soundChoice'
+import { type PooledSound, SoundChoice } from '../../../shared/audition/soundChoice'
 import type { Ears, Voice } from './ears'
 import { type HeldSound, MomentChoice } from './momentChoice'
 
@@ -277,6 +277,13 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     isIn,
     open,
     press,
+    /** Plays a sound of the pool as it is in the game: bent, and as loud as it was put in. */
+    hear: ({ take, name, semitones, stretch, gain }: PooledSound) => {
+      const from = [...thirty(), ...more()].find((one) => one.file === take)
+      if (from === undefined) return
+      hold()
+      void sound({ ...from, name, semitones, stretch, gain })
+    },
     /** Plays all from the one in hand on, or holds. */
     all: () => {
       if (state.isPlayingAll) {

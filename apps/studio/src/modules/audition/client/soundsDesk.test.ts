@@ -7,7 +7,7 @@ import { SoundChoice } from '../../../shared/audition/soundChoice'
 import { createSoundsDesk, type SaveAnswer } from './soundsDesk'
 
 const file = (letter: string, index: number) =>
-  `${letter.repeat(62)}${String(index).padStart(2, '0')}.wav`
+  `${String(index).padStart(2, '0')}${letter.repeat(62)}.wav`
 const takes = (letter: string, count: number) =>
   Array.from({ length: count }, (_, place) => ({
     place,

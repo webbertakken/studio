@@ -1,6 +1,7 @@
 // The navigation registry (information-architecture.md, Navigation). A module adds its entry when
 // it ships a screen; nothing links to a screen that does not exist (architecture.md, Modules).
 import {
+  AudioLines,
   Compass,
   Cpu,
   House,
@@ -45,6 +46,14 @@ export const navigation: ReadonlyArray<NavEntry> = [
     label: 'Brainstorm',
     to: '/brainstorm',
     icon: Lightbulb,
+    place: 'primary',
+    onPhoneBar: false,
+  },
+  {
+    id: 'audition',
+    label: 'Audition',
+    to: '/audition',
+    icon: AudioLines,
     place: 'primary',
     onPhoneBar: false,
   },
