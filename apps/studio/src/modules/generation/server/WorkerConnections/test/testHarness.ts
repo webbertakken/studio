@@ -172,6 +172,7 @@ export function makeFakeRepository(): {
     async (_workerId: string, _machineId: string | undefined): Promise<WorkerContribution> => ({
       total: {},
       since: null,
+      days: {},
     }),
   )
 

@@ -130,7 +130,11 @@ describe('hello + welcome', () => {
     fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
     fake.findQueuedJobForWorker.mockResolvedValue(null)
     fake.tagContributions.mockResolvedValue(2)
-    fake.readContribution.mockResolvedValue({ total: { image: 7 }, since: '2026-05-01' })
+    fake.readContribution.mockResolvedValue({
+      total: { image: 7 },
+      since: '2026-05-01',
+      days: { '2026-05-01': { image: 7 } },
+    })
     const ws = makeFakeWs()
     const machineId = '0123456789abcdef0123456789abcdef'
 
@@ -145,6 +149,7 @@ describe('hello + welcome', () => {
     expect(parseFrames(ws.sent)[0]?.contribution).toEqual({
       total: { image: 7 },
       since: '2026-05-01',
+      days: { '2026-05-01': { image: 7 } },
     })
   })
 
