@@ -78,6 +78,7 @@ export const Access = ({ game, given, client, team }: Props) => {
       <button
         type="button"
         className="app-people"
+        aria-label={wordsFor(people)}
         onClick={() => {
           dialog.current?.showModal()
           void team().then(setMembers, () => setRefusal('The team could not be read'))

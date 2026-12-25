@@ -1,9 +1,6 @@
-import { bentSamples } from '../../../shared/audition/ear/bend'
 import { Heard } from '../../../shared/audition/ear/heard'
-import { Level } from '../../../shared/audition/ear/level'
-import { Shape } from '../../../shared/audition/ear/shape'
-import { Sound } from '../../../shared/audition/ear/sound'
 import type { BentSound } from '../../../shared/audition/soundChoice'
+import { bentBuffer, type Decoded, type SoundShelf } from './soundShelf'
 
 /**
  * Plays a sound the moment it is asked for (docs/specs/010-audition/audition.md, Sounds; Loudness): what a moment holds
@@ -17,7 +14,7 @@ export type Voice = Pick<BentSound, 'semitones' | 'stretch'> & {
 }
 
 /** What is known of a sound once it is here: how long it lasts and its outline, 0 to 1. */
-export type Known = { readonly seconds: number; readonly shape: readonly number[] }
+export type Known = Pick<Decoded, 'seconds' | 'shape'>
 
 export type Ears = {
   /** Fetches and decodes a sound; null when it cannot be had. */
@@ -27,80 +24,29 @@ export type Ears = {
   readonly hush: () => void
 }
 
-type Decoded = Known & {
-  readonly buffer: AudioBuffer
-  readonly level: number
-  readonly peak: number
-}
-
-const OUTLINE_STEPS = 24
 const FADE_SECONDS = 0.008
 
-const read = (buffer: AudioBuffer): Decoded => {
-  const sound: Sound = { rate: buffer.sampleRate, samples: buffer.getChannelData(0) }
-  return {
-    buffer,
-    seconds: buffer.duration,
-    shape: Shape.of(sound, OUTLINE_STEPS),
-    level: Level.loudest(sound),
-    peak: Sound.peak(sound),
-  }
-}
-
-const bentBuffer = (context: AudioContext, from: AudioBuffer, voice: Voice): AudioBuffer => {
-  if (voice.semitones === 0 && voice.stretch === 1) return from
-  const channels = Array.from({ length: from.numberOfChannels }, (_, channel) =>
-    bentSamples(from.getChannelData(channel), from.sampleRate, voice),
-  )
-  const length = channels[0]?.length ?? 1
-  const buffer = context.createBuffer(from.numberOfChannels, length, from.sampleRate)
-  channels.forEach((samples, channel) => buffer.getChannelData(channel).set(samples))
-  return buffer
-}
-
-export const createEars = (
-  fetchBytes: (url: string) => Promise<ArrayBuffer>,
-  openContext: () => AudioContext = () => new AudioContext({ latencyHint: 'interactive' }),
-): Ears => {
-  const sounds = new Map<string, Promise<Decoded | null>>()
-  let opened: AudioContext | null = null
+export const createEars = (shelf: SoundShelf): Ears => {
   let playing: { readonly source: AudioBufferSourceNode; readonly gain: GainNode } | null = null
   /** Counts the presses, so that a sound that arrives late never plays over a newer one. */
   let press = 0
 
-  const contextOf = () => (opened ??= openContext())
-
-  const soundAt = (url: string): Promise<Decoded | null> => {
-    const known = sounds.get(url)
-    if (known !== undefined) return known
-    const loading = fetchBytes(url)
-      .then((bytes) => contextOf().decodeAudioData(bytes))
-      .then(read)
-      .catch(() => {
-        // The next press asks for it again.
-        sounds.delete(url)
-        return null
-      })
-    sounds.set(url, loading)
-    return loading
-  }
-
   const silence = () => {
     if (playing === null) return
     const { source, gain } = playing
-    const now = contextOf().currentTime
+    const now = shelf.context().currentTime
     gain.gain.setTargetAtTime(0, now, FADE_SECONDS / 3)
     source.stop(now + FADE_SECONDS)
     playing = null
   }
 
   return {
-    ready: soundAt,
+    ready: shelf.at,
     play: async (voice) => {
       const mine = ++press
-      const context = contextOf()
+      const context = shelf.context()
       if (context.state !== 'running') void context.resume()
-      const sound = await soundAt(voice.url)
+      const sound = await shelf.at(voice.url)
       if (sound === null || mine !== press) return 0
       silence()
       const source = context.createBufferSource()

@@ -14,7 +14,7 @@ describe('the keyboard', () => {
   })
 
   it('does what is done with the sound in hand', () => {
-    const codes = ['Space', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'Enter', 'Backspace']
+    const codes = ['Space', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'Enter', 'Backspace', 'KeyB']
     expect(codes.map((code) => press(code))).toEqual([
       'all',
       'back',
@@ -23,6 +23,7 @@ describe('the keyboard', () => {
       'pool',
       'settle',
       'undo',
+      'round',
     ])
   })
 

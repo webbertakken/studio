@@ -1,0 +1,431 @@
+/* The round, large (docs/specs/010-audition/audition.md, The round): its film on the left, its moments as rows of
+   ticks on the right. */
+.round {
+  display: grid;
+  grid-template-columns: minmax(0, 61fr) minmax(0, 39fr);
+  align-content: start;
+  gap: 12px 26px;
+  overflow-y: auto;
+  padding: 18px var(--gutter) 24px;
+}
+.round .row-head h2 {
+  font-size: 1.625rem;
+}
+.round-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.round-film {
+  margin: 0;
+}
+.round-film > button {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1500 / 938;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-art);
+  background: var(--room-chrome);
+  color: inherit;
+  cursor: pointer;
+}
+.round-film video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.round-film .ring {
+  width: 9%;
+  animation-name: round-ring;
+}
+/* Many are heard in a second, so each leaves the film again. */
+@keyframes round-ring {
+  from {
+    transform: translate(-50%, -50%) scale(2.1);
+    opacity: 0;
+  }
+  16% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.ring-name {
+  position: absolute;
+  max-width: 60%;
+  padding: 3px 11px 4px;
+  overflow: hidden;
+  border-radius: var(--rounded-pill);
+  background: oklch(0.15 0.02 250 / 0.86);
+  color: oklch(0.98 0.01 250);
+  font-size: var(--text-label);
+  font-weight: 580;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, 46px);
+  animation: ring-name 1.3s linear both;
+  pointer-events: none;
+}
+.ring-name[data-above] {
+  transform: translate(-50%, calc(-100% - 46px));
+}
+@keyframes ring-name {
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.round-caption {
+  position: absolute;
+  inset: auto 6% 5%;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 6px 16px 7px;
+  border-radius: 14px;
+  background: oklch(0.15 0.02 250 / 0.9);
+  color: oklch(0.98 0.01 250);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.round-caption b {
+  margin-right: 6px;
+  font-weight: 640;
+}
+.round-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.round-play svg {
+  width: 54px;
+  height: 54px;
+  padding: 16px 13px 16px 19px;
+  border-radius: 50%;
+  background: oklch(from var(--room-chrome) l c h / 0.82);
+  fill: currentColor;
+}
+
+.round-hand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 52px;
+}
+.round-hand > div {
+  min-width: 0;
+}
+.round-hand :is(h3, p) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round-hand h3 {
+  font-size: 1.25rem;
+  font-weight: 640;
+  line-height: 1.3;
+}
+.round-hand[data-empty] h3 {
+  color: var(--room-text-quiet);
+}
+.round-hand p {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.round-in {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--rounded-pill);
+  background: var(--fill-quiet);
+  color: var(--room-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.round-in:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.round-in[data-primary] {
+  border-color: transparent;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+}
+.round-in[data-primary]:hover {
+  background: var(--work-light-hover);
+}
+.round-in kbd {
+  font-size: 0.8125rem;
+  font-weight: 480;
+}
+
+.lanes {
+  position: relative;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.lane {
+  display: grid;
+  grid-template-columns: minmax(0, 172px) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+.lane[data-off] {
+  opacity: 0.45;
+}
+.lane-voice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--room-text);
+  font-size: var(--text-label);
+  text-align: left;
+  cursor: pointer;
+}
+.lane ~ .lane-voice {
+  margin-top: 6px;
+}
+.lane-voice:hover {
+  background: var(--fill-quiet);
+}
+.lane-voice svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--work-light);
+}
+.lane-voice b {
+  font-weight: 620;
+}
+.lane-voice span {
+  overflow: hidden;
+  color: var(--room-text-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lane-voice[aria-pressed='false'] :is(b, svg) {
+  color: var(--room-text-quiet);
+}
+.lane-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 520;
+  text-align: left;
+}
+button.lane-name {
+  cursor: pointer;
+}
+button.lane-name:hover,
+.lane[data-here] .lane-name {
+  background: var(--room-surface-raised);
+  color: var(--room-text);
+}
+.lane-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lane-name svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--state-done);
+  stroke-width: 2.75;
+}
+.round-line {
+  position: relative;
+  overflow: hidden;
+  min-height: 30px;
+  border-top: 1px solid var(--room-hairline);
+  cursor: pointer;
+}
+.lane[data-here] .round-line {
+  background: oklch(from var(--work-light) l c h / 0.12);
+}
+.round-line i {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 3px;
+  background: var(--room-text-quiet);
+  opacity: 0.7;
+}
+.round-line i[data-kind='done'] {
+  background: var(--state-done);
+  opacity: 1;
+}
+.round-line i[data-kind='some'],
+.lane[data-here] .round-line i {
+  background: var(--work-light);
+  opacity: 1;
+}
+.lane[data-here] .round-line i {
+  top: 3px;
+  bottom: 3px;
+}
+.round-line i[data-kind='line'] {
+  margin-left: 0;
+  border-radius: 4px;
+  background: var(--room-text);
+}
+.round-line u {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--at, 0%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--room-text);
+}
+
+/* The slider is for a keyboard, and shows itself once it is reached: a hand presses the rows. */
+.round .lanes .round-second {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 0;
+  width: calc(100% - 182px);
+  opacity: 0;
+  pointer-events: none;
+}
+.round .lanes .round-second:focus-visible {
+  background: var(--room-ground);
+  opacity: 1;
+}
+
+.round-bar .aud-hand output {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.round-bar .aud-command[aria-pressed='true'] {
+  background: var(--fill-hover);
+  color: var(--work-light);
+}
+.round-bar .aud-command[aria-pressed='true'] svg {
+  fill: none;
+}
+
+.strip .strip-round svg {
+  inset: 50% auto auto 50%;
+  width: 22px;
+  height: 22px;
+  padding: 5px 4px 5px 6px;
+  background: oklch(0.15 0.02 250 / 0.85);
+  color: oklch(0.98 0.01 250);
+  fill: currentColor;
+  stroke-width: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* Too narrow for both beside each other: the rows stand under the film. */
+@media (max-width: 1080px) {
+  .round {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .round-bar .aud-hand output {
+    display: none;
+  }
+  .round-bar .aud-commands {
+    gap: 6px 0;
+  }
+  .round-bar .aud-command {
+    padding-inline: 3px;
+  }
+  .round {
+    gap: 12px;
+    padding-top: 12px;
+  }
+  .round .row-head h2 {
+    font-size: 1.25rem;
+  }
+  .round-hand {
+    gap: 12px;
+  }
+  .round-hand h3 {
+    font-size: 1.0625rem;
+  }
+  .round-hand p {
+    white-space: normal;
+  }
+  .round-in {
+    min-height: 44px;
+  }
+  .round-in kbd {
+    display: none;
+  }
+  .round-caption {
+    inset-inline: 3%;
+    padding: 5px 10px 6px;
+    font-size: 0.8125rem;
+  }
+  .lane {
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .lane-name,
+  .round-line {
+    min-height: 36px;
+  }
+  .lane-voice {
+    min-height: 44px;
+  }
+  .round .lanes .round-second {
+    width: calc(100% - 130px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round-film .ring,
+  .ring-name {
+    animation: round-ring-still 1.3s steps(1, end) both;
+  }
+}
+@keyframes round-ring-still {
+  to {
+    opacity: 0;
+  }
+}

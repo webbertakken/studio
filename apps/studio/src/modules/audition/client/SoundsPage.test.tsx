@@ -100,6 +100,7 @@ const open = (may: Standing = 'owns', sounds: OpenGame['sounds'] = {}) => {
       moment="boat.docks"
       client={client as unknown as AuditionClient}
       onMoment={onMoment}
+      onRound={vi.fn()}
       onGames={vi.fn()}
       access={null}
       openEars={() => ({
@@ -204,8 +205,8 @@ describe('the strip', () => {
   it('is one stop for the keyboard, and the arrows go from moment to moment', async () => {
     const { user, onMoment } = open()
     const strip = screen.getByRole('toolbar', { name: 'Moments' })
-    const [first, second] = within(strip).getAllByRole('button')
-    expect([first?.tabIndex, second?.tabIndex]).toEqual([0, -1])
+    const [round, first, second] = within(strip).getAllByRole('button')
+    expect([round, first, second].map((one) => one?.tabIndex)).toEqual([-1, 0, -1])
     first?.focus()
     await user.keyboard('{ArrowRight}')
     expect(document.activeElement).toBe(second)

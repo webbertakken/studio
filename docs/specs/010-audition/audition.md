@@ -128,15 +128,20 @@ One moment stands on the screen: what happens on the left, what may be heard on 
 | `B`                                | opens the round, or closes it                  |
 | `Backspace`                        | undoes                                         |
 
+In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sides, and `Enter` steps into the moment.
+
 - Every key has a button. A key does nothing while words are typed, nor with `Ctrl`, `Alt` or `Meta` held.
 
 ### The round
 
 - A round of the game is a place of its own, to judge everything together: its film, large, with a ring where each moment
   happens, and every sound, line and song at the game's own levels.
-- It plays what is in the pools. A moment without a choice has today's sound, and says so. One press changes the whole
-  round between today's sounds and the choice, at the same second.
-- Beside the film the moments stand as rows of ticks along the time. The row that is heard is lit.
+- It plays what is in the pools, each pool in turn. A moment without a choice has today's sound, and says so. One press
+  changes the whole round between today's sounds and the choice, at the same second.
+- Beside the film the moments stand as rows of ticks along the time. The row that is heard is lit. A press on a row plays
+  from there, and a press on its name takes that moment in hand.
+- The sounds, the narrator and the music can each be shut by itself.
+- "One back" and "One on" play a single place of the round and hold after it.
 - From any second a person steps into the moment that bothers them. Coming back, the round stands at that second.
 
 ## Loudness
