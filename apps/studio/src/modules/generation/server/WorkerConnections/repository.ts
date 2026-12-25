@@ -25,6 +25,7 @@ import {
   type QueuedJobNotice,
   type QueuedJobRow,
 } from './candidateSelection'
+import { FailedOn } from './failedOn'
 import { heartbeatColumns } from './liveness'
 import type { CurrentJob } from './sessionStore'
 
@@ -106,6 +107,8 @@ export type WorkerConnectionsRepository = {
   failJob(args: {
     jobId: string
     gameId: string
+    /** The worker it failed on; absent when no worker ran it. */
+    workerId?: string
     error: string
     retryable: boolean
     previousAttempts: number
@@ -247,11 +250,13 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
       ])
     },
 
-    async failJob({ jobId, gameId, error, retryable, previousAttempts, maxAttempts }) {
+    async failJob({ jobId, gameId, workerId, error, retryable, previousAttempts, maxAttempts }) {
+      const now = Date.now()
       await database
         .update(graphicsJobs)
         .set({
-          ...nextTry({ gameId, previousAttempts, maxAttempts, retryable, now: Date.now() }),
+          ...nextTry({ gameId, previousAttempts, maxAttempts, retryable, now }),
+          ...(workerId === undefined ? {} : { failedOn: FailedOn.with(workerId, now) }),
           lastError: RunInputs.unsaid(error),
           claimedBy: null,
           claimedAt: null,

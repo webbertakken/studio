@@ -20,6 +20,7 @@ import {
   type ConnectedWorker,
   type QueuedJob,
 } from './candidateSelection'
+import { LEFT_TO_OTHERS_MS } from './failedOn'
 
 // ---------------------------------------------------------------------------
 // pickWorkerForJob — pure, no D1
@@ -474,34 +475,46 @@ describe('findQueuedJobForWorker', () => {
 
 // worker-pool.md, "Another try, another worker".
 describe('isLeftToOthers', () => {
-  const failedOn = (lastWorkerId: string | null, attempts = 1) => ({
+  const now = 1_000_000_000
+  const failedOn = (...workerIds: string[]) => ({
     ...job,
-    attempts,
-    lastWorkerId,
+    failedOn: JSON.stringify(Object.fromEntries(workerIds.map((id) => [id, now - 1000]))),
   })
   const first = worker()
   const second = worker({ workerId: 'w-2' })
+  const third = worker({ workerId: 'w-3' })
 
   it('leaves a job that failed on a worker to another that could take it', () => {
-    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1')).toBe(true)
-    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-2')).toBe(false)
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1', now)).toBe(true)
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-2', now)).toBe(false)
   })
 
   it('leaves it to a worker that is only busy now', () => {
     const busy = worker({ workerId: 'w-2', currentJobId: 'another' })
-    expect(isLeftToOthers([first, busy], failedOn('w-1'), 'w-1')).toBe(true)
+    expect(isLeftToOthers([first, busy], failedOn('w-1'), 'w-1', now)).toBe(true)
+  })
+
+  it('leaves a job two workers failed to the third, not to each other', () => {
+    const job = failedOn('w-1', 'w-2')
+    expect(isLeftToOthers([first, second, third], job, 'w-1', now)).toBe(true)
+    expect(isLeftToOthers([first, second], job, 'w-1', now)).toBe(false)
   })
 
   it('gives it back when no other worker could ever take it', () => {
     const small = worker({ workerId: 'w-2', capabilities: capabilities({ vramThresholdGb: 0.5 }) })
     const held = worker({ workerId: 'w-3', paused: true })
-    expect(isLeftToOthers([first], failedOn('w-1'), 'w-1')).toBe(false)
-    expect(isLeftToOthers([first, small, held], failedOn('w-1'), 'w-1')).toBe(false)
+    expect(isLeftToOthers([first], failedOn('w-1'), 'w-1', now)).toBe(false)
+    expect(isLeftToOthers([first, small, held], failedOn('w-1'), 'w-1', now)).toBe(false)
   })
 
-  it('leaves nothing that has not failed', () => {
-    expect(isLeftToOthers([first, second], failedOn('w-1', 0), 'w-1')).toBe(false)
-    expect(isLeftToOthers([first, second], failedOn(null), 'w-1')).toBe(false)
+  it('gives it back after half an hour, should the others only ever decline it', () => {
+    const later = now + LEFT_TO_OTHERS_MS
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1', later)).toBe(false)
+  })
+
+  it.each([null, 'not json', '[]', '{"w-1":"yesterday"}'])('leaves nothing for %s', (stored) => {
+    const unknown = { ...job, failedOn: stored }
+    expect(isLeftToOthers([first, second], unknown, 'w-1', now)).toBe(false)
   })
 })
 

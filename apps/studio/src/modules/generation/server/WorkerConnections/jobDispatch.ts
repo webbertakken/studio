@@ -206,9 +206,12 @@ export class JobDispatch {
 
   /** `isLeftToOthers`, asking whose machines may have the job only when there is another worker to leave it to. */
   private async isLeftToOthers(job: QueuedJobRow, workerId: string): Promise<boolean> {
-    if (!isLeftToOthers(this.connectedWorkers(), job, workerId)) return false
+    const now = this.clock()
+    if (!isLeftToOthers(this.connectedWorkers(), job, workerId, now)) return false
     const onlyOn = await this.repo.machinesFor({ gameId: job.gameId, jobId: job.id })
-    return onlyOn === null || isLeftToOthers(this.connectedWorkers(), { ...job, onlyOn }, workerId)
+    return (
+      onlyOn === null || isLeftToOthers(this.connectedWorkers(), { ...job, onlyOn }, workerId, now)
+    )
   }
 
   /** Every worker that said hello, as the matcher reads it. */

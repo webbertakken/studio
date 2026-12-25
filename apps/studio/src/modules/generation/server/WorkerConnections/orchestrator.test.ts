@@ -753,7 +753,12 @@ describe('fail', () => {
   // worker-pool.md, "Another try, another worker".
   it('leaves the job to another worker that could take it, which then gets it', async () => {
     const ctx = await offered()
-    const retried = { ...ctx.job, kind: 'image', attempts: 1, lastWorkerId: 'w-1' }
+    const retried = {
+      ...ctx.job,
+      kind: 'image',
+      attempts: 1,
+      failedOn: JSON.stringify({ 'w-1': ctx.now() }),
+    }
     ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
     const other = makeFakeWs()
     await ctx.orchestrator.connect(other.ws, 'w-2')
