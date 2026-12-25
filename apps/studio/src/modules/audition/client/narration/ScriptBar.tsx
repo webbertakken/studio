@@ -33,6 +33,7 @@ const Voice = ({ studio, waiting, whyNot, isBeingSaid, onSayWaiting }: Props) =>
   if (standing !== 'ready') return <p className="script-voice">{LineWords.SILENT[standing]}</p>
   const { lines, characters } = waiting
   const isNone = lines === 0
+  const isShut = isNone || whyNot !== null || isBeingSaid
   return (
     <div className="script-voice" data-done={isNone || undefined}>
       <div>
@@ -46,9 +47,11 @@ const Voice = ({ studio, waiting, whyNot, isBeingSaid, onSayWaiting }: Props) =>
       <button
         type="button"
         className="line-say"
-        disabled={isNone || whyNot !== null || isBeingSaid}
+        aria-disabled={isShut}
         {...handsFree}
-        onClick={onSayWaiting}
+        onClick={() => {
+          if (!isShut) onSayWaiting()
+        }}
       >
         <span>
           {isNone

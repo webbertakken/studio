@@ -80,7 +80,11 @@ export const Voices = (props: Props) => {
               className="voice-take"
               aria-label={`Take ${label.toLowerCase()}: ${words}`}
               {...handsFree}
-              onClick={() => desk.take(line.id, recording)}
+              onClick={({ currentTarget }) => {
+                // The button is gone once its recording is in; a keyboard goes on from the recording itself.
+                currentTarget.parentElement?.querySelector('button')?.focus()
+                desk.take(line.id, recording)
+              }}
             >
               Take this
             </button>
@@ -102,14 +106,17 @@ export const SayAgain = ({ desk, line, language, moment }: SayProps) => {
   const cost = desk.voices.costOf(moment, words)
   const why = desk.voices.whyNot(cost)
   const isBeingSaid = beingSaid.has(line.id)
+  const isShut = why !== null || isBeingSaid
   const isNew = line.now[language] === undefined && desk.voices.recordingsOf(line).length === 0
   return (
     <button
       type="button"
       className="line-say"
-      disabled={why !== null || isBeingSaid}
+      aria-disabled={isShut}
       {...handsFree}
-      onClick={() => void desk.sayAgain(line.id)}
+      onClick={() => {
+        if (!isShut) void desk.sayAgain(line.id)
+      }}
     >
       <span>{isBeingSaid ? 'Being said' : isNew ? 'Say it' : 'Say it again'}</span>{' '}
       <small>{why ?? LineWords.characters(cost)}</small>

@@ -226,6 +226,23 @@ describe('saying a line again', () => {
     expect(field(1).value).toBe('Home, and dry. Mostly dry.')
   })
 
+  it('keeps a keyboard where it is, so that the next Enter settles nothing by mistake', async () => {
+    const { user, onMoment, say } = open()
+    await user.type(field(1), ' Ish.')
+    const again = await button(/^Say it again/)
+    again.focus()
+    await user.keyboard('{Enter}')
+    await screen.findByText('new voice')
+    expect(document.activeElement).toBe(again)
+    expect(say).toHaveBeenCalledTimes(1)
+
+    const old = await button(/^Take old/)
+    old.focus()
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(await button(/^Hear old/))
+    expect(onMoment).not.toHaveBeenCalled()
+  })
+
   it('has every line said that waits, from the bar', async () => {
     const { user, say } = open()
     const waiting = await button(/^Say 2 new lines/)
@@ -234,7 +251,9 @@ describe('saying a line again', () => {
     )
     expect(screen.getByText('4,000')).toBeTruthy()
     await user.click(waiting)
-    expect(await button(/^Every line is said/)).toHaveProperty('disabled', true)
+    const done = await button(/^Every line is said/)
+    expect(done.getAttribute('aria-disabled')).toBe('true')
+    await user.click(done)
     expect(say).toHaveBeenCalledTimes(2)
     expect(screen.getByText('3,900')).toBeTruthy()
   })

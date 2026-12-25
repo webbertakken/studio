@@ -302,10 +302,10 @@ button.line-say {
   white-space: nowrap;
   cursor: pointer;
 }
-button.line-say:hover:enabled {
+button.line-say:hover:not([aria-disabled='true']) {
   background: var(--fill-hover);
 }
-button.line-say:disabled {
+button.line-say[aria-disabled='true'] {
   color: var(--room-text-quiet);
   cursor: default;
 }
