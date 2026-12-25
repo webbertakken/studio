@@ -184,6 +184,7 @@ describe('who may have a line said', () => {
       body: JSON.stringify({ may: 'listens' }),
     })
     expect((await say(crypto.randomUUID(), { who })).status).toBe(403)
+    expect((await audition.call(`/games/${game}/voice`, who)).status).toBe(403)
     expect(speak).not.toHaveBeenCalled()
   })
 
