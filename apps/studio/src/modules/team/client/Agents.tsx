@@ -1,7 +1,7 @@
 // Agents, in Settings (information-architecture.md, Jobs, Machines, Models, Settings): an agent's
 // sign-in waits here by its code (the CLI links to /agents?code=) for a person to let it in or
 // turn it away; the tokens agents hold are rows a person revokes.
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { type ApiResult, callDecoded } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, SectionHeading } from '../../../design/controls'
@@ -99,25 +99,33 @@ const LoginRow = ({
           {login.label} <span className="tabular quiet">{login.userCode}</span>
         </span>
         <span className="quiet type-label">
-          {linked ? 'The code you followed · ' : ''}asked {ago(login.createdAt, now)}
+          {linked ? 'The code you followed · ' : ''}asked {ago(login.createdAt, now)} from{' '}
+          {login.askedFrom ?? 'an unknown place'}
+        </span>
+        <span className="quiet type-label">
+          {linked
+            ? 'It will act as you in the studio. Let it in only if you started it yourself just now.'
+            : 'Not yours? Ignore it. To let it in, follow the link its sign-in printed.'}
         </span>
       </span>
-      <span className="row-actions">
-        <Pill
-          variant="primary"
-          disabled={busy}
-          onClick={() => void settle(() => api.decide(login.userCode, 'approve'))}
-        >
-          Let it in
-        </Pill>
-        <Pill
-          variant="quiet"
-          disabled={busy}
-          onClick={() => void settle(() => api.decide(login.userCode, 'deny'))}
-        >
-          Turn away
-        </Pill>
-      </span>
+      {linked ? (
+        <span className="row-actions">
+          <Pill
+            variant="primary"
+            disabled={busy}
+            onClick={() => void settle(() => api.decide(login.userCode, 'approve'))}
+          >
+            Let it in
+          </Pill>
+          <Pill
+            variant="quiet"
+            disabled={busy}
+            onClick={() => void settle(() => api.decide(login.userCode, 'deny'))}
+          >
+            Turn away
+          </Pill>
+        </span>
+      ) : null}
       {refusal ? (
         <p className="row-refusal" role="alert">
           {refusal}
@@ -155,6 +163,29 @@ const TokenRow = ({
   )
 }
 
+/** Opens the sign-in a CLI printed, by its code: the only way to Let it in, so no stranger's is one press away. */
+const CodeForm = () => {
+  const fieldId = useId()
+  return (
+    <form className="invite-form" action="/agents">
+      <label className="visually-hidden" htmlFor={fieldId}>
+        The code your agent printed
+      </label>
+      <input
+        id={fieldId}
+        className="field"
+        name="code"
+        required
+        maxLength={20}
+        placeholder="The code your agent printed"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <Pill type="submit">Open</Pill>
+    </form>
+  )
+}
+
 type LinkedOutcome = { readonly text: (code: string) => string; readonly refused: boolean }
 
 const LET_IN: LinkedOutcome = {
@@ -185,9 +216,12 @@ export const Agents = ({
   now: givenNow,
 }: AgentsProps) => {
   const now = useNow(givenNow)
+  const linkedCode = linked?.userCode ?? code
   const waiting = logins
     .filter((login) => login.status === 'pending')
-    .toSorted((left, right) => Number(right.userCode === code) - Number(left.userCode === code))
+    .toSorted(
+      (left, right) => Number(right.userCode === linkedCode) - Number(left.userCode === linkedCode),
+    )
   const live = tokens.filter((token) => token.revokedAt === null)
   const outcome =
     code === undefined || linked === undefined
@@ -212,7 +246,7 @@ export const Agents = ({
               <LoginRow
                 key={login.userCode}
                 login={login}
-                linked={login.userCode === code}
+                linked={login.userCode === linkedCode}
                 api={api}
                 onChanged={onChanged}
                 now={now}
@@ -220,6 +254,7 @@ export const Agents = ({
             ))}
           </ul>
         )}
+        {waiting.some((login) => login.userCode === linkedCode) ? null : <CodeForm />}
       </section>
       <section aria-labelledby="agents-tokens">
         <SectionHeading id="agents-tokens">Signed-in agents</SectionHeading>

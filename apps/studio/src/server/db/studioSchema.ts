@@ -50,6 +50,8 @@ export const studioAgentLogins = sqliteTable(
     deviceCodeHash: text('deviceCodeHash').notNull(),
     userCode: text('userCode').notNull(),
     label: text('label').notNull(),
+    /** The town and country the request came from; never its IP address. */
+    askedFrom: text('askedFrom'),
     /** pending | approved | denied | spent; expired is derived from `expiresAt`. */
     status: text('status').notNull(),
     /** The approving (or denying) operator. */

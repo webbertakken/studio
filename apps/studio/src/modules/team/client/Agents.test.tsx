@@ -12,6 +12,7 @@ const ok = { ok: true as const, value: null }
 const login = (userCode: string): AgentLoginView => ({
   userCode,
   label: `cli on ${userCode}`,
+  askedFrom: 'Utrecht, NL',
   status: 'pending' as const,
   createdAt: '2026-12-12T11:58:00Z',
   expiresAt: '2026-12-12T12:10:00Z',
@@ -32,9 +33,45 @@ describe('Agents', () => {
         now={now}
       />,
     )
-    expect(screen.getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe('true')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Let it in' })[0]!)
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(first?.getAttribute('aria-current')).toBe('true')
+    expect(first?.textContent).toContain('from Utrecht, NL')
+    expect(first?.textContent).toContain('It will act as you in the studio.')
+    // A sign-in whose code nobody brought is never one press away.
+    expect(second?.textContent).toContain('Not yours? Ignore it.')
+    await userEvent.click(screen.getByRole('button', { name: 'Let it in' }))
     expect(api.decide).toHaveBeenCalledWith('BBBB-2222', 'approve')
+  })
+
+  it('lets nothing in without a code, but asks for one', () => {
+    render(
+      <Agents
+        logins={[{ ...login('AAAA-1111'), askedFrom: null }]}
+        tokens={[]}
+        api={fakeApi()}
+        onChanged={vi.fn()}
+        now={now}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Let it in' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn away' })).toBeNull()
+    expect(screen.getByText(/from an unknown place/)).toBeDefined()
+    expect(screen.getByLabelText('The code your agent printed')).toBeDefined()
+  })
+
+  it('knows the linked sign-in however its code was typed', () => {
+    render(
+      <Agents
+        logins={[login('BBBB-2222')]}
+        tokens={[]}
+        code="bbbb2222"
+        linked={login('BBBB-2222')}
+        api={fakeApi()}
+        onChanged={vi.fn()}
+        now={now}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Let it in' })).toBeDefined()
   })
 
   it.each([

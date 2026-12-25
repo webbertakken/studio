@@ -219,6 +219,7 @@ export const agentLoginStatus = (row: StudioAgentLoginRow, nowMs: number): Agent
 export const agentLoginView = (row: StudioAgentLoginRow, nowMs: number): AgentLoginView => ({
   userCode: row.userCode,
   label: row.label,
+  askedFrom: row.askedFrom,
   status: agentLoginStatus(row, nowMs),
   createdAt: row.createdAt,
   expiresAt: row.expiresAt,
@@ -234,7 +235,10 @@ export class AgentLoginStore {
   }
 
   /** A new pending request and its device code (handed out once); null when no code was free. */
-  async create(label: string): Promise<{ row: StudioAgentLoginRow; deviceCode: string } | null> {
+  async create({ label, askedFrom }: Pick<StudioAgentLoginRow, 'label' | 'askedFrom'>): Promise<{
+    row: StudioAgentLoginRow
+    deviceCode: string
+  } | null> {
     const now = this.now()
     await this.database
       .delete(studioAgentLogins)
@@ -249,6 +253,7 @@ export class AgentLoginStore {
         deviceCodeHash: await sha256Hex(deviceCode),
         userCode,
         label,
+        askedFrom,
         status: 'pending',
         uid: null,
         tokenId: null,
