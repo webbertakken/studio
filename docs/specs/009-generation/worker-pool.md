@@ -95,7 +95,7 @@ Every name in a request is the asker's own word, so the owner tells a computer b
 - The code is read from the request's id, which the studio hands only to the asker: each of the first eight bytes of
   the id's SHA-256, modulo 20, picks a letter of `BCDFGHJKLMNPQRSTVWXZ`, shown as `XXXX-XXXX`
   (`rr-00000000-0000-4000-8000-000000000001` reads `STXS-XWJG`). Both ends test that example.
-- A studio-worker shows its code from version 0.4.67 on. An older one still joins: its row says that it cannot show a
+- A studio-worker shows its code from version 0.4.69 on. An older one still joins: its row says that it cannot show a
   code, and Let it join asks once more, because an older version is as easily claimed as a name.
 - The row says which town and country it was asked from, as Cloudflare places it, or that the place is unknown. A
   request that another Worker passed on, such as the former host, has no known place.

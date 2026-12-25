@@ -142,8 +142,8 @@ describe('the owner’s list of requests', () => {
   })
 
   it.each([
-    ['0.4.66', false],
-    ['0.4.67', true],
+    ['0.4.68', false],
+    ['0.4.69', true],
     ['0.10.0', true],
     ['1.0.0', true],
     ['0.3.99', false],
