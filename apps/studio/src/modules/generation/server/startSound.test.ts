@@ -1,6 +1,7 @@
 // Rules: generation-queue.md (Run inputs) and models-and-profiles.md ("A varied sound"): a sound that comes with a job
 // is kept for its worker alone.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Wav } from '../../../shared/audition/ear/wav'
 import { base64Of } from '../../../shared/kernel'
 import { SOUND_MODEL_ID } from '../../../shared/types/sound'
 import {
@@ -32,10 +33,13 @@ const create = (initAudioUrl: string) =>
     }),
   })
 
+const wav = (rate: number) => Wav.write({ rate, samples: new Float32Array(100) })
+const inline = (bytes: Uint8Array) => `data:audio/wav;base64,${base64Of(bytes)}`
+
 describe('a queued sound that varies another', () => {
   it('keeps the sound that came with it, and tells its address to its worker alone', async () => {
-    const bytes = new TextEncoder().encode('RIFF....WAVE and the rest of it')
-    const created = await create(`data:audio/wav;base64,${base64Of(bytes)}`)
+    const bytes = wav(44_100)
+    const created = await create(inline(bytes))
     expect(created.status).toBe(201)
     const { id } = await created.json<{ id: string }>()
 
@@ -52,9 +56,13 @@ describe('a queued sound that varies another', () => {
     expect(await told.text()).not.toContain('run-input')
   })
 
-  it('is refused when what came with it is no WAV', async () => {
-    const response = await create('data:audio/wav;base64,AAAA')
+  it.each([
+    ['is no WAV', 'data:audio/wav;base64,AAAA', 'WAV'],
+    ['only looks like one', inline(new TextEncoder().encode('RIFF....WAVE and no more')), 'WAV'],
+    ['says what no recording has', inline(wav(2_000_000_000)), 'samples a second'],
+  ])('is refused when what came with it %s', async (_what, address, why) => {
+    const response = await create(address)
     expect(response.status).toBe(400)
-    expect(await response.text()).toContain('WAV')
+    expect(await response.text()).toContain(why)
   })
 })

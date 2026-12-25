@@ -617,6 +617,7 @@ describe('releaseClaim', () => {
       previousAttempts: 1,
       maxAttempts: 3,
       reason: 'worker disconnected',
+      isLost: false,
     })
     const update = fake.getLastUpdate()
     expect(update?.set.status).toBe('queued')
@@ -634,6 +635,7 @@ describe('releaseClaim', () => {
       previousAttempts: 2,
       maxAttempts: 3,
       reason: 'too many failures',
+      isLost: false,
     })
     const update = fake.getLastUpdate()
     expect(update?.set.status).toBe('queued')

@@ -14,7 +14,7 @@ import {
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
 import { storedRecord } from '../../../../shared/storedJson'
-import { nextTry } from '../retryPlan'
+import { MOST_LOSSES, nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
 import { FailedOn } from './failedOn'
@@ -326,7 +326,8 @@ export async function claimJobForWorker(
  * Give `workerId` back its claim on a job it still runs after its socket dropped (worker-pool.md,
  * "A job in flight across a reconnect"): one the row still holds, or one the drop released and
  * nobody took since. The attempt the release counted is taken off, since the same run goes on; a
- * queued job without a counted attempt was queued anew and is not that run. `null` for any other row.
+ * queued job without a counted attempt was queued anew and is not that run. A job that had ended
+ * because its machines went away goes on too: this one came back. `null` for any other row.
  */
 export async function giveClaimBack(
   database: GraphicsDatabase,
@@ -358,6 +359,7 @@ export async function giveClaimBack(
             claimedAt: nowIso(),
             startedAt: nowIso(),
             attempts: sql`${graphicsJobs.attempts} - 1`,
+            losses: sql`max(${graphicsJobs.losses} - 1, 0)`,
             retryAt: null,
             lastError: null,
             updatedAt: nowIso(),
@@ -365,7 +367,14 @@ export async function giveClaimBack(
           .where(
             and(
               eq(graphicsJobs.id, jobId),
-              eq(graphicsJobs.status, 'queued'),
+              or(
+                eq(graphicsJobs.status, 'queued'),
+                and(
+                  eq(graphicsJobs.status, 'failed'),
+                  gte(graphicsJobs.losses, MOST_LOSSES),
+                  isNull(graphicsJobs.resolvedAt),
+                ),
+              ),
               isNull(graphicsJobs.claimedBy),
               eq(graphicsJobs.lastWorkerId, workerId),
               gte(graphicsJobs.attempts, 1),
@@ -378,9 +387,25 @@ export async function giveClaimBack(
   return model === null ? rest : { ...rest, model }
 }
 
+/** What a job says that ended because machines went away with it. */
+const LOST_TOO_OFTEN =
+  'Twice a machine went away while it made this, so no other machine gets it by itself. Retry starts it anew.'
+
+const lossesOf = async (
+  database: GraphicsDatabase,
+  { jobId, gameId }: { jobId: string; gameId: string },
+): Promise<number> => {
+  const row = await database
+    .select({ losses: graphicsJobs.losses })
+    .from(graphicsJobs)
+    .where(and(eq(graphicsJobs.gameId, gameId), eq(graphicsJobs.id, jobId)))
+    .get()
+  return row?.losses ?? 0
+}
+
 /**
  * Release a claim back to `queued` (so another worker can pick it up, at once or later), or to
- * `failed` when it had its last try (`nextTry`).
+ * `failed` when it had its last try, or cost a second machine its program (`nextTry`).
  *
  * Used when a connected worker drops mid-job, rejects an offer, or
  * fails with `retryable=true`.
@@ -394,15 +419,19 @@ export async function releaseClaim(
     previousAttempts: number
     maxAttempts: number
     reason: string
+    /** Its worker went away without a word. */
+    isLost: boolean
   },
 ): Promise<void> {
   const now = Date.now()
+  const losses = args.isLost ? (await lossesOf(database, args)) + 1 : 0
   await database
     .update(graphicsJobs)
     .set({
-      ...nextTry({ ...args, retryable: true, now }),
+      ...nextTry({ ...args, retryable: true, losses, now }),
+      ...(args.isLost ? { losses } : {}),
       failedOn: FailedOn.with(args.workerId, now),
-      lastError: RunInputs.unsaid(args.reason),
+      lastError: losses >= MOST_LOSSES ? LOST_TOO_OFTEN : RunInputs.unsaid(args.reason),
       claimedBy: null,
       claimedAt: null,
       startedAt: null,

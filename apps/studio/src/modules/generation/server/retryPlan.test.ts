@@ -35,6 +35,11 @@ describe('nextTry', () => {
     expect(after(0, { retryable: false })).toEqual({ status: 'failed', attempts: 1, retryAt: null })
   })
 
+  it('gives a job up at once when a machine went away with it twice', () => {
+    expect(after(0, { losses: 1 })).toMatchObject({ status: 'queued' })
+    expect(after(1, { losses: 2 })).toEqual({ status: 'failed', attempts: 2, retryAt: null })
+  })
+
   it.each(['_warmup', '_verification', '_bench'])('never waits for a %s job', (gameId) => {
     expect(after(2, { gameId })).toEqual({ status: 'failed', attempts: 3, retryAt: null })
   })

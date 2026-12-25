@@ -1,5 +1,6 @@
 // Rules: models-and-profiles.md, "Sound model": a sound varied from another sound of this studio.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Wav } from '../../../../shared/audition/ear/wav'
 import { base64Of } from '../../../../shared/kernel'
 import { SOUND_MODEL_ID, SoundLimits } from '../../../../shared/types/sound'
 import {
@@ -44,8 +45,12 @@ const endTake = (id: string) =>
     .bind(id)
     .run()
 
+/** A WAV of `length` bytes, its header's 44 among them. */
 const wav = (length: number) =>
-  Uint8Array.from({ length }, (_, at) => 'RIFF....WAVE'.charCodeAt(at) || at % 251)
+  Wav.write({
+    rate: 44_100,
+    samples: Float32Array.from({ length: (length - 44) / 2 }, (_, at) => Math.sin(at)),
+  })
 const inline = (bytes: Uint8Array) => `data:audio/wav;base64,${base64Of(bytes)}`
 
 describe('a start sound that comes with the request', () => {
@@ -76,7 +81,7 @@ describe('a start sound that comes with the request', () => {
     ['one that is no WAV', inline(new Uint8Array(400))],
     ['one that cannot be read', 'data:audio/wav;base64,*'],
     ['another kind of file', 'data:audio/mpeg;base64,SUQz'],
-    ['one that is too large', inline(wav(SoundLimits.maxStartBytes + 1))],
+    ['one that is too large', inline(wav(SoundLimits.maxStartBytes + 2))],
   ])('is refused as %s', async (_, initAudioUrl) => {
     const response = await generate({ initAudioUrl })
     expect(response.status).toBe(400)
