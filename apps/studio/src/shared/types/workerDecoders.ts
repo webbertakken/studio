@@ -94,6 +94,8 @@ const decodeWorkerView: Decoder<WorkerView> = Codec.object({
 /** `GET /workers`: every registered worker. */
 export const decodeWorkerList = Codec.object({ workers: Codec.array(decodeWorkerView) })
 
+const decodeNamedMachine = Codec.object({ id: Codec.string, machineName: Codec.string })
+
 const decodePendingWorkerView: Decoder<PendingWorkerView> = Codec.object({
   id: Codec.string,
   installId: Codec.string,
@@ -113,7 +115,11 @@ const decodePendingWorkerView: Decoder<PendingWorkerView> = Codec.object({
   decidedBy: Codec.nullable(Codec.string),
   rejectionReason: Codec.nullable(Codec.string),
   machineId: Codec.nullable(Codec.string),
-  sameMachineAs: Codec.array(Codec.object({ id: Codec.string, machineName: Codec.string })),
+  code: Codec.string,
+  showsCode: Codec.boolean,
+  askedFrom: Codec.nullable(Codec.string),
+  sameNameAs: Codec.array(decodeNamedMachine),
+  sameMachineAs: Codec.array(decodeNamedMachine),
 })
 
 /** `GET /workers/pending`: the registration requests, waiting ones first. */

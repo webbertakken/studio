@@ -9,6 +9,17 @@ describe('UserCode.generate', () => {
   })
 })
 
+// worker-pool.md, Joining the pool: the studio-worker shows the same code for the same request, by the same rule.
+describe('UserCode.of', () => {
+  it('reads one code from one id, on both ends', async () => {
+    expect(await UserCode.of('rr-00000000-0000-4000-8000-000000000001')).toBe('STXS-XWJG')
+  })
+
+  it('tells two ids apart', async () => {
+    expect(await UserCode.of('rr-1')).not.toBe(await UserCode.of('rr-2'))
+  })
+})
+
 describe('UserCode.normalise', () => {
   it('reads lower case, spaces and a missing hyphen', () => {
     expect(UserCode.normalise(' bcdf ghjk ')).toBe('BCDF-GHJK')

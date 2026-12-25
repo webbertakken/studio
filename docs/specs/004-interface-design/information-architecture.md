@@ -266,7 +266,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   says that it will act as them; a code in the address decides nothing by itself.
 - Once the linked code stops waiting, Agents says what became of it: let in, turned away, expired or unknown; only
   the last two ask for the sign-in again.
-- Machines asking to join are let in or turned away (with a reason their owner sees) by the owner; the owner pauses a
+- Machines asking to join are let in or turned away (with a reason their owner sees) by the owner, who compares the
+  code in the row with the one on that computer ([which computer asks](../009-generation/worker-pool.md)); the owner pauses a
   machine with an optional reason and resumes it.
 - The owner says on a machine's card whom it belongs to: nobody, until a member is chosen. It says whose
   the machine is and changes no job's place ([shared machines](../009-generation/worker-pool.md)).

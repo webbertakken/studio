@@ -39,6 +39,7 @@ export type RegistrationRequest = Pick<
   | 'supportedModels'
   | 'sourceIp'
   | 'sourceNetwork'
+  | 'askedFrom'
   | 'userAgent'
   | 'machineId'
 >
@@ -94,11 +95,11 @@ export class WorkerRegistrationStore {
     await this.database.run(sql`
       INSERT INTO workerRegistrationRequests
         (id, installId, registrationSecretHash, machineName, username, label, agentVersion, engine, vramTotalGb,
-         vramThresholdGb, supportedModels, sourceIp, sourceNetwork, userAgent, machineId)
+         vramThresholdGb, supportedModels, sourceIp, sourceNetwork, askedFrom, userAgent, machineId)
       SELECT ${id}, ${installId}, ${request.registrationSecretHash}, ${request.machineName}, ${request.username},
         ${request.label}, ${request.agentVersion}, ${request.engine}, ${request.vramTotalGb},
         ${request.vramThresholdGb}, ${request.supportedModels}, ${request.sourceIp}, ${sourceNetwork},
-        ${request.userAgent}, ${request.machineId}
+        ${request.askedFrom}, ${request.userAgent}, ${request.machineId}
       WHERE (${waiting} AND installId = ${installId}) = 0
         AND (${waiting}) < ${WAITING_MOST}
         AND (${waiting} AND sourceNetwork = ${sourceNetwork}) < ${WAITING_MOST_OF_A_NETWORK}
