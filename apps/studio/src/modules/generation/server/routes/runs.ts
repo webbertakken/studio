@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { OwnersProjects } from '../../../../server/storage/ownersProjects'
-import { JobMaker, mayQueue, mayReadRun } from '../../../../server/storage/privateProjects'
+import { jobReaderOf, mayQueue, mayReadRun } from '../../../../server/storage/privateProjects'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import {
   Codec,
@@ -29,7 +29,7 @@ import { deliveryWorld } from '../../../apps/server/routes'
  */
 import { OverrideHolder } from '../modelParameterStore'
 import { runRoleDependenciesOf } from '../roles/dependencies'
-import { readRun, runRole } from '../roles/runRole'
+import { readRun, runRole, unknownRun } from '../roles/runRole'
 import type { GraphicsApp } from '../types'
 import { defer } from './queueTasks'
 
@@ -125,7 +125,7 @@ export const runRoutes = new Hono<GraphicsApp>()
     const closed = OwnersProjects.refusal(c.get('role'), run.project)
     if (closed !== null) return c.json(closed, 403)
     const asset = `${run.project}/image/${runId}`
-    const maker = JobMaker.of({ uid: c.get('uid'), app: c.get('app') })
+    const { maker } = jobReaderOf(c)
     if (!(await mayQueue(c.env.STUDIO_DB, { project: run.project, id: runId }, maker)))
       return c.json({ error: 'Run not found' }, 404)
     if (run.deliverTo) {
@@ -186,12 +186,8 @@ export const runRoutes = new Hono<GraphicsApp>()
     const route = memberOf(['local', 'hosted'] as const, c.req.query('route'))
     if (route === null) return c.json({ error: 'route must be local or hosted' }, 400)
     const runId = c.req.param('id')
-    const reader = {
-      maker: JobMaker.of({ uid: c.get('uid'), app: c.get('app') }),
-      role: c.get('role'),
-    }
-    if (!(await mayReadRun(c.env.STUDIO_DB, runId, reader)))
-      return c.json({ error: 'Run not found' }, 404)
+    if (!(await mayReadRun(c.env.STUDIO_DB, runId, jobReaderOf(c))))
+      return c.json({ run: unknownRun(route) })
     const state = await readRun(
       runRoleDependenciesOf(c.env, new URL(c.req.url).origin, () =>
         OverrideHolder.ownOf(c.get('uid'), c.get('app')),

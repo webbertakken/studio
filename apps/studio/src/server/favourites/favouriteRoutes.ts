@@ -1,6 +1,5 @@
 import { Hono } from 'hono'
 import { decodedBody } from '../../shared/kernel'
-import { studioAuthMiddleware } from '../auth/studioAuthMiddleware'
 import type { StudioAuthEnv, StudioAuthContext } from '../auth/types'
 import { createStudioDatabase } from '../db/studioClient'
 import { bulkFavouriteBody, favouriteBody } from './favouriteBodies'
@@ -16,8 +15,6 @@ import { addFavourite, removeFavourite, getUserFavourites, getBulkFavouriteState
 export const favouriteRoutes = new Hono<
   { Bindings: StudioAuthEnv & { STUDIO_DB: D1Database } } & StudioAuthContext
 >()
-  .use('/*', studioAuthMiddleware)
-
   .post('/favourites', async (c) => {
     const decoded = await decodedBody(c.req, favouriteBody)
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)

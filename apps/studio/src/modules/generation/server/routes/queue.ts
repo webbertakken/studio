@@ -8,8 +8,9 @@ import { OwnersProjects } from '../../../../server/storage/ownersProjects'
 import {
   isJobOpenTo,
   JobMaker,
-  type JobReader,
+  jobReaderOf,
   jobsOpenTo,
+  mayQueue,
   replacesOwnJob,
 } from '../../../../server/storage/privateProjects'
 import { serveObject } from '../../../../server/storage/serveObject'
@@ -70,14 +71,9 @@ const chunked = <T>(items: readonly T[], size: number): T[][] =>
 /** The states in which a machine is, or is about to be, busy with a job. */
 const BUSY = ['queued', 'claimed', 'running'] as const
 
-const callerOf = (c: Context<GraphicsApp>): JobReader => ({
-  maker: JobMaker.of({ uid: c.get('uid'), app: c.get('app') }),
-  role: c.get('role'),
-})
-
 /** The jobs `c`'s caller may read and change that go by `id`. */
 const jobOpenTo = (c: Context<GraphicsApp>, id: string) =>
-  and(eq(graphicsJobs.id, id), jobsOpenTo(callerOf(c)))
+  and(eq(graphicsJobs.id, id), jobsOpenTo(jobReaderOf(c)))
 
 /**
  * Another maker's private job as everybody else sees it: that a machine is busy, with which model and since when. It
@@ -125,7 +121,7 @@ const jobsAskedFor = (c: Context<GraphicsApp>) => {
   return {
     ok: true,
     where: and(
-      or(jobsOpenTo(callerOf(c)), inArray(graphicsJobs.status, [...BUSY])),
+      or(jobsOpenTo(jobReaderOf(c)), inArray(graphicsJobs.status, [...BUSY])),
       resolved === undefined ? isNull(graphicsJobs.resolvedAt) : undefined,
       resolved === 'only' ? isNotNull(graphicsJobs.resolvedAt) : undefined,
       project ? eq(graphicsJobs.gameId, project) : undefined,
@@ -146,7 +142,7 @@ const wholeNumber = (text: string | undefined, least: number, fallback: number):
 export const queueRoutes = new Hono<GraphicsApp>()
 
   .get('/jobs/all', async (c) => {
-    const caller = callerOf(c)
+    const caller = jobReaderOf(c)
     const asked = jobsAskedFor(c)
     if (!asked.ok) return c.json({ error: asked.reason }, 400)
     const limit = wholeNumber(c.req.query('limit'), 1, JOBS_PAGE_MAX)
@@ -256,7 +252,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const database = c.get('database')
     const resolvedAt = nowIso()
     const resolvedBy = c.get('actor').label
-    const openToCaller = jobsOpenTo(callerOf(c))
+    const openToCaller = jobsOpenTo(jobReaderOf(c))
     const changed = await Promise.all(
       chunked(ids, RESOLVE_IDS_PER_STATEMENT).map((part) =>
         database
@@ -353,6 +349,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
     if (refusal !== null) return c.json({ error: refusal, code: 'bad_asset' }, 400)
     const closed = OwnersProjects.refusal(c.get('role'), gameId)
     if (closed !== null) return c.json(closed, 403)
+    if (!(await mayQueue(c.env.STUDIO_DB, { project: gameId, id }, jobReaderOf(c).maker)))
+      return c.json({ error: 'Job not found' }, 404)
     const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
     const vramGbEstimate = body.vramGbEstimate ?? 0
     const database = c.get('database')
@@ -385,7 +383,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         prompt,
         kind: body.task.kind,
         task: JSON.stringify(withParameterDefaults(body.task, overrides.get(body.model) ?? {})),
-        maker: JobMaker.stored(callerOf(c).maker),
+        maker: JobMaker.stored(jobReaderOf(c).maker),
       })
       .onConflictDoUpdate({
         target: [graphicsJobs.gameId, graphicsJobs.id],

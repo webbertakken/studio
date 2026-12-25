@@ -16,7 +16,6 @@ import { wordsModelOf } from './wordsModel'
 
 export default studioModule<BrainstormApp>({
   name: 'brainstorm',
-  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('brainstormRepository', new BrainstormRepository(retryableD1(c.env.STUDIO_DB)))
     c.set('wordsModel', wordsModelOf(c.env))

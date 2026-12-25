@@ -75,6 +75,7 @@ const removalWith = (
   mode: 'removal',
   gameId: 'findTheDifferences',
   requestedBy: 'webber',
+  maker: 'member:webber',
   assetName: 'findTheDifferences/image/job-1',
   request: {
     mode: 'removal',

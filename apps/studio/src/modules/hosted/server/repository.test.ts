@@ -10,6 +10,7 @@ const call = (overrides: Partial<NewHostedCall> = {}): NewHostedCall => ({
   mode: 'removal',
   gameId: 'findTheDifferences',
   requestedBy: 'webber',
+  maker: 'member:webber',
   assetName: 'findTheDifferences/image/call-1',
   estimateMicroUsd: 33_600,
   month: '2026-10',

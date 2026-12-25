@@ -156,7 +156,11 @@ describe('a project whose name ends in -audition', () => {
       friend: ['private'],
     })
     expect(await statusesOf('/generation/jobs/gull')).toEqual(ONLY_THE_OWNER)
-    expect(await statusesOf('/generation/runs/gull?route=local')).toEqual(ONLY_THE_OWNER)
+    const runOf = (id: string) =>
+      forEach(async (who) => (await ask(`/generation/runs/${id}?route=local`, who)).text())
+    const [run, unknownRun] = await Promise.all([runOf('gull'), runOf('no-such-run')])
+    expect(run).toEqual({ ...unknownRun, owner: run.owner })
+    expect(run.owner).not.toBe(unknownRun.owner)
     expect(await statusesOf(`/generation/assets/${PROJECT}/sound/gull/versions`)).toEqual(
       ONLY_THE_OWNER,
     )

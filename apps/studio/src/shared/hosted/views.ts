@@ -8,18 +8,13 @@ import { BENCH_MODES } from '../types/bench'
 import { HOSTED_CALL_STATUSES, HOSTED_FAILURES, HOSTED_REFUSALS, type HostedCall } from './calls'
 import { HOSTED_PROVIDERS, type HostedProvider } from './providers'
 
-/** One of a provider's last calls, as the panel lists it. */
+/**
+ * One of a provider's last calls, as every member and app reads it. The provider's own words stay with the run, which
+ * says who may read it: they can repeat the prompt.
+ */
 export type HostedCallView = Pick<
   HostedCall,
-  | 'id'
-  | 'modelId'
-  | 'mode'
-  | 'status'
-  | 'reason'
-  | 'error'
-  | 'costMicroUsd'
-  | 'estimateMicroUsd'
-  | 'createdAt'
+  'modelId' | 'mode' | 'status' | 'reason' | 'costMicroUsd' | 'estimateMicroUsd' | 'createdAt'
 >
 
 export type HostedProviderView = {
@@ -45,7 +40,6 @@ export type HostedProvidersAnswer = {
 }
 
 const decodeHostedCallView: Decoder<HostedCallView> = Codec.object({
-  id: Codec.string,
   modelId: Codec.string,
   mode: Codec.growable(BENCH_MODES),
   status: Codec.growable(HOSTED_CALL_STATUSES),
@@ -54,7 +48,6 @@ const decodeHostedCallView: Decoder<HostedCallView> = Codec.object({
     null,
     'hosted call reason',
   ),
-  error: Codec.nullable(Codec.string),
   costMicroUsd: Codec.nullable(Codec.number),
   estimateMicroUsd: Codec.number,
   createdAt: Codec.string,
@@ -96,12 +89,10 @@ export const decodeHostedProviderAnswer: Decoder<HostedProviderAnswer> = Codec.o
 export const HOSTED_RECENT_CALLS = 10
 
 export const hostedCallView = (call: HostedCall): HostedCallView => ({
-  id: call.id,
   modelId: call.modelId,
   mode: call.mode,
   status: call.status,
   reason: call.reason,
-  error: call.error,
   costMicroUsd: call.costMicroUsd,
   estimateMicroUsd: call.estimateMicroUsd,
   createdAt: call.createdAt,
