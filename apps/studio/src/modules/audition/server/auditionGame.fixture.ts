@@ -82,12 +82,12 @@ export const auditionOf = (studio: StudioWorker) => {
       files,
       settled = true,
       revision = 0,
-      bend = {},
+      tuning = {},
     }: {
       files: string[]
       settled?: boolean
       revision?: number
-      bend?: { semitones?: number; stretch?: number }
+      tuning?: { semitones?: number; stretch?: number; gain?: number }
     },
   ) =>
     call(`/games/${game}/sounds/${moment}`, {
@@ -95,7 +95,7 @@ export const auditionOf = (studio: StudioWorker) => {
       ...who,
       ...send({
         choice: {
-          pool: files.map((take, index) => ({ id: take, take, name: `Rope ${index}`, ...bend })),
+          pool: files.map((take, index) => ({ id: take, take, name: `Rope ${index}`, ...tuning })),
           more: [],
           settled,
         },
