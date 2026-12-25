@@ -9,6 +9,7 @@ import { decodeModelConvertTask } from './modelConversion'
 import { decodeMusicTask } from './music'
 import { decodeSoundTask } from './sound'
 import { optionalSvgTemperature } from './svgDrawing'
+import { TaskInputs } from './taskInputs'
 import {
   PENDING_WORKER_STATUSES,
   WORKER_TASK_KINDS,
@@ -66,6 +67,9 @@ const capabilityFields = {
   supportedModels: Codec.array(Codec.string),
   taskKinds: Codec.optional(knownTaskKinds),
   modelEngines: Codec.optional(Codec.array(Codec.string)),
+  taskInputs: Codec.optional(
+    Codec.parsed((value) => TaskInputs.parse(value) ?? null, 'a list of input names per task kind'),
+  ),
 }
 
 /** A worker's capabilities, as it reports them. */

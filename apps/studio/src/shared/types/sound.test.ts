@@ -22,7 +22,15 @@ describe('decodeSoundTask (music-and-sfx.md, "Sound effects")', () => {
     })
   })
 
+  it('reads a task that varies another sound', () => {
+    const varied = { ...task, initAudioUrl: 'https://studio.example/a.wav', denoise: 0.2 }
+    expect(decodeSoundTask(varied)).toEqual({ ok: true, value: varied })
+  })
+
   it.each([
+    ['nothing changed', { denoise: 0 }],
+    ['more than all of it changed', { denoise: 1.1 }],
+    ['a blank start sound', { initAudioUrl: ' ' }],
     ['blank words', { prompt: '   ' }],
     ['no seconds', { seconds: 0 }],
     ['negative seconds', { seconds: -1 }],

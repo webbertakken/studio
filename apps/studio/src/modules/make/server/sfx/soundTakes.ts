@@ -13,7 +13,11 @@ import { buildVersionedKey } from '../../../../server/storage/assetPath'
  */
 import { storedRecord } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
-import { SOUND_EXTENSION, type WorkerSoundTaskPayload } from '../../../../shared/types/sound'
+import {
+  decodeSoundTask,
+  SOUND_EXTENSION,
+  type WorkerSoundTaskPayload,
+} from '../../../../shared/types/sound'
 import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
 import type { OwnHolder } from '../../../generation/server/modelParameterStore'
 
@@ -59,6 +63,26 @@ export type SoundTake = {
   readonly seconds: number
   readonly seed: number
   readonly loop: boolean
+  /** The sound it varies, or null for one made from the words alone. */
+  readonly start: SoundStart | null
+}
+
+/** A sound to vary: its absolute address, and how far to go from it. */
+export type SoundStart = { readonly initAudioUrl: string; readonly denoise?: number | undefined }
+
+/** The sound a job's latest take varied: its queue job holds the task as it was sent. */
+export async function startOf(
+  env: SoundTakeEnv,
+  job: { readonly id: string; readonly game: string },
+): Promise<SoundStart | null> {
+  const row = await createGraphicsDatabase(env.STUDIO_DB)
+    .select({ task: graphicsJobs.task })
+    .from(graphicsJobs)
+    .where(and(eq(graphicsJobs.gameId, job.game), eq(graphicsJobs.id, job.id)))
+    .get()
+  const task = decodeSoundTask(storedRecord(row?.task ?? null))
+  if (!task.ok || task.value.initAudioUrl === undefined) return null
+  return { initAudioUrl: task.value.initAudioUrl, denoise: task.value.denoise }
 }
 
 /** Queue (or requeue) the job's `sound` job with this take's task. */
@@ -80,6 +104,8 @@ export async function queueSoundTake(
     seed: take.seed,
     loop: take.loop,
     ext: SOUND_EXTENSION,
+    ...(take.start === null ? {} : { initAudioUrl: take.start.initAudioUrl }),
+    ...(take.start?.denoise === undefined ? {} : { denoise: take.start.denoise }),
   }
   await enqueueGraphicsJob(
     env,
@@ -99,6 +125,8 @@ export async function queueSoundTake(
     seconds: take.seconds,
     seed: take.seed,
     loop: take.loop,
+    varied: take.start !== null,
+    denoise: take.start?.denoise ?? null,
   })
 }
 

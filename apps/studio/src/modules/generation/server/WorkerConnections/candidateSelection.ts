@@ -13,6 +13,7 @@ import {
   type GraphicsJob as GraphicsJobRow,
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
+import { storedRecord } from '../../../../shared/storedJson'
 import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
@@ -55,7 +56,20 @@ export type QueuedJob = {
    * it. `null` for a row without one, which any worker of the kind may be offered.
    */
   readonly modelSource: string | null
+  /** An optional input its task has, which a worker must say it reads ({@link taskInputOf}). */
+  readonly taskInput?: string | null | undefined
 }
+
+/** The optional input of a stored task that an older worker would ignore without a word. */
+export const taskInputOf = (task: string | null): string | null =>
+  storedRecord(task)['initAudioUrl'] === undefined ? null : 'initAudioUrl'
+
+const readsInput = (
+  capabilities: WorkerCapabilities,
+  kind: string,
+  input: string | null | undefined,
+): boolean =>
+  input === null || input === undefined || capabilities.taskInputs?.[kind]?.includes(input) === true
 
 /**
  * A queued job as its row states it, the kind not yet checked: what the dispatcher is told of a
@@ -69,7 +83,19 @@ type WorkAsked = {
   readonly vramGbEstimate: number
   readonly kind: string
   readonly modelSource: string | null
+  /** {@link QueuedJob.taskInput} */
+  readonly taskInput?: string | null | undefined
 }
+
+/** What the dispatcher is told of a job that is back on the queue. */
+const noticeOf = ({
+  task,
+  model,
+  ...job
+}: Omit<QueuedJobNotice, 'model' | 'taskInput'> & {
+  readonly model: string | null
+  readonly task: string | null
+}): QueuedJobNotice => ({ ...job, model: model ?? '', taskInput: taskInputOf(task) })
 
 function workerHandlesKind(capabilities: WorkerCapabilities, kind: string): boolean {
   // Workers without `taskKinds` declared default to image.  Once the worker fleet has caught up
@@ -156,6 +182,9 @@ function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean;
   if (!workerRunsEngine(w.capabilities, engine)) {
     return { eligible: false, reason: `cannot run ${engine} models` }
   }
+  if (!readsInput(w.capabilities, job.kind, job.taskInput)) {
+    return { eligible: false, reason: `does not read the ${job.taskInput} of a ${job.kind} job` }
+  }
   if (w.refusedModels?.includes(job.model ?? '')) {
     return { eligible: false, reason: `refused model ${job.model} (model_switched_off)` }
   }
@@ -163,7 +192,8 @@ function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean;
 }
 
 /** A queued job with the workers it failed on. */
-type TriedJob = WorkAsked & {
+type TriedJob = Omit<WorkAsked, 'taskInput'> & {
+  readonly task: string | null
   readonly failedOn: string | null
 }
 
@@ -180,10 +210,11 @@ export function isLeftToOthers(
 ): boolean {
   const failedOn = FailedOn.read(job.failedOn)
   if (!FailedOn.isRecent(failedOn, workerId, now)) return false
+  const asked = { ...job, taskInput: taskInputOf(job.task) }
   return workers.some(
     (other) =>
       !FailedOn.isRecent(failedOn, other.workerId, now) &&
-      eligibilityOf({ ...other, currentJobId: null }, job).eligible,
+      eligibilityOf({ ...other, currentJobId: null }, asked).eligible,
   )
 }
 
@@ -242,6 +273,7 @@ export async function findQueuedJobForWorker(
     candidates.find(
       (job) =>
         workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
+        readsInput(capabilities, job.kind, taskInputOf(job.task)) &&
         !refusedModels.includes(job.model ?? '') &&
         !isLeftToOthersHere(job),
     ) ?? null
@@ -408,8 +440,9 @@ export async function releaseClaimsHeldBy(
       vramGbEstimate: graphicsJobs.vramGbEstimate,
       kind: graphicsJobs.kind,
       modelSource: graphicsJobs.modelSource,
+      task: graphicsJobs.task,
     })
-  return released.map((job) => ({ ...job, model: job.model ?? '' }))
+  return released.map(noticeOf)
 }
 
 /** A claim this fresh may be an offer still on its way to the worker: never settled as stale. */
@@ -459,6 +492,7 @@ export async function settleStaleClaimsHeldBy(
       vramGbEstimate: graphicsJobs.vramGbEstimate,
       kind: graphicsJobs.kind,
       modelSource: graphicsJobs.modelSource,
+      task: graphicsJobs.task,
     })
   const failed = await database
     .update(graphicsJobs)
@@ -468,7 +502,7 @@ export async function settleStaleClaimsHeldBy(
     )
     .returning({ jobId: graphicsJobs.id })
   return {
-    requeued: requeued.map((job) => ({ ...job, model: job.model ?? '' })),
+    requeued: requeued.map(noticeOf),
     failed: failed.map((job) => job.jobId),
   }
 }

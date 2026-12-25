@@ -33,6 +33,10 @@ export type WorkerSoundTaskPayload = {
   /** The end runs into the start; the take is still exactly `seconds` long. */
   readonly loop?: boolean
   readonly ext?: typeof SOUND_EXTENSION
+  /** A sound to vary instead of starting from noise: the absolute address of a WAV. */
+  readonly initAudioUrl?: string
+  /** How far from it: above 0, nearly the same, to 1; the worker goes halfway when absent. */
+  readonly denoise?: number
 }
 
 const words = Codec.parsed(
@@ -51,6 +55,14 @@ const seed = Codec.wholeNumber(
   SoundLimits.maxSeed,
 )
 
+/** Whether a varied sound can go this far from its start. */
+export const isSoundDenoise = (value: number): boolean => value > 0 && value <= 1
+
+const denoise = Codec.parsed(
+  (value) => (typeof value === 'number' && isSoundDenoise(value) ? value : null),
+  'a number above 0 and at most 1',
+)
+
 /** A sound task, as it is queued and offered. */
 export const decodeSoundTask: Decoder<WorkerSoundTaskPayload> = Codec.object({
   kind: Codec.literal('sound'),
@@ -59,6 +71,8 @@ export const decodeSoundTask: Decoder<WorkerSoundTaskPayload> = Codec.object({
   seed: Codec.optional(seed),
   loop: Codec.optional(Codec.boolean),
   ext: Codec.optional(Codec.literal(SOUND_EXTENSION)),
+  initAudioUrl: Codec.optional(words),
+  denoise: Codec.optional(denoise),
 })
 
 /** Why a sound of `seconds` is refused for a model of `maxSeconds`, or null when it fits. */
