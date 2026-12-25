@@ -9,6 +9,9 @@ import { POOL_MOST } from './cueSheet'
 /** The shortest and the longest a take is stretched to, in times its own length. */
 export const STRETCH = { least: 0.5, most: 2 } as const
 
+/** The places a moment's first sounds stand at; a take from this place on was made from another. */
+export const THIRTY = 30
+
 /** The most sounds that stand under the thirty. */
 export const MORE_MOST = 30
 
@@ -34,9 +37,23 @@ const pooledSound = bentSound.extend({
   gain: z.number().min(0).max(4).default(1),
 })
 
+/** The three ways to more: bent a little, the same words made again, other words. */
+export const WAYS = ['bend', 'again', 'words'] as const
+export type Way = (typeof WAYS)[number]
+
+/** A sound that was made from another, with the row of ten it stands in. */
+const madeSound = bentSound.extend({
+  row: z.strictObject({
+    id,
+    way: z.enum(WAYS),
+    /** The name of the sound it was made from. */
+    from: bentSound.shape.name,
+  }),
+})
+
 const soundChoice = z.strictObject({
   pool: z.array(pooledSound),
-  more: z.array(bentSound).max(MORE_MOST),
+  more: z.array(madeSound).max(MORE_MOST),
   settled: z.boolean(),
 })
 
@@ -50,6 +67,7 @@ const saved = soundChoice
   .refine(({ pool, settled }) => !settled || pool.length > 0, 'a settled moment has a sound')
 
 export type BentSound = z.infer<typeof bentSound>
+export type MadeSound = z.infer<typeof madeSound>
 export type PooledSound = z.infer<typeof pooledSound>
 export type SoundChoice = z.infer<typeof soundChoice>
 

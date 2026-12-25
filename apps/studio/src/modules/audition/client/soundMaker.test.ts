@@ -1,0 +1,213 @@
+// Rules: audition.md, Sounds: the same words again and other words are made on a machine, ten at a time; a silent, static
+// or cut sound is made anew; what is under way goes on when the game is opened again.
+import { describe, expect, it, vi } from 'vitest'
+import type { NewTake, SoundIdea, Take } from '../../../shared/audition/auditionApi'
+import { Wav } from '../../../shared/audition/ear/wav'
+import { readSheet } from '../../../shared/audition/harbourLights.fixture'
+import type { MadeSound } from '../../../shared/audition/soundChoice'
+import { createSoundMaker, type SoundJob, type SoundOrder } from './soundMaker'
+
+const RATE = 8000
+/** A struck tone that dies away. */
+const struck = Wav.write({
+  rate: RATE,
+  samples: Float32Array.from(
+    { length: RATE },
+    (_, index) => Math.exp(-index / 300) * Math.sin(index / 3) * 0.5,
+  ),
+})
+const silence = Wav.write({ rate: RATE, samples: new Float32Array(RATE) })
+
+const rope: SoundIdea = { name: 'Rope on wood', prompt: 'A wet rope thrown on planks.' }
+const asked = { moment: 'boat.docks', way: 'again' as const, from: rope, far: 0.5, before: 0 }
+
+/** A studio whose queue has done every job at once, unless a test says otherwise. */
+const studioOf = (keeps: { rows: unknown } = { rows: [] }) => {
+  const sheet = readSheet()
+  let jobs = 0
+  const queue = vi.fn(async (_order: SoundOrder) => ({
+    ok: true as const,
+    value: `job${(jobs += 1)}`,
+  }))
+  const look = vi.fn(
+    async (_job: string): Promise<{ ok: true; value: SoundJob } | { ok: false; why: string }> => ({
+      ok: true,
+      value: { status: 'done' },
+    }),
+  )
+  const fetched = vi.fn(async (_job: string) => ({ ok: true as const, value: struck }))
+  const ideas = vi.fn(
+    async (
+      _moment: string,
+      _from: SoundIdea,
+      _far: number,
+    ): Promise<{ ok: true; value: SoundIdea[] } | { ok: false; why: string }> => ({
+      ok: true,
+      value: Array.from({ length: 10 }, (_, index) => ({
+        name: `Oar ${index}`,
+        prompt: `An oar, ${index}`,
+      })),
+    }),
+  )
+  const file = vi.fn(async ({ place }: NewTake) => ({
+    ok: true as const,
+    value: `${String(place).padStart(64, '0')}.wav`,
+  }))
+  const arrived = vi.fn((_moment: string, _sound: MadeSound, _take: Take) => undefined)
+  const say = vi.fn((_words: string) => undefined)
+  const cancel = vi.fn(async (_job: string) => undefined)
+  let seeds = 0
+  const maker = createSoundMaker({
+    ideas,
+    queue,
+    look,
+    fetch: fetched,
+    cancel,
+    file,
+    wait: () => new Promise((resolve) => setTimeout(resolve)),
+    seed: () => (seeds += 1),
+    newId: () => 'row',
+    kept: {
+      read: () => keeps.rows,
+      write: (rows) => {
+        keeps.rows = rows
+      },
+    },
+    momentOf: (id) => sheet.moments.find((one) => one.id === id),
+    arrived,
+    say,
+  })
+  maker.open()
+  const idle = () => vi.waitFor(() => expect(maker.get().rows).toEqual([]), { interval: 1 })
+  return { maker, queue, look, fetched, ideas, file, arrived, say, cancel, keeps, idle }
+}
+
+describe('the same words, another try', () => {
+  it('makes ten with the same words, each from another beginning', async () => {
+    const { maker, queue, arrived, idle } = studioOf()
+    await maker.ten({ ...asked, before: 2 })
+    await idle()
+
+    const orders = queue.mock.calls.map(([order]) => order)
+    expect(orders).toHaveLength(10)
+    expect(new Set(orders.map(({ prompt }) => prompt))).toEqual(new Set([rope.prompt]))
+    expect(new Set(orders.map(({ seed }) => seed)).size).toBe(10)
+    expect(orders[0]).toMatchObject({ seconds: 0.6, loop: false })
+    expect(arrived.mock.calls.map(([, sound]) => sound.name).slice(0, 2)).toEqual([
+      'Rope on wood, try 3',
+      'Rope on wood, try 4',
+    ])
+    expect(arrived).toHaveBeenCalledTimes(10)
+    expect(arrived.mock.calls[0]?.[1]).toMatchObject({
+      id: 'row.0',
+      row: { id: 'row', way: 'again', from: 'Rope on wood' },
+    })
+  })
+
+  it('files each past the thirty, with its words, its model and its seed', async () => {
+    const { maker, file, idle } = studioOf()
+    await maker.ten(asked)
+    await idle()
+    expect(file.mock.calls[9]?.[0]).toEqual({
+      moment: 'boat.docks',
+      place: 39,
+      name: 'Rope on wood, try 10',
+      prompt: rope.prompt,
+      model: 'stable-audio-3-small-sfx',
+      seed: 10,
+    })
+  })
+})
+
+describe('other words', () => {
+  it('asks for ideas first, as far off as the slider stands', async () => {
+    const { maker, ideas, queue, arrived, idle } = studioOf()
+    const asking = maker.ten({ ...asked, way: 'words', far: 0.9 })
+    expect(maker.get().asking).toBe('words')
+    await asking
+    expect(maker.get().asking).toBeNull()
+    await idle()
+    expect(ideas).toHaveBeenCalledWith('boat.docks', rope, 0.9)
+    expect(queue.mock.calls[3]?.[0].prompt).toBe('An oar, 3')
+    expect(arrived.mock.calls[3]?.[1]).toMatchObject({ name: 'Oar 3', row: { way: 'words' } })
+  })
+
+  it('says why there are none, and queues nothing', async () => {
+    const { maker, ideas, queue, say } = studioOf()
+    ideas.mockResolvedValueOnce({ ok: false, why: 'Today’s words are used up' })
+    await maker.ten({ ...asked, way: 'words' })
+    expect(say).toHaveBeenCalledWith('Today’s words are used up')
+    expect(queue).not.toHaveBeenCalled()
+    expect(maker.get()).toEqual({ rows: [], asking: null })
+  })
+})
+
+describe('a sound that is not good', () => {
+  it('is made anew when it is silent, twice at most, and then counted as not made', async () => {
+    const { maker, queue, fetched, arrived, say, idle } = studioOf()
+    fetched.mockImplementation(async (job) => ({
+      ok: true as const,
+      value: ['job1', 'job11', 'job12'].includes(job) ? silence : struck,
+    }))
+    await maker.ten(asked)
+    await idle()
+    expect(queue).toHaveBeenCalledTimes(12)
+    expect(arrived).toHaveBeenCalledTimes(9)
+    expect(say).toHaveBeenCalledWith('One sound could not be made: it stayed silent')
+  })
+
+  it('leaves the others when its job failed, and says how many are missing', async () => {
+    const { maker, look, arrived, say, idle } = studioOf()
+    look.mockImplementation(async (job) => ({
+      ok: true,
+      value: ['job1', 'job2'].includes(job)
+        ? { status: 'failed', lastError: 'no space left' }
+        : { status: 'done' },
+    }))
+    await maker.ten(asked)
+    await idle()
+    expect(arrived).toHaveBeenCalledTimes(8)
+    expect(say).toHaveBeenCalledWith('2 sounds could not be made: no space left')
+  })
+})
+
+describe('a row under way', () => {
+  const waiting = { status: 'queued', waitsFor: 'Waits for a machine of your own: desk.' }
+
+  it('says what it waits for, and counts what is still to come', async () => {
+    const { maker, look } = studioOf()
+    look.mockResolvedValue({ ok: true, value: waiting })
+    await maker.ten(asked)
+    await vi.waitFor(() => expect(maker.get().rows[0]?.waits).toBe(waiting.waitsFor))
+    expect(maker.underway('boat.docks')).toBe(10)
+    expect(maker.underway('lamp.lit')).toBe(0)
+    maker.leave()
+  })
+
+  it('goes on where it was when the game is opened again, asking for nothing twice', async () => {
+    const first = studioOf()
+    first.look.mockResolvedValue({ ok: true, value: waiting })
+    await first.maker.ten(asked)
+    first.maker.leave()
+
+    const again = studioOf(first.keeps)
+    await again.idle()
+    expect(again.queue).not.toHaveBeenCalled()
+    expect(again.arrived).toHaveBeenCalledTimes(10)
+    expect(again.keeps.rows).toEqual([])
+  })
+
+  it('is given up with a press, and its jobs are called off', async () => {
+    const { maker, look, cancel, arrived } = studioOf()
+    look.mockResolvedValue({ ok: true, value: waiting })
+    await maker.ten(asked)
+    await maker.stop('row')
+    expect(maker.get().rows).toEqual([])
+    expect(cancel).toHaveBeenCalledTimes(10)
+    expect(arrived).not.toHaveBeenCalled()
+  })
+
+  it('begins anew from nothing when what the browser kept is not a row', () => {
+    expect(studioOf({ rows: 'gibberish' }).maker.get().rows).toEqual([])
+  })
+})

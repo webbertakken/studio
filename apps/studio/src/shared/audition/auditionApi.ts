@@ -36,6 +36,18 @@ export type NewTake = z.infer<typeof newTake>
 const take = newTake.omit({ moment: true }).extend({ file: z.string().regex(FILE_NAME) })
 export type Take = z.infer<typeof take>
 
+/** What a sound is asked for with: what its pad says, and the words of a sound library's label. */
+const soundIdea = newTake.pick({ name: true, prompt: true })
+export type SoundIdea = z.infer<typeof soundIdea>
+
+/** Ten other ideas for a moment, from close to a sound (`far` 0) to far from it (1). */
+export const askedIdeas = z.strictObject({
+  from: soundIdea.strict(),
+  far: z.number().min(0).max(1),
+})
+export type AskedIdeas = z.infer<typeof askedIdeas>
+export const tenIdeas = z.object({ ideas: z.array(soundIdea) })
+
 export const gameLine = z.object({
   id: z.string(),
   name: z.string(),

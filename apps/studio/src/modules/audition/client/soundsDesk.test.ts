@@ -31,6 +31,7 @@ const gameOf = (over: Partial<OpenGame> = {}): OpenGame => {
 
 const deskOf = (game = gameOf()) => {
   let clock = 0
+  let ids = 0
   let waiting: { readonly at: number; readonly run: () => void }[] = []
   const revisions = new Map<string, number>()
   const save = vi.fn(
@@ -48,6 +49,7 @@ const deskOf = (game = gameOf()) => {
     save,
     look,
     now: () => clock,
+    newId: () => `row${(ids += 1)}`,
     after: (milliseconds: number, run: () => void) => {
       const one = { at: clock + milliseconds, run }
       waiting = [...waiting, one]
@@ -226,5 +228,57 @@ describe('taking a step back', () => {
     await settled()
     expect(save).toHaveBeenLastCalledWith('boat.docks', SoundChoice.none, 1)
     expect(desk.undo()).toBeNull()
+  })
+})
+
+describe('a sound that was just made from another', () => {
+  const made = {
+    take: file('c', 30),
+    id: 'row9.0',
+    name: 'Oar on a rail',
+    semitones: 0,
+    stretch: 1,
+    row: { id: 'row9', way: 'words' as const, from: 'a0' },
+  }
+  const take = { ...takes('c', 31)[30]!, prompt: 'an oar' }
+
+  it('stands under the thirty with its words, is saved, and is no step to take back', async () => {
+    const { desk, save, settled } = deskOf()
+    desk.press(desk.thirty()[0])
+    desk.pool()
+    desk.arrive('boat.docks', made, take)
+    expect(desk.more()).toMatchObject([{ name: 'Oar on a rail', words: 'an oar' }])
+    expect(desk.thirty()).toHaveLength(30)
+    desk.undo()
+    expect(desk.choiceAt('boat.docks')).toMatchObject({ pool: [], more: [made] })
+    await settled()
+    expect(save.mock.calls.at(-1)?.[1].more).toEqual([made])
+  })
+
+  it('stands beside what somebody else chose meanwhile', async () => {
+    const { desk, save, look, settled, names } = deskOf()
+    const theirs = {
+      ...SoundChoice.none,
+      revision: 4,
+      pool: [{ id: 'x', take: file('a', 9), name: 'a9', semitones: 0, stretch: 1, gain: 1 }],
+    }
+    save.mockResolvedValueOnce({ ok: false, status: 409, why: 'Somebody chose here since' })
+    look.mockResolvedValueOnce(gameOf({ sounds: { 'boat.docks': theirs } }))
+    desk.arrive('boat.docks', made, take)
+    await settled()
+    expect([names(), desk.more().map((one) => one.name)]).toEqual([['a9'], ['Oar on a rail']])
+    expect(save.mock.calls.at(-1)?.slice(1)).toEqual([expect.objectContaining({ more: [made] }), 4])
+  })
+
+  it('stays in the pool, and can be heard there, when its row is cleared', async () => {
+    const { desk, play, settled } = deskOf()
+    desk.arrive('boat.docks', made, take)
+    desk.press(desk.more()[0])
+    desk.pool()
+    desk.clearRow('row9')
+    expect(desk.more()).toEqual([])
+    desk.hear(desk.choiceAt('boat.docks').pool[0]!)
+    await settled()
+    expect(play).toHaveBeenLastCalledWith(expect.objectContaining({ url: `/f/${made.take}` }))
   })
 })

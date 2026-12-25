@@ -1,6 +1,11 @@
 import type { ChosenSound, OpenGame, Take } from '../../../shared/audition/auditionApi'
 import type { Moment } from '../../../shared/audition/cueSheet'
-import { type PooledSound, SoundChoice } from '../../../shared/audition/soundChoice'
+import {
+  type MadeSound,
+  type PooledSound,
+  SoundChoice,
+  THIRTY,
+} from '../../../shared/audition/soundChoice'
 import type { Ears, Voice } from './ears'
 import { type HeldSound, MomentChoice } from './momentChoice'
 
@@ -23,7 +28,13 @@ export type StandingSound = {
 
 export type Bend = Pick<HeldSound, 'semitones' | 'stretch' | 'gain'>
 
-type Sounding = { readonly id: string; readonly seconds: number; readonly since: number }
+type Sounding = {
+  readonly id: string
+  readonly seconds: number
+  readonly since: number
+  /** Counts what was heard here, so that each sound may meet the next place its moment has in a round. */
+  readonly turn: number
+}
 
 export type DeskState = {
   readonly moment: string
@@ -47,11 +58,11 @@ export type DeskWorld = {
   /** The game as the studio holds it now: asked for when somebody else chose first. */
   readonly look: () => Promise<OpenGame | null>
   readonly now: () => number
+  readonly newId: () => string
   /** Calls back after so many milliseconds; answers how to call it off. */
   readonly after: (milliseconds: number, then: () => void) => () => void
 }
 
-const THIRTY = 30
 /** Between two sounds of "play all", and the least time each has the stage. */
 const GAP_MS = 320
 const LEAST_MS = 620
@@ -80,6 +91,12 @@ const heldOf = (hand: StandingSound & Bend): HeldSound => ({
   gain: hand.gain,
 })
 
+/** The takes of both, each file once. */
+const joined = (
+  some: readonly Take[] | undefined = [],
+  others: readonly Take[] | undefined = [],
+): Take[] => [...some, ...others.filter(({ file }) => some.every((one) => one.file !== file))]
+
 export type SoundsDesk = ReturnType<typeof createSoundsDesk>
 
 export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld) => {
@@ -92,7 +109,11 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     isPlayingAll: false,
     notice: null,
   }
+  let takes = game.takes
+  /** What was made here, by moment: it stands beside a choice that somebody else made meanwhile. */
+  const made = new Map<string, readonly MadeSound[]>()
   let past: readonly { readonly moment: string; readonly choice: SoundChoice }[] = []
+  let turn = -1
   let callOff: (() => void) | null = null
   let before: DeskState['hand'] = null
   const listeners = new Set<() => void>()
@@ -106,8 +127,11 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
   const moments: readonly Moment[] = game.sheet?.moments.filter((one) => one.sound) ?? []
   const choiceAt = (moment: string): ChosenSound => state.choices[moment] ?? NOTHING_CHOSEN
 
+  const takeOf = (moment: string, file: string): Take | undefined =>
+    takes[moment]?.find((one) => one.file === file)
+
   const thirty = (moment = state.moment): readonly StandingSound[] =>
-    (game.takes[moment] ?? []).slice(0, THIRTY).map(soundOfTake)
+    (takes[moment] ?? []).filter(({ place }) => place < THIRTY).map(soundOfTake)
 
   const more = (moment = state.moment): readonly StandingSound[] =>
     choiceAt(moment).more.map(({ id, take, name, semitones, stretch }) => ({
@@ -115,7 +139,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
       kind: 'more',
       file: take,
       name,
-      words: game.takes[moment]?.find((one) => one.file === take)?.prompt ?? '',
+      words: takeOf(moment, take)?.prompt ?? '',
       semitones,
       stretch,
     }))
@@ -151,18 +175,20 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
 
   const sound = async (hand: StandingSound & Bend): Promise<number> => {
     before = state.hand
+    turn += 1
+    const began = { id: hand.id, turn }
     set({
       hand,
       notice: null,
       heard: new Set([...state.heard, `${state.moment}/${hand.id}`]),
-      sounding: { id: hand.id, seconds: 0, since: world.now() },
+      sounding: { ...began, seconds: 0, since: world.now() },
     })
     const seconds = await world.ears.play(voiceOf(hand))
     if (state.hand === hand)
       set(
         seconds === 0
           ? { sounding: null, notice: 'This sound could not be loaded. Press it again.' }
-          : { sounding: { id: hand.id, seconds, since: world.now() } },
+          : { sounding: { ...began, seconds, since: world.now() } },
       )
     return seconds
   }
@@ -187,10 +213,14 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
         return
       }
       past = past.filter((step) => step.moment !== moment)
+      takes = { ...theirs.takes, [moment]: joined(theirs.takes[moment], takes[moment]) }
+      const chosen = theirs.sounds[moment] ?? NOTHING_CHOSEN
+      const withMine = (made.get(moment) ?? []).reduce<SoundChoice>(MomentChoice.add, chosen)
       set({
-        choices: { ...state.choices, [moment]: theirs.sounds[moment] ?? NOTHING_CHOSEN },
+        choices: { ...state.choices, [moment]: { ...withMine, revision: chosen.revision } },
         notice: 'Somebody else chose here meanwhile. This is their choice.',
       })
+      if (withMine !== chosen) save(moment)
     }
     saving.set(moment, (saving.get(moment) ?? Promise.resolve()).then(send))
   }
@@ -279,10 +309,10 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     press,
     /** Plays a sound of the pool as it is in the game: bent, and as loud as it was put in. */
     hear: ({ take, name, semitones, stretch, gain }: PooledSound) => {
-      const from = [...thirty(), ...more()].find((one) => one.file === take)
+      const from = takeOf(state.moment, take)
       if (from === undefined) return
       hold()
-      void sound({ ...from, name, semitones, stretch, gain })
+      void sound({ ...soundOfTake(from), name, semitones, stretch, gain })
     },
     /** Plays all from the one in hand on, or holds. */
     all: () => {
@@ -312,11 +342,40 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     },
     takeOut: (id: string) =>
       step({ choice: MomentChoice.takeOut(withoutRevision(), id), refusal: null }),
-    bendTen: (far: number) => {
+    /** Ten bends of the sound in hand; `underway` sounds are still being made and need their room. */
+    bendTen: (far: number, underway = 0) => {
       if (state.hand === null || state.hand.kind === 'today') return
-      step(MomentChoice.bend(withoutRevision(), heldOf(state.hand), far))
+      const row = { far, row: world.newId(), underway }
+      step(MomentChoice.bend(withoutRevision(), heldOf(state.hand), row))
     },
-    clearMore: () => step({ choice: { ...withoutRevision(), more: [] }, refusal: null }),
+    /** What the sound in hand was asked for with, to make others from; null for today's sound. */
+    source: (): Take | null =>
+      state.hand === null ? null : (takeOf(state.moment, state.hand.file) ?? null),
+    /** Puts a sound that has just been made under the thirty: no step of the person's, so `undo` leaves it there. */
+    arrive: (moment: string, one: MadeSound, take: Take) => {
+      takes = { ...takes, [moment]: joined(takes[moment], [take]) }
+      made.set(moment, [...(made.get(moment) ?? []), one])
+      past = past.map((was) =>
+        was.moment === moment ? { ...was, choice: MomentChoice.add(was.choice, one) } : was,
+      )
+      const { revision: _, ...choice } = choiceAt(moment)
+      set({
+        choices: {
+          ...state.choices,
+          [moment]: { ...MomentChoice.add(choice, one), revision: choiceAt(moment).revision },
+        },
+      })
+      save(moment)
+    },
+    clearRow: (row: string) => {
+      const { moment } = state
+      made.set(
+        moment,
+        (made.get(moment) ?? []).filter((one) => one.row.id !== row),
+      )
+      step({ choice: MomentChoice.clearRow(withoutRevision(), row), refusal: null })
+    },
+    say: (notice: string) => set({ notice }),
     /** Settles the moment and answers the next that is open, or null when it holds nothing or none is left. */
     settle: (): string | null => {
       const { hand } = state
@@ -329,7 +388,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
       if (!choiceAt(state.moment).settled) step({ choice, refusal: null })
       const here = moments.findIndex((one) => one.id === state.moment)
       const rest = [...moments.slice(here + 1), ...moments.slice(0, here)]
-      return rest.find((one) => !choiceAt(one.id).settled && game.takes[one.id])?.id ?? null
+      return rest.find((one) => !choiceAt(one.id).settled && takes[one.id])?.id ?? null
     },
     /** Takes the last step back, in the moment it was made in; answers that moment. */
     undo: (): string | null => {

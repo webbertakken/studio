@@ -9,6 +9,7 @@ import type { StudioEnv } from '../../../server/env'
 import { refuse } from '../../../server/errors'
 import { parseBody } from '../../../server/shared/parseBody'
 import {
+  askedIdeas,
   MAY,
   newTake,
   type PushDone,
@@ -21,6 +22,7 @@ import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games, noSuchGame } from './games'
 import { Push } from './push'
 import { auditionTake } from './schema'
+import { writeIdeas } from './writeIdeas'
 
 const newGame = z.strictObject({ name: z.string().trim().min(1).max(90) })
 const access = z.strictObject({ may: z.enum(MAY) })
@@ -129,6 +131,13 @@ const personRoutes = new Hono<CallerContext>()
     })
     await Games.addTake(db, { gameId: row.id, madeBy: caller.userId, file }, take, new Date())
     return context.json({ file }, 201)
+  })
+  .post('/games/:game/sounds/:moment/ideas', async (context) => {
+    const { db, caller, row, may } = await opened(context, 'chooses')
+    const asked = await parseBody(context.req.raw, askedIdeas)
+    const moment = context.req.param('moment')
+    const game = await Games.read(db, row, may)
+    return context.json({ ideas: await writeIdeas(context, caller, game, { ...asked, moment }) })
   })
   .put('/games/:game/sounds/:moment', async (context) => {
     const { db, caller, row } = await opened(context, 'chooses')

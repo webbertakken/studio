@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { ChosenSound } from '../../../shared/audition/auditionApi'
 import { handsFree } from './handsFree'
 import type { MomentGroup } from './momentWords'
+import { glide } from './stillness'
 
 /** The game as a strip of pictures: where the person is, what is settled, and any other moment in one press. */
 
@@ -22,7 +23,7 @@ export const Strip = ({ groups, here, choiceAt, urlOf, onOpen }: Props) => {
     if (!place || strip.current === null) return
     strip.current.scrollTo?.({
       left: place.offsetLeft - strip.current.clientWidth / 2 + place.clientWidth / 2,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      behavior: glide(),
     })
   }, [here])
 

@@ -156,7 +156,17 @@
   }
 }
 
+/* On a phone it stands above the bar, not over what is pressed next. */
 @media (max-width: 760px) {
+  .aud-notice {
+    height: auto;
+  }
+  .aud-notice > span {
+    position: static;
+    display: inline-block;
+    margin-block: 6px;
+    translate: none;
+  }
   .audition {
     --gutter: 14px;
     padding-bottom: calc(57px + max(4px, env(safe-area-inset-bottom)));
@@ -556,12 +566,12 @@ button.app-people {
   gap: 2px 14px;
   min-width: 0;
 }
-.row-head h3 {
+.row-head h2 {
   font-size: 1.375rem;
   font-weight: 640;
   line-height: 1.25;
 }
-.row-head h3 button {
+.row-head h2 button {
   padding: 0;
   border: 0;
   background: none;
@@ -664,6 +674,9 @@ button.app-people {
 }
 .picture-views {
   position: absolute;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
   left: 10px;
   bottom: 10px;
   display: flex;
@@ -932,6 +945,8 @@ button.app-people {
 .more-three {
   display: flex;
   flex: none;
+  min-inline-size: 0;
+  margin: 0;
   padding: 3px;
   border: 1px solid var(--edge);
   border-radius: var(--rounded-pill);
@@ -982,12 +997,51 @@ button.app-people {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.app-bar {
+.more-rows {
+  display: contents;
+}
+.more-row {
+  scroll-margin-block: 16px;
+}
+.pad-making {
+  display: grid;
+  place-content: center;
+  border: 1px dashed var(--edge-strong);
+  border-radius: var(--rounded-control);
+  color: var(--room-text-quiet);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.pad-making[data-next] {
+  border-style: solid;
+  color: var(--state-running);
+}
+.more-clear {
+  min-height: 24px;
+  margin-left: 8px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--room-text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--edge-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.more-clear:hover {
+  text-decoration-color: currentColor;
+}
+.side-word .more-waits {
+  color: var(--state-running);
+}
+.aud-bar {
   position: static;
-  min-height: var(--bar);
   padding: 10px var(--gutter);
 }
-.app-bar .aud-hand p {
+.aud-bar .aud-hand p {
   min-height: 0;
 }
 .slides {
@@ -1118,7 +1172,7 @@ button.app-people {
 .desk-one .thirty-one {
   grid-auto-rows: 73px;
 }
-.desk-one .row-head h3 {
+.desk-one .row-head h2 {
   font-size: 1.625rem;
 }
 .thirty-one .aud-pad-head {
@@ -1183,7 +1237,88 @@ button.app-people {
     grid-template-columns: 58px 84px 50px;
   }
 }
+@media (max-width: 1100px) {
+  .row {
+    --picture: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .row[data-tab='sounds'][data-live] {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .row[data-tab='sounds'][data-live] > .moment-picture {
+    grid-area: 1 / 1;
+    aspect-ratio: 4 / 3;
+  }
+  .row[data-tab='sounds'][data-live] > .row-head {
+    grid-area: 1 / 2;
+    flex-flow: column;
+    align-self: center;
+    gap: 4px;
+  }
+  .row[data-tab='sounds'][data-live] > :is(.row-matter, .row-under) {
+    grid-column: 1 / -1;
+  }
+  .row[data-tab='sounds'][data-live] .row-done {
+    margin-left: 0;
+    align-self: start;
+  }
+  .thirty,
+  .desk-one .thirty {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 78px;
+    gap: 5px;
+  }
+  .pool,
+  .more,
+  .more-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .side-word {
+    display: flex;
+    gap: 8px;
+  }
+  .more-tools {
+    flex-wrap: wrap;
+  }
+  .aud-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 20px;
+  }
+  .aud-bar .aud-commands {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+  }
+  .dial {
+    flex: 1 1 200px;
+  }
+}
 @media (max-width: 760px) {
+  .row[data-tab='sounds'][data-live] .picture-views {
+    left: 4px;
+    right: 4px;
+    bottom: 4px;
+    justify-content: center;
+  }
+  .row[data-tab='sounds'][data-live] .picture-views button {
+    min-height: 26px;
+    padding: 0 7px;
+    font-size: 0.75rem;
+  }
+  .more-three {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    border-radius: 21px;
+  }
+  .dial {
+    flex: 1 1 100%;
+  }
+  .row[data-tab='sounds'][data-live] {
+    grid-template-columns: 136px minmax(0, 1fr);
+  }
   .app-head {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 8px;
@@ -1219,50 +1354,13 @@ button.app-people {
   .app-people span {
     display: none;
   }
-  .row {
-    --picture: 100%;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-  .row-head h3,
-  .desk-one .row-head h3 {
+  .row-head h2,
+  .desk-one .row-head h2 {
     font-size: 1.1875rem;
   }
   .moment-picture {
     min-height: 0;
     aspect-ratio: 16 / 8.4;
-  }
-  .row[data-tab='sounds'][data-live] {
-    grid-template-columns: 136px minmax(0, 1fr);
-    gap: 8px 14px;
-  }
-  .row[data-tab='sounds'][data-live] > .moment-picture {
-    grid-area: 1 / 1;
-    aspect-ratio: 4 / 3;
-  }
-  .row[data-tab='sounds'][data-live] > .row-head {
-    grid-area: 1 / 2;
-    flex-flow: column;
-    align-self: center;
-    gap: 4px;
-  }
-  .row[data-tab='sounds'][data-live] > :is(.row-matter, .row-under) {
-    grid-column: 1 / -1;
-  }
-  .row[data-tab='sounds'][data-live] .row-done {
-    margin-left: 0;
-    align-self: start;
-  }
-  .row[data-tab='sounds'][data-live] .picture-views {
-    left: 4px;
-    right: 4px;
-    bottom: 4px;
-    justify-content: center;
-  }
-  .row[data-tab='sounds'][data-live] .picture-views button {
-    min-height: 26px;
-    padding: 0 7px;
-    font-size: 0.75rem;
   }
   .pad-add,
   .aud-command:is([data-only='desk']) {
@@ -1274,11 +1372,8 @@ button.app-people {
   .aud-pad[data-hand] .aud-pad-mark {
     visibility: visible;
   }
-  .thirty,
   .desk-one .thirty {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-auto-rows: 64px;
-    gap: 5px;
   }
   .aud-outline {
     height: 13px;
@@ -1298,28 +1393,18 @@ button.app-people {
     font-size: 0.75rem;
     line-height: 1.15;
   }
-  .pool,
-  .more,
-  .more-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+  .more-three button {
+    padding: 0 9px;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+    white-space: normal;
   }
-  .side-word {
-    display: flex;
-    gap: 8px;
-  }
-  .more-tools {
-    flex-wrap: wrap;
-  }
-  .dial {
-    flex: 1 1 100%;
-  }
-  .app-bar {
+  .aud-bar {
     gap: 6px;
     min-height: 0;
     padding: 8px var(--gutter);
   }
-  .app-bar .aud-hand strong {
+  .aud-bar .aud-hand strong {
     font-size: 1rem;
   }
   .slides {
@@ -1333,6 +1418,14 @@ button.app-people {
   }
   .desk-one {
     padding-top: 12px;
+  }
+  .aud-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aud-bar .aud-commands {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
   }
 }
 @media (max-width: 760px) {

@@ -1,4 +1,4 @@
-/** A sound in memory: one channel of samples from -1 to 1 (docs/specs/010-audition/audition.md, Thirty that differ). */
+/** A sound in memory: one channel of samples from -1 to 1 (docs/specs/010-audition/audition.md, Sounds). */
 export type Sound = {
   readonly rate: number
   readonly samples: Float32Array

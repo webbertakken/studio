@@ -6,12 +6,13 @@ import type { CueSheet } from '../../../shared/audition/cueSheet'
 import type { AuditionClient } from './auditionClient'
 import { createEars, type Ears, type Known } from './ears'
 import { type Command, Keys } from './keys'
-import { MomentPicture } from './MomentPicture'
+import { MomentPicture, type PictureView } from './MomentPicture'
 import { MomentWords } from './momentWords'
 import { SoundBar } from './SoundBar'
 import { createSoundsDesk, type SoundsDesk } from './soundsDesk'
 import { SoundsRow } from './SoundsRow'
 import { Strip } from './Strip'
+import { newId, useSoundMaker } from './useSoundMaker'
 
 /**
  * One moment on the screen (docs/specs/010-audition/audition.md, The face): what happens on the left, what may be heard
@@ -28,11 +29,18 @@ const fetchBytes = async (url: string): Promise<ArrayBuffer> => {
 const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string) => {
   const { moment } = desk.get()
   const [known, setKnown] = useState<ReadonlyMap<string, Known | null>>(new Map())
+  const more = desk
+    .more(moment)
+    .map((one) => one.file)
+    .join(' ')
   useEffect(() => {
     let isHere = true
-    const files = [...desk.thirty(moment), desk.today(moment)].flatMap((one) =>
-      one === null ? [] : [one.file],
-    )
+    const files = new Set([
+      ...[...desk.thirty(moment), desk.today(moment)].flatMap((one) =>
+        one === null ? [] : [one.file],
+      ),
+      ...more.split(' ').filter((file) => file !== ''),
+    ])
     const learn = async (file: string) => {
       const sound = await ears.ready(urlOf(file))
       if (isHere) setKnown((before) => new Map(before).set(file, sound))
@@ -41,7 +49,7 @@ const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string)
     return () => {
       isHere = false
     }
-  }, [ears, desk, moment, urlOf])
+  }, [ears, desk, moment, more, urlOf])
   return known
 }
 
@@ -104,6 +112,7 @@ export const SoundsPage = (props: Props) => {
         return looked.ok ? looked.value : null
       },
       now: () => performance.now(),
+      newId,
       after: (milliseconds, run) => {
         const timer = setTimeout(run, milliseconds)
         return () => clearTimeout(timer)
@@ -111,6 +120,8 @@ export const SoundsPage = (props: Props) => {
     }),
   )
   const state = useSyncExternalStore(desk.listen, desk.get)
+  const maker = useSoundMaker({ game: id, sheet, client, desk })
+  const [view, setView] = useState<PictureView>('near')
   const known = useKnown(ears, desk, urlOf)
   const groups = useMemo(() => MomentWords.groupsOf(sheet), [sheet])
   const pathUrl = (path: string) => {
@@ -192,7 +203,7 @@ export const SoundsPage = (props: Props) => {
           onOpen={onMoment}
         />
         <div className="desk-one">
-          <section className="row" data-live aria-label={moment.name}>
+          <section className="row" data-tab="sounds" data-live aria-label={moment.name}>
             <header className="row-head">
               <h2>{moment.name}</h2>
               <p>{MomentWords.metaOf(moment)}</p>
@@ -201,11 +212,20 @@ export const SoundsPage = (props: Props) => {
             <MomentPicture
               key={moment.id}
               moment={moment}
+              round={MomentWords.placesOf(sheet, moment.id)}
+              view={view}
+              onView={setView}
               urlOf={pathUrl}
               sounding={state.sounding}
               onPress={desk.all}
             />
-            <SoundsRow desk={desk} known={known} mayChoose={mayChoose} moment={moment} />
+            <SoundsRow
+              desk={desk}
+              known={known}
+              mayChoose={mayChoose}
+              moment={moment}
+              maker={maker}
+            />
           </section>
         </div>
       </div>

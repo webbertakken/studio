@@ -1,6 +1,7 @@
 import { POOL_MOST } from '../../../shared/audition/cueSheet'
 import {
   type BentSound,
+  type MadeSound,
   MORE_MOST,
   type PooledSound,
   type SoundChoice,
@@ -81,10 +82,20 @@ const settle = (choice: SoundChoice, held: HeldSound | null): SoundChoice => {
   return chosen.pool.length === 0 ? choice : { ...chosen, settled: true }
 }
 
-/** Ten more of the sound in hand, bent from hardly (0) to a lot (1). */
-const bend = (choice: SoundChoice, held: HeldSound, far: number): Step => {
-  if (choice.more.length + TEN > MORE_MOST)
-    return { choice, refusal: 'Thirty more stand here already. Clear a row first.' }
+/** Why no further row fits under the thirty, or null; `underway` are still being made. */
+const fullOf = ({ more }: SoundChoice, underway: number): string | null =>
+  more.length + underway + TEN > MORE_MOST
+    ? 'Thirty more stand here already. Clear a row first.'
+    : null
+
+/** Ten more of the sound in hand in a row of their own, bent from hardly (0) to a lot (1). */
+const bend = (
+  choice: SoundChoice,
+  held: HeldSound,
+  { far, row, underway }: { readonly far: number; readonly row: string; readonly underway: number },
+): Step => {
+  const refusal = fullOf(choice, underway)
+  if (refusal !== null) return { choice, refusal }
   const { take, name } = held
   const bends = bendsOf(far)
   const full = Math.max(...bends.map(({ semitones }) => semitones))
@@ -92,9 +103,22 @@ const bend = (choice: SoundChoice, held: HeldSound, far: number): Step => {
     ...bent,
     take,
     name: `${name}, ${wordsOf(bent, full)}`,
-    id: `more.${choice.more.length + index}.${idOf({ take, ...bent })}`,
+    id: `${row}.${index}`,
+    row: { id: row, way: 'bend' as const, from: name },
   }))
   return done({ ...choice, more: [...choice.more, ...more] })
 }
 
-export const MomentChoice = { idOf, press, takeOut, settle, bend } as const
+/** The choice with a sound that has just been made; one that stands there already stays as it is. */
+const add = (choice: SoundChoice, made: MadeSound): SoundChoice =>
+  choice.more.length >= MORE_MOST || choice.more.some((one) => one.id === made.id)
+    ? choice
+    : { ...choice, more: [...choice.more, made] }
+
+/** Takes a row away; what the pool holds of it stays there. */
+const clearRow = (choice: SoundChoice, row: string): SoundChoice => ({
+  ...choice,
+  more: choice.more.filter((one) => one.row.id !== row),
+})
+
+export const MomentChoice = { idOf, press, takeOut, settle, fullOf, bend, add, clearRow } as const

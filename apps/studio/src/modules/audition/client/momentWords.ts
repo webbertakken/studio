@@ -48,4 +48,29 @@ const groupsOf = (sheet: CueSheet): readonly MomentGroup[] =>
     }))
     .filter(({ moments }) => moments.length > 0)
 
-export const MomentWords = { metaOf, poolOf, pitch, length, loudness, groupsOf } as const
+/** A place where a moment is heard in the film of a whole round. */
+export type RoundPlace = {
+  readonly film: string
+  readonly at: number
+  readonly where: NonNullable<CueSheet['scenes'][number]['hits'][number]['where']>
+}
+
+/** Where a moment is heard in the rounds that were filmed, in the order they show it. */
+const placesOf = ({ scenes }: CueSheet, moment: string): readonly RoundPlace[] =>
+  scenes.flatMap(({ film, hits }) =>
+    hits.flatMap((hit) =>
+      film !== undefined && hit.moment === moment && hit.line === undefined && hit.where
+        ? [{ film, at: hit.at, where: hit.where }]
+        : [],
+    ),
+  )
+
+export const MomentWords = {
+  metaOf,
+  poolOf,
+  pitch,
+  length,
+  loudness,
+  groupsOf,
+  placesOf,
+} as const
