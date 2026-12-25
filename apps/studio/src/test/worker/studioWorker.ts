@@ -33,6 +33,12 @@ const applyMigrations = async (db: D1Database) => {
   }
 }
 
+/** A request as a test sends it: signed in by `cookie`, and placed by `cf` as Cloudflare would. */
+type StudioRequest = Omit<RequestInit, 'cf'> & {
+  readonly cookie?: string
+  readonly cf?: unknown
+}
+
 export type StudioWorker = Awaited<ReturnType<typeof startStudioWorker>>
 
 export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
@@ -73,20 +79,18 @@ export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
   /** Sends requests whose work after the answer goes to `waitUntil`. */
   const requestWith =
     (waitUntil: (work: Promise<unknown>) => void) =>
-    async (path: string, init: RequestInit & { cookie?: string } = {}): Promise<Response> => {
+    async (path: string, { cookie, cf, ...init }: StudioRequest = {}): Promise<Response> => {
       const headers = new Headers(init.headers)
-      if (init.cookie) headers.set('cookie', init.cookie)
+      if (cookie) headers.set('cookie', cookie)
       // A form sets its own multipart type and boundary; a text body is JSON.
       if (typeof init.body === 'string') headers.set('content-type', 'application/json')
       const context = { waitUntil, passThroughOnException: () => undefined, props: {} }
-      return app.request(`${TEST_ORIGIN}${path}`, { ...init, headers }, env, context)
+      const sent = new Request(`${TEST_ORIGIN}${path}`, { ...init, headers })
+      return app.fetch(Object.assign(sent, { cf }), env, context)
     }
 
   /** Sends a request and answers once its work after the answer is done too. */
-  const request = async (
-    path: string,
-    init: RequestInit & { cookie?: string } = {},
-  ): Promise<Response> => {
+  const request = async (path: string, init: StudioRequest = {}): Promise<Response> => {
     const later: Promise<unknown>[] = []
     const response = await requestWith((work) => later.push(work))(path, init)
     await Promise.allSettled(later)

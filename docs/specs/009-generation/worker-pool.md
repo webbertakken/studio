@@ -74,6 +74,7 @@ inference capacity.
    most 10 times a minute. At most 50 computers wait at once, 5 of one network (default); the next is `429`,
    which a worker answers by asking again later. The owner's list shows 100 requests, those that wait first.
    A request that waited 7 days, or was turned away 30 days ago, is cleared; a computer still waiting asks anew.
+   What the owner reads before letting one in is under [Which computer asks](#which-computer-asks).
 2. It opens `GET /graphics/api/workers/:id/connect` with its bearer token. The route forwards the
    upgrade to the singleton Durable Object (`idFromName('global')`) at `/connect` with an
    `X-Worker-Id` header (`forwardConnect` in `doClient.ts`).
@@ -83,6 +84,24 @@ inference capacity.
 
 A second connection for the same worker id closes the first with `4003 duplicate_worker`. Any frame
 other than `hello` on an unauthenticated session is a protocol violation.
+
+### Which computer asks
+
+A machine that is let in is handed members' words, pictures and voices, and its results are shown as the studio's own.
+Every name in a request is the asker's own word, so the owner tells a computer by its code, never by its name.
+
+- The studio-worker shows a code while it waits, and the request's row on Machines shows the same code and asks the
+  owner to compare the two.
+- The code is read from the request's id, which the studio hands only to the asker: each of the first eight bytes of
+  the id's SHA-256, modulo 20, picks a letter of `BCDFGHJKLMNPQRSTVWXZ`, shown as `XXXX-XXXX`
+  (`rr-00000000-0000-4000-8000-000000000001` reads `STXS-XWJG`). Both ends test that example.
+- A studio-worker shows its code from version 0.4.67 on. An older one still joins: its row says that it cannot show a
+  code, and Let it join asks once more, because an older version is as easily claimed as a name.
+- The row says which town and country it was asked from, as Cloudflare places it, or that the place is unknown. A
+  request that another Worker passed on, such as the former host, has no known place.
+- The row says when the machine name or the label is that of a registered machine, whatever its case, spaces, width or
+  unseen letters. A name that only looks alike is not noticed.
+- "Same machine" is worded as the asker's claim ([machine id](#machine-id)).
 
 ## Wire protocol
 

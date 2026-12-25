@@ -229,6 +229,8 @@ export const workerRegistrationRequests = sqliteTable('workerRegistrationRequest
   sourceIp: text('sourceIp').notNull().default(''),
   /** The network of `sourceIp` (migration 0032): one network may have only so many waiting. */
   sourceNetwork: text('sourceNetwork'),
+  /** The town and country Cloudflare placed it in (migration 0033); null where that is not known. */
+  askedFrom: text('askedFrom'),
   userAgent: text('userAgent').notNull().default(''),
   /** pending / approved / rejected */
   status: text('status').notNull().default('pending'),

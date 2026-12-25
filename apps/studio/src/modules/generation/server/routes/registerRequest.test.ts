@@ -1,7 +1,9 @@
 // Rules: worker-pool.md (Joining the pool); architecture.md (What a stranger may write).
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { WORKER_WIRE } from '../../../../test/worker/registeredWorker'
+import { UserCode } from '../../../../shared/agentAccess'
+import { decodePendingWorkers } from '../../../../shared/types/workerDecoders'
+import { registeredWorker, WORKER_WIRE } from '../../../../test/worker/registeredWorker'
 import {
   OWNER_EMAIL,
   type StudioWorker,
@@ -39,11 +41,12 @@ const requestOf = (over: Record<string, unknown> = {}, capabilities = {}) => ({
   ...over,
 })
 
-const ask = (body: unknown, from = newNetwork()) =>
+const ask = (body: unknown, from = newNetwork(), cf = {}) =>
   studio.request(`${WORKER_WIRE}/workers/register-request`, {
     method: 'POST',
     body: JSON.stringify(body),
     headers: { 'cf-connecting-ip': from },
+    cf,
   })
 
 const waiting = async () =>
@@ -116,13 +119,63 @@ describe('a computer that asks to join', () => {
   })
 })
 
+/** The owner's list, as the Machines page reads it. */
+const listed = async (cookie: string) => {
+  const answer = await studio.request('/api/v1/generation/workers/pending', { cookie })
+  const list = decodePendingWorkers(await answer.json())
+  if (!list.ok) throw new Error(JSON.stringify(list.violation))
+  return list.value.pending
+}
+
 describe('the owner’s list of requests', () => {
+  /** Asks to join, and answers the row the owner then reads. */
+  const rowOf = async (body: unknown, cf = {}) => {
+    const { requestId } = await (await ask(body, newNetwork(), cf)).json<{ requestId: string }>()
+    const row = (await listed(await studio.signIn(OWNER_EMAIL))).find(({ id }) => id === requestId)
+    if (!row) throw new Error('the request is not listed')
+    return row
+  }
+
+  it('gives the code the program shows, read from the request itself', async () => {
+    const row = await rowOf(requestOf())
+    expect(row.code).toBe(await UserCode.of(row.id))
+  })
+
+  it.each([
+    ['0.4.66', false],
+    ['0.4.67', true],
+    ['0.10.0', true],
+    ['1.0.0', true],
+    ['0.3.99', false],
+    ['the newest', false],
+  ])('knows whether version %s shows its code: %s', async (agentVersion, showsCode) => {
+    expect((await rowOf(requestOf({}, { agentVersion }))).showsCode).toBe(showsCode)
+  })
+
+  it('says where it was asked from, as Cloudflare places it', async () => {
+    const placed = await rowOf(requestOf(), { city: 'Utrecht', country: 'NL' })
+    expect(placed.askedFrom).toBe('Utrecht, NL')
+    expect((await rowOf(requestOf())).askedFrom).toBeNull()
+  })
+
+  it.each([
+    ['machine name', {}, { machineName: 'Known-Box' }],
+    ['label', { label: 'Known-Box' }, {}],
+    ['name in other letters', {}, { machineName: ' KNOWN-BOX ' }],
+    ['name with letters nobody sees', {}, { machineName: 'Known\u200b-Box' }],
+    ['name in wide letters', {}, { machineName: 'Ｋnown-Box' }],
+  ])('names the machine that has this %s already', async (_, over, capabilities) => {
+    const { workerId } = await registeredWorker(studio, 'Known-Box')
+    const row = await rowOf(requestOf(over, capabilities))
+    expect(row.sameNameAs).toContainEqual({ id: workerId, machineName: 'Known-Box' })
+    expect((await rowOf(requestOf())).sameNameAs).toEqual([])
+  })
+
   it('has an end, and shows those that wait first', async () => {
     await fillWith(LISTED_MOST + 5, 'rejected')
     await ask(requestOf())
     const cookie = await studio.signIn(OWNER_EMAIL)
-    const answer = await studio.request('/api/v1/generation/workers/pending', { cookie })
-    const { pending } = await answer.json<{ pending: { status: string }[] }>()
+    const pending = await listed(cookie)
     expect(pending).toHaveLength(LISTED_MOST)
     expect(pending[0]?.status).toBe('pending')
   })

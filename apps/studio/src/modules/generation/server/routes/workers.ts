@@ -19,9 +19,10 @@
  * the studio auth, mounted in `index.ts`.
  */
 
-import { eq, isNotNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
+import { requestPlace } from '../../../../server/auth/requestPlace'
 import { user } from '../../../../server/auth/schema'
 import { database as studioDatabase } from '../../../../server/db/database'
 import { studioWorkers, workerRegistrationRequests } from '../../../../server/db/graphicsSchema'
@@ -35,7 +36,7 @@ import {
   type WorkerCapabilities,
   type WorkerView,
 } from '../../../../shared'
-import { Reason, Withdrawal } from '../../../../shared/agentAccess'
+import { Reason, UserCode, Withdrawal } from '../../../../shared/agentAccess'
 import {
   bodyFields,
   boundedJson,
@@ -46,6 +47,7 @@ import {
 import { storedStrings } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import { decodeAutoRegisterRequest } from '../../../../shared/types/workerDecoders'
+import { machinesNamedIn, showsCode } from '../joinIdentity'
 import type { GraphicsApp, WorkerApp } from '../types'
 import {
   deriveWorkerAuthToken,
@@ -113,17 +115,16 @@ function refuseDecision(
   return c.json({ error: `request already ${refusal.status}` }, 409)
 }
 
-/** A registered worker on some machine, for a request's `sameMachineAs`. */
-type MachineWorker = {
-  readonly id: string
-  readonly machineName: string
-  readonly machineId: string
-}
+/** A registered worker, for a request's `sameNameAs` and `sameMachineAs`. */
+type MachineWorker = Pick<typeof studioWorkers.$inferSelect, 'id' | 'machineName' | 'machineId'>
 
-function rowToPendingView(
+async function rowToPendingView(
   row: typeof workerRegistrationRequests.$inferSelect,
   machineWorkers: readonly MachineWorker[],
-): PendingWorkerView {
+): Promise<PendingWorkerView> {
+  // The worker this request itself issued is not "another".
+  const others = machineWorkers.filter((worker) => worker.id !== row.issuedWorkerId)
+  const named = ({ id, machineName }: MachineWorker) => ({ id, machineName })
   return {
     id: row.id,
     installId: row.installId,
@@ -143,10 +144,14 @@ function rowToPendingView(
     decidedBy: row.decidedBy,
     rejectionReason: row.rejectionReason,
     machineId: row.machineId,
-    // A reinstall reads as such; the worker this request itself issued is not "another".
-    sameMachineAs: machineWorkers
-      .filter((worker) => worker.machineId === row.machineId && worker.id !== row.issuedWorkerId)
-      .map(({ id, machineName }) => ({ id, machineName })),
+    code: await UserCode.of(row.id),
+    showsCode: showsCode(row.agentVersion),
+    askedFrom: row.askedFrom,
+    sameNameAs: machinesNamedIn(row, others).map(named),
+    // A reinstall reads as such, by the machine's own word.
+    sameMachineAs: others
+      .filter((worker) => worker.machineId !== null && worker.machineId === row.machineId)
+      .map(named),
   }
 }
 
@@ -384,12 +389,9 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
         machineId: studioWorkers.machineId,
       })
       .from(studioWorkers)
-      .where(isNotNull(studioWorkers.machineId))
       .all()
-    const known = machineWorkers.flatMap((worker) =>
-      worker.machineId === null ? [] : [{ ...worker, machineId: worker.machineId }],
-    )
-    return c.json({ pending: rows.map((row) => rowToPendingView(row, known)) })
+    const pending = await Promise.all(rows.map((row) => rowToPendingView(row, machineWorkers)))
+    return c.json({ pending })
   })
 
   // POST /workers/pending/:id/approve — issues the worker with an unguessable placeholder token hash
@@ -460,6 +462,7 @@ export const workerAgentRoutes = new Hono<WorkerApp>()
       supportedModels: JSON.stringify(capabilities.supportedModels),
       sourceIp: request.headers.get('cf-connecting-ip') ?? '',
       sourceNetwork: networkOf(request),
+      askedFrom: requestPlace(request),
       userAgent,
       machineId: capabilities.machineId ?? null,
     })

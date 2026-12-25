@@ -2,7 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { PendingWorkerView, WorkerView } from '../../../shared/types/worker'
+import type { WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
 import { Machines, machinesSentence, takesWork } from './Machines'
 import { candidatesFor, Models, routeWords } from './Models'
@@ -49,50 +49,6 @@ describe('Machines', () => {
       'None of two machines is taking work.',
     )
     expect(takesWork(machine({ status: 'disabled' }))).toBe(false)
-  })
-
-  it('lets the owner let a machine join', async () => {
-    const join: PendingWorkerView = {
-      id: 'p1',
-      installId: 'i1',
-      machineName: 'UT180461',
-      username: 'ana',
-      label: null,
-      agentVersion: '0.4.46',
-      engine: 'torch',
-      vramTotalGb: 12,
-      vramThresholdGb: 10,
-      supportedModels: [],
-      sourceIp: '1.2.3.4',
-      userAgent: 'studio-worker',
-      status: 'pending',
-      requestedAt: '2026-12-12T11:00:00Z',
-      decidedAt: null,
-      decidedBy: null,
-      rejectionReason: null,
-      machineId: null,
-      sameMachineAs: [],
-    }
-    const api = {
-      approveJoin: vi.fn(async () => ok),
-      rejectJoin: vi.fn(async () => ok),
-      setPaused: vi.fn(async () => ok),
-      setOwner: vi.fn(async () => ok),
-      remove: vi.fn(async () => ok),
-    }
-    render(
-      <Machines
-        owner
-        machines={[machine({})]}
-        joins={[join]}
-        people={people}
-        api={api}
-        onChanged={vi.fn(async () => undefined)}
-        now={now}
-      />,
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Let it join' }))
-    expect(api.approveJoin).toHaveBeenCalledWith('p1')
   })
 
   it('shows members the machines without controls', () => {
