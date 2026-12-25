@@ -18,7 +18,7 @@ const capabilities = {
 describe('decodeAutoRegisterRequest', () => {
   const request = {
     installId: 'install-1',
-    registrationSecretHash: 'hash',
+    registrationSecretHash: 'a'.repeat(64),
     label: 'Desk',
     capabilities,
     userAgent: 'studio-worker/1.2.3',

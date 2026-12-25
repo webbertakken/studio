@@ -61,7 +61,10 @@ export const studioAgentLogins = sqliteTable(
     expiresAt: text('expiresAt').notNull(),
     decidedAt: text('decidedAt'),
   },
-  (table) => [index('idx_studioAgentLogins_userCode').on(table.userCode)],
+  (table) => [
+    index('idx_studioAgentLogins_userCode').on(table.userCode),
+    index('idx_studioAgentLogins_status_expiresAt').on(table.status, table.expiresAt),
+  ],
 )
 
 /** The studio audit log (migration 0045): one row per audited change. */

@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizz
 import { type Context, Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { defer } from '../../../../server/shared/defer'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { OpenAsset } from '../../../../server/storage/openAsset'
 import { OwnersProjects } from '../../../../server/storage/ownersProjects'
@@ -43,7 +44,7 @@ import { StartSound } from '../startSound'
 import type { GraphicsApp } from '../types'
 import { taskInputOf } from '../WorkerConnections/candidateSelection'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
-import { defer, extractPromptFromTask } from './queueTasks'
+import { extractPromptFromTask } from './taskPrompt'
 import { nowIso } from './timestamps'
 
 /** The states a job may be cancelled or retried from; one that waits for a later try may be retried too. */

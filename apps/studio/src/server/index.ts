@@ -8,6 +8,7 @@ import { createApp } from './app'
 import { authSecret } from './auth/authServer'
 import { database } from './db/database'
 import type { StudioEnv } from './env'
+import { runUpkeep } from './upkeep'
 
 export { WorkerConnections } from '../modules/generation/server/WorkerConnections/WorkerConnections'
 
@@ -20,7 +21,9 @@ export default {
   fetch: (request, env, context) => app.fetch(request, env, context),
   // Every five minutes: hosted calls nobody is watching still land before their provider addresses
   // expire, and due asset deliveries are attempted again; on the hour, the provider keys this studio lacks are named in the log.
+  // Before all that, what has had its time is cleared and the database's size is looked at.
   scheduled: async (controller, env) => {
+    await runUpkeep(env.STUDIO_DB, new Date(controller.scheduledTime))
     await runHostedSweep(() => hostedGatewayOf(env))
     if (env.STUDIO_ORIGIN && env.BETTER_AUTH_SECRET) {
       const attempted = await attemptDueDeliveries({

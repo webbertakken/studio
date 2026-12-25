@@ -9,6 +9,7 @@ import { user } from '../../../server/auth/schema'
 import { type CallerContext, requireCaller, requireScope } from '../../../server/caller'
 import { database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
+import { strangerText } from '../../../server/shared/strangerBody'
 import { isPrivateAssetKey } from '../../../server/storage/privateAssets'
 import { sessionScopes } from '../../../shared/scopes'
 import {
@@ -239,7 +240,7 @@ export const appRoutes = new Hono<CallerContext>()
         id: appId,
         rootSecret: authSecret(context.env),
         signature: context.req.header('studio-signature') ?? '',
-        body: await context.req.text(),
+        body: await strangerText(context.req.raw),
       },
       new Date(),
     )
