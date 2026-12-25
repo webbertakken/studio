@@ -60,6 +60,7 @@ describe('notifyJobCreated', () => {
       vramGbEstimate: 4,
       kind: 'image',
       modelSource: null,
+      taskInput: null,
     })
     expect(fake.namespace.idFromName).toHaveBeenCalledWith('global')
     expect(fake.captures[0]?.url).toContain('/notify-job-created')
@@ -71,6 +72,7 @@ describe('notifyJobCreated', () => {
       vramGbEstimate: 4,
       kind: 'image',
       modelSource: null,
+      taskInput: null,
     })
   })
 
@@ -84,6 +86,7 @@ describe('notifyJobCreated', () => {
       vramGbEstimate: 4,
       kind: 'image',
       modelSource: null,
+      taskInput: null,
     })
     // No exception bubbles up — the caller wraps in waitUntil and we
     // don't want to take the route down on a transient DO failure.
@@ -100,6 +103,7 @@ describe('notifyJobCreated', () => {
         vramGbEstimate: 4,
         kind: 'image',
         modelSource: null,
+        taskInput: null,
       }),
     ).resolves.toBeUndefined()
   })

@@ -12,6 +12,7 @@ import type { JobProgress } from './jobProgress'
 import type { WorkerModelConvertTaskPayload } from './modelConversion'
 import type { WorkerMusicTaskPayload } from './music'
 import type { WorkerSoundTaskPayload } from './sound'
+import type { TaskInputs } from './taskInputs'
 
 /** Status of a generation job in the queue. */
 export type JobQueueStatus =
@@ -92,6 +93,11 @@ export type WorkerCapabilities = {
    * synthetic engine is no promise it can run the real engine. Absent on older workers.
    */
   readonly modelEngines?: readonly string[]
+  /**
+   * The optional inputs of each kind this worker reads, by their wire names. An older worker
+   * ignores such an input without a word, so a job that has one goes only to a worker naming it.
+   */
+  readonly taskInputs?: TaskInputs
 }
 
 /** Public view of a worker (no auth tokens). */

@@ -20,12 +20,14 @@ import { OwnersProjects } from '../../../../../server/storage/ownersProjects'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { Text } from '../../../../../shared/kernel'
 import {
+  isSoundDenoise,
   randomSoundSeed,
   SoundLimits,
   soundSecondsRefusal,
   SOUND_MODEL_ID,
 } from '../../../../../shared/types/sound'
 import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
+import { StartSound } from '../../../../generation/server/startSound'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { generateSoundEffect } from '../providers/elevenlabs'
 import {
@@ -33,8 +35,10 @@ import {
   firstSoundModelId,
   queueSoundTake,
   settleSoundJob,
+  startOf,
   versionOf,
   type SoundModel,
+  type SoundStart,
   type SoundTake,
 } from '../soundTakes'
 
@@ -69,6 +73,8 @@ const decodeRegenerate = Codec.object({
   duration: Codec.optional(Codec.number),
   seed: Codec.optional(Codec.number),
   loop: Codec.optional(Codec.boolean),
+  initAudioUrl: Codec.optional(Codec.string),
+  denoise: Codec.optional(Codec.number),
 })
 
 /** What a take may ask: a new prompt, length, seed or loop. */
@@ -81,9 +87,12 @@ const decodeGenerate = Codec.object({
   model: Codec.optional(Codec.string),
   seed: Codec.optional(Codec.number),
   loop: Codec.optional(Codec.boolean),
+  initAudioUrl: Codec.optional(Codec.string),
+  denoise: Codec.optional(Codec.number),
 })
 
 const NO_SEED_OR_LOOP = 'seed and loop need a sound model: ElevenLabs takes neither'
+const NO_START = 'initAudioUrl and denoise need a sound model: ElevenLabs varies no sound'
 
 /** A job as the routes answer it: its row and the version its asset key names. */
 const viewOf = (job: StudioSfxJob) => ({ ...job, version: versionOf(job.assetKey) })
@@ -95,6 +104,29 @@ const seedRefusal = (seed: number): string | null =>
     : `seed must be a whole number from 0 to ${SoundLimits.maxSeed}, not ${seed}`
 
 /**
+ * The sound a request varies, or why it is refused.
+ * What the request leaves out comes from `stored`, so a reroll varies the same sound as far.
+ */
+function soundStartOf(
+  request: TakeRequest,
+  stored: SoundStart | null,
+  here: string,
+): SoundStart | null | string {
+  const asked = request.initAudioUrl
+  const start = asked === undefined ? null : StartSound.read(asked, here)
+  if (start !== null && 'refusal' in start) return start.refusal
+  const initAudioUrl = start?.address ?? stored?.initAudioUrl
+  const { denoise } = request
+  if (denoise !== undefined && !isSoundDenoise(denoise)) {
+    return `denoise must be above 0 and at most 1, not ${denoise}`
+  }
+  if (initAudioUrl === undefined) {
+    return denoise === undefined ? null : 'denoise needs the sound to vary: give initAudioUrl'
+  }
+  return { initAudioUrl, denoise: denoise ?? (asked === undefined ? stored?.denoise : undefined) }
+}
+
+/**
  * The take a sound model makes for this request, or why it is refused. What the request leaves out
  * comes from `stored` (a reroll keeps its length and loop), else the defaults; a seed left out is
  * drawn afresh, so every take is new and reproducible.
@@ -104,6 +136,7 @@ function soundTakeOf(
   prompt: string,
   request: TakeRequest,
   stored: { readonly duration: number | null; readonly loop: boolean | null } | null,
+  start: SoundStart | null,
 ): SoundTake | string {
   const seconds = request.duration ?? stored?.duration ?? SoundLimits.defaultSeconds
   const refusal =
@@ -115,6 +148,7 @@ function soundTakeOf(
     seconds,
     seed: request.seed ?? randomSoundSeed(),
     loop: request.loop ?? stored?.loop ?? false,
+    start,
   }
 }
 
@@ -167,7 +201,9 @@ async function generateWithModel(
 ) {
   const model = await soundModelOr400(c, modelId)
   if (model instanceof Response) return model
-  const take = soundTakeOf(model, job.prompt, request, null)
+  const start = soundStartOf(request, null, c.req.url)
+  if (typeof start === 'string') return c.json({ error: start }, 400)
+  const take = soundTakeOf(model, job.prompt, request, null, start)
   if (typeof take === 'string') return c.json({ error: take }, 400)
   const now = new Date().toISOString()
   await c
@@ -191,6 +227,7 @@ async function generateWithModel(
       game: job.game,
       model: model.id,
       own: OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+      origin: c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin,
     },
     take,
   )
@@ -201,6 +238,9 @@ async function generateWithModel(
 async function generateWithElevenLabs(c: SfxContext, job: NewJob, request: TakeRequest) {
   if (request.seed !== undefined || request.loop !== undefined) {
     return c.json({ error: NO_SEED_OR_LOOP }, 400)
+  }
+  if (request.initAudioUrl !== undefined || request.denoise !== undefined) {
+    return c.json({ error: NO_START }, 400)
   }
   const { duration } = request
   if (
@@ -245,7 +285,9 @@ async function regenerateWithModel(
   const model = await soundModelOr400(c, modelId)
   if (model instanceof Response) return model
   const prompt = Text.nonEmpty(request.prompt?.trim()) ?? stored.prompt
-  const take = soundTakeOf(model, prompt, request, existing)
+  const start = soundStartOf(request, await startOf(c.env, stored), c.req.url)
+  if (typeof start === 'string') return c.json({ error: start }, 400)
+  const take = soundTakeOf(model, prompt, request, existing, start)
   if (typeof take === 'string') return c.json({ error: take }, 400)
   await database
     .update(studioSfxJobs)
@@ -266,6 +308,7 @@ async function regenerateWithModel(
       game: stored.game,
       model: model.id,
       own: OverrideHolder.ownOf(c.get('uid'), c.get('app')),
+      origin: c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin,
     },
     take,
   )
@@ -276,6 +319,9 @@ async function regenerateWithModel(
 async function regenerateWithElevenLabs(c: SfxContext, stored: StudioSfxJob, request: TakeRequest) {
   if (request.seed !== undefined || request.loop !== undefined) {
     return c.json({ error: NO_SEED_OR_LOOP }, 400)
+  }
+  if (request.initAudioUrl !== undefined || request.denoise !== undefined) {
+    return c.json({ error: NO_START }, 400)
   }
   const prompt = Text.nonEmpty(request.prompt?.trim()) ?? stored.prompt
   const duration = request.duration ?? stored.duration

@@ -88,6 +88,7 @@ states what the registry is and the rules it keeps.
   Licence: Stability AI Community License, Gemma terms for its text encoder; each worker's operator
   accepts them by switching the model on in their worker. Only the SFX tool queues its jobs
   (a connected app's sound tool).
+- **A varied sound** starts from another sound instead of noise: `initAudioUrl`, a WAV of this studio or one written into the request (`data:audio/wav;base64,...`, 4 MB at most, kept as a [run input](./generation-queue.md#run-inputs)), and `denoise`, how far to go from it, above 0 to 1 (the worker goes halfway when absent). The SFX routes take both; a reroll keeps them. ElevenLabs takes neither.
 - **Music model** (`kind: music`, `engine: ace-music`): `ace-music-v1-flash`, ACE Music V1 Flash, seeded enabled by
   migration 0010, makes a song with vocals or an instrumental from a description and lyrics, up to ten minutes, as
   48 kHz stereo mp3 on the worker's GPU (ACE Music's own `acemusic` service, kept warm between songs:

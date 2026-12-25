@@ -133,7 +133,7 @@ runtime answers `ping` with `pong` without waking the object.
   `modelEngines` takes a job only when the job's `modelSource.engine` is among them: every worker
   advertises every kind through its synthetic engine, which is no promise it runs the real engine
   (a worker whose convert engine cannot run, off Linux x86_64, was offered a `model_convert` job). A
-  worker that reports no `modelEngines` (older versions) takes any engine, as before. A free worker
+  worker that reports no `modelEngines` (older versions) takes any engine, as before. A job whose task has an optional input an older worker would ignore (`initAudioUrl` of a sound) goes only to a worker whose `taskInputs` name it for the kind. A free worker
   looks through the 50 oldest jobs that fit its kinds and VRAM for the first whose engine it runs,
   so one job for another engine never blocks the jobs behind it.
 - **Turns** (round robin): among eligible workers, the one offered a job least recently wins; a

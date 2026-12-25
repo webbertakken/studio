@@ -12,6 +12,7 @@ import { WORKER_REJECT_CODES } from '../../../../shared'
  */
 import { isPlainObject, memberOf } from '../../../../shared/kernel'
 import { JobProgress } from '../../../../shared/types/jobProgress'
+import { TaskInputs } from '../../../../shared/types/taskInputs'
 import { MachineId } from '../../../../shared/workers/machineId'
 
 export type ParseFailure = {
@@ -53,7 +54,16 @@ const isReportedJobId = (value: unknown): value is string | null | undefined =>
  * never fails its frame (docs/specs/015-studio/worker-pool.md, "Worker settings").
  */
 function normaliseCapabilities(value: WorkerCapabilities): WorkerCapabilities {
-  const { autoUpdate, startMinimised, userPresence, onlyWhenIdle, machineId, ...required } = value
+  const {
+    autoUpdate,
+    startMinimised,
+    userPresence,
+    onlyWhenIdle,
+    machineId,
+    taskInputs,
+    ...required
+  } = value
+  const knownInputs = TaskInputs.parse(taskInputs)
   const knownMachineId = MachineId.parse(machineId)
   return {
     ...required,
@@ -62,6 +72,7 @@ function normaliseCapabilities(value: WorkerCapabilities): WorkerCapabilities {
     ...(userPresence === 'idle' || userPresence === 'active' ? { userPresence } : {}),
     ...(typeof onlyWhenIdle === 'boolean' ? { onlyWhenIdle } : {}),
     ...(knownMachineId === undefined ? {} : { machineId: knownMachineId }),
+    ...(knownInputs === undefined ? {} : { taskInputs: knownInputs }),
   }
 }
 

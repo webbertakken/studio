@@ -198,6 +198,7 @@ describe('the notification of a queued job', () => {
       model: 'trellis2-ultrashape',
       vramGbEstimate: 11.5,
       kind: 'mesh',
+      taskInput: null,
     })
     expect(modelSource).toContain('"engine":"torch"')
   })

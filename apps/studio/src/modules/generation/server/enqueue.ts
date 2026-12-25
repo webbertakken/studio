@@ -16,6 +16,7 @@ import { ModelParameters, type ParameterValues } from '../../../shared/types/mod
 import { QUEUED_ANEW_SQL } from './jobResolution'
 import { type OwnHolder, readJobOverrides } from './modelParameterStore'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
+import { taskInputOf } from './WorkerConnections/candidateSelection'
 import { notifyJobCreated } from './WorkerConnections/doClient'
 
 export type EnqueueInput = {
@@ -176,6 +177,7 @@ export async function enqueueGraphicsJobs(
         vramGbEstimate: row.vramGbEstimate,
         kind: input.task.kind,
         modelSource: row.modelSource,
+        taskInput: taskInputOf(JSON.stringify(input.task)),
       })
     }),
   )

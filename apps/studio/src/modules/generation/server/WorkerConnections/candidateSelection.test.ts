@@ -90,6 +90,26 @@ describe('explainEligibility', () => {
     ])
   })
 
+  // worker-pool.md, "Dispatch": an older worker ignores a start sound and makes another sound.
+  it('names a worker that does not read the start sound of a sound job', () => {
+    const takesSounds = { taskKinds: ['sound'] as const }
+    const varied: QueuedJob = { ...job, kind: 'sound', taskInput: 'initAudioUrl' }
+    const older = worker({ workerId: 'older', capabilities: capabilities(takesSounds) })
+    const newer = worker({
+      workerId: 'newer',
+      capabilities: capabilities({ ...takesSounds, taskInputs: { sound: ['initAudioUrl'] } }),
+    })
+    expect(explainEligibility([older, newer], varied)).toEqual([
+      {
+        workerId: 'older',
+        eligible: false,
+        reason: 'does not read the initAudioUrl of a sound job',
+      },
+      { workerId: 'newer', eligible: true, reason: 'eligible' },
+    ])
+    expect(pickWorkerForJob([older], { ...varied, taskInput: null })?.workerId).toBe('older')
+  })
+
   // worker-pool.md, "Dispatch": a worker the studio holds is never eligible, and the log says why.
   it('names a studio hold before any other reason, even on an otherwise able worker', () => {
     const decisions = explainEligibility(
@@ -262,6 +282,8 @@ type FakeRow = {
   vramGbEstimate: number
   updatedAt: string
   modelSource?: string | null
+  kind?: string
+  task?: string
 }
 
 /**
@@ -375,6 +397,28 @@ describe('findQueuedJobForWorker', () => {
     expect(result?.id).toBe('image-job')
   })
 
+  it('skips a sound job with a start sound the worker does not read, for the next one', async () => {
+    const queued = (id: string, task: object, updatedAt: string): FakeRow => ({
+      id,
+      gameId: 'g',
+      status: 'queued',
+      claimedBy: null,
+      model: 'm',
+      vramGbEstimate: 0,
+      updatedAt,
+      kind: 'sound',
+      task: JSON.stringify({ kind: 'sound', prompt: 'a knock', ...task }),
+    })
+    const fake = makeFakeDatabase([
+      queued('varied', { initAudioUrl: 'https://studio.example/a.wav' }, '2026-12-01T10:00:00Z'),
+      queued('plain', {}, '2026-12-01T11:00:00Z'),
+    ])
+    const older = capabilities({ taskKinds: ['sound'] })
+    expect((await findQueuedJobForWorker(fake.db, older))?.id).toBe('plain')
+    const newer = { ...older, taskInputs: { sound: ['initAudioUrl'] } }
+    expect((await findQueuedJobForWorker(fake.db, newer))?.id).toBe('varied')
+  })
+
   // worker-pool.md "Outcomes": a refused model's job never blocks the jobs behind it.
   it('skips a queued job of a model the worker refused, for the next one', async () => {
     const queued = (id: string, model: string, updatedAt: string): FakeRow => ({
@@ -470,6 +514,7 @@ describe('isLeftToOthers', () => {
   const now = 1_000_000_000
   const failedOn = (...workerIds: string[]) => ({
     ...job,
+    task: null,
     failedOn: JSON.stringify(Object.fromEntries(workerIds.map((id) => [id, now - 1000]))),
   })
   const first = worker()
@@ -499,13 +544,29 @@ describe('isLeftToOthers', () => {
     expect(isLeftToOthers([first, small, held], failedOn('w-1'), 'w-1', now)).toBe(false)
   })
 
+  it('gives it back when the others would ignore the start sound it has', () => {
+    const takesSounds = { taskKinds: ['sound'] as const }
+    const varied = {
+      ...failedOn('w-1'),
+      kind: 'sound',
+      task: JSON.stringify({ initAudioUrl: 'https://studio.test/a.wav' }),
+    }
+    const older = worker({ workerId: 'w-2', capabilities: capabilities(takesSounds) })
+    const newer = worker({
+      workerId: 'w-2',
+      capabilities: capabilities({ ...takesSounds, taskInputs: { sound: ['initAudioUrl'] } }),
+    })
+    expect(isLeftToOthers([first, older], varied, 'w-1', now)).toBe(false)
+    expect(isLeftToOthers([first, newer], varied, 'w-1', now)).toBe(true)
+  })
+
   it('gives it back after half an hour, should the others only ever decline it', () => {
     const later = now + LEFT_TO_OTHERS_MS
     expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1', later)).toBe(false)
   })
 
   it.each([null, 'not json', '[]', '{"w-1":"yesterday"}'])('leaves nothing for %s', (stored) => {
-    const unknown = { ...job, failedOn: stored }
+    const unknown = { ...job, task: null, failedOn: stored }
     expect(isLeftToOthers([first, second], unknown, 'w-1', now)).toBe(false)
   })
 })
