@@ -94,6 +94,9 @@ export const Access = ({ game, given, client, team }: Props) => {
       >
         <h2 id="aud-access">Who may open this game</h2>
         <p className="quiet">To everybody else it does not exist: no list, no search, no file.</p>
+        {members.some((member) => member.role !== 'owner') ? null : (
+          <p>Nobody else is in the team yet.</p>
+        )}
         <ul className="rows">
           {members
             .filter((member) => member.role !== 'owner')

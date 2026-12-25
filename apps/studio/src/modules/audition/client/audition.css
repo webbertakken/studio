@@ -893,7 +893,7 @@ button.app-people {
   gap: 14px 18px;
   min-width: 0;
 }
-.more[data-shut] {
+.more[data-shut] .more-tools {
   opacity: 0.6;
 }
 .dial {
@@ -1070,10 +1070,13 @@ button.app-people {
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
 }
-.strip {
-  position: relative;
+.strip-line {
   display: flex;
   gap: 18px;
+  outline: none;
+}
+.strip {
+  position: relative;
   overflow: auto hidden;
   padding: 8px var(--gutter) 10px;
   border-bottom: 1px solid var(--room-hairline);
@@ -1443,7 +1446,53 @@ button.app-people {
     grid-area: auto;
   }
 }
+.aud-add {
+  max-width: 520px;
+  margin-top: 28px;
+}
+.aud-add form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.aud-add .field {
+  flex: 1 1 180px;
+}
+.aud-dialog {
+  width: min(480px, calc(100vw - 28px));
+  max-height: min(640px, calc(100dvh - 28px));
+  margin: auto;
+  padding: 22px 24px;
+  border: 1px solid var(--room-hairline-strong);
+  border-radius: var(--rounded-surface);
+  background: var(--room-surface-raised);
+  color: var(--room-text);
+}
+.aud-dialog:focus-visible {
+  outline: none;
+}
+.aud-dialog::backdrop {
+  background: oklch(0 0 0 / 0.55);
+}
+.aud-dialog h2 {
+  margin-bottom: 4px;
+}
+.aud-dialog .rows {
+  margin-block: 14px;
+}
+.aud-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
 @media (prefers-reduced-motion: reduce) {
+  .aud-pad-run {
+    animation: none;
+    transform: none;
+  }
   .ring {
     animation: none;
   }

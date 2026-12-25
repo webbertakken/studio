@@ -3,6 +3,7 @@ import type { ApiResult } from '../../../client/api'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
 import { Take } from '../../../shared/audition/take'
 import { Json } from '../../../shared/kernel'
+import { telemetry } from '../../../shared/telemetry'
 import type { AuditionClient } from './auditionClient'
 import { type Answer, createSoundMaker, SOUND_MODEL, type SoundMaker } from './soundMaker'
 import type { SoundsDesk } from './soundsDesk'
@@ -15,12 +16,24 @@ const answered = <Value, As>(result: ApiResult<Value>, as: (value: Value) => As)
 /** A name no other row of this game has. */
 export const newId = (): string => crypto.randomUUID().slice(0, 8)
 
+/** What this browser keeps under a key; one that keeps nothing (a private window) loses it with the page. */
 const keptIn = (key: string) => ({
   read: () => {
-    const parsed = Json.parse(localStorage.getItem(key) ?? '[]')
-    return parsed.ok ? parsed.value : []
+    try {
+      const parsed = Json.parse(localStorage.getItem(key) ?? '[]')
+      return parsed.ok ? parsed.value : []
+    } catch (error) {
+      telemetry.degraded('audition', 'the browser keeps nothing', { error })
+      return []
+    }
   },
-  write: (rows: unknown) => localStorage.setItem(key, JSON.stringify(rows)),
+  write: (rows: unknown) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(rows))
+    } catch (error) {
+      telemetry.degraded('audition', 'the browser keeps nothing', { error })
+    }
+  },
 })
 
 type Props = {
