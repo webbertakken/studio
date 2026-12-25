@@ -225,6 +225,15 @@ describe('the moment itself', () => {
     }
     expect(places).toEqual([3, 9, 3])
   })
+
+  it('keeps the place it is heard at in sight, under its ring, where the picture is cut to the row', async () => {
+    const { user } = open()
+    await user.click(screen.getByRole('button', { name: 'In the round' }))
+    await user.keyboard('1')
+    await waitFor(() => expect(document.querySelector('.ring')).not.toBeNull())
+    const { left, top } = document.querySelector<HTMLElement>('.ring')!.style
+    expect(film()?.style.objectPosition).toBe(`${left} ${top}`)
+  })
 })
 
 describe('the strip', () => {
