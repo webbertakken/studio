@@ -60,6 +60,17 @@ export const account = sqliteTable(
   ],
 )
 
+/** The sign-in links mailed to an e-mail in the last day (linkAllowance.ts). */
+export const signInLinkMail = sqliteTable(
+  'signInLinkMail',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    askedAt: integer('askedAt', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('signInLinkMail_email_askedAt_idx').on(table.email, table.askedAt)],
+)
+
 export const verification = sqliteTable(
   'verification',
   {

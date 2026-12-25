@@ -46,10 +46,10 @@ export const worker = defineWorker({
       namespace: '3002',
       simple: { limit: 30, period: 60 },
     }),
-    // Sign-in links for one e-mail (architecture.md, Sign-in link by e-mail).
-    SIGN_IN_RATE_LIMIT: bindings.rateLimit({
-      namespace: '3003',
-      simple: { limit: 3, period: 60 },
+    // Whatever anyone posts under /api/auth, by network (architecture.md, What a stranger may write).
+    AUTH_RATE_LIMIT: bindings.rateLimit({
+      namespace: '3004',
+      simple: { limit: 20, period: 60 },
     }),
   },
 })

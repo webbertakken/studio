@@ -20,14 +20,9 @@ import {
 import { readWordsAnswer, type WordsAnswer } from '../../../shared/brainstorm/wordsAnswer'
 import { inclusiveRange, type PlayerUid, type Result } from '../../../shared/kernel'
 import { DIRECTION_ORDER } from '../../../shared/types/brainstorm'
-import {
-  AskWords,
-  type WordsAdmission,
-  type WordsDependencies,
-  type WordsRefusal,
-} from './askWords'
+import { AskWords, type WordsDependencies, type WordsRefusal } from './askWords'
 
-export type { WordsAdmission, WordsDependencies, WordsRefusal }
+export type { WordsDependencies, WordsRefusal }
 
 /** The takes of a fixed angle, numbered from one. */
 const FIXED_TAKES = inclusiveRange(1, TAKES_PER_ANGLE)
@@ -80,32 +75,21 @@ const fixed = (request: WordsRequest, context: WordsContext): WordsAnswer => {
 export const Words = {
   fixed,
 
-  admit: AskWords.admit,
-
-  /**
-   * Write a call's words for `uid`, or the refusal that stopped them. `admission` is what
-   * `Words.admit` answered, read while the part was being claimed.
-   */
+  /** Write a call's words for `uid`, or the refusal that stopped them. */
   write: (
     dependencies: WordsDependencies,
     uid: PlayerUid,
     request: WordsRequest,
     context: WordsContext,
-    admission: WordsAdmission,
   ): Promise<Result<WordsAnswer, WordsRefusal>> =>
-    AskWords.ask(
-      dependencies,
-      uid,
-      {
-        call: request.call,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userPrompt(request, context) },
-        ],
-        maxTokens: WORDS_MAX_TOKENS[request.call],
-        read: (answer) => readWordsAnswer(request, answer),
-        fixed: () => fixed(request, context),
-      },
-      admission,
-    ),
+    AskWords.ask(dependencies, uid, {
+      call: request.call,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt(request, context) },
+      ],
+      maxTokens: WORDS_MAX_TOKENS[request.call],
+      read: (answer) => readWordsAnswer(request, answer),
+      fixed: () => fixed(request, context),
+    }),
 } as const

@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizz
 import { type Context, Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { defer } from '../../../../server/shared/defer'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { OpenAsset } from '../../../../server/storage/openAsset'
 import { OwnersProjects } from '../../../../server/storage/ownersProjects'
@@ -40,10 +41,11 @@ import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import { RunInputs } from '../roles/runInputs'
 import { StartSound } from '../startSound'
+import { TaskSizes } from '../taskSizes'
 import type { GraphicsApp } from '../types'
 import { taskInputOf } from '../WorkerConnections/candidateSelection'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
-import { defer, extractPromptFromTask } from './queueTasks'
+import { extractPromptFromTask } from './taskPrompt'
 import { nowIso } from './timestamps'
 
 /** The states a job may be cancelled or retried from; one that waits for a later try may be retried too. */
@@ -353,8 +355,6 @@ export const queueRoutes = new Hono<GraphicsApp>()
     if (closed !== null) return c.json(closed, 403)
     if (!(await mayQueue(c.env.STUDIO_DB, { project: gameId, id }, jobReaderOf(c).maker)))
       return c.json({ error: 'Job not found' }, 404)
-    const startRefusal = StartSound.refusalIn(body.task)
-    if (startRefusal !== null) return c.json({ error: startRefusal }, 400)
     const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
     const vramGbEstimate = body.vramGbEstimate ?? 0
     const database = c.get('database')
@@ -364,6 +364,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
     if (!modelSource) {
       return c.json({ error: `model "${body.model}" is not in the registry (or is disabled)` }, 400)
     }
+    const sizeRefusal = TaskSizes.refusal(body.task, modelSource.cliDefaults.maxSeconds)
+    if (sizeRefusal !== null) return c.json({ error: sizeRefusal }, 400)
     if (body.deliverTo) {
       const checked = await checkDeliverTo(appDatabase(c.env.STUDIO_DB), body.deliverTo, assetName)
       if (!checked.ok) return c.json({ error: checked.reason, code: 'bad_deliver_to' }, 400)

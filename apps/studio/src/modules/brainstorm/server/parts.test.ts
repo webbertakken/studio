@@ -371,7 +371,7 @@ describe('speed (brainstorming.md, Speed: choosing a direction to its directions
       await (await makeApp().request(`/queries/${queryId}`, {}, envOf())).json(),
     ).view
 
-  it('writes directions in five D1 rounds and answers them as the view reads them', async () => {
+  it('writes directions in six D1 rounds and answers them as the view reads them', async () => {
     answering(DIRECTIONS)
     const app = makeApp()
     const { rootQueryId } = await start(app)
@@ -380,9 +380,9 @@ describe('speed (brainstorming.md, Speed: choosing a direction to its directions
       BrainstormAnswer.directions,
       await (await post(app, `/queries/${rootQueryId}/directions`)).json(),
     )
-    // The query with its brainstorm; the tree with the rate and budget; the claim; the words'
-    // record; the directions written with their part settled.
-    expect(counted.rounds()).toBe(5)
+    // The query with its brainstorm; the tree; the claim; the words' call written down under the
+    // rate and the budget; the call set right; the directions written with their part settled.
+    expect(counted.rounds()).toBe(6)
     const { directions } = await viewOf(rootQueryId)
     expect(written.directions).toEqual(
       directions.map(({ ideas: _ideas, ...direction }) => direction),
@@ -417,9 +417,9 @@ describe('speed (brainstorming.md, Speed: choosing a direction to its directions
       BrainstormAnswer.pictures,
       await (await post(app, `/queries/${rootQueryId}/pictures`, { lens: 'deep' })).json(),
     )
-    // The query; the claim with the model, the room, the tree, the rate and the budget; the words'
-    // record; the pictures with the model's registry; the jobs; the part settled.
-    expect(counted.rounds()).toBe(6)
+    // The query; the claim with the model, the room and the tree; the words' call written down; the
+    // call set right; the pictures with the model's registry; the jobs; the part settled.
+    expect(counted.rounds()).toBe(7)
     const { pictures } = await viewOf(rootQueryId)
     expect(written.pictures).toEqual(
       pictures.map((picture) => ({ ...picture, queuedAt: written.pictures[0]?.queuedAt })),

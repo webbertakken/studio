@@ -56,6 +56,7 @@ import {
 import { CAPABILITY_REGISTRY, isSubset, missingFrom } from '../../../../shared/types/capabilities'
 import { isTextOnlyLlmModel } from '../../../../shared/types/languageModels'
 import { MusicLimits } from '../../../../shared/types/music'
+import { SoundLimits } from '../../../../shared/types/sound'
 import { resolveHuggingFaceModel } from '../huggingFace'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
@@ -248,8 +249,10 @@ function sa3DefaultsErrors(model: ModelInput): string[] {
     errors.push(`an sa3-cpp model needs one file of each role: ${doubled.join(', ')} doubled`)
   }
   const maxSeconds = model.cliDefaults?.maxSeconds
-  if (typeof maxSeconds !== 'number' || !(maxSeconds > 0)) {
-    errors.push('cliDefaults.maxSeconds (the longest sound) is required for engine sa3-cpp')
+  if (typeof maxSeconds !== 'number' || !(maxSeconds > 0) || maxSeconds > SoundLimits.maxSeconds) {
+    errors.push(
+      `cliDefaults.maxSeconds (the longest sound, at most ${SoundLimits.maxSeconds}) is required for engine sa3-cpp`,
+    )
   }
   return errors
 }

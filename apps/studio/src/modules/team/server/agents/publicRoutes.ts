@@ -6,6 +6,8 @@
 import { Hono, type Context } from 'hono'
 import { agentLoginStatus } from '../../../../server/auth/agentTokens'
 import { requestPlace } from '../../../../server/auth/requestPlace'
+import { withinNetworkRate } from '../../../../server/network'
+import { strangerFields } from '../../../../server/shared/strangerBody'
 import {
   AGENT_DEFAULT_LABEL,
   AGENT_LABEL_MAX,
@@ -13,31 +15,29 @@ import {
   StudioActor,
   type AgentLoginStart,
 } from '../../../../shared/agentAccess'
-import { bodyFields } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import type { AccessPublicApp } from './types'
 
 const LABEL_PATTERN = new RegExp(`^[\\w .@:-]{1,${AGENT_LABEL_MAX}}$`)
 
-/** False (and logged) when `key` is over its rate; true when it may go on. */
-const withinRate = async (c: Context<AccessPublicApp>, key: string): Promise<boolean> => {
-  const limiter = c.env.REGISTER_REQUEST_RATE_LIMIT
-  if (!limiter) return true
-  const decision = await limiter.limit({ key })
-  if (!decision.success) telemetry.trace('agentAccess', 'rate limited', { key: key.split(':')[0] })
-  return decision.success
-}
+/** Whether this network may do `what` once more. */
+const withinRate = (c: Context<AccessPublicApp>, what: string): Promise<boolean> =>
+  withinNetworkRate(c.env.REGISTER_REQUEST_RATE_LIMIT, what, c.req.raw)
 
-const sourceIp = (c: Context<AccessPublicApp>): string =>
-  c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? 'unknown-ip'
+/** Whether a sign-in request may be polled once more: each has its own pace, so one guessed at is not guessed fast. */
+const mayPoll = async (c: Context<AccessPublicApp>, loginId: string): Promise<boolean> => {
+  const decision = await c.env.REGISTER_REQUEST_RATE_LIMIT?.limit({ key: `agent-poll:${loginId}` })
+  if (decision?.success === false) telemetry.trace('agentAccess', 'polled too fast')
+  return decision?.success ?? true
+}
 
 const tooMany = (c: Context<AccessPublicApp>) =>
   c.json({ error: 'Too many requests; try again in a minute', code: 'rateLimited' }, 429)
 
 export const accessPublicRoutes = new Hono<AccessPublicApp>()
   .post('/logins', async (c) => {
-    if (!(await withinRate(c, `agent-login:${sourceIp(c)}`))) return tooMany(c)
-    const { label: rawLabel } = await bodyFields(c.req)
+    if (!(await withinRate(c, 'agent-login'))) return tooMany(c)
+    const { label: rawLabel } = await strangerFields(c.req.raw)
     const label = rawLabel === undefined ? AGENT_DEFAULT_LABEL : rawLabel
     if (typeof label !== 'string' || !LABEL_PATTERN.test(label.trim())) {
       return c.json(
@@ -67,8 +67,8 @@ export const accessPublicRoutes = new Hono<AccessPublicApp>()
 
   .post('/logins/:loginId/poll', async (c) => {
     const loginId = c.req.param('loginId')
-    if (!(await withinRate(c, `agent-poll:${loginId}`))) return tooMany(c)
-    const { deviceCode } = await bodyFields(c.req)
+    if (!(await mayPoll(c, loginId))) return tooMany(c)
+    const { deviceCode } = await strangerFields(c.req.raw)
     const logins = c.get('logins')
     const login =
       typeof deviceCode === 'string' ? await logins.byDeviceCode(loginId, deviceCode) : null
@@ -93,8 +93,8 @@ export const accessPublicRoutes = new Hono<AccessPublicApp>()
   })
 
   .post('/tokens/refresh', async (c) => {
-    if (!(await withinRate(c, `agent-refresh:${sourceIp(c)}`))) return tooMany(c)
-    const { refreshToken } = await bodyFields(c.req)
+    if (!(await withinRate(c, 'agent-refresh'))) return tooMany(c)
+    const { refreshToken } = await strangerFields(c.req.raw)
     const refused = () =>
       c.json(
         {

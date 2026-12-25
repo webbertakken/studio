@@ -72,14 +72,30 @@
   `GET /api/v1/sign-in/methods` answers `{ google, email }`, the ways in this studio offers.
 - A link is mailed only to an e-mail admission would let in (an owner to be, a member, an open invite); for any
   other the answer is the same and nothing is sent, so the form tells no one who is invited.
+- Admission is asked before the link exists, so an e-mail it would refuse writes nothing to the database.
+- The answer goes out before the link is made and mailed, so the wait tells no one either.
 - Opening the link verifies the e-mail and signs the person in through admission, as Google does.
 - The studio mails from `sign-in@studio.takken.io` through Cloudflare Email Service (the `SIGN_IN_EMAIL` binding);
   without the binding the form is not offered and the route does not exist (`404`).
-- Asking for links is limited to 3 a minute from an address and 3 a minute for an e-mail (`SIGN_IN_RATE_LIMIT`)
-  (default).
+- An e-mail is mailed at most 3 links in any minute and 10 in any 24 hours (default).
+- The mail is written down in the statement that counts the earlier ones, so asks at one moment never pass the most.
+- Past the most the answer is the same, nothing is sent, and the log says which allowance was used up.
 - The mail never logs the address; a refusal by Email Service is logged with its code.
 - Whoever holds the account's Cloudflare credentials can write a link into D1 instead of mailing it
   (`scripts/operator-sign-in.ts`); it is opened through admission like a mailed one and written only to a file.
+
+### What the sign-in door answers
+
+- better-auth is reached through one door (`authDoor.ts`), which names every path and field the studio's pages use.
+- Those paths are `POST /sign-in/social`, `/sign-in/magic-link` and `/sign-out`, and `GET /callback/google` and
+  `/magic-link/verify`.
+- Any other path is `404`, whatever better-auth offers, so a new version of it opens nothing by itself.
+- A body is JSON of at most 4 KB, counted as its bytes come; past that it is `413`, and with a field unknown `400`.
+- One network posts at most 20 times a minute (`AUTH_RATE_LIMIT`) (default); the next is `429`.
+- A network is an IPv4 address or the /64 of an IPv6 one, as Cloudflare names it; Cloudflare counts per location.
+- better-auth's own limiter is off: it counts by the visitor's address, which the studio does not keep.
+- What a Google sign-in must remember travels in an encrypted cookie of the browser that began it.
+- better-auth may store at most 1 KB for a sign-in under way; more is refused and logged as an incident.
 
 ### Sign in for development
 
@@ -87,6 +103,36 @@
 - It answers only a request to a loopback host (`localhost`, `127.0.0.1`, `[::1]`); any other is `404`.
 - It goes through admission like Google does, so an uninvited e-mail is refused there too.
 - A build replaces the module with nothing; CI scans the built files for its route and label and fails on either.
+
+## What a stranger may write
+
+Every record lies in one database, so whatever somebody without a session can add has a size and a number.
+
+| Table                                      | Who gets a row in                                  | Size          | Number                          |
+| ------------------------------------------ | -------------------------------------------------- | ------------- | ------------------------------- |
+| `verification`, `signInLinkMail`           | an e-mail admission would let in                   | 1 KB          | 10 a day for an e-mail          |
+| `user`, `account`, `session`, `auditEntry` | who admission lets in                              | a profile     | one a sign-in                   |
+| `workerRegistrationRequests`               | any computer                                       | 32 KB         | 50 waiting, 5 of a network      |
+| `studioAgentLogins`                        | any agent                                          | a short label | 500 waiting, kept for a day     |
+| `studioAgentTokens`, `studioAuditLog`      | an agent a member approved                         | a short label | one an approval                 |
+| `workerLogs`                               | a machine the owner let in                         | 4 KB a line   | no ceiling: the size is watched |
+| `graphicsJobs`, `studioWorkers`            | a machine the owner let in, in rows that are there | 2 MB          | none of its own                 |
+| `auditionGame`                             | a game, with the key the owner gave                | 1.5 MB        | one sheet a game                |
+
+- A stranger's body is read no further than its ceiling, and counted as it comes: a length it claims is not believed.
+- A limit by network slows one network down; a ceiling on the rows holds whoever asks.
+- A new door without a session gets a ceiling on its body, on each field it keeps and on its rows.
+- Every row of a member or a connected app names who it is for; their words are as long as their module says.
+- Where a module says nothing, D1's 2 MB a row is the most, and the size of the database is what is watched.
+
+### The size of the database
+
+- D1 holds 10 GB and no more; past it every write fails, a sign-in too.
+- Every five minutes the studio clears sign-ins, sessions and requests to join that have had their time.
+- At the same moment it writes the database's size down for the day, as D1 answers it (`meta.size_after`).
+- Past 40 percent it logs an incident, once a day.
+- A day that grows by more than 100 MB and five times the usual day logs an incident, once (default).
+- The usual day is the median of the last 14.
 
 ## Worker pool and fair queue
 
@@ -121,7 +167,8 @@
 ## Environment
 
 - Bindings: `STUDIO_DB` (D1), `STUDIO_ASSETS` (R2), `WORKER_CONNECTIONS` (the Durable Object), `ASSETS` (the app).
-- Bindings: `SIGN_IN_EMAIL` (send e-mail, sender `sign-in@studio.takken.io`), `SIGN_IN_RATE_LIMIT`.
+- Bindings: `SIGN_IN_EMAIL` (send e-mail, sender `sign-in@studio.takken.io`).
+- Bindings, limits: `AUTH_RATE_LIMIT`, `REGISTER_REQUEST_RATE_LIMIT` (by network), `CLIENT_LOG_RATE_LIMIT` (by member).
 - Variables: `STUDIO_ORIGIN`, `STUDIO_OWNER_EMAIL`; secrets: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`.
 - `apps/studio/cloudflare.config.ts` declares the Worker: its bindings, variables, routes and Durable Object.
@@ -136,6 +183,10 @@
 - Yarn holds a version behind a tag (`next`, `canary`) to no age, `latest` aside, so no package is asked for by one.
 - The shared Renovate preset (`webbertakken/.github`) waits as long, and gives the reason.
 - A security fix that cannot wait is Webber's to let in: `npmPreapprovedPackages` then names its exact version.
+- A package comes in by an install that somebody asked for. Bun would run a script that imports a missing one with
+  the newest npm has under that name; `auto = "disable"` in the `bunfig.toml` of the folder it runs in makes it an error.
+- `@studio` is somebody else's on npm, so `npmScopes` in `.yarnrc.yml` sends it to an address that cannot answer.
+- `yarn <program>` runs the installed one. `npx` would take the newest there is, however young.
 
 ## Observability
 

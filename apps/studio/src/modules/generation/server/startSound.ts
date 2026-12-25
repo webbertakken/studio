@@ -1,6 +1,6 @@
 import { AssetMedia } from '../../../server/storage/assetMedia'
 import type { WorkerTaskPayload } from '../../../shared'
-import { bytesFromBase64 } from '../../../shared/kernel'
+import { bytesFromBase64, WavHeader } from '../../../shared/kernel'
 import { INLINE_SOUND, SoundLimits } from '../../../shared/types/sound'
 import { RunInputs } from './roles/runInputs'
 
@@ -23,9 +23,16 @@ const isInline = (address: string): boolean => address.startsWith('data:')
 const inlineRefusal = (inline: string): string | null => {
   if (sizeOf(inline) > SoundLimits.maxStartBytes)
     return `initAudioUrl may be a WAV of ${SoundLimits.maxStartBytes} bytes at most`
-  const data = bytesIn(inline)?.buffer
-  if (data === undefined) return NOT_INLINE
-  return AssetMedia.contentTypeOf({ type: 'sound', ext: 'wav', data }).ok ? null : NOT_INLINE
+  const bytes = bytesIn(inline)
+  if (
+    bytes === null ||
+    !AssetMedia.contentTypeOf({ type: 'sound', ext: 'wav', data: bytes.buffer }).ok
+  )
+    return NOT_INLINE
+  const header = WavHeader.read(bytes)
+  if (header === null) return NOT_INLINE
+  const refusal = WavHeader.refusal(header, bytes.length)
+  return refusal === null ? null : `initAudioUrl is no sound a machine reads: ${refusal}`
 }
 
 /** A job, and the origin its worker finds the studio at. */

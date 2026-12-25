@@ -242,7 +242,15 @@ export type PendingWorkerView = {
   readonly rejectionReason: string | null
   /** The requesting machine, when it said (worker-pool.md#machine-id). */
   readonly machineId: string | null
-  /** Registered workers on the same machine: a reinstall. */
+  /** What the studio-worker on that computer shows while it waits, for the owner to compare. */
+  readonly code: string
+  /** Whether a studio-worker of the version it says it runs shows that code. */
+  readonly showsCode: boolean
+  /** The town and country it asked from; null where that is not known. */
+  readonly askedFrom: string | null
+  /** Registered workers whose name it gives as its own. */
+  readonly sameNameAs: readonly { readonly id: string; readonly machineName: string }[]
+  /** Registered workers on the same machine, by the asker's own word: a reinstall, or a pretence of one. */
   readonly sameMachineAs: readonly { readonly id: string; readonly machineName: string }[]
 }
 

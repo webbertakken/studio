@@ -14,6 +14,7 @@ import { createStudioDatabase } from '../db/studioClient'
 import {
   AgentLoginStore,
   AgentTokenStore,
+  LOGINS_WAITING_MOST,
   agentLoginStatus,
   agentTokenView,
   REFRESH_REUSE_REVOKER,
@@ -106,6 +107,8 @@ describe('AgentTokenStore', () => {
     })
     if (first.ok)
       expect(await tokens.refresh(first.grant.refreshToken)).toEqual({ ok: false, reused: null })
+    // Sent again, the copy is told of no second time, so it adds nothing to the audit log.
+    expect(await tokens.refresh(grant.refreshToken)).toEqual({ ok: false, reused: null })
   })
 
   it('refuses an unknown or expired refresh token', async () => {
@@ -157,6 +160,15 @@ describe('AgentLoginStore', () => {
     expect((await logins.byDeviceCode(created.row.id, created.deviceCode))?.id).toBe(created.row.id)
     expect(await logins.byDeviceCode(created.row.id, 'msd_wrong')).toBeNull()
     expect((await logins.pending()).map((row) => row.id)).toEqual([created.row.id])
+  })
+
+  it('takes no more once the most wait, and goes on when those have expired', async () => {
+    const { logins, clock } = setup()
+    const ask = () => logins.create({ label: 'agent-cli', askedFrom: null })
+    for (let index = 0; index < LOGINS_WAITING_MOST; index += 1) await ask()
+    expect(await ask()).toBeNull()
+    clock.now += AGENT_LOGIN_TTL_MS
+    expect(await ask()).not.toBeNull()
   })
 
   it('expires a request after ten minutes', async () => {

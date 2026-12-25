@@ -40,19 +40,19 @@ Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 | `done`    | Output stored (R2 asset or `resultJson`)                   |
 | `failed`  | Out of tries, cancelled, or unrunnable                     |
 
-| From                | Trigger                                                                                              | To        |
-| ------------------- | ---------------------------------------------------------------------------------------------------- | --------- |
-| (manifest job)      | `POST /jobs/promote`                                                                                 | `queued`  |
-| (none)              | `POST /jobs/create`                                                                                  | `queued`  |
-| any                 | `POST /regenerate`                                                                                   | `pending` |
-| any                 | `POST /jobs/:id/retry` (attempts reset to 0)                                                         | `queued`  |
-| `pending`, `queued` | `POST /jobs/:id/cancel` (`lastError: Cancelled by user`)                                             | `failed`  |
-| `queued`            | The Durable Object's CAS claim for a worker                                                          | `claimed` |
-| `claimed`           | Multipart `/complete` or a `completeJson` frame                                                      | `done`    |
-| `claimed`           | Retryable `fail`, permanent reject, or socket drop, attempts remain                                  | `queued`  |
-| `claimed`           | The same, its last try used ([Trying again](#trying-again)), or a non-retryable `fail`               | `failed`  |
-| `claimed`           | Transient reject (`busy`, `paused`, `insufficient_memory`, `model_switched_off`); no attempt counted | `queued`  |
-| `queued`            | Offer attempted without `model`, `task` or `modelSource`                                             | `failed`  |
+| From                | Trigger                                                                                                           | To        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
+| (manifest job)      | `POST /jobs/promote`                                                                                              | `queued`  |
+| (none)              | `POST /jobs/create`                                                                                               | `queued`  |
+| any                 | `POST /regenerate`                                                                                                | `pending` |
+| any                 | `POST /jobs/:id/retry` (attempts reset to 0)                                                                      | `queued`  |
+| `pending`, `queued` | `POST /jobs/:id/cancel` (`lastError: Cancelled by user`)                                                          | `failed`  |
+| `queued`            | The Durable Object's CAS claim for a worker                                                                       | `claimed` |
+| `claimed`           | Multipart `/complete` or a `completeJson` frame                                                                   | `done`    |
+| `claimed`           | Retryable `fail`, permanent reject, or socket drop, attempts remain                                               | `queued`  |
+| `claimed`           | The same, its last try used or its second machine lost ([Trying again](#trying-again)), or a non-retryable `fail` | `failed`  |
+| `claimed`           | Transient reject (`busy`, `paused`, `insufficient_memory`, `model_switched_off`); no attempt counted              | `queued`  |
+| `queued`            | Offer attempted without `model`, `task` or `modelSource`                                                          | `failed`  |
 
 Claiming, offering and failure handling are specified in [worker-pool.md](./worker-pool.md).
 
@@ -74,6 +74,8 @@ Claiming, offering and failure handling are specified in [worker-pool.md](./work
 - A machine that frees or heartbeats idle takes it once it is due; nothing has to wake it.
 - Jobs says when it is tried again, why it failed and on which machine; "Try now" queues it at once, Cancel ends it.
 - A failure no other try could change (`fail` without `retryable`) is `failed` at once.
+- So is a job whose machine went away without a word for the second time: it may be
+  [what took the machine down](./worker-pool.md#a-job-that-takes-its-machine-down).
 - Warm-up, verification and benchmark jobs never wait: a later answer is of no use to them.
 - Failures of either kind are for an agent to mend: [mending failures](../../instructions/mending-failures.md).
 
@@ -116,6 +118,23 @@ All routes are under `/graphics/api` behind the studio auth (`routes/queue.ts`).
 
 Every route that queues work pings the Durable Object (`notifyJobCreated`) after persisting, via
 `executionCtx.waitUntil`, so a free worker is offered the job within milliseconds.
+
+### The most a job may ask
+
+A machine reserves memory by the numbers of its task, so one absurd number takes a whole worker down. `POST /jobs/create`
+holds a task to these (`taskSizes.ts`) and answers `400` with the reason. Every other way in fills the numbers in itself,
+or keeps them within these. A worker refuses the same, for good.
+
+| What                           | At most                                           |
+| ------------------------------ | ------------------------------------------------- |
+| A side of a picture or a video | 8,192 pixels                                      |
+| A video                        | 60 seconds                                        |
+| Text said in one speech job    | 10,000 characters                                 |
+| A sound                        | what its model says, and never beyond 120 seconds |
+| A song                         | what its model says, and never beyond 600 seconds |
+
+A sound that comes with a job (`initAudioUrl`) is held to what a machine reads (`WavHeader`): 8,000 to 192,000 samples a
+second, 1 to 8 channels, and no more sound than the file holds.
 
 ## Task composition
 

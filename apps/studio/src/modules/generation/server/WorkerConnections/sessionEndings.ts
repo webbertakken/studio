@@ -5,9 +5,15 @@
  */
 import type { SessionRecord, SessionStore } from './sessionStore'
 
+export type SessionEnd = {
+  readonly reason: string
+  /** The worker went away without a word: its program ended, its computer or its network. */
+  readonly isLost: boolean
+}
+
 type SessionEndingsOptions = {
   readonly store: () => SessionStore
-  readonly releaseHeldJob: (session: SessionRecord, reason: string) => Promise<void>
+  readonly releaseHeldJob: (session: SessionRecord, how: SessionEnd) => Promise<void>
   readonly persistLastSeen: (workerId: string, heartbeatAt: number) => Promise<void>
 }
 
@@ -20,9 +26,9 @@ export class SessionEndings {
   }
 
   /** End `session`; a newer session of the same worker stays. */
-  async end(session: SessionRecord, reason: string): Promise<void> {
+  async end(session: SessionRecord, how: SessionEnd): Promise<void> {
     const { workerId } = session
-    const ending = this.write(session, reason)
+    const ending = this.write(session, how)
     this.pending.set(workerId, ending)
     try {
       await ending
@@ -38,8 +44,8 @@ export class SessionEndings {
     await Promise.allSettled([this.pending.get(workerId)])
   }
 
-  private async write(session: SessionRecord, reason: string): Promise<void> {
-    await this.options.releaseHeldJob(session, reason)
+  private async write(session: SessionRecord, how: SessionEnd): Promise<void> {
+    await this.options.releaseHeldJob(session, how)
     // One that never said hello wrote nothing.
     if (!session.authenticated) return
     await this.options.persistLastSeen(session.workerId, session.lastHeartbeatAt)

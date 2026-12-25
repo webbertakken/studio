@@ -10,6 +10,7 @@ import {
   type InviteState,
   type Member,
   type OpenInvite,
+  personName,
 } from '../../../shared/team'
 import { telemetry } from '../../../shared/telemetry'
 import { type Admission, decideAdmission, normaliseEmail } from './admission'
@@ -199,23 +200,31 @@ export const removeMember = async (
   return done(null)
 }
 
+/** What names the one who invited (`personName`). */
+const inviter = { name: user.name, email: user.email }
+
 const inviteColumns = {
   id: invite.id,
   email: invite.email,
   role: invite.role,
-  invitedBy: user.name,
+  inviter,
   expiresAt: invite.expiresAt,
 }
 
-const toOpenInvite = (row: {
+const toOpenInvite = ({
+  inviter: invitedBy,
+  expiresAt,
+  ...row
+}: {
   id: string
   email: string
   role: Role
-  invitedBy: string
+  inviter: { name: string; email: string }
   expiresAt: Date
 }): OpenInvite => ({
   ...row,
-  expiresAt: row.expiresAt.getTime(),
+  invitedBy: personName(invitedBy),
+  expiresAt: expiresAt.getTime(),
 })
 
 export const listOpenInvites = async (
@@ -271,17 +280,13 @@ export const createInvite = async (
     },
     now,
   )
-  const inviter = await db
-    .select({ name: user.name })
-    .from(user)
-    .where(eq(user.id, request.actorId))
-    .get()
+  const invitedBy = await db.select(inviter).from(user).where(eq(user.id, request.actorId)).get()
   return done({
     invite: {
       id,
       email,
       role: request.role,
-      invitedBy: inviter?.name ?? '',
+      invitedBy: invitedBy ? personName(invitedBy) : '',
       expiresAt: expiresAt.getTime(),
     },
     link: `${request.origin}/invite/${token}`,
@@ -332,7 +337,7 @@ export const greetInvite = async (
   const row = await db
     .select({
       email: invite.email,
-      invitedBy: user.name,
+      inviter,
       usedAt: invite.usedAt,
       revokedAt: invite.revokedAt,
       expiresAt: invite.expiresAt,
@@ -342,6 +347,6 @@ export const greetInvite = async (
     .where(eq(invite.tokenHash, await hashInviteToken(token)))
     .get()
   return row
-    ? { email: row.email, invitedBy: row.invitedBy, state: inviteState(row, now) }
+    ? { email: row.email, invitedBy: personName(row.inviter), state: inviteState(row, now) }
     : undefined
 }

@@ -35,6 +35,7 @@ const droppedBy = async (workerId: string, previousAttempts = 0) => {
     previousAttempts,
     maxAttempts: 3,
     reason: 'worker disconnected',
+    isLost: false,
   })
 }
 

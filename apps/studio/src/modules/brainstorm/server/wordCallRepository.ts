@@ -1,10 +1,32 @@
 /**
- * Brainstorming's words calls in D1 (docs/specs/015-studio/brainstorming.md, Words): one row per
- * attempt, from which the day's neuron budget and an operator's calls a minute are read.
+ * Brainstorming's words calls in D1 (docs/specs/008-brainstorm/brainstorming.md, Words): one row per
+ * attempt, written before the call goes out, from which the day's neuron budget and an operator's
+ * calls a minute are read.
  */
 
 import type { PlayerUid } from '../../../shared/kernel'
 import type { BrainstormDatabase, WordCallRow } from './rows'
+
+/** A call that is about to go out: `neurons` is the most it can spend. */
+export type WordCallReservation = Pick<
+  WordCallRow,
+  'id' | 'uid' | 'day' | 'call' | 'model' | 'neurons' | 'createdAt'
+>
+
+/** What a call turned out to be. */
+export type WordCallOutcome = Pick<
+  WordCallRow,
+  'ok' | 'neurons' | 'promptTokens' | 'completionTokens' | 'ms'
+>
+
+/** What stops a call: the day's neurons, and an operator's calls since a moment. */
+export type WordCallLimits = {
+  readonly dayNeurons: number
+  readonly calls: number
+  readonly since: string
+}
+
+export type WordCallAdmission = 'reserved' | 'tooFast' | 'budgetSpent'
 
 export class WordCallRepository {
   private readonly database: BrainstormDatabase
@@ -13,23 +35,52 @@ export class WordCallRepository {
     this.database = database
   }
 
-  async recordWordCall(call: WordCallRow): Promise<void> {
-    await this.database
+  /**
+   * Writes a call down with the most it can spend, in one statement with the look at both limits, so calls asked for
+   * at once count each other.
+   */
+  async reserve(call: WordCallReservation, limits: WordCallLimits): Promise<WordCallAdmission> {
+    const { id, uid, day, model, neurons, createdAt } = call
+    const written = await this.database
       .prepare(
-        'INSERT INTO brainstormWordCalls (id, uid, day, call, model, ok, neurons, promptTokens, completionTokens, ms, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        `INSERT INTO brainstormWordCalls
+           (id, uid, day, call, model, ok, neurons, promptTokens, completionTokens, ms, createdAt)
+         SELECT ?, ?, ?, ?, ?, 0, ?, 0, 0, 0, ?
+         WHERE (SELECT COUNT(*) FROM brainstormWordCalls WHERE uid = ? AND createdAt > ?) < ?
+           AND (SELECT COALESCE(SUM(neurons), 0) FROM brainstormWordCalls WHERE day = ?) < ?`,
       )
       .bind(
-        call.id,
-        call.uid,
-        call.day,
+        id,
+        uid,
+        day,
         call.call,
-        call.model,
-        call.ok ? 1 : 0,
-        call.neurons,
-        call.promptTokens,
-        call.completionTokens,
-        call.ms,
-        call.createdAt,
+        model,
+        neurons,
+        createdAt,
+        uid,
+        limits.since,
+        limits.calls,
+        day,
+        limits.dayNeurons,
+      )
+      .run()
+    if (written.meta.changes === 1) return 'reserved'
+    return (await this.callsSince(uid, limits.since)) >= limits.calls ? 'tooFast' : 'budgetSpent'
+  }
+
+  /** Sets a reserved call right with what it was and spent. */
+  async settle(id: string, outcome: WordCallOutcome): Promise<void> {
+    await this.database
+      .prepare(
+        'UPDATE brainstormWordCalls SET ok = ?, neurons = ?, promptTokens = ?, completionTokens = ?, ms = ? WHERE id = ?',
+      )
+      .bind(
+        outcome.ok ? 1 : 0,
+        outcome.neurons,
+        outcome.promptTokens,
+        outcome.completionTokens,
+        outcome.ms,
+        id,
       )
       .run()
   }

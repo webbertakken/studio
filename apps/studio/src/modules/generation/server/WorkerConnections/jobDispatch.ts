@@ -11,6 +11,7 @@ import { ModelRefusals } from './modelRefusals'
 import { parseModelSourceJson } from './parseModelSource'
 import { readTaskJson } from './parseTask'
 import type { WorkerConnectionsRepository } from './repository'
+import type { SessionEnd } from './sessionEndings'
 import type { CurrentJob, SessionRecord, SessionStore } from './sessionStore'
 import { broadcastToClients, sendFrame } from './workerTransport'
 
@@ -69,7 +70,7 @@ export class JobDispatch {
     return claim
   }
 
-  async releaseHeldJob(session: SessionRecord, reason: string): Promise<void> {
+  async releaseHeldJob(session: SessionRecord, { reason, isLost }: SessionEnd): Promise<void> {
     if (!session.currentJob) return
     await this.repo.releaseClaim({
       jobId: session.currentJob.jobId,
@@ -78,6 +79,7 @@ export class JobDispatch {
       previousAttempts: session.currentJob.attempts,
       maxAttempts: this.maxAttempts,
       reason,
+      isLost,
     })
     await this.repo.setWorkerCurrentJob(session.workerId, null)
     broadcastToClients(this.state, { type: 'jobsChanged', gameId: session.currentJob.gameId })
@@ -311,7 +313,10 @@ export class JobDispatch {
     if (!sendFrame(session.ws, { type: 'offer', claim })) {
       // The socket closed under the offer; its close may already be handled, so nothing else would
       // put the job back.
-      await this.releaseHeldJob(refreshed, 'offer undeliverable: worker socket closed')
+      await this.releaseHeldJob(refreshed, {
+        reason: 'offer undeliverable: worker socket closed',
+        isLost: false,
+      })
       this.getStore().upsert({ ...refreshed, currentJob: null })
       return
     }

@@ -140,6 +140,7 @@ function makeDatabase(): DB {
       resolution     TEXT,
       retryAt        TEXT,
       failedOn       TEXT,
+      losses         INTEGER NOT NULL DEFAULT 0,
       maker          TEXT,
       PRIMARY KEY (gameId, id)
     );
@@ -627,7 +628,7 @@ describe('a sound model on the sa3-cpp engine', () => {
     expect(view.staticCheck.ok).toBe(true)
   })
 
-  it('fails the static check without a role, without maxSeconds, or as another kind', async () => {
+  it('fails the static check without a role, without a fair maxSeconds, or as another kind', async () => {
     const app = makeApp(makeDatabase())
     const noConditioner = await createdView(app, {
       ...VALID_SOUND_MODEL,
@@ -642,9 +643,16 @@ describe('a sound model on the sa3-cpp engine', () => {
       id: 'no-length',
       cliDefaults: { cfgScale: 1, steps: 8, width: 0, height: 0 },
     })
-    expect(noLength.staticCheck.error).toContain(
-      'cliDefaults.maxSeconds (the longest sound) is required for engine sa3-cpp',
-    )
+    const tooLong = await createdView(app, {
+      ...VALID_SOUND_MODEL,
+      id: 'too-long',
+      cliDefaults: { ...VALID_SOUND_MODEL.cliDefaults, maxSeconds: 121 },
+    })
+    for (const view of [noLength, tooLong]) {
+      expect(view.staticCheck.error).toContain(
+        'cliDefaults.maxSeconds (the longest sound, at most 120) is required for engine sa3-cpp',
+      )
+    }
     const asImage = await createdView(app, {
       ...VALID_SOUND_MODEL,
       id: 'image',

@@ -46,6 +46,19 @@ describe('the queue', () => {
     expect(await created.json()).toMatchObject({ gameId: 'adhoc' })
   })
 
+  it('refuses a picture larger than any machine makes, and queues nothing', async () => {
+    const id = 'far-too-wide'
+    const created = await create({
+      id,
+      model: MODEL,
+      task: { kind: 'image', prompt: 'a blue chip', width: 100_000, height: 64 },
+    })
+    expect(created.status).toBe(400)
+    expect(await created.text()).toContain('8192 pixels')
+    const read = await worker.request(`/api/v1/generation/jobs/${id}`, { cookie })
+    expect(read.status).toBe(404)
+  })
+
   it('refuses a model the registry does not hold', async () => {
     const created = await create({ model: 'nope', task: { kind: 'image', prompt: 'x' } })
     expect(created.status).toBe(400)
@@ -209,6 +222,22 @@ describe('resolved failures', () => {
 })
 
 describe('retry', () => {
+  it('forgets the machines that went away with the job', async () => {
+    await worker.env.STUDIO_DB.prepare(
+      `INSERT INTO graphicsJobs (id, gameId, status, model, kind, task, modelSource, losses)
+       VALUES ('lost-twice', 'poker', 'failed', ?, 'image', '{"kind":"image","prompt":"x"}', '{}', 2)`,
+    )
+      .bind(MODEL)
+      .run()
+
+    await worker.request(`${JOBS}/lost-twice/retry`, { method: 'POST', cookie })
+
+    const job = await worker.env.STUDIO_DB.prepare(
+      "SELECT status, losses FROM graphicsJobs WHERE id = 'lost-twice'",
+    ).first()
+    expect(job).toEqual({ status: 'queued', losses: 0 })
+  })
+
   it("points a run's inputs at the studio's current origin", async () => {
     const id = 'f3a78c01-2595-42a7-8c4b-650c2a4ba1ae'
     const stale = `https://studio.minis.gg/playground/api/run-input/${id}/picture`

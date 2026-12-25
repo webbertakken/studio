@@ -89,6 +89,40 @@ const useSettle = (onChanged: () => Promise<void>) => {
   return { refusal, busy, settle }
 }
 
+/** Which computer asks: every name in the row is its own word, so the code is what the owner compares. */
+const JoinCode = ({ join }: { join: PendingWorkerView }) => {
+  const code = <strong className="join-code tabular">{join.code}</strong>
+  return join.showsCode ? (
+    <span>Let it join only if the studio worker on that computer shows this code: {code}</span>
+  ) : (
+    <span>
+      It says it runs version {join.agentVersion}, which cannot show a code, so nothing here tells
+      it from another computer. Update the studio worker on yours, and it shows this one: {code}
+    </span>
+  )
+}
+
+const names = (machines: PendingWorkerView['sameNameAs']): string =>
+  machines.map((machine) => machine.machineName).join(', ')
+
+/** What the asker says of itself that a machine here says too, and how little that proves. */
+const JoinClaims = ({ join }: { join: PendingWorkerView }) => (
+  <>
+    {join.sameNameAs.length > 0 ? (
+      <span className="type-label">
+        <bdi>{names(join.sameNameAs)}</bdi> is already a machine here. Any computer can ask under
+        that name.
+      </span>
+    ) : null}
+    {join.sameMachineAs.length > 0 ? (
+      <span className="type-label">
+        It says it is the same machine as <bdi>{names(join.sameMachineAs)}</bdi>. The studio cannot
+        check that.
+      </span>
+    ) : null}
+  </>
+)
+
 const JoinRow = ({
   join,
   api,
@@ -96,36 +130,67 @@ const JoinRow = ({
   now,
 }: { join: PendingWorkerView; now: Date } & Pick<MachinesProps, 'api' | 'onChanged'>) => {
   const { refusal, busy, settle } = useSettle(onChanged)
-  const [rejecting, setRejecting] = useState(false)
+  const [asked, setAsked] = useState<'nothing' | 'why' | 'without a code'>('nothing')
   const [reason, setReason] = useState('')
   const reasonId = useId()
-  const again = join.sameMachineAs.map((machine) => machine.machineName)
+  const approve = () => void settle(() => api.approveJoin(join.id))
+  const shownName = join.label ?? join.machineName
   return (
     <li>
-      <span className="row-text">
+      <span className="row-text join-text">
         <span>
-          {join.label ?? join.machineName} <span className="quiet">({join.username})</span>
+          <bdi>{shownName}</bdi>{' '}
+          <span className="quiet">
+            (
+            {shownName === join.machineName ? null : (
+              <>
+                <bdi>{join.machineName}</bdi>,{' '}
+              </>
+            )}
+            <bdi>{join.username}</bdi>)
+          </span>
         </span>
         <span className="quiet type-label">
-          {join.vramTotalGb} GB · version {join.agentVersion} · asked {ago(join.requestedAt, now)}
-          {again.length > 0 ? ` · same machine as ${again.join(', ')}` : ''}
+          {join.vramTotalGb} GB · version {join.agentVersion} · asked {ago(join.requestedAt, now)}{' '}
+          from {join.askedFrom ?? 'an unknown place'}
         </span>
+        <JoinClaims join={join} />
+        <JoinCode join={join} />
       </span>
-      <span className="row-actions">
-        <Pill
-          variant="primary"
-          disabled={busy}
-          onClick={() => void settle(() => api.approveJoin(join.id))}
-        >
-          Let it join
-        </Pill>
-        {rejecting ? null : (
-          <Pill variant="quiet" disabled={busy} onClick={() => setRejecting(true)}>
-            Turn away
+      {asked === 'without a code' ? (
+        <fieldset className="row-confirm">
+          <legend className="visually-hidden">Let {shownName} join without comparing a code</legend>
+          <span>
+            Let it join without comparing a code? Only if you are setting that computer up right
+            now.
+          </span>
+          <span className="row-actions">
+            <Pill variant="primary" disabled={busy} onClick={approve}>
+              Let it join
+            </Pill>
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
+            <Pill variant="quiet" autoFocus onClick={() => setAsked('nothing')}>
+              Not yet
+            </Pill>
+          </span>
+        </fieldset>
+      ) : (
+        <span className="row-actions">
+          <Pill
+            variant={join.showsCode ? 'primary' : 'secondary'}
+            disabled={busy}
+            onClick={() => (join.showsCode ? approve() : setAsked('without a code'))}
+          >
+            Let it join
           </Pill>
-        )}
-      </span>
-      {rejecting ? (
+          {asked === 'why' ? null : (
+            <Pill variant="quiet" disabled={busy} onClick={() => setAsked('why')}>
+              Turn away
+            </Pill>
+          )}
+        </span>
+      )}
+      {asked === 'why' ? (
         <form
           className="row-confirm"
           onSubmit={(event) => {
@@ -147,7 +212,7 @@ const JoinRow = ({
           <Pill variant="primary" type="submit" disabled={busy}>
             Turn away
           </Pill>
-          <Pill variant="quiet" onClick={() => setRejecting(false)}>
+          <Pill variant="quiet" onClick={() => setAsked('nothing')}>
             Keep asking
           </Pill>
         </form>

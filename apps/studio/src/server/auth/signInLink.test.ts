@@ -1,6 +1,8 @@
 // Rules: architecture.md (Auth; Admission; Sign-in link by e-mail).
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installTelemetrySink } from '../../test/telemetrySink'
 import { OWNER_EMAIL, type StudioWorker, startStudioWorker } from '../../test/worker/studioWorker'
+import { LINKS_PER_MINUTE } from './linkAllowance'
 import { SIGN_IN_SENDER } from './signInLink'
 
 type Sent = {
@@ -20,8 +22,6 @@ const fakeMail = () => {
   }
   return { sent, binding: binding as unknown as SendEmail }
 }
-
-const allowAll = { limit: async () => ({ success: true }) } as unknown as RateLimit
 
 let studio: StudioWorker | undefined
 
@@ -45,7 +45,7 @@ const linkIn = (message: Sent | undefined): string => {
 describe('the sign-in link by e-mail', () => {
   it('mails the owner to be a link that signs them in as the owner', async () => {
     const mail = fakeMail()
-    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding, SIGN_IN_RATE_LIMIT: allowAll })
+    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding })
     expect((await askForLink(studio, OWNER_EMAIL)).status).toBe(200)
     expect(mail.sent).toHaveLength(1)
     expect(mail.sent[0]?.from).toBe(SIGN_IN_SENDER)
@@ -62,7 +62,7 @@ describe('the sign-in link by e-mail', () => {
 
   it('sends nothing to an e-mail admission would refuse, and answers the same', async () => {
     const mail = fakeMail()
-    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding, SIGN_IN_RATE_LIMIT: allowAll })
+    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding })
     const answer = await askForLink(studio, 'stranger@elsewhere.test')
     expect(answer.status).toBe(200)
     expect(mail.sent).toHaveLength(0)
@@ -70,7 +70,7 @@ describe('the sign-in link by e-mail', () => {
 
   it('mails an invited e-mail, which joins with the invite role', async () => {
     const mail = fakeMail()
-    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding, SIGN_IN_RATE_LIMIT: allowAll })
+    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding })
     const owner = await studio.signIn(OWNER_EMAIL)
     await studio.request('/api/v1/invites', {
       method: 'POST',
@@ -87,12 +87,38 @@ describe('the sign-in link by e-mail', () => {
     ).toBe('member')
   })
 
-  it('sends nothing past the limit for an e-mail', async () => {
+  it('greets someone invited with the inviter’s name, though a link told the studio none', async () => {
     const mail = fakeMail()
-    const limited = { limit: async () => ({ success: false }) } as unknown as RateLimit
-    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding, SIGN_IN_RATE_LIMIT: limited })
-    expect((await askForLink(studio, OWNER_EMAIL)).status).toBe(200)
-    expect(mail.sent).toHaveLength(0)
+    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding })
+    await askForLink(studio, OWNER_EMAIL)
+    const link = new URL(linkIn(mail.sent[0]))
+    const opened = await studio.request(`${link.pathname}${link.search}`)
+    const invited = await studio.request('/api/v1/invites', {
+      method: 'POST',
+      cookie: opened.headers.get('set-cookie')?.split(';')[0] ?? '',
+      body: JSON.stringify({ email: 'ana@studio.test', role: 'member' }),
+    })
+    const { link: invite } = await invited.json<{ link: string }>()
+    const greeting = await studio.request(`/api/v1/invites/by-token/${invite.split('/').at(-1)}`)
+    expect(await greeting.json()).toMatchObject({ invitedBy: 'owner' })
+  })
+
+  it('sends nothing past the most for an e-mail, answers the same and logs why', async () => {
+    const mail = fakeMail()
+    const sink = installTelemetrySink()
+    studio = await startStudioWorker({ SIGN_IN_EMAIL: mail.binding })
+    for (let index = 0; index < LINKS_PER_MINUTE; index += 1) await askForLink(studio, OWNER_EMAIL)
+    expect(mail.sent).toHaveLength(LINKS_PER_MINUTE)
+
+    const answer = await askForLink(studio, OWNER_EMAIL)
+    expect([answer.status, await answer.json()]).toEqual([200, { status: true }])
+    expect(mail.sent).toHaveLength(LINKS_PER_MINUTE)
+    sink.expectTelemetry({
+      scope: 'signInLink',
+      message: 'no link sent: the e-mail had the most of a minute',
+      channel: 'trace',
+    })
+    sink.uninstall()
   })
 
   it('offers no link without the mail binding, and says which ways in there are', async () => {

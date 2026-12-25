@@ -61,6 +61,8 @@ export const graphicsJobs = sqliteTable(
     retryAt: text('retryAt'),
     /** JSON `FailedOn`: the machines it failed on, each with when (migration 0026). */
     failedOn: text('failedOn'),
+    /** How often a machine went away without a word while it made the job (migration 0034). */
+    losses: integer('losses').notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.id] })],
 )
@@ -210,9 +212,9 @@ export const studioWorkers = sqliteTable('studioWorkers', {
     .default(sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`),
 })
 
-/** Pending Workers queue — anyone can POST `/workers/register-request`
- *  to land a row here; the studio operator approves/rejects from the
- *  dashboard.  Replaces the shared `WORKER_BOOTSTRAP_TOKEN` flow.
+/**
+ * Computers that asked to join. Anyone may ask, so every field, and how many wait, has a ceiling
+ * (worker-pool.md, Joining the pool); the owner lets each in or turns it away.
  */
 export const workerRegistrationRequests = sqliteTable('workerRegistrationRequests', {
   id: text('id').primaryKey(),
@@ -227,6 +229,10 @@ export const workerRegistrationRequests = sqliteTable('workerRegistrationRequest
   vramThresholdGb: real('vramThresholdGb').notNull().default(0),
   supportedModels: text('supportedModels').notNull().default('[]'),
   sourceIp: text('sourceIp').notNull().default(''),
+  /** The network of `sourceIp` (migration 0032): one network may have only so many waiting. */
+  sourceNetwork: text('sourceNetwork'),
+  /** The town and country Cloudflare placed it in (migration 0033); null where that is not known. */
+  askedFrom: text('askedFrom'),
   userAgent: text('userAgent').notNull().default(''),
   /** pending / approved / rejected */
   status: text('status').notNull().default('pending'),
