@@ -132,6 +132,7 @@
 
 - No version younger than three days enters a `yarn.lock`, direct or indirect, by Renovate or by hand.
 - Yarn holds it back: `npmMinimalAgeGate` in `.yarnrc.yml`, for the prototypes' lock file as well.
+- Yarn holds a version behind a tag (`next`, `canary`) to no age, `latest` aside, so no package is asked for by one.
 - The shared Renovate preset (`webbertakken/.github`) waits as long, and gives the reason.
 - A security fix that cannot wait is Webber's to let in: `npmPreapprovedPackages` then names its exact version.
 
