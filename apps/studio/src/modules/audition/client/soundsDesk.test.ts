@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { OpenGame } from '../../../shared/audition/auditionApi'
 import { readSheet } from '../../../shared/audition/harbourLights.fixture'
 import { SoundChoice } from '../../../shared/audition/soundChoice'
-import { createSoundsDesk, type SaveAnswer } from './soundsDesk'
+import type { SaveAnswer } from './choiceKeeper'
+import { createSoundsDesk } from './soundsDesk'
 
 const file = (letter: string, index: number) =>
   `${String(index).padStart(2, '0')}${letter.repeat(62)}.wav`

@@ -9,6 +9,7 @@ import {
   type Way,
 } from '../../../shared/audition/soundChoice'
 import { SoundPrompt } from '../../../shared/audition/soundPrompt'
+import { createChoiceKeeper, nextOpen, type SaveAnswer } from './choiceKeeper'
 import type { Ears, Voice } from './ears'
 import { type HeldSound, MomentChoice } from './momentChoice'
 import { SoundRows } from './soundRows'
@@ -51,10 +52,6 @@ export type DeskState = {
   readonly notice: string | null
 }
 
-export type SaveAnswer =
-  | { readonly ok: true; readonly revision: number }
-  | { readonly ok: false; readonly status: number; readonly why: string }
-
 export type DeskWorld = {
   readonly ears: Pick<Ears, 'play' | 'hush'>
   readonly urlOf: (file: string) => string
@@ -74,7 +71,6 @@ const GAP_MS = 320
 const LEAST_MS = 620
 /** A key that comes this soon after a sound began means the one before it. */
 const REACTION_MS = 260
-const STEPS_BACK = 60
 
 const AS_MADE: Bend = { semitones: 0, stretch: 1, gain: 1 }
 const NOTHING_CHOSEN: ChosenSound = { ...SoundChoice.none, revision: 0 }
@@ -133,12 +129,10 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
   let takes = game.takes
   /** What was made here, by moment: it stands beside a choice that somebody else made meanwhile. */
   const made = new Map<string, readonly MadeSound[]>()
-  let past: readonly { readonly moment: string; readonly choice: SoundChoice }[] = []
   let turn = -1
   let callOff: (() => void) | null = null
   let before: DeskState['hand'] = null
   const listeners = new Set<() => void>()
-  const saving = new Map<string, Promise<void>>()
 
   const set = (change: Partial<DeskState>) => {
     state = { ...state, ...change }
@@ -146,7 +140,31 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
   }
 
   const moments: readonly Moment[] = game.sheet?.moments.filter((one) => one.sound) ?? []
-  const choiceAt = (moment: string): ChosenSound => state.choices[moment] ?? NOTHING_CHOSEN
+
+  const keeper = createChoiceKeeper<SoundChoice>({
+    get: () => state.choices,
+    set: (change) => set(change),
+    say: (notice) => set({ notice }),
+    none: NOTHING_CHOSEN,
+    bare: (kept) => {
+      const { revision: _, ...choice } = kept
+      return choice
+    },
+    save: world.save,
+    meanwhile: async (moment) => {
+      const theirs = await world.look()
+      if (theirs === null) return null
+      takes = { ...theirs.takes, [moment]: joined(theirs.takes[moment], takes[moment]) }
+      const chosen = theirs.sounds[moment] ?? NOTHING_CHOSEN
+      const withMine = (made.get(moment) ?? []).reduce<SoundChoice>(MomentChoice.add, chosen)
+      return {
+        kept: { ...withMine, revision: chosen.revision },
+        isToSave: withMine !== chosen,
+      }
+    },
+    clash: 'Somebody else chose here meanwhile. This is their choice.',
+  })
+  const choiceAt = keeper.at
 
   const takeOf = (moment: string, file: string): Take | undefined =>
     takes[moment]?.find((one) => one.file === file)
@@ -233,64 +251,16 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     return seconds
   }
 
-  /** Saves the moment as it stands once what was sent before it has come back. */
-  const save = (moment: string) => {
-    const send = async () => {
-      const { revision, ...choice } = choiceAt(moment)
-      const answer = await world.save(moment, choice, revision)
-      if (answer.ok) {
-        set({
-          choices: {
-            ...state.choices,
-            [moment]: { ...choiceAt(moment), revision: answer.revision },
-          },
-        })
-        return
-      }
-      const theirs = answer.status === 409 ? await world.look() : null
-      if (theirs === null) {
-        set({ notice: `Not saved: ${answer.why}` })
-        return
-      }
-      past = past.filter((step) => step.moment !== moment)
-      takes = { ...theirs.takes, [moment]: joined(theirs.takes[moment], takes[moment]) }
-      const chosen = theirs.sounds[moment] ?? NOTHING_CHOSEN
-      const withMine = (made.get(moment) ?? []).reduce<SoundChoice>(MomentChoice.add, chosen)
-      set({
-        choices: { ...state.choices, [moment]: { ...withMine, revision: chosen.revision } },
-        notice: 'Somebody else chose here meanwhile. This is their choice.',
-      })
-      if (withMine !== chosen) save(moment)
-    }
-    saving.set(moment, (saving.get(moment) ?? Promise.resolve()).then(send))
-  }
-
-  const choose = (moment: string, choice: SoundChoice) => {
-    set({
-      notice: null,
-      choices: {
-        ...state.choices,
-        [moment]: { ...choice, revision: choiceAt(moment).revision },
-      },
-    })
-    save(moment)
-  }
-
   /** Changes the moment that is open, so that the step can be taken back. */
   const step = (change: { readonly choice: SoundChoice; readonly refusal: string | null }) => {
-    const { revision: _, ...was } = choiceAt(state.moment)
     if (change.refusal !== null) {
       set({ notice: change.refusal })
       return
     }
-    past = [...past.slice(-STEPS_BACK), { moment: state.moment, choice: was }]
-    choose(state.moment, change.choice)
+    keeper.step(state.moment, change.choice)
   }
 
-  const withoutRevision = (): SoundChoice => {
-    const { revision: _, ...choice } = choiceAt(state.moment)
-    return choice
-  }
+  const withoutRevision = (): SoundChoice => keeper.choiceAt(state.moment)
 
   /** The sound a key means: the one before, when this one only just began by itself. */
   const meant = (): DeskState['hand'] =>
@@ -444,17 +414,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     arrive: (moment: string, one: MadeSound, take: Take) => {
       takes = { ...takes, [moment]: joined(takes[moment], [take]) }
       made.set(moment, [...(made.get(moment) ?? []), one])
-      past = past.map((was) =>
-        was.moment === moment ? { ...was, choice: MomentChoice.add(was.choice, one) } : was,
-      )
-      const { revision: _, ...choice } = choiceAt(moment)
-      set({
-        choices: {
-          ...state.choices,
-          [moment]: { ...MomentChoice.add(choice, one), revision: choiceAt(moment).revision },
-        },
-      })
-      save(moment)
+      keeper.amend(moment, (choice) => MomentChoice.add(choice, one))
     },
     clearRow: (row: string) => {
       const { moment } = state
@@ -475,19 +435,14 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
         return null
       }
       if (!choiceAt(state.moment).settled) step({ choice, refusal: null })
-      const here = moments.findIndex((one) => one.id === state.moment)
-      const rest = [...moments.slice(here + 1), ...moments.slice(0, here)]
-      return rest.find((one) => !choiceAt(one.id).settled && takes[one.id])?.id ?? null
+      return nextOpen(
+        moments,
+        state.moment,
+        ({ id }) => !choiceAt(id).settled && takes[id] !== undefined,
+      )
     },
-    /** Takes the last step back, in the moment it was made in; answers that moment. */
-    undo: (): string | null => {
-      const last = past.at(-1)
-      if (last === undefined) return null
-      past = past.slice(0, -1)
-      choose(last.moment, last.choice)
-      return last.moment
-    },
-    canUndo: () => past.length > 0,
+    undo: keeper.undo,
+    canUndo: keeper.canUndo,
     leave: () => {
       hold()
       world.ears.hush()
