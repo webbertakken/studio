@@ -44,10 +44,14 @@ export type WorkerConnectionsRepository = {
 
   setWorkerCurrentJob(workerId: string, jobId: string | null): Promise<void>
 
-  /** The oldest queued job the worker fits, skipping the models it refused (`model_switched_off`). */
+  /**
+   * The oldest queued job the worker fits, skipping the models it refused (`model_switched_off`) and
+   * the jobs it leaves to others.
+   */
   findQueuedJobForWorker(
     capabilities: WorkerCapabilities,
     refusedModels: readonly string[],
+    isLeftToOthers: (job: QueuedJobRow) => boolean,
   ): Promise<QueuedJobRow | null>
 
   claimJobForWorker(args: { jobId: string; gameId: string; workerId: string }): Promise<boolean>
@@ -182,8 +186,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .run()
     },
 
-    findQueuedJobForWorker(capabilities, refusedModels) {
-      return findQueuedJobForWorker(database, capabilities, refusedModels)
+    findQueuedJobForWorker(capabilities, refusedModels, isLeftToOthers) {
+      return findQueuedJobForWorker(database, capabilities, refusedModels, isLeftToOthers)
     },
 
     claimJobForWorker(args) {

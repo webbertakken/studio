@@ -52,6 +52,61 @@ describe('the queue', () => {
   })
 })
 
+describe('reading the queue a page at a time', () => {
+  const queued = async (project: string, prompt: string) =>
+    (
+      await (
+        await create({ projectId: project, model: MODEL, task: { kind: 'image', prompt } })
+      ).json<{ id: string }>()
+    ).id
+
+  it('answers a page and what follows it, each job once', async () => {
+    const ids = [await queued('paged', 'a'), await queued('paged', 'b'), await queued('paged', 'c')]
+
+    const first = await listed('project=paged&limit=2')
+    const second = await listed('project=paged&limit=2&offset=2')
+
+    expect(first).toHaveLength(2)
+    expect(second).toHaveLength(1)
+    expect([...first, ...second].map((job) => job.id).toSorted()).toEqual(ids.toSorted())
+  })
+
+  it('lists several states at once', async () => {
+    const waiting = await queued('states', 'a')
+    const failed = await failedJob('states')
+
+    expect((await listed('project=states&status=queued,pending')).map((job) => job.id)).toEqual([
+      waiting,
+    ])
+    expect(await listed('project=states&status=queued,failed')).toHaveLength(2)
+    expect((await listed('project=states&status=failed'))[0]?.id).toBe(failed)
+  })
+
+  it.each(['limit=0', 'limit=501', 'limit=ten', 'offset=-1'])('refuses %s', async (query) => {
+    const answer = await worker.request(`${JOBS}/all?${query}`, { cookie })
+    expect(answer.status).toBe(400)
+  })
+
+  it('counts every job by project, state and last machine, resolved failures only when asked', async () => {
+    await queued('counted', 'a')
+    await queued('counted', 'b')
+    const resolved = await failedJob('counted')
+    await resolve({ ids: [resolved], reason: 'no fault' })
+    const counts = async (query: string) =>
+      (
+        await (
+          await worker.request(`${JOBS}/counts?project=counted${query}`, { cookie })
+        ).json<{ counts: unknown[] }>()
+      ).counts
+
+    const open = { gameId: 'counted', status: 'queued', lastWorkerId: null, jobs: 2 }
+    const failed = { gameId: 'counted', status: 'failed', lastWorkerId: null, jobs: 1 }
+    expect(await counts('')).toEqual([open])
+    expect(await counts('&resolved=include')).toEqual(expect.arrayContaining([open, failed]))
+    expect((await worker.request(`${JOBS}/counts?resolved=all`, { cookie })).status).toBe(400)
+  })
+})
+
 type ListedJob = {
   id: string
   status: string

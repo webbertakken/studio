@@ -5,7 +5,7 @@
 import { Codec, type Decoder } from '../kernel'
 import { JobProgress } from './jobProgress'
 import type { QueueStats } from './queueStats'
-import type { GlobalJobView, JobQueueStatus, QueueJobView } from './worker'
+import type { GlobalJobView, JobCount, JobQueueStatus, QueueJobView } from './worker'
 
 const JOB_QUEUE_STATUSES = [
   'pending',
@@ -62,6 +62,7 @@ const decodeGlobalJobView: Decoder<GlobalJobView> = Codec.object({
   status: Codec.oneOf(JOB_QUEUE_STATUSES),
   attempts: Codec.number,
   claimedBy: nullableText,
+  lastWorkerId: nullableText,
   claimedAt: nullableText,
   startedAt: nullableText,
   completedAt: nullableText,
@@ -78,4 +79,16 @@ const decodeGlobalJobView: Decoder<GlobalJobView> = Codec.object({
 /** `GET /jobs/all`: every game's jobs, newest first. */
 export const decodeGlobalJobs: Decoder<{ jobs: GlobalJobView[] }> = Codec.object({
   jobs: Codec.array(decodeGlobalJobView),
+})
+
+/** `GET /jobs/counts`: the whole queue counted by project, state and last machine. */
+export const decodeJobCounts: Decoder<{ counts: JobCount[] }> = Codec.object({
+  counts: Codec.array(
+    Codec.object({
+      gameId: Codec.string,
+      status: Codec.oneOf(JOB_QUEUE_STATUSES),
+      lastWorkerId: nullableText,
+      jobs: Codec.number,
+    }),
+  ),
 })

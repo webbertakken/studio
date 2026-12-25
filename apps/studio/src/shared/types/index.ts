@@ -8,6 +8,7 @@ export type {
   WorkerView,
   QueueJobView,
   GlobalJobView,
+  JobCount,
   AutoRegisterRequestResponse,
   RegisterStatus,
   PendingWorkerView,
