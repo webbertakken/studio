@@ -1,0 +1,219 @@
+import { Play, Plus, RotateCcw, Square } from 'lucide-react'
+import { type KeyboardEvent, useRef } from 'react'
+import { flushSync } from 'react-dom'
+import type { StandingLine } from '../../../../shared/audition/scriptChoice'
+import type { Known } from '../ears'
+import { handsFree } from '../handsFree'
+import { LineWords } from './lineWords'
+import type { ScriptDesk } from './scriptDesk'
+
+/** The lines of a moment: each a row that is heard with a press and written in where it stands. */
+
+type Shared = {
+  readonly desk: ScriptDesk
+  /** The languages of the game; the first is the one they are written in, and heard in here. */
+  readonly languages: readonly string[]
+  readonly mayChoose: boolean
+}
+
+/** A line is one line: `Enter` and `Escape` are done with it, and keep what was written. */
+const leaveField = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  if (event.key !== 'Enter' && event.key !== 'Escape') return
+  event.preventDefault()
+  event.currentTarget.blur()
+}
+
+type RoomProps = {
+  readonly seconds: number
+  readonly room: number | undefined
+  readonly isGuess: boolean
+}
+
+/** The room of a line without one, so that its length has something to stand against. */
+const ROOM_SECONDS = 8
+
+const Room = ({ seconds, room, isGuess }: RoomProps) => {
+  const isOver = room !== undefined && seconds > room
+  const whole = Math.max(room ?? ROOM_SECONDS, seconds)
+  return (
+    <span className="line-room" data-over={isOver || undefined}>
+      <span className="line-meter" aria-hidden>
+        <i style={{ width: `${(seconds / whole) * 100}%` }} />
+        {isOver ? <u style={{ left: `${(room / whole) * 100}%` }} /> : null}
+      </span>
+      <span>{LineWords.lasts(seconds, room, isGuess)}</span>
+    </span>
+  )
+}
+
+type FieldProps = Shared & {
+  readonly line: StandingLine
+  readonly language: string
+  readonly label: string
+}
+
+const Field = ({ desk, mayChoose, line, language, label }: FieldProps) => (
+  <textarea
+    aria-label={label}
+    lang={language}
+    rows={1}
+    maxLength={1200}
+    readOnly={!mayChoose}
+    value={desk.wordsOf(line, language)}
+    onFocus={() => desk.take(line.id)}
+    onChange={(event) => desk.write(line.id, language, event.target.value.replaceAll('\n', ' '))}
+    onBlur={desk.done}
+    onKeyDown={leaveField}
+  />
+)
+
+/** What can be done with the line in hand besides writing it. */
+const Tools = ({ desk, line }: Pick<FieldProps, 'desk' | 'line'>) => (
+  <div className="line-tools">
+    {line.written.length > 0 && !line.isAdded ? (
+      <button type="button" {...handsFree} onClick={() => desk.restore(line.id)}>
+        <RotateCcw aria-hidden />
+        Back to the game’s words
+      </button>
+    ) : null}
+    {line.isAdded ? (
+      <button type="button" {...handsFree} onClick={() => desk.restore(line.id)}>
+        Take this line away
+      </button>
+    ) : (
+      <button
+        type="button"
+        aria-pressed={line.isOut}
+        {...handsFree}
+        onClick={() => desk.leaveOut(line.id, !line.isOut)}
+      >
+        {line.isOut ? 'Say this again in the game' : 'Never say this'}
+      </button>
+    )}
+  </div>
+)
+
+type LineProps = Shared & {
+  readonly line: StandingLine
+  readonly index: number
+  readonly known: Known | null
+  readonly pace: number
+  readonly room: number | undefined
+}
+
+const Line = (props: LineProps) => {
+  const { desk, languages, mayChoose, line, index, known, pace, room } = props
+  const [first = 'en', ...others] = languages
+  const { hand, saying } = desk.get()
+  const isOpen = hand === line.id
+  const isSaid = saying?.line === line.id
+  const words = desk.wordsOf(line, first)
+  const isGuess = known === null || words !== (line.today[first] ?? '')
+  const state = LineWords.stateOf(line)
+  return (
+    <li className="line" data-open={isOpen || undefined} data-out={line.isOut || undefined}>
+      <button
+        type="button"
+        className="line-play"
+        aria-label={isSaid ? 'Stop' : `Say line ${index + 1}`}
+        {...handsFree}
+        onClick={() => desk.press(line.id)}
+      >
+        {isSaid ? <Square aria-hidden /> : <Play aria-hidden />}
+        <kbd aria-hidden>{index + 1}</kbd>
+      </button>
+      <div className="line-words">
+        <Field
+          {...props}
+          language={first}
+          label={`Line ${index + 1}, in ${LineWords.languageOf(first)}`}
+        />
+        {isOpen
+          ? others.map((language) => {
+              const isOld = line.written.includes(first) && !line.written.includes(language)
+              const name = LineWords.languageOf(language)
+              return (
+                <div key={language} className="line-other" data-old={isOld || undefined}>
+                  <span aria-hidden>
+                    {name}
+                    {isOld && line.words[language] !== undefined ? (
+                      <em>still the old line</em>
+                    ) : null}
+                  </span>
+                  <Field {...props} language={language} label={`Line ${index + 1}, in ${name}`} />
+                </div>
+              )
+            })
+          : null}
+        {isOpen && line.alsoTheirs.includes(first) ? (
+          <p className="line-theirs">
+            The game says now: <q>{line.today[first]}</q>
+          </p>
+        ) : null}
+        {isOpen && mayChoose ? <Tools desk={desk} line={line} /> : null}
+      </div>
+      <div className="line-side">
+        {words === '' ? null : (
+          <Room
+            seconds={isGuess ? words.length / pace : known.seconds}
+            room={room}
+            isGuess={isGuess}
+          />
+        )}
+        {state === null ? null : (
+          <span className="line-state" data-kind={line.isOut ? undefined : 'waiting'}>
+            {state}
+          </span>
+        )}
+      </div>
+    </li>
+  )
+}
+
+type Props = Shared & {
+  /** What is known of today's recordings, by their file. */
+  readonly knownOf: (line: StandingLine) => Known | null
+  readonly room: number | undefined
+}
+
+export const Lines = ({ desk, languages, mayChoose, knownOf, room }: Props) => {
+  const list = useRef<HTMLOListElement>(null)
+  const lines = desk.linesAt()
+  const [first = 'en'] = languages
+  const pace = LineWords.paceOf(
+    lines.flatMap((line) => {
+      const known = knownOf(line)
+      return known === null ? [] : [{ words: line.today[first] ?? '', seconds: known.seconds }]
+    }),
+  )
+  /** A line that was just begun is there to be written in. */
+  const begin = () => {
+    flushSync(desk.add)
+    list.current?.querySelector<HTMLElement>('.line:last-child textarea')?.focus()
+  }
+  return (
+    <div className="script">
+      <ol className="lines" ref={list}>
+        {lines.map((line, index) => (
+          <Line
+            key={line.id}
+            desk={desk}
+            languages={languages}
+            mayChoose={mayChoose}
+            line={line}
+            index={index}
+            known={knownOf(line)}
+            pace={pace}
+            room={room}
+          />
+        ))}
+      </ol>
+      {mayChoose ? (
+        <button type="button" className="line-more" {...handsFree} onClick={begin}>
+          <Plus aria-hidden />
+          Another line for this moment
+        </button>
+      ) : null}
+    </div>
+  )
+}

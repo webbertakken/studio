@@ -141,6 +141,21 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
 
 - Every key has a button. A key does nothing while words are typed, nor with `Ctrl`, `Alt` or `Meta` held.
 
+### Narration
+
+- The moments that speak stand in the strip under their own headings. The film of the moment plays with each line.
+- Each line is a row. A press or its number says it, and its words are written where they stand, in every language the
+  game has. A moment may get lines the game does not have, and a line of the game may be left out for good.
+- What is written is kept as soon as the person stops. The game's own words are one press away, and a line the game wrote
+  anew meanwhile shows both.
+- A language that was not written along is marked, so that no translation tells the old line.
+- Beside a line stands how long it lasts, and by how much it passes the room its moment has. For a line written anew that
+  is a guess, by the pace of the voice.
+- `Enter` settles the moment, as in Sounds. The game takes back every settled moment whole: each line in every language,
+  with what was written anew, added or left out.
+
+`1` to `9` say a line, `Space` says them all or holds, `Z` and `X` go back and on, and `Backspace` undoes.
+
 ### The round
 
 - A round of the game is a place of its own, to judge everything together: its film, large, with a ring where each moment

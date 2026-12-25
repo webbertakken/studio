@@ -5,6 +5,7 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import type { Database } from '../../../server/db/database'
 import type { CueSheetChange } from '../../../shared/audition/cueSheetChange'
 import { auditionSound, auditionTake } from './schema'
+import { Scripts } from './scripts'
 import { storedChoiceOf } from './storedChoice'
 
 type Moments = CueSheetChange['moments']
@@ -101,12 +102,14 @@ export const carry = async (
     ...new Set([...renamed.map(({ from }) => from), ...copies.flatMap(({ from }) => from)]),
   ]
   if (sources.length === 0) return []
+  const scripts = await Scripts.carry(db, gameId, { renamed, copied: copies }, now)
   const chosen = await db
     .select()
     .from(auditionSound)
     .where(and(eq(auditionSound.gameId, gameId), inArray(auditionSound.momentId, sources)))
   const chosenAt = (id: string) => chosen.filter((one) => one.momentId === id)
   return [
+    ...scripts,
     ...renamed.flatMap((one) => rename(db, gameId, one, chosenAt(one.from).length > 0)),
     ...copies.flatMap(({ from, to }) => {
       const rows = from.flatMap(chosenAt)

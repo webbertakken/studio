@@ -45,6 +45,7 @@ const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: s
     files: { 'scenes/evening.mp4': file('f', 'mp4') },
     takes: {},
     sounds,
+    scripts: {},
   }
   const pageAt = (at?: string) => (
     <SoundsPage
@@ -57,6 +58,8 @@ const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: s
       }
       onMoment={onMoment}
       onRound={onRound}
+      tabs={[{ tab: 'sounds', settled: 0, of: 2 }]}
+      onTab={vi.fn()}
       onGames={vi.fn()}
       access={null}
     />

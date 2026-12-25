@@ -332,4 +332,7 @@ const files = (sheet: CueSheet): readonly string[] => [
   ),
 ]
 
+/** The parts of a sheet that are kept beside it as well, read by the same rules. */
+export const SheetFields = { id, language, words } as const
+
 export const CueSheet = { shape, read, files, linesOf } as const

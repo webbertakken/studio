@@ -69,6 +69,7 @@ const gameFor = (may: Standing, sounds: OpenGame['sounds']): OpenGame => {
       })),
     },
     sounds,
+    scripts: {},
   }
 }
 
@@ -101,6 +102,8 @@ const open = (may: Standing = 'owns', sounds: OpenGame['sounds'] = {}) => {
       client={client as unknown as AuditionClient}
       onMoment={onMoment}
       onRound={vi.fn()}
+      tabs={[{ tab: 'sounds', settled: 0, of: 2 }]}
+      onTab={vi.fn()}
       onGames={vi.fn()}
       access={null}
       openEars={() => ({

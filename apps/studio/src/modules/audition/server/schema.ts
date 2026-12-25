@@ -65,6 +65,23 @@ export const auditionTake = sqliteTable(
   (table) => [primaryKey({ columns: [table.gameId, table.momentId, table.file] })],
 )
 
+export const auditionScript = sqliteTable(
+  'auditionScript',
+  {
+    gameId: gameId(),
+    momentId: text('momentId').notNull(),
+    /** What differs from the game's own lines, as JSON. */
+    lines: text('lines').notNull(),
+    settled: integer('settled', { mode: 'boolean' }).notNull(),
+    revision: integer('revision').notNull(),
+    changedBy: text('changedBy')
+      .notNull()
+      .references(() => user.id),
+    changedAt: integer('changedAt', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.momentId] })],
+)
+
 export const auditionSound = sqliteTable(
   'auditionSound',
   {

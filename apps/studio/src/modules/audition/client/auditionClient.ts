@@ -14,6 +14,7 @@ import {
   openGame,
   tenIdeas,
 } from '../../../shared/audition/auditionApi'
+import type { ScriptChoice } from '../../../shared/audition/scriptChoice'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
 import { pageSchema } from '../../../shared/team'
 
@@ -56,6 +57,11 @@ export const auditionClient = {
     callApi(`${GAMES}/${game}/sounds/${moment}/ideas`, tenIdeas, {
       method: 'POST',
       ...jsonBody(asked),
+    }),
+  write: (game: string, moment: string, choice: ScriptChoice, revision: number) =>
+    callApi(`${GAMES}/${game}/scripts/${moment}`, keptChoice, {
+      method: 'PUT',
+      ...jsonBody({ choice, revision }),
     }),
   makeSound: (model: string, task: SoundTask) =>
     callApi(`${JOBS}/create`, z.object({ id: z.string() }), {

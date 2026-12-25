@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CueSheet } from './cueSheet'
+import { Script, type StandingLine } from './scriptChoice'
 import { FILE_NAME, SoundChoice } from './soundChoice'
 
 /** What Audition's routes take and answer (docs/specs/010-audition/audition.md, The push; Who may open a game). */
@@ -63,6 +64,9 @@ export const newKey = z.object({ key: z.string() })
 
 const chosenSound = SoundChoice.stored.extend({ revision: z.number() })
 export type ChosenSound = z.infer<typeof chosenSound>
+const chosenScript = Script.stored.extend({ revision: z.number() })
+/** What was done with the narrator's lines of a moment. */
+export type ChosenScript = z.infer<typeof chosenScript>
 export const keptChoice = z.object({ revision: z.number() })
 
 /** A game as its page shows it: its sheet, where its files are, and what was made and chosen by moment. */
@@ -72,6 +76,7 @@ export const openGame = z.object({
   files: sheetFiles,
   takes: z.record(z.string(), z.array(take)),
   sounds: z.record(z.string(), chosenSound),
+  scripts: z.record(z.string(), chosenScript),
 })
 export type OpenGame = z.infer<typeof openGame>
 
@@ -85,10 +90,17 @@ export type SettledSound = {
   readonly pool: readonly (SoundChoice['pool'][number] &
     Pick<Take, 'prompt' | 'model' | 'seed'> & { readonly licence: string | null })[]
 }
+/** The lines of a settled moment, whole: what it is to say from now on, in every language. */
+export type SettledScript = {
+  readonly moment: string
+  readonly settledAt: string
+  readonly lines: readonly Pick<StandingLine, 'id' | 'words' | 'written' | 'isAdded' | 'isOut'>[]
+}
 export type Pulled = {
   /** The loudness every sound is handed out at, times its own gain: K-weighted dB over its loudest tenth of a second. */
   readonly heardDb: number
   readonly sounds: readonly SettledSound[]
+  readonly scripts: readonly SettledScript[]
 }
 
 /** The folder every game's files lie in; the public download serves nothing of it. */

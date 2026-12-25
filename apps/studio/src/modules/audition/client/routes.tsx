@@ -2,11 +2,14 @@ import { createRoute, notFound, useNavigate, useRouter } from '@tanstack/react-r
 import { z } from 'zod'
 import { studioRoute } from '../../../client/studioRoute'
 import type { GamePerson, OpenGame } from '../../../shared/audition/auditionApi'
+import type { Moment } from '../../../shared/audition/cueSheet'
 import type { Role } from '../../../shared/roles'
 import { loadTeam } from '../../team/client/teamApi'
 import { Access } from './Access'
 import { auditionClient } from './auditionClient'
+import type { Tab, TabCount } from './GameHead'
 import { Games } from './Games'
+import { NarrationPage } from './narration/NarrationPage'
 import { SoundsPage } from './SoundsPage'
 
 /** Audition's two pages: the games, and one game at the moment its address names, so that a link opens what was seen. */
@@ -49,45 +52,84 @@ const GamesScreen = ({
 
 const teamMembers = async () => (await loadTeam()).members
 
-const GameScreen = ({
-  game,
-  people,
-  moment,
-  round,
-}: {
+/** What the address says: which tab, which moment, and the round when that stands in the place of a moment. */
+const shown = z.object({
+  tab: z.enum(['sounds', 'narration']).optional(),
+  moment: z.string().max(64).optional(),
+  round: z.string().max(64).optional(),
+})
+type Shown = z.infer<typeof shown>
+
+/** The moment that is asked for, or else the first that is open. */
+const momentOf = (
+  moments: readonly Moment[],
+  asked: string | undefined,
+  isOpen: (moment: string) => boolean,
+): Moment | undefined =>
+  moments.find((one) => one.id === asked) ?? moments.find((one) => isOpen(one.id)) ?? moments[0]
+
+const settledIn =
+  (choices: Readonly<Record<string, { readonly settled: boolean }>>) =>
+  (one: Moment): boolean =>
+    choices[one.id]?.settled === true
+
+type GameScreenProps = {
   readonly game: OpenGame
   readonly people: readonly GamePerson[]
-  readonly moment: string | undefined
-  readonly round: string | undefined
-}) => {
+  readonly shown: Shown
+}
+
+const GameScreen = ({ game, people, shown: { tab, moment, round } }: GameScreenProps) => {
   const navigate = useNavigate()
   const { sheet } = game
   if (sheet === null) return <p className="aud-games">This game has sent no sheet yet.</p>
-  const withSound = sheet.moments.filter((one) => one.sound !== undefined)
-  const here =
-    withSound.find((one) => one.id === moment) ??
-    withSound.find((one) => game.takes[one.id] && !game.sounds[one.id]?.settled) ??
-    withSound[0]
-  if (here === undefined) return <p className="aud-games">This game has no moment with a sound.</p>
+  const sounding = sheet.moments.filter((one) => one.sound !== undefined)
+  const speaking = sheet.moments.filter((one) => one.narration !== undefined)
   const { id, may } = game.game
-  const show = (search: { readonly moment: string; readonly round?: string }) =>
+  const show = (search: Shown) =>
     void navigate({ to: '/audition/$game', params: { game: id }, search })
+  const tabs: readonly TabCount[] = [
+    { tab: 'sounds' as const, of: sounding, settled: settledIn(game.sounds) },
+    { tab: 'narration' as const, of: speaking, settled: settledIn(game.scripts) },
+  ]
+    .filter(({ of }) => of.length > 0)
+    .map((one) => ({ tab: one.tab, settled: one.of.filter(one.settled).length, of: one.of.length }))
+  const shared = {
+    game,
+    sheet,
+    tabs,
+    client: auditionClient,
+    onTab: (to: Tab) => show({ tab: to, moment }),
+    onRound: (from: string, to: string) => show({ moment: from, round: to }),
+    onGames: () => void navigate({ to: '/audition' }),
+    access:
+      may === 'owns' ? (
+        <Access game={id} given={people} client={auditionClient} team={teamMembers} />
+      ) : null,
+  }
+
+  const line = momentOf(speaking, moment, (one) => !game.scripts[one]?.settled)
+  const isSpoken = round === undefined && (tab === 'narration' || sounding.length === 0)
+  if (isSpoken && line !== undefined)
+    return (
+      <NarrationPage
+        key={id}
+        {...shared}
+        moment={line.id}
+        onMoment={(to) => show({ tab: 'narration', moment: to })}
+      />
+    )
+  const isWaiting = (one: string) => game.takes[one] !== undefined && !game.sounds[one]?.settled
+  const sound = momentOf(sounding, moment, isWaiting)
+  if (sound === undefined)
+    return <p className="aud-games">This game has no moment to choose for.</p>
   return (
     <SoundsPage
       key={id}
-      game={game}
-      sheet={sheet}
-      moment={here.id}
-      client={auditionClient}
+      {...shared}
+      moment={sound.id}
       round={round}
       onMoment={(to) => show({ moment: to })}
-      onRound={(from, to) => show({ moment: from, round: to })}
-      onGames={() => void navigate({ to: '/audition' })}
-      access={
-        may === 'owns' ? (
-          <Access game={id} given={people} client={auditionClient} team={teamMembers} />
-        ) : null
-      }
     />
   )
 }
@@ -107,17 +149,15 @@ const gameRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/audition/$game',
   staticData: { title: 'Audition', ownHead: true },
-  validateSearch: z.object({
-    moment: z.string().max(64).optional(),
-    round: z.string().max(64).optional(),
-  }),
+  validateSearch: shown,
+  // Each tab reads the game anew, as the other one may have changed it.
+  loaderDeps: ({ search }) => ({ tab: search.tab }),
   loader: ({ params }) => loadGame(params.game),
   // What is chosen lives in the page once it is open; reading the game again would only start it anew.
   staleTime: Infinity,
   gcTime: 0,
   component: function GameRoute() {
-    const { moment, round } = gameRoute.useSearch()
-    return <GameScreen {...gameRoute.useLoaderData()} moment={moment} round={round} />
+    return <GameScreen {...gameRoute.useLoaderData()} shown={gameRoute.useSearch()} />
   },
 })
 

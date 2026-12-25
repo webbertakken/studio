@@ -25,6 +25,7 @@ const gameOf = (over: Partial<OpenGame> = {}): OpenGame => {
     files: {},
     takes: { 'boat.docks': takes('a', 30), 'lamp.lit': takes('b', 30) },
     sounds: {},
+    scripts: {},
     ...over,
   }
 }

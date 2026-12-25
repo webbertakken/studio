@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react'
 import {
   type ReactNode,
   useCallback,
@@ -12,9 +11,11 @@ import type { OpenGame } from '../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
 import type { AuditionClient } from './auditionClient'
 import { createEars, type Ears, type Known } from './ears'
-import { type Command, Keys } from './keys'
+import { GameHead, type Tab, type TabCount } from './GameHead'
+import type { Command } from './keys'
 import { MomentPicture, type PictureView } from './MomentPicture'
 import { MomentWords } from './momentWords'
+import { after, fetchBytes } from './pageWorld'
 import { RoundBar } from './round/RoundBar'
 import { RoundDesk } from './round/RoundDesk'
 import { useRounds } from './round/useRounds'
@@ -23,18 +24,13 @@ import { createSoundsDesk, type SoundsDesk } from './soundsDesk'
 import { createSoundShelf } from './soundShelf'
 import { SoundsRow } from './SoundsRow'
 import { Strip } from './Strip'
+import { useKeyboard } from './useKeyboard'
 import { newId, useSoundMaker } from './useSoundMaker'
 
 /**
  * One moment on the screen (docs/specs/010-audition/audition.md, The face): what happens on the left, what may be heard
  * on the right, the game as a strip above, and what is done with the sound in hand at the foot.
  */
-
-const fetchBytes = async (url: string): Promise<ArrayBuffer> => {
-  const answer = await fetch(url, { credentials: 'same-origin' })
-  if (!answer.ok) throw new Error(`${answer.status}`)
-  return answer.arrayBuffer()
-}
 
 /** What is known of the sounds that were learnt, as each arrives; the thirty of a moment are learnt as it opens. */
 const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string) => {
@@ -60,32 +56,6 @@ const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string)
   return { known, learn }
 }
 
-/** Where a press of a key belongs to what is under it, and not to the board. */
-const isTaken = ({ target }: KeyboardEvent): boolean =>
-  document.querySelector('dialog[open]') !== null ||
-  (target instanceof HTMLElement &&
-    (target.closest('textarea, select, [contenteditable]') !== null ||
-      (target instanceof HTMLInputElement && target.type !== 'range')))
-
-const useKeyboard = (onPlace: (place: number) => void, onCommand: (command: Command) => void) => {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (isTaken(event)) return
-      const asked = Keys.read(event)
-      if (asked === null) return
-      // Enter and Space press the button that a person walked to by keyboard.
-      const isOnButton = event.target instanceof HTMLElement && event.target.closest('button, a')
-      if (isOnButton && (event.code === 'Enter' || event.code === 'Space')) return
-      event.preventDefault()
-      if (event.repeat) return
-      if (typeof asked === 'number') onPlace(asked)
-      else onCommand(asked)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onPlace, onCommand])
-}
-
 type Props = {
   readonly game: OpenGame
   readonly sheet: CueSheet
@@ -96,6 +66,9 @@ type Props = {
   readonly onMoment: (moment: string) => void
   /** Opens a round, from a moment that is come back to. */
   readonly onRound: (from: string, round: string) => void
+  /** Every tab of the game, with what is settled in it. */
+  readonly tabs: readonly TabCount[]
+  readonly onTab: (tab: Tab) => void
   readonly onGames: () => void
   /** Who may open the game, for its owner. */
   readonly access: ReactNode
@@ -103,7 +76,7 @@ type Props = {
 }
 
 export const SoundsPage = (props: Props) => {
-  const { game, sheet, moment: asked, client, onMoment, onRound, onGames, access } = props
+  const { game, sheet, moment: asked, client, onMoment, onRound, tabs, onGames, access } = props
   const { id, name, may } = game.game
   const mayChoose = may !== 'listens'
   const [shelf] = useState(() => createSoundShelf(fetchBytes))
@@ -126,10 +99,7 @@ export const SoundsPage = (props: Props) => {
       now: () => performance.now(),
       clock: () => Date.now(),
       newId,
-      after: (milliseconds, run) => {
-        const timer = setTimeout(run, milliseconds)
-        return () => clearTimeout(timer)
-      },
+      after,
     }),
   )
   const state = useSyncExternalStore(desk.listen, desk.get)
@@ -210,31 +180,25 @@ export const SoundsPage = (props: Props) => {
 
   return (
     <div className="audition">
-      <header className="app-head">
-        <div className="app-first">
-          <button type="button" className="app-game" title="Another game" onClick={onGames}>
-            {coverUrl === null ? null : <img src={coverUrl} alt="" width={48} height={36} />}
-            <h1>{name}</h1>
-            <ChevronDown aria-hidden />
-          </button>
-        </div>
-        <p className="app-tabs">
-          <span>
-            Sounds{' '}
-            <small>
-              {settled} / {desk.moments.length}
-            </small>
-          </span>
-        </p>
-        {access}
-      </header>
+      <GameHead
+        name={name}
+        cover={coverUrl}
+        here="sounds"
+        tabs={tabs.map((one) => (one.tab === 'sounds' ? { ...one, settled } : one))}
+        onTab={props.onTab}
+        onGames={onGames}
+        access={access}
+      />
       <div className="app-body way-desk">
         <Strip
           rounds={players.map((one) => one.round)}
           cover={coverUrl}
           groups={groups}
           here={shown?.player.round.id ?? moment.id}
-          choiceAt={desk.choiceAt}
+          stateOf={(of) => {
+            const { settled: isSettled, pool } = desk.choiceAt(of)
+            return isSettled ? 'settled' : pool.length > 0 ? 'some' : 'open'
+          }}
           urlOf={pathUrl}
           onOpen={onMoment}
           onRound={(to) => onRound(moment.id, to)}

@@ -27,6 +27,7 @@ import { type SoundChoice, THIRTY } from '../../../shared/audition/soundChoice'
 import { sha256Hex } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
 import { auditionAccess, auditionGame, auditionSound, auditionTake } from './schema'
+import { Scripts } from './scripts'
 import { storedChoiceOf } from './storedChoice'
 
 export type GameRow = typeof auditionGame.$inferSelect
@@ -173,13 +174,14 @@ const inOrder = [
 
 /** Everything the page of a game shows. */
 const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame> => {
-  const [takes, sounds] = await Promise.all([
+  const [takes, sounds, scripts] = await Promise.all([
     db
       .select()
       .from(auditionTake)
       .where(eq(auditionTake.gameId, row.id))
       .orderBy(...inOrder),
     db.select().from(auditionSound).where(eq(auditionSound.gameId, row.id)),
+    Scripts.read(db, row.id),
   ])
   return {
     game: lineOf(row, may),
@@ -187,6 +189,7 @@ const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame
     files: filesOf(row),
     takes: grouped(takes, (one) => one.momentId, takeOf),
     sounds: Object.fromEntries(sounds.map((one) => [one.momentId, chosenOf(one)])),
+    scripts,
   }
 }
 
@@ -233,15 +236,17 @@ const choose = async (
   return row?.revision ?? refuse(409, 'conflict', 'Somebody chose here since; look again')
 }
 
-/** What is settled, for the game to take back: every sound with its words, its model and its licence. */
-const settled = async (db: Database, gameId: string): Promise<Pulled> => {
-  const [takes, sounds] = await Promise.all([
+/** What is settled, for the game to take back: every sound with its words, its model and its licence, and every line. */
+const settled = async (db: Database, game: GameRow): Promise<Pulled> => {
+  const gameId = game.id
+  const [takes, sounds, scripts] = await Promise.all([
     db.select().from(auditionTake).where(eq(auditionTake.gameId, gameId)),
     db
       .select()
       .from(auditionSound)
       .where(and(eq(auditionSound.gameId, gameId), eq(auditionSound.settled, true)))
       .orderBy(asc(auditionSound.momentId)),
+    Scripts.settled(db, gameId, sheetOf(game)),
   ])
   const made = new Map(takes.map((one) => [`${one.momentId}/${one.file}`, one]))
   return {
@@ -256,6 +261,7 @@ const settled = async (db: Database, gameId: string): Promise<Pulled> => {
         return [{ ...sound, prompt, model, seed, licence: licenceOf(model) }]
       }),
     })),
+    scripts,
   }
 }
 
