@@ -67,11 +67,36 @@ const settled = async (
         moment: row.momentId,
         settledAt: row.changedAt.toISOString(),
         lines: Script.linesOf(moment, choiceOf(row)).map(
-          ({ id, words, written, isAdded, isOut }) => ({ id, words, written, isAdded, isOut }),
+          ({ id, words, written, isAdded, isOut, voices }) => ({
+            id,
+            words,
+            written,
+            isAdded,
+            isOut,
+            said: Object.keys(voices),
+          }),
         ),
       },
     ]
   })
+}
+
+/** The file a settled line is said in, or null when it was not said again. */
+const voiceAt = async (
+  db: Database,
+  gameId: string,
+  sheet: CueSheet | null,
+  { moment: momentId, line, language }: Readonly<Record<'moment' | 'line' | 'language', string>>,
+): Promise<string | null> => {
+  const row = await db
+    .select()
+    .from(auditionScript)
+    .where(and(at(gameId, momentId), eq(auditionScript.settled, true)))
+    .get()
+  const moment = sheet?.moments.find((one) => one.id === momentId)
+  if (row === undefined || moment === undefined) return null
+  const standing = Script.linesOf(moment, choiceOf(row)).find((one) => one.id === line)
+  return standing === undefined || standing.isOut ? null : (standing.voices[language] ?? null)
 }
 
 type Statement = BatchItem<'sqlite'>
@@ -136,4 +161,4 @@ const carry = async (
   ]
 }
 
-export const Scripts = { read, choose, settled, carry } as const
+export const Scripts = { read, choose, settled, voiceAt, carry } as const

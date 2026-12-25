@@ -26,6 +26,7 @@ import { licenceOf } from '../../../shared/audition/licences'
 import { type SoundChoice, THIRTY } from '../../../shared/audition/soundChoice'
 import { sha256Hex } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
+import { Recordings } from './recordings'
 import { auditionAccess, auditionGame, auditionSound, auditionTake } from './schema'
 import { Scripts } from './scripts'
 import { storedChoiceOf } from './storedChoice'
@@ -174,7 +175,7 @@ const inOrder = [
 
 /** Everything the page of a game shows. */
 const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame> => {
-  const [takes, sounds, scripts] = await Promise.all([
+  const [takes, sounds, scripts, recordings] = await Promise.all([
     db
       .select()
       .from(auditionTake)
@@ -182,6 +183,7 @@ const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame
       .orderBy(...inOrder),
     db.select().from(auditionSound).where(eq(auditionSound.gameId, row.id)),
     Scripts.read(db, row.id),
+    Recordings.read(db, row.id),
   ])
   return {
     game: lineOf(row, may),
@@ -190,6 +192,7 @@ const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame
     takes: grouped(takes, (one) => one.momentId, takeOf),
     sounds: Object.fromEntries(sounds.map((one) => [one.momentId, chosenOf(one)])),
     scripts,
+    recordings: [...recordings],
   }
 }
 

@@ -3,7 +3,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { OpenGame, Standing } from '../../../../shared/audition/auditionApi'
+import type {
+  AskedVoice,
+  OpenGame,
+  Standing,
+  StudioVoice,
+} from '../../../../shared/audition/auditionApi'
 import { docks, lamp, readSheet } from '../../../../shared/audition/harbourLights.fixture'
 import type { AuditionClient } from '../auditionClient'
 import { NarrationPage } from './NarrationPage'
@@ -47,9 +52,13 @@ const evening = {
   hits: [{ at: 3, moment: 'boat.docks', line: 'docks.a' }],
 }
 
-type Asked = { readonly may?: Standing; readonly scenes?: readonly object[] }
+type Asked = {
+  readonly may?: Standing
+  readonly scenes?: readonly object[]
+  readonly standing?: StudioVoice['standing']
+}
 
-const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
+const open = ({ may = 'chooses', scenes = [evening], standing = 'ready' }: Asked = {}) => {
   const game: OpenGame = {
     game: { id: 'g', name: 'Harbour Lights', may, pushedAt: '2026-12-25T03:00:00.000Z' },
     sheet: readSheet({
@@ -62,8 +71,13 @@ const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
     takes: {},
     sounds: {},
     scripts: {},
+    recordings: [],
   }
   const write = vi.fn(async () => ({ ok: true as const, value: { revision: 1 } }))
+  const say = vi.fn(async (_game: string, _moment: string, line: string, asked: AskedVoice) => ({
+    ok: true as const,
+    value: { recording: { ...asked, line, file: SAID }, left: 3_900 },
+  }))
   const onMoment = vi.fn()
   const onRound = vi.fn()
   const onTab = vi.fn()
@@ -77,6 +91,8 @@ const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
         {
           fileUrl: (_: string, name: string) => `/files/${name}`,
           write,
+          voice: async () => ({ ok: true, value: { standing, left: 4_000, most: 5_000 } }),
+          say,
         } as unknown as AuditionClient
       }
       tabs={[
@@ -91,8 +107,10 @@ const open = ({ may = 'chooses', scenes = [evening] }: Asked = {}) => {
       openEars={() => ({ play, hush: vi.fn(), ready: async () => null })}
     />,
   )
-  return { user: userEvent.setup(), write, onMoment, onRound, onTab, play }
+  return { user: userEvent.setup(), write, say, onMoment, onRound, onTab, play }
 }
+
+const SAID = `${'5'.repeat(64)}.mp3`
 
 const field = (line: number, language = 'English') =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: `Line ${line}, in ${language}` })
@@ -178,6 +196,54 @@ describe('the moments that speak', () => {
     await user.keyboard('b')
     expect(onRound).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'An evening' })).toBeNull()
+  })
+})
+
+describe('saying a line again', () => {
+  const button = (name: RegExp) => screen.findByRole('button', { name })
+
+  it('says what it takes first, and lays the new one above the old', async () => {
+    const { user, say, play } = open()
+    await user.type(field(1), ' Ish.')
+    const words = 'Home, and dry. Mostly dry. Ish.'
+    const again = await button(/^Say it again/)
+    expect(again.textContent).toContain(`${words.length} characters`)
+    await user.click(again)
+    expect(say).toHaveBeenCalledWith(
+      'g',
+      'boat.docks',
+      'docks.a',
+      expect.objectContaining({ words }),
+    )
+    expect(play).toHaveBeenLastCalledWith(expect.objectContaining({ url: `/files/${SAID}` }))
+    const said = within(await screen.findByRole('list', { name: 'How it was said' }))
+    expect(said.getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+      `New${words}`,
+      'OldHome, and dry. Mostly dry.Take this',
+    ])
+    expect(screen.getByText('new voice')).toBeTruthy()
+    await user.click(said.getByRole('button', { name: /^Take old/ }))
+    expect(field(1).value).toBe('Home, and dry. Mostly dry.')
+  })
+
+  it('has every line said that waits, from the bar', async () => {
+    const { user, say } = open()
+    const waiting = await button(/^Say 2 new lines/)
+    expect(waiting.textContent).toContain(
+      `${(quay?.words.en ?? '').length + 'Off you go!'.length} characters`,
+    )
+    expect(screen.getByText('4,000')).toBeTruthy()
+    await user.click(waiting)
+    expect(await button(/^Every line is said/)).toHaveProperty('disabled', true)
+    expect(say).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('3,900')).toBeTruthy()
+  })
+
+  it('says why there is no voice, and offers none', async () => {
+    const { user } = open({ standing: 'not_allowed' })
+    await user.click(field(1))
+    expect(await screen.findByText('The studio’s key may not ask for a voice yet.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Say it/ })).toBeNull()
   })
 })
 

@@ -1,4 +1,4 @@
-import type { ChosenScript, OpenGame } from '../../../../shared/audition/auditionApi'
+import type { ChosenScript, OpenGame, Recording } from '../../../../shared/audition/auditionApi'
 import type { Moment } from '../../../../shared/audition/cueSheet'
 import {
   LINES_MOST,
@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/audition/scriptChoice'
 import type { Ears } from '../ears'
 import type { SaveAnswer } from '../soundsDesk'
+import { createVoiceDesk, type VoiceState, type VoiceWorld } from './voiceDesk'
 
 /**
  * What a person does at the narrator's lines (docs/specs/010-audition/audition.md, Narration): one moment is open, one
@@ -21,7 +22,7 @@ type Saying = {
   readonly since: number
 }
 
-export type ScriptState = {
+export type ScriptState = VoiceState & {
   readonly moment: string
   readonly hand: string | null
   readonly choices: Readonly<Record<string, ChosenScript>>
@@ -35,7 +36,7 @@ export type ScriptState = {
   readonly notice: string | null
 }
 
-export type ScriptWorld = {
+export type ScriptWorld = VoiceWorld & {
   readonly ears: Pick<Ears, 'play' | 'hush'>
   readonly urlOf: (file: string) => string
   readonly save: (moment: string, choice: ScriptChoice, revision: number) => Promise<SaveAnswer>
@@ -67,6 +68,9 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     begun: {},
     saying: null,
     isSayingAll: false,
+    recordings: game.recordings,
+    voice: null,
+    beingSaid: new Set(),
     notice: null,
   }
   let past: readonly { readonly moment: string; readonly choice: ScriptChoice }[] = []
@@ -106,6 +110,8 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
             written: [],
             alsoTheirs: [],
             now: {},
+            voices: {},
+            was: [],
           },
         ]
   }
@@ -139,6 +145,16 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     save(moment)
   }
 
+  const voices = createVoiceDesk(game.sheet, world, {
+    get: () => state,
+    set,
+    linesAt: (moment) => linesAt(moment),
+    change: (moment, by) => {
+      const { revision: _, ...choice } = choiceAt(moment)
+      choose(moment, by(choice))
+    },
+  })
+
   const step = (change: (choice: ScriptChoice) => ScriptChoice, isMore = false) => {
     const { moment } = state
     const { revision: _, ...before } = choiceAt(moment)
@@ -163,7 +179,10 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
         drafts.reduce((so, [key, text]) => {
           const [id = '', language = ''] = key.split(' ')
           const line = lineOf(id)
-          return line === undefined ? so : Script.write(so, line, language, text)
+          if (line === undefined) return so
+          const written = Script.write(so, line, language, text)
+          const said = language === voice ? voices.recordingWith(line, text.trim()) : undefined
+          return said === undefined ? written : Script.take(written, line, language, said)
         }, choice),
       isWriting,
     )
@@ -186,17 +205,21 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     set({ saying: null, isSayingAll: false })
   }
 
-  /** Says today's recording of a line; answers how long it is heard. */
-  const say = async (id: string): Promise<number> => {
+  /** The recording a line is heard by: its own, or else today's, which may say the old words. */
+  const heardOf = (line: StandingLine): string | undefined =>
+    line.voices[voice] ?? game.files[line.now[voice] ?? '']
+
+  /** Says a line; answers how long it is heard. `asked` is another recording of it, to compare. */
+  const say = async (id: string, asked?: string): Promise<number> => {
     const line = lineOf(id)
-    const file = game.files[line?.now[voice] ?? '']
-    if (file === undefined) {
+    const file = asked ?? (line === undefined ? undefined : heardOf(line))
+    if (line === undefined || file === undefined) {
       set({ hand: id, saying: null, notice: 'This line has no voice yet.' })
       return 0
     }
     set({
       hand: id,
-      notice: line?.written.includes(voice) ? OLD_VOICE : null,
+      notice: asked === undefined && Script.voiceOf(line, voice) === null ? OLD_VOICE : null,
       saying: { line: id, seconds: 0, since: world.now() },
     })
     const seconds = await world.ears.play({
@@ -214,8 +237,8 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     return seconds
   }
 
-  const sayAlone = async (id: string) => {
-    const seconds = await say(id)
+  const sayAlone = async (id: string, asked?: string) => {
+    const seconds = await say(id, asked)
     if (state.saying?.line === id && seconds > 0)
       callOff = world.after(seconds * 1000, () => set({ saying: null }))
   }
@@ -229,6 +252,23 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     const seconds = await say(id)
     if (!state.isSayingAll || state.hand !== id) return
     callOff = world.after(seconds * 1000 + GAP_MS, () => void sayOn(others))
+  }
+
+  /** Has a line said, and hears it at once when the person still stands there and nothing else is heard. */
+  const sayAgain = async (id: string) => {
+    done()
+    const moment = moments.find((one) => one.id === state.moment)
+    if (moment === undefined) return
+    hold()
+    const isSaid = await voices.say(moment, id)
+    if (isSaid && state.moment === moment.id && state.saying === null) void sayAlone(id)
+  }
+
+  /** Has every line said that waits for a voice, one after the other, until one is refused. */
+  const sayWaiting = async () => {
+    done()
+    for (const { moment, line } of voices.waiting(moments))
+      if (!(await voices.say(moment, line))) return
   }
 
   const go = (moment: string) => {
@@ -250,7 +290,7 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     wordsOf: ({ id, words }: StandingLine, language: string): string =>
       state.drafts[draftKey(id, language)] ?? words[language] ?? '',
     open: go,
-    take: (id: string) => {
+    pickUp: (id: string) => {
       if (state.hand !== id) set({ hand: id, notice: null })
     },
     /** Says a line, or falls silent when it is that one that is said. */
@@ -269,7 +309,7 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
       set({ isSayingAll: true })
       void sayOn(
         linesAt()
-          .filter((one) => !one.isOut && one.now[voice] !== undefined)
+          .filter((one) => !one.isOut && heardOf(one) !== undefined)
           .map((one) => one.id),
       )
     },
@@ -289,11 +329,32 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     done,
     restore: (id: string) => {
       done()
-      step((choice) => Script.restore(choice, id))
+      const line = lineOf(id)
+      if (line !== undefined) step((choice) => Script.restore(choice, line))
     },
     leaveOut: (id: string, isOut: boolean) => {
       done()
-      step((choice) => Script.leaveOut(choice, id, isOut))
+      const line = lineOf(id)
+      if (line !== undefined) step((choice) => Script.leaveOut(choice, line, isOut))
+    },
+    voices,
+    sayAgain,
+    sayWaiting,
+    /** Hears one recording of a line beside the others; what the line says stays as it is. */
+    hear: (id: string, recording: Recording | null) => {
+      hold()
+      void sayAlone(id, recording?.file ?? game.files[lineOf(id)?.now[voice] ?? ''])
+    },
+    /** Takes a recording with its words; null for the game's own words and today's recording. */
+    take: (id: string, recording: Recording | null) => {
+      done()
+      const line = lineOf(id)
+      if (line === undefined) return
+      step((choice) =>
+        recording === null
+          ? Script.takeToday(choice, line, voice)
+          : Script.take(choice, line, voice, recording),
+      )
     },
     /** Begins a line the game does not have; it stands once words are written in it. */
     add: () => {

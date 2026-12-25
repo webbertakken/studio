@@ -173,27 +173,33 @@ export const Lanes = ({ player, choiceAt, narrator }: Props) => {
             player={player}
             channel="narrator"
             name="Narrator"
-            about={narrator === undefined ? 'as in the game' : `${narrator}, as in the game`}
+            about={RoundWords.voiceOf(narrator, player.linesAnew(), isToday)}
           />
           <Lane
             player={player}
             channel="narrator"
             name={
               <span className="lane-name">
-                {RoundWords.many(round.lines.length, 'line', 'lines')}
+                {RoundWords.many(
+                  round.lines.filter((said) => player.wordsOf(said) !== null).length,
+                  'line',
+                  'lines',
+                )}
               </span>
             }
           >
-            {round.lines.map((said) => (
-              <i
-                key={said.hit.at}
-                data-kind="line"
-                style={{
-                  left: share(said.hit.at, round.seconds),
-                  width: share(player.saysFor(said), round.seconds),
-                }}
-              />
-            ))}
+            {round.lines
+              .filter((said) => player.wordsOf(said) !== null)
+              .map((said) => (
+                <i
+                  key={said.hit.at}
+                  data-kind="line"
+                  style={{
+                    left: share(said.hit.at, round.seconds),
+                    width: share(player.saysFor(said), round.seconds),
+                  }}
+                />
+              ))}
           </Lane>
         </>
       )}

@@ -1,12 +1,21 @@
 // Rules: audition.md, Narration: what is written is saved as soon as the person stops, one writing is one step to undo,
 // and nobody's words are lost.
 import { describe, expect, it, vi } from 'vitest'
-import type { ChosenScript, OpenGame } from '../../../../shared/audition/auditionApi'
+import type { AskedVoice, ChosenScript, OpenGame } from '../../../../shared/audition/auditionApi'
 import { docks, harbour, lamp, readSheet } from '../../../../shared/audition/harbourLights.fixture'
 import { Script, type ScriptChoice } from '../../../../shared/audition/scriptChoice'
 import type { SaveAnswer } from '../soundsDesk'
 import { createScriptDesk } from './scriptDesk'
+import type { SayAnswer } from './voiceDesk'
 
+const keeper = {
+  id: 'keeper',
+  name: 'The keeper',
+  maker: 'elevenlabs',
+  voice: 'keeper-1',
+  model: 'eleven_v4',
+  speaks: ['en'],
+}
 const farewell = {
   id: 'boat.leaves',
   name: 'A boat casts off',
@@ -25,14 +34,18 @@ const spoken = {
   },
 }
 
+/** The file of the call with this id. */
+const fileOf = (call: string) => `${call.replace('call-', '').padStart(64, '0')}.mp3`
+
 const open = (scripts: Record<string, ChosenScript> = {}) => {
   const game: OpenGame = {
     game: { id: 'g', name: 'Harbour Lights', may: 'chooses', pushedAt: null },
-    sheet: readSheet({ moments: [spoken, lamp, farewell, harbour] }),
+    sheet: readSheet({ voices: [keeper], moments: [spoken, lamp, farewell, harbour] }),
     files: { 'said/a.mp3': 'a', 'said/b.mp3': 'b' },
     takes: {},
     sounds: {},
     scripts,
+    recordings: [],
   }
   const timers = new Map<number, { at: number; run: () => void }>()
   let clock = 0
@@ -61,6 +74,19 @@ const open = (scripts: Record<string, ChosenScript> = {}) => {
   )
   const play = vi.fn(async () => 2)
   const theirs = vi.fn(async (): Promise<OpenGame | null> => null)
+  let calls = 0
+  let left = 100
+  const ask = vi.fn(
+    async (
+      _moment: string,
+      line: string,
+      { id, language, words }: AskedVoice,
+    ): Promise<SayAnswer> => ({
+      ok: true,
+      recording: { id, line, language, words, file: fileOf(id) },
+      left: (left -= words.length),
+    }),
+  )
   const desk = createScriptDesk(game, 'boat.docks', {
     ears: { play, hush: vi.fn() },
     urlOf: (file) => `/${file}`,
@@ -68,6 +94,9 @@ const open = (scripts: Record<string, ChosenScript> = {}) => {
     look: theirs,
     now: () => clock,
     newId: () => 'new',
+    newCall: () => `call-${(calls += 1)}`,
+    askVoice: async () => ({ standing: 'ready', left: 100, most: 200 }),
+    say: ask,
     after: (milliseconds, run) => {
       const mine = (timer += 1)
       timers.set(mine, { at: clock + milliseconds, run })
@@ -78,7 +107,7 @@ const open = (scripts: Record<string, ChosenScript> = {}) => {
     desk.linesAt().map((line) => (line.isOut ? `(${line.words['en']})` : (line.words['en'] ?? '')))
   const heard = () =>
     (play.mock.calls as unknown as [{ url: string }][]).map(([voice]) => voice.url)
-  return { desk, save, play, theirs, pass, words, heard, game }
+  return { desk, save, play, theirs, pass, words, heard, game, ask }
 }
 
 const FIRST = 'Home, and dry. Mostly dry.'
@@ -160,7 +189,10 @@ describe('a line', () => {
 describe('hearing', () => {
   it('goes through every line that is said, and holds with the same key', async () => {
     const { desk, pass, heard } = open({
-      'boat.docks': { ...Script.leaveOut(Script.none, 'docks.a', true), revision: 1 },
+      'boat.docks': {
+        ...Script.leaveOut(Script.none, { id: 'docks.a', was: [] }, true),
+        revision: 1,
+      },
     })
     desk.all()
     await pass(100)
@@ -207,7 +239,7 @@ describe('two people at once', () => {
     const { desk, save, theirs, pass, words, game } = open()
     const other = Script.write(
       Script.none,
-      { id: 'docks.a', today: { en: FIRST }, isAdded: false },
+      { id: 'docks.a', today: { en: FIRST }, isAdded: false, was: [] },
       'en',
       'Dry land!',
     )
@@ -220,5 +252,104 @@ describe('two people at once', () => {
     desk.leaveOut('docks.b', true)
     await pass(0)
     expect(save).toHaveBeenLastCalledWith('boat.docks', expect.anything(), 4)
+  })
+})
+
+describe('saying a line again', () => {
+  const NEW = 'Home at last.'
+  const rewrite = async (own = open()) => {
+    await own.desk.voices.meet()
+    own.desk.write('docks.a', 'en', NEW)
+    own.desk.done()
+    return own
+  }
+
+  it('says the words as they stand, hears them at once, and counts them', async () => {
+    const { desk, ask, heard, pass } = await rewrite()
+    expect(desk.voices.waiting(desk.moments).map((one) => [one.line, one.cost])).toEqual([
+      ['docks.a', NEW.length],
+      ['leaves.a', 'Off you go!'.length],
+    ])
+    await desk.sayAgain('docks.a')
+    await pass(0)
+    expect(ask).toHaveBeenCalledWith('boat.docks', 'docks.a', {
+      id: 'call-1',
+      language: 'en',
+      words: NEW,
+    })
+    expect(heard()).toEqual([`/${fileOf('call-1')}`])
+    expect(desk.get().notice).toBeNull()
+    expect(desk.get().voice?.left).toBe(100 - NEW.length)
+    expect(desk.voices.waiting(desk.moments).map((one) => one.line)).toEqual(['leaves.a'])
+  })
+
+  it('asks with the same id when no answer came, so that it is paid for once', async () => {
+    const own = await rewrite()
+    own.ask.mockResolvedValueOnce({
+      ok: false,
+      why: 'The studio could not be reached',
+      isHeard: false,
+    })
+    await own.desk.sayAgain('docks.a')
+    expect(own.desk.get().notice).toBe('Not said: The studio could not be reached')
+    await own.desk.sayAgain('docks.a')
+    await own.desk.sayAgain('docks.a')
+    expect(own.ask.mock.calls.map(([, , { id }]) => id)).toEqual(['call-1', 'call-1', 'call-2'])
+  })
+
+  it('takes the recording again with its words, and today’s with the game’s', async () => {
+    const { desk, words, ask } = await rewrite()
+    await desk.sayAgain('docks.a')
+    const [made] = desk.get().recordings
+    desk.take('docks.a', null)
+    expect(words()).toEqual([FIRST, SECOND])
+    if (made !== undefined) desk.take('docks.a', made)
+    expect(words()).toEqual([NEW, SECOND])
+    desk.take('docks.a', null)
+    desk.write('docks.a', 'en', NEW)
+    desk.done()
+    expect(desk.linesAt()[0]?.voices).toEqual({ en: made?.file })
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves words alone that were written anew while it was said', async () => {
+    const { desk, words, ask } = await rewrite()
+    let answer: (said: SayAnswer) => void = () => undefined
+    ask.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const saying = desk.sayAgain('docks.a')
+    expect(desk.get().beingSaid.has('docks.a')).toBe(true)
+    desk.write('docks.a', 'en', 'Dry land!')
+    desk.done()
+    answer({
+      ok: true,
+      recording: {
+        id: 'call-1',
+        line: 'docks.a',
+        language: 'en',
+        words: NEW,
+        file: fileOf('call-1'),
+      },
+      left: 1,
+    })
+    await saying
+    expect(words()[0]).toBe('Dry land!')
+    expect(desk.voices.recordingsOf({ id: 'docks.a', was: [] })).toHaveLength(1)
+    expect(desk.get().beingSaid.size).toBe(0)
+  })
+
+  it('goes through every line that waits, and stops at the first refusal', async () => {
+    const { desk, ask } = await rewrite()
+    ask.mockResolvedValueOnce({ ok: false, why: 'The voice is busy', isHeard: true })
+    await desk.sayWaiting()
+    expect(ask).toHaveBeenCalledTimes(1)
+    await desk.sayWaiting()
+    expect(ask.mock.calls.slice(1).map(([, line]) => line)).toEqual(['docks.a', 'leaves.a'])
+    expect(desk.voices.waiting(desk.moments)).toEqual([])
+  })
+
+  it('says why it cannot be, before it is asked', async () => {
+    const { desk } = await rewrite()
+    expect(desk.voices.whyNot(100)).toBeNull()
+    expect(desk.voices.whyNot(101)).toBe('only 100 characters left')
   })
 })

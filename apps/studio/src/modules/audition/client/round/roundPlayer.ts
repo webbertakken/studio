@@ -1,3 +1,4 @@
+import type { StandingLine } from '../../../../shared/audition/scriptChoice'
 import type { PooledSound } from '../../../../shared/audition/soundChoice'
 import {
   type Hit,
@@ -54,6 +55,8 @@ export type RoundWorld = {
   readonly urlOf: (file: string) => string | null
   /** What was chosen for a moment, as it stands now. */
   readonly poolAt: (moment: string) => readonly PooledSound[]
+  /** A line as it stands now, with what was written and said anew; null when the game has it no more. */
+  readonly lineAt: (moment: string, line: string) => StandingLine | null
   /** Calls back at the next frame; answers how to call it off. */
   readonly frame: (run: () => void) => () => void
 }
@@ -96,14 +99,12 @@ type Placed = Omit<Laid, 'url' | 'after' | 'from' | 'lasts'> & {
   readonly ends: number | null
 }
 
-const spokenIn = ({ line }: Said): string | undefined => line.now?.[LINE_LANGUAGE]
+/** What is heard of a line on one side: its recording and the words that recording says. */
+type Spoken = { readonly file: string; readonly words: string }
 
-const lineAt = (said: Said): Placed | null => {
-  const file = spokenIn(said)
-  const { hit } = said
-  return file === undefined
-    ? null
-    : { file, channel: 'narrator', hit, ...AS_IT_IS, gain: hit.gain, loops: false, ends: null }
+const todayOf = ({ line }: Said): Spoken | null => {
+  const file = line.now?.[LINE_LANGUAGE]
+  return file === undefined ? null : { file, words: line.words[LINE_LANGUAGE] ?? '' }
 }
 
 export type RoundPlayer = ReturnType<typeof createRoundPlayer>
@@ -142,6 +143,33 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
   const measured = (file: string): Measured | null => known.get(file) ?? null
   const poolOf = (moment: string) => (state.isToday ? [] : world.poolAt(moment))
 
+  /** A line as it was said again; today's while it has no new voice, and nothing for one that is never said. */
+  const chosenOf = (said: Said): Spoken | null => {
+    const line = world.lineAt(said.hit.moment, said.line.id)
+    if (line === null) return todayOf(said)
+    if (line.isOut) return null
+    const file = line.voices[LINE_LANGUAGE]
+    return file === undefined ? todayOf(said) : { file, words: line.words[LINE_LANGUAGE] ?? '' }
+  }
+  const spokenIn = (said: Said): Spoken | null => (state.isToday ? todayOf(said) : chosenOf(said))
+  const isAnew = (said: Said): boolean => chosenOf(said)?.file !== todayOf(said)?.file
+
+  const lineAt = (said: Said): Placed | null => {
+    const spoken = spokenIn(said)
+    const { hit } = said
+    return spoken === null
+      ? null
+      : {
+          file: spoken.file,
+          channel: 'narrator',
+          hit,
+          ...AS_IT_IS,
+          gain: hit.gain,
+          loops: false,
+          ends: null,
+        }
+  }
+
   /** Every file the round may be heard with, on either side. */
   const files = (): readonly string[] => [
     ...new Set([
@@ -149,7 +177,9 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
         ...(moment.sound?.now ?? []).map((one) => one.src),
         ...world.poolAt(moment.id).map((one) => one.take),
       ]),
-      ...round.lines.flatMap((said) => spokenIn(said) ?? []),
+      ...round.lines.flatMap((said) =>
+        [todayOf(said), chosenOf(said)].flatMap((spoken) => spoken?.file ?? []),
+      ),
       ...round.songs.flatMap(({ moment }) => (moment.music?.now ?? []).map((one) => one.src)),
     ]),
   ]
@@ -228,7 +258,7 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
 
   const sayingAt = (now: number): Said | null =>
     round.lines.findLast((said) => {
-      const seconds = measured(spokenIn(said) ?? '')?.seconds
+      const seconds = measured(spokenIn(said)?.file ?? '')?.seconds
       return (
         seconds !== undefined && said.hit.at <= now && now < said.hit.at + seconds + LINE_LINGERS
       )
@@ -354,7 +384,11 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
       if (film !== null) film.currentTime = at
     },
     /** How long a line is said, in seconds: a guess until it has arrived. */
-    saysFor: (said: Said): number => measured(spokenIn(said) ?? '')?.seconds ?? LINE_SECONDS,
+    saysFor: (said: Said): number => measured(spokenIn(said)?.file ?? '')?.seconds ?? LINE_SECONDS,
+    /** The words that are heard of a line on this side; null for one that is not said. */
+    wordsOf: (said: Said): string | null => spokenIn(said)?.words ?? null,
+    /** How many lines of the round are said anew, or never. */
+    linesAnew: (): number => round.lines.filter(isAnew).length,
     /** Plays on from a second, with the moment in hand that was pressed there. */
     from: (at: number, picked: string | null = null) => {
       until = null
@@ -376,9 +410,14 @@ export const createRoundPlayer = (round: Round, world: RoundWorld) => {
       set({ isToday: !state.isToday })
       if (film === null || !state.isPlaying || !isTakenUp) return
       const now = film.currentTime
-      world.ears.hush('sounds')
-      takeUp('sounds', now, now)
-      layBetween('sounds', now, laidTo, now)
+      const changed: readonly Channel[] = round.lines.some(isAnew)
+        ? ['sounds', 'narrator']
+        : ['sounds']
+      for (const channel of changed) {
+        world.ears.hush(channel)
+        takeUp(channel, now, now)
+        layBetween(channel, now, laidTo, now)
+      }
     },
     turn: (channel: Channel) => {
       const isOff = state.off.has(channel)

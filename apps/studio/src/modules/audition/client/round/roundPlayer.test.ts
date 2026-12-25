@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChosenSound } from '../../../../shared/audition/auditionApi'
 import { docks, harbour, lamp, readSheet } from '../../../../shared/audition/harbourLights.fixture'
+import { Script } from '../../../../shared/audition/scriptChoice'
 import { SoundChoice } from '../../../../shared/audition/soundChoice'
 import { RoundPlan } from './roundPlan'
 import { createRoundPlayer, type Laid } from './roundPlayer'
@@ -52,7 +53,7 @@ const chosen = (...takes: string[]): ChosenSound => ({
   pool: takes.map((take) => ({ id: take, take, name: take, semitones: 0, stretch: 1, gain: 1 })),
 })
 
-const open = async (choices: Record<string, ChosenSound> = {}) => {
+const open = async (choices: Record<string, ChosenSound> = {}, script = Script.none) => {
   const laid: Laid[] = []
   const said: string[] = []
   const frames: (() => void)[] = []
@@ -75,6 +76,11 @@ const open = async (choices: Record<string, ChosenSound> = {}) => {
     },
     urlOf: (file) => `/${file}`,
     poolAt: (moment) => choices[moment]?.pool ?? [],
+    lineAt: (moment, line) => {
+      const own = sheet.moments.find((one) => one.id === moment)
+      const lines = own === undefined ? [] : Script.linesOf(own, script)
+      return lines.find((one) => one.id === line) ?? null
+    },
     frame: (run) => {
       frames.push(run)
       return () => frames.splice(0, frames.length)
@@ -238,5 +244,38 @@ describe('the three voices', () => {
     player.toggle()
     runTo(3)
     expect(urls()).toEqual(['/songs/night.mp3'])
+  })
+})
+
+describe('a line of the round', () => {
+  const [line] = docks.narration.lines
+  const own = {
+    id: 'docks.a',
+    today: line?.words ?? {},
+    words: line?.words ?? {},
+    isAdded: false,
+    was: [],
+  }
+  const NEW = { file: `${'b'.repeat(64)}.mp3`, words: 'Home at last.' }
+
+  it('is heard as it was said again, and as today with one press', async () => {
+    const { player, laid, runTo } = await open({}, Script.take(Script.none, own, 'en', NEW))
+    player.from(5.9)
+    runTo(6.1)
+    const { saying } = player.get()
+    expect(laid.map(({ url }) => url)).toContain(`/${NEW.file}`)
+    expect(saying && player.wordsOf(saying)).toBe(NEW.words)
+    expect(player.linesAnew()).toBe(1)
+    player.changeSides()
+    expect(laid.at(-1)?.url).toBe('/said/a.mp3')
+    expect(saying && player.wordsOf(saying)).toBe(line?.words.en)
+  })
+
+  it('is left out when it is never said', async () => {
+    const { player, laid, runTo } = await open({}, Script.leaveOut(Script.none, own, true))
+    player.from(5.9)
+    runTo(6.5)
+    expect(laid.map(({ url }) => url)).not.toContain('/said/a.mp3')
+    expect(player.get().saying).toBeNull()
   })
 })

@@ -1,11 +1,13 @@
 import { Play, Plus, RotateCcw, Square } from 'lucide-react'
 import { type KeyboardEvent, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import type { StandingLine } from '../../../../shared/audition/scriptChoice'
+import type { Moment } from '../../../../shared/audition/cueSheet'
+import { Script, type StandingLine } from '../../../../shared/audition/scriptChoice'
 import type { Known } from '../ears'
 import { handsFree } from '../handsFree'
 import { LineWords } from './lineWords'
 import type { ScriptDesk } from './scriptDesk'
+import { SayAgain, Voices } from './Voices'
 
 /** The lines of a moment: each a row that is heard with a press and written in where it stands. */
 
@@ -46,6 +48,13 @@ const Room = ({ seconds, room, isGuess }: RoomProps) => {
   )
 }
 
+type ToolsProps = Pick<Shared, 'desk'> & {
+  readonly moment: Moment
+  readonly line: StandingLine
+  /** The language the lines are written and said in. */
+  readonly language: string
+}
+
 type FieldProps = Shared & {
   readonly line: StandingLine
   readonly language: string
@@ -63,7 +72,7 @@ const Field = ({ desk, mayChoose, line, language, label, empty }: FieldProps) =>
     maxLength={1200}
     readOnly={!mayChoose}
     value={desk.wordsOf(line, language)}
-    onFocus={() => desk.take(line.id)}
+    onFocus={() => desk.pickUp(line.id)}
     onChange={(event) => desk.write(line.id, language, event.target.value.replaceAll('\n', ' '))}
     onBlur={desk.done}
     onKeyDown={leaveField}
@@ -71,8 +80,9 @@ const Field = ({ desk, mayChoose, line, language, label, empty }: FieldProps) =>
 )
 
 /** What can be done with the line in hand besides writing it. */
-const Tools = ({ desk, line }: Pick<FieldProps, 'desk' | 'line'>) => (
+const Tools = ({ desk, line, moment, language }: ToolsProps) => (
   <div className="line-tools">
+    <SayAgain desk={desk} line={line} moment={moment} language={language} />
     {line.written.length > 0 && !line.isAdded ? (
       <button type="button" {...handsFree} onClick={() => desk.restore(line.id)}>
         <RotateCcw aria-hidden />
@@ -97,9 +107,10 @@ const Tools = ({ desk, line }: Pick<FieldProps, 'desk' | 'line'>) => (
 )
 
 type LineProps = Shared & {
+  readonly moment: Moment
   readonly line: StandingLine
   readonly index: number
-  readonly known: Known | null
+  readonly knownOf: (file: string) => Known | null
   readonly pace: number
   readonly room: number | undefined
 }
@@ -130,14 +141,16 @@ const OtherLanguage = ({
 }
 
 const Line = (props: LineProps) => {
-  const { desk, languages, mayChoose, line, index, known, pace, room } = props
+  const { desk, languages, mayChoose, moment, line, index, knownOf, pace, room } = props
   const [first = 'en', ...others] = languages
   const { hand, saying } = desk.get()
   const isOpen = hand === line.id
   const isSaid = saying?.line === line.id
   const words = desk.wordsOf(line, first)
-  const isGuess = known === null || words !== (line.today[first] ?? '')
-  const state = LineWords.stateOf(line)
+  const isKept = words.trim() === (line.words[first] ?? '')
+  const voice = isKept ? Script.voiceOf(line, first) : null
+  const known = voice === null ? null : knownOf(voice.file)
+  const state = LineWords.stateOf(line, first)
   return (
     <li className="line" data-open={isOpen || undefined} data-out={line.isOut || undefined}>
       <button
@@ -161,14 +174,14 @@ const Line = (props: LineProps) => {
       <div className="line-side">
         {words === '' ? null : (
           <Room
-            seconds={isGuess ? words.length / pace : known.seconds}
+            seconds={known === null ? words.length / pace : known.seconds}
             room={room}
-            isGuess={isGuess}
+            isGuess={known === null}
           />
         )}
         {state === null ? null : (
-          <span className="line-state" data-kind={line.isOut ? undefined : 'waiting'}>
-            {state}
+          <span className="line-state" data-kind={state.kind}>
+            {state.says}
           </span>
         )}
       </div>
@@ -182,7 +195,8 @@ const Line = (props: LineProps) => {
               The game says now: <q>{line.today[first]}</q>
             </p>
           ) : null}
-          {mayChoose ? <Tools desk={desk} line={line} /> : null}
+          <Voices {...props} language={first} />
+          {mayChoose ? <Tools desk={desk} line={line} moment={moment} language={first} /> : null}
         </div>
       ) : null}
     </li>
@@ -190,18 +204,18 @@ const Line = (props: LineProps) => {
 }
 
 type Props = Shared & {
-  /** What is known of today's recordings, by their file. */
-  readonly knownOf: (line: StandingLine) => Known | null
-  readonly room: number | undefined
+  readonly moment: Moment
+  /** What is known of a recording, by its file as the choice or the sheet names it. */
+  readonly knownOf: (file: string) => Known | null
 }
 
-export const Lines = ({ desk, languages, mayChoose, knownOf, room }: Props) => {
+export const Lines = ({ desk, languages, mayChoose, moment, knownOf }: Props) => {
   const list = useRef<HTMLOListElement>(null)
   const lines = desk.linesAt()
   const [first = 'en'] = languages
   const pace = LineWords.paceOf(
     lines.flatMap((line) => {
-      const known = knownOf(line)
+      const known = knownOf(line.now[first] ?? '')
       return known === null ? [] : [{ words: line.today[first] ?? '', seconds: known.seconds }]
     }),
   )
@@ -219,11 +233,12 @@ export const Lines = ({ desk, languages, mayChoose, knownOf, room }: Props) => {
             desk={desk}
             languages={languages}
             mayChoose={mayChoose}
+            moment={moment}
             line={line}
             index={index}
-            known={knownOf(line)}
+            knownOf={knownOf}
             pace={pace}
-            room={room}
+            room={moment.narration?.room}
           />
         ))}
       </ol>

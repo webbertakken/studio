@@ -10,12 +10,14 @@ import { refuse } from '../../../server/errors'
 import { parseBody } from '../../../server/shared/parseBody'
 import {
   askedIdeas,
+  askedVoice,
   MAY,
   newTake,
   type PushDone,
   type PushLook,
   type Pulled,
   type Standing,
+  type StudioVoice,
 } from '../../../shared/audition/auditionApi'
 import { Script } from '../../../shared/audition/scriptChoice'
 import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
@@ -23,8 +25,11 @@ import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games, noSuchGame } from './games'
 import { Push } from './push'
+import { CHARACTERS_MOST, Recordings } from './recordings'
+import { sayLine } from './sayLine'
 import { auditionTake } from './schema'
 import { Scripts } from './scripts'
+import { speakerOf } from './speaker'
 import { writeIdeas } from './writeIdeas'
 
 const newGame = z.strictObject({ name: z.string().trim().min(1).max(90) })
@@ -88,6 +93,15 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
       'Content-Type': 'audio/wav',
       'Cache-Control': 'private, no-store',
     })
+  })
+  .get('/pull/lines/:moment/:line/:language', async (context) => {
+    const game = await ofKey(context)
+    const db = auditionDatabase(context.env.STUDIO_DB)
+    const file = await Scripts.voiceAt(db, game.id, Games.sheetOf(game), context.req.param())
+    const { STUDIO_ASSETS } = context.env
+    const answer =
+      file === null ? null : await GameFiles.answer(STUDIO_ASSETS, game.id, file, context.req.raw)
+    return answer ?? refuse(404, 'not_found', 'No settled line was said again there')
   })
 
 /** The game of the address with what the caller may do with it, or the one 404. */
@@ -184,6 +198,22 @@ const personRoutes = new Hono<CallerContext>()
       new Date(),
     )
     return context.json({ revision: kept })
+  })
+  .get('/games/:game/voice', async (context) => {
+    const { db } = await opened(context, 'chooses')
+    const [standing, left] = await Promise.all([
+      speakerOf(context.env).standing(),
+      Recordings.left(db),
+    ])
+    context.header('Cache-Control', 'private, no-store')
+    return context.json({ standing, left, most: CHARACTERS_MOST } satisfies StudioVoice)
+  })
+  .post('/games/:game/scripts/:moment/lines/:line/say', async (context) => {
+    const { db, caller, row } = await opened(context, 'chooses')
+    const asked = await parseBody(context.req.raw, askedVoice)
+    const { moment, line } = context.req.param()
+    const place = { db, gameId: row.id, sheet: Games.sheetOf(row), moment, line }
+    return context.json(await sayLine(context, caller, place, asked), 201)
   })
   .get('/games/:game/people', async (context) => {
     const { db, row } = await opened(context, 'owns')

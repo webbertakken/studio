@@ -24,9 +24,9 @@ type Entry = {
 
 export const RoundBar = ({ player, choiceAt, onCommand }: Props) => {
   const { isPlaying, isReady, isToday } = useSyncExternalStore(player.listen, player.get)
-  const isAllToday = player.round.sounds.every(
-    ({ moment }) => choiceAt(moment.id).pool.length === 0,
-  )
+  const isAllToday =
+    player.linesAnew() === 0 &&
+    player.round.sounds.every(({ moment }) => choiceAt(moment.id).pool.length === 0)
   const commands: readonly Entry[] = [
     { command: 'back', label: 'One back', key: 'Z', icon: <SkipBack aria-hidden /> },
     isPlaying

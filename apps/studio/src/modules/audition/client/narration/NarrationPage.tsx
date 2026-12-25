@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } fr
 import { useRoom } from '../../../../design/useRoom'
 import type { OpenGame } from '../../../../shared/audition/auditionApi'
 import type { CueSheet, Moment } from '../../../../shared/audition/cueSheet'
-import type { StandingLine } from '../../../../shared/audition/scriptChoice'
 import type { AuditionClient } from '../auditionClient'
 import { createEars, type Ears, type Known } from '../ears'
 import { GameHead, type Tab, type TabCount } from '../GameHead'
@@ -32,7 +31,7 @@ type Props = {
   readonly game: OpenGame
   readonly sheet: CueSheet
   readonly moment: string
-  readonly client: Pick<AuditionClient, 'fileUrl' | 'choose' | 'write' | 'open'>
+  readonly client: Pick<AuditionClient, 'fileUrl' | 'write' | 'open' | 'voice' | 'say'>
   /** The other tabs, with what is settled in them. */
   readonly tabs: readonly TabCount[]
   readonly onTab: (tab: Tab) => void
@@ -43,7 +42,7 @@ type Props = {
   readonly openEars?: () => Ears
 }
 
-/** How long today's recordings last, as each arrives. */
+/** How long the recordings last and how they go, as each arrives. */
 const useKnown = (ears: Ears, files: readonly string[], urlOf: (file: string) => string) => {
   const [known, setKnown] = useState<ReadonlyMap<string, Known | null>>(new Map())
   const wanted = files.join(' ')
@@ -117,6 +116,17 @@ export const NarrationPage = (props: Props) => {
       now: () => performance.now(),
       newId,
       after,
+      newCall: () => crypto.randomUUID(),
+      askVoice: async () => {
+        const voice = await client.voice(id)
+        return voice.ok ? voice.value : null
+      },
+      say: async (at, line, call) => {
+        const said = await client.say(id, at, line, call)
+        return said.ok
+          ? { ok: true, ...said.value }
+          : { ok: false, why: said.error.error, isHeard: said.status !== 0 }
+      },
     }),
   )
   const state = useSyncExternalStore(desk.listen, desk.get)
@@ -137,6 +147,9 @@ export const NarrationPage = (props: Props) => {
     if (desk.get().moment !== asked) desk.open(asked)
   }, [desk, asked])
   useEffect(() => desk.leave, [desk])
+  useEffect(() => {
+    if (mayChoose) void desk.voices.meet()
+  }, [desk, mayChoose])
 
   const commands = useMemo(
     (): Readonly<Partial<Record<Command, () => void>>> => ({
@@ -170,12 +183,19 @@ export const NarrationPage = (props: Props) => {
   const moment = desk.moments[here]
   const [voice] = sheet.voices
   const [language = 'en'] = sheet.languages
-  const recordingOf = (line: StandingLine) => game.files[line.now[language] ?? '']
   const known = useKnown(
     ears,
-    desk.linesAt().flatMap((line) => recordingOf(line) ?? []),
+    desk
+      .linesAt()
+      .flatMap((line) => [
+        game.files[line.now[language] ?? ''] ?? [],
+        desk.voices.recordingsOf(line).map((one) => one.file),
+      ])
+      .flat(),
     urlOf,
   )
+  const waiting = desk.voices.waiting(desk.moments)
+  const characters = waiting.reduce((sum, one) => sum + one.cost, 0)
   const cover = sheet.moments.find((one) => one.picture !== undefined)?.picture
   const coverUrl = cover ? pathUrl(cover.src) : null
   useRoom(moment?.picture ? pathUrl(moment.picture.src) : coverUrl)
@@ -233,8 +253,9 @@ export const NarrationPage = (props: Props) => {
               desk={desk}
               languages={sheet.languages}
               mayChoose={mayChoose}
-              knownOf={(line) => known.get(recordingOf(line) ?? '') ?? null}
-              room={moment.narration?.room}
+              moment={moment}
+              // A sheet names its files by their paths, a recording by its bytes.
+              knownOf={(file) => known.get(game.files[file] ?? file) ?? null}
             />
           </section>
           <Following
@@ -255,6 +276,11 @@ export const NarrationPage = (props: Props) => {
         mayChoose={mayChoose}
         canUndo={desk.canUndo()}
         onCommand={onCommand}
+        studio={state.voice}
+        waiting={{ lines: waiting.length, characters }}
+        whyNot={desk.voices.whyNot(characters)}
+        isBeingSaid={state.beingSaid.size > 0}
+        onSayWaiting={() => void desk.sayWaiting()}
       />
     </div>
   )
