@@ -1,10 +1,10 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { Hono } from 'hono'
+import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { type Context, Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { isPrivateAssetKey } from '../../../../server/storage/privateAssets'
-import type { GlobalJobView } from '../../../../shared'
+import type { GlobalJobView, JobCount } from '../../../../shared'
 import { moduleApi } from '../../../../shared/apiPaths'
 /**
  * The generation queue's routes for people and agents (generation-queue.md): every job of the
@@ -41,6 +41,8 @@ const RETRYABLE = ['failed', 'completed', 'pending'] as const
 
 /** How `GET /jobs/all` treats resolved failures: left out (absent), listed too, or listed alone. */
 const RESOLVED_FILTERS = ['include', 'only'] as const
+/** Jobs one page of `GET /jobs/all` holds at most, and unless it asks for fewer. */
+const JOBS_PAGE_MAX = 500
 /** Most jobs one resolution marks, and the longest reason it keeps. */
 const RESOLVE_MAX_JOBS = 500
 const RESOLUTION_MAX_LENGTH = 500
@@ -57,24 +59,46 @@ const chunked = <T>(items: readonly T[], size: number): T[][] =>
     items.slice(index * size, (index + 1) * size),
   )
 
+/** The jobs a list or a count is asked for: by project, states, machine, model and resolution. */
+const jobsAskedFor = (query: Context<GraphicsApp>['req']) => {
+  const resolved = query.query('resolved')
+  if (resolved !== undefined && !RESOLVED_FILTERS.some((filter) => filter === resolved)) {
+    return { ok: false, reason: `resolved is ${RESOLVED_FILTERS.join(' or ')}` } as const
+  }
+  const project = query.query('project')
+  const status = query.query('status')
+  const worker = query.query('worker')
+  const model = query.query('model')
+  return {
+    ok: true,
+    where: and(
+      resolved === undefined ? isNull(graphicsJobs.resolvedAt) : undefined,
+      resolved === 'only' ? isNotNull(graphicsJobs.resolvedAt) : undefined,
+      project ? eq(graphicsJobs.gameId, project) : undefined,
+      status ? inArray(graphicsJobs.status, status.split(',')) : undefined,
+      worker ? eq(graphicsJobs.claimedBy, worker) : undefined,
+      model ? eq(graphicsJobs.model, model) : undefined,
+    ),
+  } as const
+}
+
+/** A whole number of `least` or more from a query, `fallback` when absent, or null when it is none. */
+const wholeNumber = (text: string | undefined, least: number, fallback: number): number | null => {
+  if (text === undefined) return fallback
+  const value = Number(text)
+  return /^\d+$/u.test(text) && Number.isSafeInteger(value) && value >= least ? value : null
+}
+
 export const queueRoutes = new Hono<GraphicsApp>()
 
   .get('/jobs/all', async (c) => {
-    const conditions = []
-    const game = c.req.query('project')
-    const status = c.req.query('status')
-    const worker = c.req.query('worker')
-    const model = c.req.query('model')
-    const resolved = c.req.query('resolved')
-    if (resolved !== undefined && !RESOLVED_FILTERS.some((filter) => filter === resolved)) {
-      return c.json({ error: `resolved is ${RESOLVED_FILTERS.join(' or ')}` }, 400)
+    const asked = jobsAskedFor(c.req)
+    if (!asked.ok) return c.json({ error: asked.reason }, 400)
+    const limit = wholeNumber(c.req.query('limit'), 1, JOBS_PAGE_MAX)
+    const offset = wholeNumber(c.req.query('offset'), 0, 0)
+    if (limit === null || limit > JOBS_PAGE_MAX || offset === null) {
+      return c.json({ error: `limit is 1 to ${JOBS_PAGE_MAX}, offset 0 or more` }, 400)
     }
-    if (resolved === undefined) conditions.push(isNull(graphicsJobs.resolvedAt))
-    if (resolved === 'only') conditions.push(isNotNull(graphicsJobs.resolvedAt))
-    if (game) conditions.push(eq(graphicsJobs.gameId, game))
-    if (status) conditions.push(eq(graphicsJobs.status, status))
-    if (worker) conditions.push(eq(graphicsJobs.claimedBy, worker))
-    if (model) conditions.push(eq(graphicsJobs.model, model))
 
     const rows = await c
       .get('database')
@@ -87,6 +111,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         status: graphicsJobs.status,
         attempts: graphicsJobs.attempts,
         claimedBy: graphicsJobs.claimedBy,
+        lastWorkerId: graphicsJobs.lastWorkerId,
         claimedAt: graphicsJobs.claimedAt,
         startedAt: graphicsJobs.startedAt,
         completedAt: graphicsJobs.completedAt,
@@ -100,9 +125,10 @@ export const queueRoutes = new Hono<GraphicsApp>()
         resolution: graphicsJobs.resolution,
       })
       .from(graphicsJobs)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(graphicsJobs.updatedAt))
-      .limit(500)
+      .where(asked.where)
+      .orderBy(desc(graphicsJobs.updatedAt), desc(graphicsJobs.id))
+      .limit(limit)
+      .offset(offset)
       .all()
 
     const jobs: GlobalJobView[] = rows.map((row) => ({
@@ -114,6 +140,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       status: jobStatusOf(row.status),
       attempts: row.attempts,
       claimedBy: row.claimedBy,
+      lastWorkerId: row.lastWorkerId,
       claimedAt: row.claimedAt,
       startedAt: row.startedAt,
       completedAt: row.completedAt,
@@ -127,6 +154,27 @@ export const queueRoutes = new Hono<GraphicsApp>()
       resolution: row.resolution,
     }))
     return c.json({ jobs })
+  })
+
+  // How many jobs the whole queue holds, whatever a page of the list shows (generation-queue.md,
+  // "Reading the queue"): one count for each project, state and last machine.
+  .get('/jobs/counts', async (c) => {
+    const asked = jobsAskedFor(c.req)
+    if (!asked.ok) return c.json({ error: asked.reason }, 400)
+    const rows = await c
+      .get('database')
+      .select({
+        gameId: graphicsJobs.gameId,
+        status: graphicsJobs.status,
+        lastWorkerId: graphicsJobs.lastWorkerId,
+        jobs: count(),
+      })
+      .from(graphicsJobs)
+      .where(asked.where)
+      .groupBy(graphicsJobs.gameId, graphicsJobs.status, graphicsJobs.lastWorkerId)
+      .all()
+    const counts: JobCount[] = rows.map((row) => ({ ...row, status: jobStatusOf(row.status) }))
+    return c.json({ counts })
   })
 
   // Marks failed jobs resolved (generation-queue.md, "Resolved failures"): each stays failed, with

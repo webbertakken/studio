@@ -226,7 +226,11 @@ describe('createRepository', () => {
   it('findQueuedJobForWorker returns null when capabilities have no taskKinds', async () => {
     const fake = makeFakeDatabase()
     const repository = createRepository(fake.database)
-    const result = await repository.findQueuedJobForWorker(capabilities({ taskKinds: [] }), [])
+    const result = await repository.findQueuedJobForWorker(
+      capabilities({ taskKinds: [] }),
+      [],
+      () => false,
+    )
     expect(result).toBeNull()
     expect(fake.calls.length).toBe(0)
   })

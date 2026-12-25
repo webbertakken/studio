@@ -22,6 +22,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   status: 'failed',
   attempts: 1,
   claimedBy: null,
+  lastWorkerId: null,
   claimedAt: null,
   startedAt: null,
   completedAt: null,
@@ -37,6 +38,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
 })
 
 let jobs: GlobalJobView[]
+let total: number
 let sent: { method: string; path: string; body: unknown }[]
 let out: string[]
 let error: string[]
@@ -52,6 +54,10 @@ const run = (...argv: string[]) =>
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null
       sent.push({ method, path, body })
       if (method === 'GET' && path.startsWith(`${JOBS}/all`)) return Response.json({ jobs })
+      if (method === 'GET' && path.startsWith(`${JOBS}/counts`)) {
+        const { gameId, status, lastWorkerId } = job({})
+        return Response.json({ counts: [{ gameId, status, lastWorkerId, jobs: total }] })
+      }
       if (method === 'POST' && path === `${JOBS}/resolve`) {
         const { ids } = body as { ids: string[] }
         return Response.json({ resolved: ids, unchanged: [] })
@@ -75,6 +81,7 @@ beforeEach(async () => {
     refreshExpiresAt: '2999-01-01T00:00:00.000Z',
   })
   jobs = [job({ id: FIRST }), job({ id: SECOND, lastError: 'no SVG in the output' })]
+  total = jobs.length
   sent = []
   out = []
   error = []
@@ -84,7 +91,18 @@ describe('jobs list', () => {
   it('asks for open jobs only by default', async () => {
     expect(await run('jobs', 'list', '--status', 'failed')).toBe(0)
 
-    expect(sent.map((request) => request.path)).toEqual([`${JOBS}/all?status=failed`])
+    expect(sent.map((request) => request.path)).toEqual([
+      `${JOBS}/all?status=failed`,
+      `${JOBS}/counts?status=failed`,
+    ])
+  })
+
+  it('says how many jobs there are, not how many it read', async () => {
+    total = 20_015
+
+    expect(await run('jobs', 'list')).toBe(0)
+
+    expect(out.join('\n')).toContain('… 20013 more of 20015')
   })
 
   it('lists resolved failures with who resolved them and why', async () => {

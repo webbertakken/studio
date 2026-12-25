@@ -60,11 +60,19 @@ export type QueuedJob = {
  */
 export type QueuedJobNotice = Omit<QueuedJob, 'kind'> & { readonly kind: string }
 
-function workerHandlesKind(capabilities: WorkerCapabilities, kind: WorkerTaskKind): boolean {
+/** What a job asks of a worker, as its row states it. */
+type WorkAsked = {
+  readonly model: string | null
+  readonly vramGbEstimate: number
+  readonly kind: string
+  readonly modelSource: string | null
+}
+
+function workerHandlesKind(capabilities: WorkerCapabilities, kind: string): boolean {
   // Workers without `taskKinds` declared default to image.  Once the worker fleet has caught up
   // the `?? ['image']` fallback can go.
   const advertised = capabilities.taskKinds ?? ['image']
-  return advertised.includes(kind)
+  return advertised.some((each) => each === kind)
 }
 
 /**
@@ -127,7 +135,7 @@ export function explainEligibility(
   return workers.map((w) => ({ workerId: w.workerId, ...eligibilityOf(w, job) }))
 }
 
-function eligibilityOf(w: ConnectedWorker, job: QueuedJob): { eligible: boolean; reason: string } {
+function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean; reason: string } {
   if (w.paused) return { eligible: false, reason: 'paused by the studio' }
   if (!isAvailableForWork(w.capabilities))
     return { eligible: false, reason: 'not available for work' }
@@ -145,10 +153,33 @@ function eligibilityOf(w: ConnectedWorker, job: QueuedJob): { eligible: boolean;
   if (!workerRunsEngine(w.capabilities, engine)) {
     return { eligible: false, reason: `cannot run ${engine} models` }
   }
-  if (w.refusedModels?.includes(job.model)) {
+  if (w.refusedModels?.includes(job.model ?? '')) {
     return { eligible: false, reason: `refused model ${job.model} (model_switched_off)` }
   }
   return { eligible: true, reason: 'eligible' }
+}
+
+/** What tells whether a queued job is another try, and after which worker. */
+type TriedJob = WorkAsked & {
+  readonly attempts: number
+  readonly lastWorkerId: string | null
+}
+
+/**
+ * Whether `workerId` leaves this job to another worker (worker-pool.md, "Another try, another
+ * worker"): its last attempt failed on `workerId`, and another connected worker could take it, now
+ * or once it is free. What breaks on one machine then does not spend every attempt there.
+ */
+export function isLeftToOthers(
+  workers: readonly ConnectedWorker[],
+  job: TriedJob,
+  workerId: string,
+): boolean {
+  if (job.attempts === 0 || job.lastWorkerId !== workerId) return false
+  return workers.some(
+    (other) =>
+      other.workerId !== workerId && eligibilityOf({ ...other, currentJobId: null }, job).eligible,
+  )
 }
 
 /** Least recently offered first (never offered before any), then the earliest connection. */
@@ -179,6 +210,7 @@ export async function findQueuedJobForWorker(
   database: GraphicsDatabase,
   capabilities: WorkerCapabilities,
   refusedModels: readonly string[] = [],
+  isLeftToOthersHere: (job: QueuedJobRow) => boolean = () => false,
 ): Promise<QueuedJobRow | null> {
   if (!isAvailableForWork(capabilities)) return null
   const kinds = capabilities.taskKinds ?? ['image']
@@ -204,7 +236,8 @@ export async function findQueuedJobForWorker(
     candidates.find(
       (job) =>
         workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
-        !refusedModels.includes(job.model ?? ''),
+        !refusedModels.includes(job.model ?? '') &&
+        !isLeftToOthersHere(job),
     ) ?? null
   )
 }

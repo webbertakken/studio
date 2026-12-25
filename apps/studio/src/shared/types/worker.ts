@@ -152,6 +152,8 @@ export type GlobalJobView = {
   readonly status: JobQueueStatus
   readonly attempts: number
   readonly claimedBy: string | null
+  /** The machine that last took it; kept when an attempt fails, which clears `claimedBy`. */
+  readonly lastWorkerId: string | null
   readonly claimedAt: string | null
   readonly startedAt: string | null
   readonly completedAt: string | null
@@ -166,6 +168,14 @@ export type GlobalJobView = {
   readonly resolvedAt: string | null
   readonly resolvedBy: string | null
   readonly resolution: string | null
+}
+
+/** How many jobs of one project are in one state and were last taken by one machine (`GET /jobs/counts`). */
+export type JobCount = {
+  readonly gameId: string
+  readonly status: JobQueueStatus
+  readonly lastWorkerId: string | null
+  readonly jobs: number
 }
 
 // ---------------------------------------------------------------------------

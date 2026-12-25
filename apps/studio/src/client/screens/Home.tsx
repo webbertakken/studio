@@ -4,7 +4,8 @@
 import { Link } from '@tanstack/react-router'
 import { SectionHeading, StateWord } from '../../design/controls'
 import { useRoom } from '../../design/useRoom'
-import { runStateOf, runTitleOf } from '../../modules/generation/client/Jobs'
+import { runStateOf } from '../../modules/generation/client/jobsView'
+import { runTitleOf } from '../../modules/generation/client/jobTitle'
 import { machinesSentence } from '../../modules/generation/client/Machines'
 import { spentShare } from '../../modules/hosted/client/KeysAndCaps'
 import {

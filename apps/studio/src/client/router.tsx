@@ -27,6 +27,7 @@ import {
   setRoleDefault,
 } from '../modules/generation/client/generationApi'
 import { Jobs } from '../modules/generation/client/Jobs'
+import { jobsSearch } from '../modules/generation/client/jobsView'
 import { Machines } from '../modules/generation/client/Machines'
 import { Models } from '../modules/generation/client/Models'
 import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
@@ -400,28 +401,32 @@ const jobsRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/jobs',
   staticData: { title: 'Jobs' },
-  validateSearch: z.object({ resolved: z.boolean().optional() }),
-  loaderDeps: ({ search }) => ({ resolved: search.resolved === true }),
+  validateSearch: jobsSearch,
+  // Not the view: either one draws the same page of jobs.
+  loaderDeps: ({ search: { state, project, resolved, page } }) => ({
+    state,
+    project,
+    resolved,
+    page,
+  }),
   loader: async ({ deps }) => {
-    const [jobs, machines] = await Promise.all([loadJobs(deps.resolved), loadMachines(false)])
-    return { jobs, machines: machines.workers }
+    const [{ jobs, counts }, machines] = await Promise.all([loadJobs(deps), loadMachines(false)])
+    return { jobs, counts, machines: machines.workers }
   },
   component: function JobsRoute() {
     const router = useRouter()
     const navigate = useNavigate()
     useRefresh()
-    const { jobs, machines } = jobsRoute.useLoaderData()
-    const showResolved = jobsRoute.useSearch().resolved === true
+    const { jobs, counts, machines } = jobsRoute.useLoaderData()
     return (
       <Jobs
         jobs={jobs}
+        counts={counts}
         machines={machines}
         api={generationApi}
         onChanged={() => router.invalidate()}
-        showResolved={showResolved}
-        onShowResolved={(show) =>
-          void navigate({ to: '/jobs', search: show ? { resolved: true } : {} })
-        }
+        search={jobsRoute.useSearch()}
+        onSearch={(search) => navigate({ to: '/jobs', search })}
       />
     )
   },

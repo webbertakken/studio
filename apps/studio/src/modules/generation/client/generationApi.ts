@@ -6,23 +6,13 @@ import {
   type ParameterValue,
 } from '../../../shared/types/modelParameters'
 import { decodeModelRolesView, type ModelRole } from '../../../shared/types/modelRoles'
-import { decodeGlobalJobs } from '../../../shared/types/queueDecoders'
+import { decodeGlobalJobs, decodeJobCounts } from '../../../shared/types/queueDecoders'
 import { decodePendingWorkers, decodeWorkerList } from '../../../shared/types/workerDecoders'
+import { jobsQuery, type JobsSearch } from './jobsView'
 
 const BASE = '/generation'
 
 const decodeAnything = Codec.unknown
-
-type Changed = { readonly id: string; readonly updatedAt: string | null }
-
-/** Two lists of runs as one, newest change first, each run once; a run never changed goes last. */
-export const newestFirst = <Job extends Changed>(
-  open: ReadonlyArray<Job>,
-  resolved: ReadonlyArray<Job>,
-): ReadonlyArray<Job> => {
-  const byId = new Map([...open, ...resolved].map((job) => [job.id, job]))
-  return [...byId.values()].toSorted((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
-}
 
 const loadJobsWhere = async (query: string) => {
   const result = await callDecoded(`${BASE}/jobs/all${query}`, decodeGlobalJobs)
@@ -30,14 +20,20 @@ const loadJobsWhere = async (query: string) => {
   return result.value.jobs
 }
 
-/**
- * Every project's newest runs; with `withResolved`, the newest resolved failures among them too, read on their own
- * since they are older than the newest runs as a rule.
- */
-export const loadJobs = async (withResolved = false) => {
-  if (!withResolved) return loadJobsWhere('')
-  const [open, resolved] = await Promise.all([loadJobsWhere(''), loadJobsWhere('?resolved=only')])
-  return newestFirst(open, resolved)
+/** Every project's jobs that run or wait now, newest first. */
+export const loadJobsNow = () => loadJobsWhere('?status=claimed,queued,pending')
+
+/** The page of jobs Jobs' address asks for, and the whole queue counted. */
+export const loadJobs = async (search: JobsSearch) => {
+  const [jobs, counts] = await Promise.all([
+    loadJobsWhere(jobsQuery(search)),
+    callDecoded(
+      `${BASE}/jobs/counts${search.resolved ? '?resolved=include' : ''}`,
+      decodeJobCounts,
+    ),
+  ])
+  if (!counts.ok) throw new Error(counts.error.error)
+  return { jobs, counts: counts.value.counts }
 }
 
 export const loadMachines = async (owner: boolean) => {

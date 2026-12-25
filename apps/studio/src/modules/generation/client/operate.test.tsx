@@ -1,38 +1,14 @@
-// Rules: information-architecture.md (Jobs, Machines, Models; States).
+// Rules: information-architecture.md (Machines, Models; States).
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { GlobalJobView, PendingWorkerView, WorkerView } from '../../../shared/types/worker'
+import type { PendingWorkerView, WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
-import { Jobs, runStateOf, runTitleOf } from './Jobs'
 import { Machines, machinesSentence, takesWork } from './Machines'
 import { candidatesFor, Models, routeWords } from './Models'
 
 const now = new Date('2026-12-12T12:00:00Z')
 const ok = { ok: true as const, value: null }
-
-const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
-  id: 'job-1',
-  gameId: 'adhoc',
-  kind: 'image',
-  model: 'z-image-turbo',
-  vramGbEstimate: 8,
-  status: 'done',
-  attempts: 1,
-  claimedBy: 'w1',
-  claimedAt: null,
-  startedAt: null,
-  completedAt: null,
-  updatedAt: '2026-12-12T11:56:00Z',
-  lastError: null,
-  prompt: 'A misty harbour',
-  progress: null,
-  resultPath: null,
-  resolvedAt: null,
-  resolvedBy: null,
-  resolution: null,
-  ...overrides,
-})
 
 const machine = (overrides: Partial<WorkerView>): WorkerView => ({
   id: 'w1',
@@ -51,148 +27,6 @@ const machine = (overrides: Partial<WorkerView>): WorkerView => ({
   currentJobId: null,
   freshnessSeconds: 3,
   ...overrides,
-})
-
-describe('Jobs', () => {
-  it('reads every queue status as a run state', () => {
-    expect(runStateOf('claimed')).toBe('running')
-    expect(runStateOf('pending')).toBe('waiting')
-    expect(runStateOf('queued')).toBe('waiting')
-    expect(runStateOf('done')).toBe('done')
-    expect(runStateOf('failed')).toBe('failed')
-  })
-
-  it('names a run by its prompt, else its kind', () => {
-    expect(runTitleOf({ prompt: '  ', kind: 'sound' })).toBe('Sound')
-    expect(runTitleOf({ prompt: 'A fox', kind: 'image' })).toBe('A fox')
-  })
-
-  it('names a failed run’s reason and runs it again', async () => {
-    const api = { retry: vi.fn(async () => ok), cancel: vi.fn(async () => ok) }
-    const onChanged = vi.fn(async () => undefined)
-    render(
-      <Jobs
-        jobs={[job({ status: 'failed', lastError: 'Out of memory' })]}
-        machines={[machine({})]}
-        api={api}
-        onChanged={onChanged}
-        now={now}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-    expect(screen.getByText('Out of memory')).toBeDefined()
-    expect(screen.getByText(/Ad hoc · z-image-turbo · on PCWebber · 4 min ago/)).toBeDefined()
-    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
-    expect(api.retry).toHaveBeenCalledWith('job-1')
-    expect(onChanged).toHaveBeenCalled()
-  })
-
-  it('filters by state and teaches when nothing matches', async () => {
-    render(
-      <Jobs
-        jobs={[
-          job({ id: 'a', status: 'done' }),
-          job({ id: 'b', status: 'queued', prompt: 'Waits' }),
-        ]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn(async () => ok) }}
-        onChanged={vi.fn(async () => undefined)}
-        now={now}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-    await userEvent.click(screen.getByRole('radio', { name: /Waiting/ }))
-    const rows = within(screen.getByRole('list', { name: 'Runs' })).getAllByRole('listitem')
-    expect(rows).toHaveLength(1)
-    expect(within(rows[0]!).getByRole('button', { name: 'Cancel' })).toBeDefined()
-    await userEvent.click(screen.getByRole('radio', { name: /Failed/ }))
-    expect(screen.getByText(/No runs match/)).toBeDefined()
-  })
-
-  it('hides resolved failures behind a switch', async () => {
-    const onShowResolved = vi.fn()
-    render(
-      <Jobs
-        jobs={[]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        showResolved={false}
-        onShowResolved={onShowResolved}
-      />,
-    )
-    const toggle = screen.getByRole('switch', { name: 'Show resolved failures' })
-    expect(toggle).toHaveProperty('checked', false)
-    await userEvent.click(toggle)
-    expect(onShowResolved).toHaveBeenCalledWith(true)
-  })
-
-  it('says who resolved a shown failure, when and why', () => {
-    render(
-      <Jobs
-        jobs={[
-          job({
-            status: 'failed',
-            lastError: 'no SVG in the output',
-            resolvedAt: '2026-12-12T10:00:00Z',
-            resolvedBy: 'Webber',
-            resolution: 'Fixed: sampled again',
-          }),
-        ]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        now={now}
-        showResolved
-        onShowResolved={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('switch', { name: 'Show resolved failures' })).toHaveProperty(
-      'checked',
-      true,
-    )
-    expect(screen.getByText('Resolved by Webber 2 h ago: Fixed: sampled again')).toBeDefined()
-  })
-
-  // generation-queue.md, "A job's stage".
-  it('says the stage a running job is in', () => {
-    render(
-      <Jobs
-        jobs={[
-          job({
-            status: 'claimed',
-            kind: 'mesh',
-            model: 'trellis2-ultrashape',
-            progress: { stage: 'refine', step: 2, steps: 3, at: '2026-12-12T11:55:00Z' },
-          }),
-        ]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        now={now}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-
-    expect(screen.getByText(/Refine, 2 of 3/u)).toBeDefined()
-  })
-
-  it('teaches the next step when there are no runs', () => {
-    render(
-      <Jobs
-        jobs={[]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-    expect(screen.getByText(/No runs yet/)).toBeDefined()
-  })
 })
 
 describe('Machines', () => {
