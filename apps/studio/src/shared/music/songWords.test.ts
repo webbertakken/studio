@@ -45,6 +45,14 @@ describe('a song\u2019s words', () => {
     expect(SongWords.read({ response: 'no json here' }, 1)).toBeNull()
   })
 
+  it('reads the scene for a song with a title of its own, however short, and whatever the answer calls it', () => {
+    const scene = { title: 'Loose Change', imagePrompts: ['coins'] }
+    for (const title of ['"title": "Loose Change", ', '"title": "Neon Rain Falls", ', ''])
+      expect(
+        SongWords.read({ response: `{${title}"imagePrompt": "coins"}` }, 1, 'Loose Change'),
+      ).toEqual(scene)
+  })
+
   it('names a song by its description when the model cannot: three words in title case', () => {
     expect(SongWords.fallbackTitle(song.caption)).toBe('Upbeat Indie Pop')
     expect(SongWords.fallbackTitle('  lo-fi, piano!  ')).toBe('Lo-fi Piano')
