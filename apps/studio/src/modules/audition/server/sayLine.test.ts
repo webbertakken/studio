@@ -198,11 +198,27 @@ describe('the voice', () => {
     for (const [status, standing] of [
       [404, 'ready'],
       [401, 'not_allowed'],
+      [403, 'not_allowed'],
+      [400, 'unreachable'],
       [500, 'unreachable'],
     ] as const) {
       speak.mockResolvedValueOnce(new Response('', { status }))
       expect(await voice()).toMatchObject({ standing, left: CHARACTERS_MOST })
     }
     expect(speak.mock.calls.every(([url]) => url.includes('0'.repeat(20)))).toBe(true)
+  })
+
+  it('says why it refused a line, in words that tell what to do', async () => {
+    const used = JSON.stringify({ detail: { status: 'quota_exceeded', message: 'too much' } })
+    for (const [body, status, why] of [
+      ['{}', 401, 'The studio’s key may not ask for a voice'],
+      [used, 401, 'The voice’s account has no characters left'],
+      [used, 400, 'The voice’s account has no characters left'],
+      ['{}', 418, 'The voice refused this line (418)'],
+    ] as const) {
+      speak.mockResolvedValueOnce(new Response(body, { status }))
+      const answer = await say(crypto.randomUUID())
+      expect(await audition.answerOf<{ error: string }>(answer, 502)).toMatchObject({ error: why })
+    }
   })
 })

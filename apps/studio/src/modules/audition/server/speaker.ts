@@ -48,10 +48,12 @@ const countOf = (header: string | null): number | null => {
   return Number.isInteger(count) && count >= 0 ? count : null
 }
 
+const USED_UP = 'The voice’s account has no characters left'
+
 /** What a person can do about it, by how the voice's maker refused. */
 const REASONS: Readonly<Record<number, string>> = {
   401: 'The studio’s key may not ask for a voice',
-  402: 'The voice’s account has no characters left',
+  402: USED_UP,
   404: 'This voice is not known to its maker',
   429: 'The voice is busy. Try again in a minute',
 }
@@ -60,8 +62,10 @@ const elevenLabs = (key: string): Speaker => ({
   standing: async () => {
     try {
       const { status } = await post(key, { voice: NO_VOICE, model: 'eleven_v4', text: 'a' })
+      if (status === 404) return 'ready'
       if (status === 401 || status === 403) return 'not_allowed'
-      return status >= 500 ? 'unreachable' : 'ready'
+      telemetry.incident('audition', 'the voice did not say whether it may be asked', { status })
+      return 'unreachable'
     } catch (error) {
       telemetry.transient('audition', 'the voice was not reached', { message: messageOf(error) })
       return 'unreachable'
@@ -79,7 +83,9 @@ const elevenLabs = (key: string): Speaker => ({
       const { status } = answer
       const detail = (await answer.text().catch(() => '')).slice(0, 300)
       telemetry.incident('audition', 'the voice refused a line', { status, detail })
-      const why = REASONS[status] ?? `The voice refused this line (${status})`
+      const why = detail.includes('quota_exceeded')
+        ? USED_UP
+        : (REASONS[status] ?? `The voice refused this line (${status})`)
       return { ok: false, why, mayBeCounted: false }
     }
     return {
