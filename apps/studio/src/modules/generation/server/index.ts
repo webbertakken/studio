@@ -24,7 +24,6 @@ import type { GraphicsApp } from './types'
 
 export default studioModule<GraphicsApp>({
   name: 'generation',
-  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('database', createGraphicsDatabase(c.env.STUDIO_DB))
     c.set('auditLog', new StudioAuditLog(createStudioDatabase(c.env.STUDIO_DB)))
@@ -35,18 +34,21 @@ export default studioModule<GraphicsApp>({
   // cannot send a Bearer header on a WebSocket.
   publicRoutes: (api) => api.route('/', assetDownloadRoutes).route('/', realtimeRoutes),
   wireRoutes: (wire) => wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes),
-  routes: (api) =>
-    api
-      .route('/', logsRoutes)
-      .route('/', clientLogRoutes)
-      .route('/', modelsRoutes)
-      .route('/', modelParameterRoutes)
-      .route('/', modelRoleRoutes)
-      .route('/', profilesRoutes)
-      .route('/', queueRoutes)
-      .route('/', runRoutes)
-      .route('/', modelConversionRoutes)
-      .route('/', workerAdminRoutes)
-      .route('/', favouriteRoutes)
-      .route('/', storageRoutes),
+  appRoutes: {
+    scopes: { read: 'jobs:read', write: 'jobs:run' },
+    routes: (api) =>
+      api
+        .route('/', logsRoutes)
+        .route('/', clientLogRoutes)
+        .route('/', modelsRoutes)
+        .route('/', modelParameterRoutes)
+        .route('/', modelRoleRoutes)
+        .route('/', profilesRoutes)
+        .route('/', queueRoutes)
+        .route('/', runRoutes)
+        .route('/', modelConversionRoutes)
+        .route('/', workerAdminRoutes)
+        .route('/', storageRoutes),
+  },
+  routes: (api) => api.route('/', favouriteRoutes),
 })

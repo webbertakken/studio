@@ -20,7 +20,6 @@ import type { PlaygroundApp } from './types'
 
 export default studioModule<PlaygroundApp>({
   name: 'playground',
-  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     const origin = new URL(c.req.url).origin
     // Read when a job is queued, after the studio's auth has named the caller.

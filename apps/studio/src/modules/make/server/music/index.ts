@@ -17,16 +17,15 @@ type MusicApp = {
 
 export default studioModule<MusicApp>({
   name: 'music',
-  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('database', createMusicDatabase(c.env.STUDIO_DB))
     await next()
   },
   publicRoutes: (api) => api.route('/', assetDownloadRoutes),
-  routes: (api) =>
-    api
-      .route('/', generateRoutes)
-      .route('/', promptRoutes)
-      .route('/', favouriteRoutes)
-      .route('/', storageRoutes),
+  appRoutes: {
+    scopes: { read: 'jobs:read', write: 'jobs:run' },
+    routes: (api) =>
+      api.route('/', generateRoutes).route('/', promptRoutes).route('/', storageRoutes),
+  },
+  routes: (api) => api.route('/', favouriteRoutes),
 })
