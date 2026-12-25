@@ -60,6 +60,10 @@ const shown = z.object({
 })
 type Shown = z.infer<typeof shown>
 
+/** Which page draws what the address asks for: a round is played among the sounds, wherever it was opened from. */
+const pageOf = ({ tab, round }: Shown): Tab =>
+  tab === 'narration' && round === undefined ? 'narration' : 'sounds'
+
 /** The moment that is asked for, or else the first that is open. */
 const momentOf = (
   moments: readonly Moment[],
@@ -79,7 +83,8 @@ type GameScreenProps = {
   readonly shown: Shown
 }
 
-const GameScreen = ({ game, people, shown: { tab, moment, round } }: GameScreenProps) => {
+const GameScreen = ({ game, people, shown: asked }: GameScreenProps) => {
+  const { tab, moment, round } = asked
   const navigate = useNavigate()
   const { sheet } = game
   if (sheet === null) return <p className="aud-games">This game has sent no sheet yet.</p>
@@ -100,7 +105,7 @@ const GameScreen = ({ game, people, shown: { tab, moment, round } }: GameScreenP
     tabs,
     client: auditionClient,
     onTab: (to: Tab) => show({ tab: to, moment }),
-    onRound: (from: string, to: string) => show({ moment: from, round: to }),
+    onRound: (from: string, to: string) => show({ tab, moment: from, round: to }),
     onGames: () => void navigate({ to: '/audition' }),
     access:
       may === 'owns' ? (
@@ -109,7 +114,7 @@ const GameScreen = ({ game, people, shown: { tab, moment, round } }: GameScreenP
   }
 
   const line = momentOf(speaking, moment, (one) => !game.scripts[one]?.settled)
-  const isSpoken = round === undefined && (tab === 'narration' || sounding.length === 0)
+  const isSpoken = pageOf(asked) === 'narration' || (round === undefined && sounding.length === 0)
   if (isSpoken && line !== undefined)
     return (
       <NarrationPage
@@ -130,6 +135,7 @@ const GameScreen = ({ game, people, shown: { tab, moment, round } }: GameScreenP
       moment={sound.id}
       round={round}
       onMoment={(to) => show({ moment: to })}
+      onLeaveRound={() => show({ tab, moment })}
     />
   )
 }
@@ -150,8 +156,8 @@ const gameRoute = createRoute({
   path: '/audition/$game',
   staticData: { title: 'Audition', ownHead: true },
   validateSearch: shown,
-  // Each tab reads the game anew, as the other one may have changed it.
-  loaderDeps: ({ search }) => ({ tab: search.tab }),
+  // Each page reads the game anew, as the other one may have changed it.
+  loaderDeps: ({ search }) => ({ page: pageOf(search) }),
   loader: ({ params }) => loadGame(params.game),
   // What is chosen lives in the page once it is open; reading the game again would only start it anew.
   staleTime: Infinity,

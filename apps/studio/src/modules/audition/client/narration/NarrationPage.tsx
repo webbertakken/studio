@@ -122,7 +122,10 @@ export const NarrationPage = (props: Props) => {
   const state = useSyncExternalStore(desk.listen, desk.get)
   const groups = useMemo(() => MomentWords.groupsOf(sheet, 'narration'), [sheet])
   const rounds = useMemo(
-    () => RoundPlan.of(sheet).filter(({ film }) => game.files[film] !== undefined),
+    () =>
+      RoundPlan.of(sheet).filter(
+        ({ film, sounds }) => game.files[film] !== undefined && sounds.length > 0,
+      ),
     [sheet, game],
   )
   const pathUrl = (path: string) => {
@@ -247,6 +250,7 @@ export const NarrationPage = (props: Props) => {
       </output>
       <ScriptBar
         voice={voice}
+        languages={sheet.languages}
         isSayingAll={state.isSayingAll}
         mayChoose={mayChoose}
         canUndo={desk.canUndo()}

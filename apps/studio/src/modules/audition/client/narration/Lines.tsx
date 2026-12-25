@@ -50,11 +50,14 @@ type FieldProps = Shared & {
   readonly line: StandingLine
   readonly language: string
   readonly label: string
+  /** What stands in the field while it has no words. */
+  readonly empty: string
 }
 
-const Field = ({ desk, mayChoose, line, language, label }: FieldProps) => (
+const Field = ({ desk, mayChoose, line, language, label, empty }: FieldProps) => (
   <textarea
     aria-label={label}
+    placeholder={empty}
     lang={language}
     rows={1}
     maxLength={1200}
@@ -101,6 +104,31 @@ type LineProps = Shared & {
   readonly room: number | undefined
 }
 
+/** The line in a language it is read in; one that was not written along with the first still tells the old line. */
+const OtherLanguage = ({
+  first,
+  language,
+  ...props
+}: LineProps & { readonly first: string; readonly language: string }) => {
+  const { line, index } = props
+  const isOld = line.written.includes(first) && !line.written.includes(language)
+  const name = LineWords.languageOf(language)
+  return (
+    <div className="line-other" data-old={isOld || undefined}>
+      <span aria-hidden>
+        {name}
+        {isOld && line.words[language] !== undefined ? <em>still the old line</em> : null}
+      </span>
+      <Field
+        {...props}
+        language={language}
+        label={`Line ${index + 1}, in ${name}`}
+        empty="Not written yet"
+      />
+    </div>
+  )
+}
+
 const Line = (props: LineProps) => {
   const { desk, languages, mayChoose, line, index, known, pace, room } = props
   const [first = 'en', ...others] = languages
@@ -127,30 +155,8 @@ const Line = (props: LineProps) => {
           {...props}
           language={first}
           label={`Line ${index + 1}, in ${LineWords.languageOf(first)}`}
+          empty="What is said"
         />
-        {isOpen
-          ? others.map((language) => {
-              const isOld = line.written.includes(first) && !line.written.includes(language)
-              const name = LineWords.languageOf(language)
-              return (
-                <div key={language} className="line-other" data-old={isOld || undefined}>
-                  <span aria-hidden>
-                    {name}
-                    {isOld && line.words[language] !== undefined ? (
-                      <em>still the old line</em>
-                    ) : null}
-                  </span>
-                  <Field {...props} language={language} label={`Line ${index + 1}, in ${name}`} />
-                </div>
-              )
-            })
-          : null}
-        {isOpen && line.alsoTheirs.includes(first) ? (
-          <p className="line-theirs">
-            The game says now: <q>{line.today[first]}</q>
-          </p>
-        ) : null}
-        {isOpen && mayChoose ? <Tools desk={desk} line={line} /> : null}
       </div>
       <div className="line-side">
         {words === '' ? null : (
@@ -166,6 +172,19 @@ const Line = (props: LineProps) => {
           </span>
         )}
       </div>
+      {isOpen ? (
+        <div className="line-rest">
+          {others.map((language) => (
+            <OtherLanguage key={language} {...props} first={first} language={language} />
+          ))}
+          {line.alsoTheirs.includes(first) ? (
+            <p className="line-theirs">
+              The game says now: <q>{line.today[first]}</q>
+            </p>
+          ) : null}
+          {mayChoose ? <Tools desk={desk} line={line} /> : null}
+        </div>
+      ) : null}
     </li>
   )
 }

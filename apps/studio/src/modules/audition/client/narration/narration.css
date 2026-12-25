@@ -94,6 +94,10 @@
   color: var(--room-text-quiet);
   text-decoration: line-through;
 }
+.line-rest {
+  grid-row: 2;
+  grid-column: 2;
+}
 .line-other {
   display: grid;
   grid-template-columns: 108px minmax(0, 1fr);
@@ -101,6 +105,10 @@
   gap: 10px;
   color: var(--room-text-quiet);
   font-size: var(--text-label);
+}
+.line textarea::placeholder {
+  color: var(--state-waiting);
+  opacity: 1;
 }
 .line-other textarea {
   padding: 4px 0;
@@ -151,6 +159,8 @@
 }
 .line-side {
   display: grid;
+  grid-row: 1 / span 2;
+  grid-column: 3;
   justify-items: end;
   gap: 3px;
   padding-top: 9px;
@@ -299,7 +309,11 @@
   .line-words > textarea {
     font-size: 1.0625rem;
   }
+  .line-rest {
+    grid-row: 3;
+  }
   .line-side {
+    grid-row: 2;
     grid-column: 2;
     grid-auto-flow: column;
     justify-content: start;

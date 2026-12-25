@@ -1,4 +1,4 @@
-import type { Moment } from '../../../../shared/audition/cueSheet'
+import type { CueSheet, Moment } from '../../../../shared/audition/cueSheet'
 import type { StandingLine } from '../../../../shared/audition/scriptChoice'
 
 /** What the page says of the narrator's lines (docs/specs/010-audition/audition.md, Narration). */
@@ -44,4 +44,22 @@ const stateOf = ({ isOut, isAdded, written, alsoTheirs }: StandingLine): string 
 const LANGUAGES = new Intl.DisplayNames(['en'], { type: 'language' })
 const languageOf = (code: string): string => LANGUAGES.of(code) ?? code
 
-export const LineWords = { metaOf, paceOf, lasts, stateOf, languageOf } as const
+/** How the voice speaks, and which languages it says when the game has more. */
+const voiceOf = (
+  voice: CueSheet['voices'][number] | undefined,
+  languages: readonly string[],
+): string => {
+  if (voice === undefined)
+    return 'A press on a line says it. Its words are written where they stand.'
+  const { manner, speaks } = voice
+  const isOnlyRead = languages.some((language) => !speaks.includes(language))
+  const spoken = isOnlyRead
+    ? `Speaks ${speaks.map(languageOf).join(', ')}; the other languages are read`
+    : undefined
+  return [manner, spoken]
+    .filter((one) => one !== undefined)
+    .map((one) => `${one.replace(/\.$/, '')}.`)
+    .join(' ')
+}
+
+export const LineWords = { metaOf, paceOf, lasts, stateOf, languageOf, voiceOf } as const

@@ -66,6 +66,8 @@ type Props = {
   readonly onMoment: (moment: string) => void
   /** Opens a round, from a moment that is come back to. */
   readonly onRound: (from: string, round: string) => void
+  /** Closes the round, back to where it was opened from. */
+  readonly onLeaveRound: () => void
   /** Every tab of the game, with what is settled in it. */
   readonly tabs: readonly TabCount[]
   readonly onTab: (tab: Tab) => void
@@ -125,6 +127,7 @@ export const SoundsPage = (props: Props) => {
     urlOf,
     shown: props.round,
     onMoment,
+    onLeave: props.onLeaveRound,
   })
   const inRound = shown?.commands
 

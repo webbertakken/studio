@@ -1,5 +1,6 @@
-// Audition, refining a sound (docs/specs/010-audition/audition.md, Sounds): ten more of one sound, ten more of one of
-// those, and so on; the latest ten stand first, each row behind the sound it came from, past any number of rows.
+// Audition (docs/specs/010-audition/audition.md). Sounds: ten more of one sound, ten more of one of those, and so on; the
+// latest ten stand first, each row behind the sound it came from, past any number of rows. Narration: a line is written
+// anew where it stands, one is added, and both are there again after a reload and after a look at the other tab.
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
@@ -24,11 +25,11 @@ const struck = (pitch: number): Buffer =>
     }),
   )
 
-/** A game with thirty sounds at its first moment; answers its id. */
-const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
+/** The invented game, without its pictures; answers its id. */
+const pushedGame = async (request: APIRequestContext, change: object = {}): Promise<string> => {
   const added = await request.post(`${API}/games`, { data: { name: 'Harbour Lights' } })
   const { game, key } = (await added.json()) as { game: { id: string }; key: string }
-  const { moments, ...sheet } = sheetOf()
+  const { moments, ...sheet } = sheetOf(change)
   const unpictured = moments.map((moment) => {
     const { picture: _, ...rest } = { picture: undefined, ...moment }
     return rest
@@ -38,9 +39,15 @@ const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
     data: { sheet: { ...sheet, moments: unpictured }, files: {} },
   })
   expect(pushed.ok(), await pushed.text()).toBe(true)
+  return game.id
+}
+
+/** A game with thirty sounds at its first moment; answers its id. */
+const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
+  const game = await pushedGame(request)
   await Promise.all(
     Array.from({ length: 30 }, async (_, place) => {
-      const filed = await request.post(`${API}/games/${game.id}/takes`, {
+      const filed = await request.post(`${API}/games/${game}/takes`, {
         multipart: {
           take: JSON.stringify({
             moment: 'boat.docks',
@@ -56,7 +63,14 @@ const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
       expect(filed.ok(), await filed.text()).toBe(true)
     }),
   )
-  return game.id
+  return game
+}
+
+const signIn = async (page: Page) => {
+  const signedIn = await page.request.post('/api/v1/development/sign-in', {
+    data: { email: OWNER_EMAIL },
+  })
+  expect(signedIn.ok()).toBe(true)
 }
 
 const check = async (page: Page, name: string, testInfo: TestInfo) => {
@@ -74,10 +88,7 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
   page,
 }, testInfo) => {
   test.setTimeout(60_000)
-  const signedIn = await page.request.post('/api/v1/development/sign-in', {
-    data: { email: OWNER_EMAIL },
-  })
-  expect(signedIn.ok()).toBe(true)
+  await signIn(page)
   const game = await gameWithSounds(page.request)
   await page.goto(`/audition/${game}`)
 
@@ -118,4 +129,35 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
     .getByRole('button', { name: /^Clear the row/ })
     .click()
   await expect(rows).toHaveCount(6)
+})
+
+test('a line is written anew and another is added, and both stay', async ({ page }, testInfo) => {
+  await signIn(page)
+  const game = await pushedGame(page.request, { languages: ['en', 'nl'] })
+  await page.goto(`/audition/${game}?moment=boat.docks`)
+  const field = (line: number, language: string) =>
+    page.getByRole('textbox', { name: `Line ${line}, in ${language}` })
+  await page.getByRole('tab', { name: /^Narration/ }).click()
+  await expect(field(1, 'English')).toHaveValue('Home, and dry. Mostly dry.')
+
+  await field(1, 'English').fill('Home at last, and the soup is still warm.')
+  await expect(page.getByText('still the old line')).toBeHidden()
+  await field(1, 'Dutch').fill('Eindelijk thuis, en de soep is nog warm.')
+  await field(1, 'Dutch').press('Enter')
+  await check(page, 'written', testInfo)
+  await page.getByRole('button', { name: 'Another line for this moment' }).click()
+  await page.keyboard.type('Mind the step!')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('new, no voice yet')).toBeVisible()
+  await check(page, 'added', testInfo)
+
+  await page.getByRole('tab', { name: /^Sounds/ }).click()
+  await page.getByRole('tab', { name: /^Narration/ }).click()
+  await expect(field(1, 'English')).toHaveValue('Home at last, and the soup is still warm.')
+  await expect(field(3, 'English')).toHaveValue('Mind the step!')
+  await page.getByRole('button', { name: /^Next moment/ }).click()
+  await expect(page.getByRole('tab', { name: /^Narration/ })).toHaveText('Narration 1 / 1')
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /^Narration/ })).toHaveText('Narration 1 / 1')
+  await expect(field(3, 'English')).toHaveValue('Mind the step!')
 })

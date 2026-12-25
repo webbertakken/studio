@@ -50,6 +50,7 @@ export type ScriptWorld = {
 /** What is written is kept this long after the last letter. */
 const REST_MS = 900
 const GAP_MS = 450
+const OLD_VOICE = 'These are the old words. The new ones have no voice yet.'
 const STEPS_BACK = 60
 const NOTHING: ChosenScript = { ...Script.none, revision: 0 }
 
@@ -187,12 +188,17 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
 
   /** Says today's recording of a line; answers how long it is heard. */
   const say = async (id: string): Promise<number> => {
-    const file = game.files[lineOf(id)?.now[voice] ?? '']
+    const line = lineOf(id)
+    const file = game.files[line?.now[voice] ?? '']
     if (file === undefined) {
       set({ hand: id, saying: null, notice: 'This line has no voice yet.' })
       return 0
     }
-    set({ hand: id, notice: null, saying: { line: id, seconds: 0, since: world.now() } })
+    set({
+      hand: id,
+      notice: line?.written.includes(voice) ? OLD_VOICE : null,
+      saying: { line: id, seconds: 0, since: world.now() },
+    })
     const seconds = await world.ears.play({
       url: world.urlOf(file),
       semitones: 0,

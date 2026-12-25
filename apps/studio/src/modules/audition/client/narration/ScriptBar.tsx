@@ -3,11 +3,14 @@ import type { ReactNode } from 'react'
 import type { CueSheet } from '../../../../shared/audition/cueSheet'
 import { handsFree } from '../handsFree'
 import type { Command } from '../keys'
+import { LineWords } from './lineWords'
 
 /** The bar at the foot of the lines: who says them, and what can be done now, each with its key. */
 
 type Props = {
   readonly voice: CueSheet['voices'][number] | undefined
+  /** The languages of the game. */
+  readonly languages: readonly string[]
   readonly isSayingAll: boolean
   readonly mayChoose: boolean
   readonly canUndo: boolean
@@ -22,7 +25,8 @@ type Entry = {
   readonly isShut?: boolean
 }
 
-export const ScriptBar = ({ voice, isSayingAll, mayChoose, canUndo, onCommand }: Props) => {
+export const ScriptBar = (props: Props) => {
+  const { voice, languages, isSayingAll, mayChoose, canUndo, onCommand } = props
   const commands: readonly Entry[] = [
     isSayingAll
       ? { command: 'all', label: 'Hold', key: 'Space', icon: <Pause aria-hidden /> }
@@ -44,9 +48,7 @@ export const ScriptBar = ({ voice, isSayingAll, mayChoose, canUndo, onCommand }:
     <section className="aud-bar script-bar" aria-label="The narrator">
       <div className="aud-hand">
         <strong>{voice?.name ?? 'The narrator'}</strong>
-        <p>
-          {voice?.manner ?? 'A press on a line says it. Its words are written where they stand.'}
-        </p>
+        <p>{LineWords.voiceOf(voice, languages)}</p>
       </div>
       <div className="aud-commands">
         {commands.map(({ command, label, key, icon, isShut = false }) => (
