@@ -49,7 +49,7 @@ it, neither a sheet, a line, a prompt nor a picture.
 - `GET /audition/pull/sounds/<moment>/<id>` hands out one settled sound as it was heard when it was chosen: a WAV file at
   its pitch, its length and its loudness, computed as the page does. Every sound stands at one loudness, which the pull
   names as `heardDb`, times its own gain. So a game raises all sounds of a moment by one number: as loud as the sound
-  they replace.
+  they replace. A file that says of itself what no recording has, ten samples a second for one, is no WAV here: `415`.
 - `GET /audition/pull/lines/<moment>/<line>/<language>` hands out a settled line as it was said again: the recording as
   its voice made it. The pull names under `said` the languages a line has one in.
 - The first push names the game. A sheet of another game is refused.

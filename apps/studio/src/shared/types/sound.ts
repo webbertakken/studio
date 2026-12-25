@@ -18,6 +18,8 @@ export const SOUND_EXTENSION = 'wav'
 export const SoundLimits = {
   /** A take's length when none is asked; safe range 1 to a model's `maxSeconds`. */
   defaultSeconds: 5,
+  /** The longest sound any model makes: a worker refuses a longer one, whatever its model says. */
+  maxSeconds: 120,
   /** The largest seed: the worker reads it as a whole number, and 2^31 - 1 fits every reader. */
   maxSeed: 2_147_483_647,
   /** The largest sound that may come with a request to be varied: 20 seconds of 48 kHz stereo 16-bit WAV fit. */
