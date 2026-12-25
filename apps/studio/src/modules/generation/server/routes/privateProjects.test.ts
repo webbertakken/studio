@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { issueAppToken } from '../../../../server/auth/appTokens'
 import { authSecret } from '../../../../server/auth/authServer'
-import type { GlobalJobView, WorkerView } from '../../../../shared/types/worker'
+import type { GlobalJobView, JobCount, WorkerView } from '../../../../shared/types/worker'
 import { registeredWorker } from '../../../../test/worker/registeredWorker'
 import {
   OWNER_EMAIL,
@@ -162,6 +162,20 @@ describe("a private project's job", () => {
     expect(await listed(owner, '?worker=shed')).toEqual([])
     await setStatus(id, 'done')
     expect(await listed(owner, '?worker=shed')).toEqual([])
+  })
+
+  it('is counted for others only while a machine works on it', async () => {
+    const id = await made(maker)
+    await run("UPDATE graphicsJobs SET status = 'claimed', claimedBy = 'barn' WHERE id = ?", id)
+    const counted = async (auth: Auth) => {
+      const answer = await read('/jobs/counts?worker=barn', auth)
+      const { counts } = await answer.json<{ counts: JobCount[] }>()
+      return counts.reduce((total, each) => total + each.jobs, 0)
+    }
+    expect([await counted(maker), await counted(owner), await counted(app)]).toEqual([1, 1, 1])
+
+    await setStatus(id, 'done')
+    expect([await counted(maker), await counted(owner), await counted(app)]).toEqual([1, 0, 0])
   })
 
   it('is replaced, run again, cancelled and resolved by its maker only', async () => {

@@ -1,7 +1,7 @@
 // What Home reads (information-architecture.md, Home). The work in focus must load; the rows beside
 // it are read alongside, and one that cannot be read leaves its section empty, logged, never the page.
 import {
-  loadJobs,
+  loadJobsNow,
   loadMachines,
   loadModelRoles,
 } from '../../modules/generation/client/generationApi'
@@ -32,7 +32,7 @@ export const loadHome = async (owner: boolean): Promise<HomeData> => {
       overrides: [],
       records: { generate: null, change: null, remove: null },
     }),
-    orEmpty('jobs', loadJobs, []),
+    orEmpty('jobs', loadJobsNow, []),
     orEmpty('machines', () => loadMachines(owner), { workers: [], joins: [] }),
     orEmpty('agents', () => loadAgents(), { logins: [], tokens: [], linked: undefined }),
     orEmpty('providers', loadProviders, { month: '', providers: [] }),

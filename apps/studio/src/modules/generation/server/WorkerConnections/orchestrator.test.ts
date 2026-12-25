@@ -750,6 +750,30 @@ describe('fail', () => {
     expect(acks.length).toBe(1)
   })
 
+  // worker-pool.md, "Another try, another worker".
+  it('leaves the job to another worker that could take it, which then gets it', async () => {
+    const ctx = await offered()
+    const retried = { ...ctx.job, kind: 'image', attempts: 1, lastWorkerId: 'w-1' }
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    const other = makeFakeWs()
+    await ctx.orchestrator.connect(other.ws, 'w-2')
+    await ctx.orchestrator.handleWebSocketMessage(other.ws, helloFrame(VALID_TOKEN))
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    ctx.fake.findQueuedJobForWorker.mockImplementation(
+      async (_capabilities, _refused, isLeft: (job: typeof retried) => boolean) =>
+        isLeft(retried) ? null : retried,
+    )
+
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame(ctx.job.id, 'no uv', true))
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
+    const offersTo = (socket: { sent: string[] }) =>
+      parseFrames(socket.sent).filter((frame) => frame.type === 'offer').length
+    expect(offersTo(ctx.ws)).toBe(1)
+
+    await ctx.orchestrator.handleWebSocketMessage(other.ws, heartbeatFrame(capabilities(), null))
+    expect(offersTo(other)).toBe(1)
+  })
+
   it('rejects a fail for a different jobId as a protocol violation', async () => {
     const ctx = await offered()
     await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame('not-mine', 'e', false))

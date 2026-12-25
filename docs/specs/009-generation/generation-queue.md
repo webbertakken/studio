@@ -151,7 +151,12 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   global activity strip).
 - `GET /jobs/all` reads `graphicsJobs` raw across every game, so ad-hoc, verification and
   differences jobs are visible in the global Jobs section. It leaves resolved failures out;
-  `resolved=include` lists them too and `resolved=only` lists them alone.
+  `resolved=include` lists them too and `resolved=only` lists them alone. It answers the newest first, `limit` of them
+  (1 to 500, the default) from `offset` on; `status` takes several states, separated by commas. Each row names the
+  machine that last took it (`lastWorkerId`), which a failed attempt keeps.
+- `GET /jobs/counts` counts the whole queue, with the filters of `/jobs/all`: one count for each project, state and last
+  machine. A list never says how many jobs there are; this does. It counts what the caller may list, so another's
+  [private job](../003-system-architecture/public-api.md#private-projects) counts only while a machine is busy with it.
 
 ## Resolved failures
 
@@ -166,8 +171,8 @@ left in the lists are the ones still to look at.
 - Resolving is not a state: `status` still says `failed`. Every way a job is queued again (retry,
   `POST /jobs/create` or a run with the same id) clears the three fields, so its next failure shows.
 - Nothing is deleted. `GET /jobs/all` leaves resolved failures out unless asked: Home never shows them;
-  the Jobs page shows them behind its "Show resolved failures" switch (`/jobs?resolved=true`), read with
-  `resolved=only` beside the newest runs (they are older as a rule), each with who resolved it, when and why; `yarn studio jobs list --resolved include|only` lists them, `yarn studio jobs show` finds
+  the Jobs page shows them behind its "Show resolved failures" switch, which opens Failed (`/jobs?state=failed&resolved=true`),
+  read with `resolved=include`, each with who resolved it, when and why; `yarn studio jobs list --resolved include|only` lists them, `yarn studio jobs show` finds
   them, and `yarn studio jobs resolve <id>... --reason <why>` marks them.
 
 ## Decisions

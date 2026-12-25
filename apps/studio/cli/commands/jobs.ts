@@ -5,7 +5,7 @@
  */
 
 import { Codec } from '../../src/shared/kernel'
-import { decodeGlobalJobs } from '../../src/shared/types/queueDecoders'
+import { decodeGlobalJobs, decodeJobCounts } from '../../src/shared/types/queueDecoders'
 import type { GlobalJobView } from '../../src/shared/types/worker'
 import { StudioError, type StudioClient } from '../client/index'
 import { shortId, table, when } from '../output'
@@ -26,14 +26,24 @@ type JobsQuery = {
   readonly resolved?: ResolvedFilter
 }
 
-const listJobs = async (client: StudioClient, query: JobsQuery): Promise<GlobalJobView[]> => {
+const queryText = (query: JobsQuery): string => {
   const search = new URLSearchParams()
   if (query.project) search.set('project', query.project)
   if (query.status) search.set('status', query.status)
   if (query.resolved) search.set('resolved', query.resolved)
   const text = search.toString()
-  return (await client.getJson(`${API}/all${text ? `?${text}` : ''}`, decodeGlobalJobs)).jobs
+  return text ? `?${text}` : ''
 }
+
+const listJobs = async (client: StudioClient, query: JobsQuery): Promise<GlobalJobView[]> =>
+  (await client.getJson(`${API}/all${queryText(query)}`, decodeGlobalJobs)).jobs
+
+/** How many jobs the whole queue holds for a query, whatever the list shows of them. */
+const countJobs = async (client: StudioClient, query: JobsQuery): Promise<number> =>
+  (await client.getJson(`${API}/counts${queryText(query)}`, decodeJobCounts)).counts.reduce(
+    (total, each) => total + each.jobs,
+    0,
+  )
 
 const resolutionText = (job: GlobalJobView): string | null =>
   job.resolvedAt === null
@@ -52,7 +62,7 @@ const resolvedFilter = (value: string | null): ResolvedFilter | undefined => {
 const jobsListCommand: Command = {
   path: ['jobs', 'list'],
   usage: '[--project <id>] [--status <s>] [--resolved include|only]',
-  summary: 'generation jobs, newest first (at most 500); resolved failures only when asked',
+  summary: 'the newest generation jobs and how many there are; resolved failures only when asked',
   flags: {
     project: 'a project id',
     status: 'queued, claimed, running, done or failed',
@@ -60,11 +70,13 @@ const jobsListCommand: Command = {
   },
   run: async (context) => {
     const resolved = resolvedFilter(textFlag(context, 'resolved'))
-    const jobs = await listJobs(context.client(), {
+    const client = context.client()
+    const query: JobsQuery = {
       project: textFlag(context, 'project'),
       status: textFlag(context, 'status'),
       ...(resolved ? { resolved } : {}),
-    })
+    }
+    const [jobs, total] = await Promise.all([listJobs(client, query), countJobs(client, query)])
     const shown = jobs.slice(0, 50)
     return {
       lines: [
@@ -85,14 +97,14 @@ const jobsListCommand: Command = {
             ]
           }),
         ),
-        ...(jobs.length > shown.length
+        ...(total > shown.length
           ? [
-              `… ${jobs.length - shown.length} more; narrow with --project or --status, or use --json`,
+              `… ${total - shown.length} more of ${total}; narrow with --project or --status, or use --json`,
             ]
           : []),
         ...(jobs.length === 0 ? ['No jobs.'] : []),
       ],
-      json: { jobs },
+      json: { jobs, total },
     }
   },
 }
@@ -126,7 +138,7 @@ const jobShowCommand: Command = {
       lines: [
         `${job.id}  ${job.status}  ${job.gameId}  ${job.kind}`,
         `model     ${job.model ?? '-'} (${job.vramGbEstimate} GB)`,
-        `attempts  ${job.attempts}, worker ${job.claimedBy ?? '-'}`,
+        `attempts  ${job.attempts}, worker ${job.lastWorkerId ?? '-'}`,
         `times     claimed ${when(job.claimedAt)}, started ${when(job.startedAt)}, done ${when(job.completedAt)}`,
         ...(job.lastError ? [`error     ${job.lastError}`] : []),
         ...(resolution ? [`resolved  ${resolution}`] : []),

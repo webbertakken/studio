@@ -237,12 +237,19 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 - Jobs lists runs newest first, filtered by state (a segmented control with counts) and by project; details (ids,
   memory, attempts) expand.
+- Every count is of the whole queue, never of the page: All, each state, and "1 to 100 of 20,015 jobs" beneath, where
+  Newer and Older walk a hundred jobs at a time. The filter, the page and the view are in the address.
+- "By machine" shows the same page as a matrix: jobs down, machines across, and each job's state and how long it took in
+  the column of the machine that took it. A failed job stands under the machine its last attempt failed on.
+- A machine's column says what it does now (Running, Ready, Paused, Not sharing, Offline) and how many jobs it finished;
+  the one that finished most comes first. An offline machine has a column only while the page holds a job of it.
+- Jobs no machine took yet, and jobs of a removed machine, have a column of their own when there are any.
 - Jobs has no Mine filter (default).
 - Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
   only while a machine is busy with it or about to be, as "Private run", with nothing to press.
 - A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
-- Resolved failures stay hidden until the "Show resolved failures" switch is on; each then says who resolved it, when
-  and why.
+- Resolved failures stay hidden until the "Show resolved failures" switch is on, which opens Failed with them among the
+  rest; each then says who resolved it, when and why.
 - Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per
   machine with what it does now, its GPU, warm models, runs today and whom it served today.
 - Models lists each role with its default model, price and speed; other models are disclosed per role.

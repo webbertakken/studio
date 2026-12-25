@@ -14,6 +14,7 @@ import {
   explainEligibility,
   findQueuedJobForWorker,
   isAvailableForWork,
+  isLeftToOthers,
   pickWorkerForJob,
   releaseClaim,
   type ConnectedWorker,
@@ -397,6 +398,30 @@ describe('findQueuedJobForWorker', () => {
     expect(result?.id).toBe('other-job')
   })
 
+  // worker-pool.md "Dispatch": a job left to other workers never blocks the jobs behind it.
+  it('skips a queued job the caller leaves to other workers, for the next one', async () => {
+    const queued = (id: string, updatedAt: string): FakeRow => ({
+      id,
+      gameId: 'g',
+      status: 'queued',
+      claimedBy: null,
+      model: 'm',
+      vramGbEstimate: 0,
+      updatedAt,
+    })
+    const fake = makeFakeDatabase([
+      queued('failed-here', '2026-12-25T01:40:00Z'),
+      queued('other-job', '2026-12-25T01:41:00Z'),
+    ])
+    const result = await findQueuedJobForWorker(
+      fake.db,
+      capabilities(),
+      [],
+      (job) => job.id === 'failed-here',
+    )
+    expect(result?.id).toBe('other-job')
+  })
+
   it('returns null when capabilities advertise no task kinds', async () => {
     const fake = makeFakeDatabase([])
     const result = await findQueuedJobForWorker(fake.db, capabilities({ taskKinds: [] }))
@@ -436,6 +461,39 @@ describe('findQueuedJobForWorker', () => {
     ])
     const result = await findQueuedJobForWorker(fake.db, capabilities())
     expect(result?.id).toBe('job-odd')
+  })
+})
+
+// worker-pool.md, "Another try, another worker".
+describe('isLeftToOthers', () => {
+  const failedOn = (lastWorkerId: string | null, attempts = 1) => ({
+    ...job,
+    attempts,
+    lastWorkerId,
+  })
+  const first = worker()
+  const second = worker({ workerId: 'w-2' })
+
+  it('leaves a job that failed on a worker to another that could take it', () => {
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1')).toBe(true)
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-2')).toBe(false)
+  })
+
+  it('leaves it to a worker that is only busy now', () => {
+    const busy = worker({ workerId: 'w-2', currentJobId: 'another' })
+    expect(isLeftToOthers([first, busy], failedOn('w-1'), 'w-1')).toBe(true)
+  })
+
+  it('gives it back when no other worker could ever take it', () => {
+    const small = worker({ workerId: 'w-2', capabilities: capabilities({ vramThresholdGb: 0.5 }) })
+    const held = worker({ workerId: 'w-3', paused: true })
+    expect(isLeftToOthers([first], failedOn('w-1'), 'w-1')).toBe(false)
+    expect(isLeftToOthers([first, small, held], failedOn('w-1'), 'w-1')).toBe(false)
+  })
+
+  it('leaves nothing that has not failed', () => {
+    expect(isLeftToOthers([first, second], failedOn('w-1', 0), 'w-1')).toBe(false)
+    expect(isLeftToOthers([first, second], failedOn(null), 'w-1')).toBe(false)
   })
 })
 

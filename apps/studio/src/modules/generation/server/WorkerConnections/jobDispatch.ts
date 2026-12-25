@@ -2,6 +2,7 @@ import type { JobClaimResponse } from '../../../../shared'
 import { telemetry } from '../../../../shared/telemetry'
 import {
   explainEligibility,
+  isLeftToOthers,
   pickWorkerForJob,
   type ConnectedWorker,
   type QueuedJob,
@@ -101,6 +102,7 @@ export class JobDispatch {
       const candidate = (await this.repo.findQueuedJobForWorker(
         fresh.capabilities,
         ModelRefusals.active(fresh.refusedModels, this.clock()),
+        (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId),
       )) as StoredJob | null
       if (!candidate) return
       const session = store.get(caller.workerId)
@@ -197,6 +199,13 @@ export class JobDispatch {
       })
       return
     }
+  }
+
+  /** Every worker that said hello, as the matcher reads it. */
+  private connectedWorkers(): ConnectedWorker[] {
+    return this.getStore()
+      .listEligible()
+      .map((session) => toConnectedWorker(session, this.clock()))
   }
 
   /**

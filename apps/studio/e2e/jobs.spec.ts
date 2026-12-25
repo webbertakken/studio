@@ -1,6 +1,6 @@
 // Jobs end to end (information-architecture.md, Jobs; generation-queue.md, "Resolved failures"): resolved failures
-// stay hidden until the switch asks for them, the switch keeps its state in the address, and the page passes the
-// probes at every width either way.
+// stay hidden until the switch asks for them, the switch and the view keep their state in the address, and the page
+// passes the probes at every width either way.
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
 import { probePage } from './probes'
 
@@ -29,6 +29,7 @@ test('resolved failures show only behind the switch', async ({ page }, testInfo)
 
   await toggle.click()
   await expect(page).toHaveURL(/[?&]resolved=true/)
+  await expect(page).toHaveURL(/[?&]state=failed/)
   await expect(toggle).toBeChecked()
   await check(page, 'jobs-shown', testInfo)
 
@@ -36,4 +37,22 @@ test('resolved failures show only behind the switch', async ({ page }, testInfo)
   await expect(page.getByRole('switch', { name: 'Show resolved failures' })).toBeChecked()
   await page.getByRole('switch', { name: 'Show resolved failures' }).click()
   await expect(page).not.toHaveURL(/resolved=/)
+})
+
+test('the queue shows by machine, and stays so on a reload', async ({ page }, testInfo) => {
+  const created = await page.request.post('/api/v1/generation/jobs/create', {
+    data: { model: 'z-image-turbo-q4_k_m.gguf', task: { kind: 'image', prompt: 'a red chip' } },
+  })
+  expect(created.ok()).toBe(true)
+  await page.goto('/jobs')
+  await page.getByRole('radio', { name: 'By machine' }).check()
+  await expect(page).toHaveURL(/[?&]view=machines/)
+
+  await page.reload()
+  const matrix = page.getByRole('region', { name: 'Jobs by machine' })
+  await expect(matrix.getByRole('row', { name: /a red chip/u }).first()).toContainText('Waiting')
+  await expect(page.getByRole('navigation', { name: 'Pages of jobs' })).toContainText(
+    /of [\d,]+ jobs/u,
+  )
+  await check(page, 'jobs-by-machine', testInfo)
 })

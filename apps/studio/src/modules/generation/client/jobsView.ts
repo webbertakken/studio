@@ -1,0 +1,154 @@
+// What Jobs shows (information-architecture.md, Jobs): the filter its address holds, the whole queue's counts, and the
+// matrix of jobs by machine.
+import { z } from 'zod'
+import { instantOf } from '../../../client/time'
+import type { RunState } from '../../../design/controls'
+import type {
+  GlobalJobView,
+  JobCount,
+  JobQueueStatus,
+  WorkerView,
+} from '../../../shared/types/worker'
+
+/** Jobs on one page of either view. */
+export const JOBS_PER_PAGE = 100
+
+const RUN_STATES = ['running', 'waiting', 'done', 'failed'] as const satisfies readonly RunState[]
+
+/** What the address says of Jobs; anything absent is its default: every job, as a list, from the newest. */
+export const jobsSearch = z.object({
+  state: z.enum(RUN_STATES).optional(),
+  project: z.string().max(200).optional(),
+  resolved: z.boolean().optional(),
+  view: z.literal('machines').optional(),
+  page: z.number().int().min(2).max(100_000).optional(),
+})
+
+export type JobsSearch = z.infer<typeof jobsSearch>
+
+/** A queue status as the run state people read (information-architecture.md, States). */
+export const runStateOf = (status: JobQueueStatus): RunState => {
+  if (status === 'claimed') return 'running'
+  if (status === 'done') return 'done'
+  if (status === 'failed') return 'failed'
+  return 'waiting'
+}
+
+/** The queue statuses each run state stands for. */
+const statusesOf: Record<RunState, ReadonlyArray<JobQueueStatus>> = {
+  running: ['claimed'],
+  waiting: ['pending', 'queued'],
+  done: ['done'],
+  failed: ['failed'],
+}
+
+/** The query `GET /jobs/all` takes for one page of what the address asks. */
+export const jobsQuery = ({ state, project, resolved, page = 1 }: JobsSearch): string => {
+  const query = new URLSearchParams({ limit: String(JOBS_PER_PAGE) })
+  if (page > 1) query.set('offset', String((page - 1) * JOBS_PER_PAGE))
+  if (state) query.set('status', statusesOf[state].join(','))
+  if (project) query.set('project', project)
+  if (resolved) query.set('resolved', 'include')
+  return `?${query.toString()}`
+}
+
+/** How many jobs the queue holds in a state, for a project; without either, all of them. */
+export const countOf = (
+  counts: ReadonlyArray<JobCount>,
+  { state, project }: Pick<JobsSearch, 'state' | 'project'>,
+): number =>
+  counts
+    .filter(
+      (each) =>
+        (state === undefined || runStateOf(each.status) === state) &&
+        (project === undefined || each.gameId === project),
+    )
+    .reduce((total, each) => total + each.jobs, 0)
+
+const numberWords = new Intl.NumberFormat('en-GB')
+
+/** A count as people read it: 20,015. */
+export const numberOf = (count: number): string => numberWords.format(count)
+
+/** The machine that took a job, and still counts as its machine: none for one that waits or never ran. */
+export const machineOf = (
+  job: Pick<GlobalJobView, 'claimedBy' | 'lastWorkerId' | 'status' | 'attempts'>,
+): string | null =>
+  job.claimedBy ?? (job.status === 'failed' && job.attempts > 0 ? job.lastWorkerId : null)
+
+const spanWords = (milliseconds: number): string => {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000))
+  if (seconds < 60) return `${seconds} s`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60)
+    return seconds % 60 === 0 ? `${minutes} min` : `${minutes} min ${seconds % 60} s`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+/** How long a job took, or has run so far; nothing for one whose start is unknown. */
+export const tookWords = (
+  job: Pick<GlobalJobView, 'status' | 'startedAt' | 'completedAt'>,
+  now: Date,
+): string | undefined => {
+  if (job.startedAt === null) return undefined
+  const end = job.status === 'claimed' ? now : job.completedAt && instantOf(job.completedAt)
+  return end ? spanWords(end.getTime() - instantOf(job.startedAt).getTime()) : undefined
+}
+
+export type MachineColumn = {
+  readonly key: string
+  readonly name: string
+  /** What the machine does now; none for the columns that are no machine. */
+  readonly now?: string
+  /** Jobs it finished, of every job the filter counts. */
+  readonly done?: number
+}
+
+const REMOVED = 'removed'
+const NO_MACHINE = 'none'
+
+type Machine = Pick<WorkerView, 'id' | 'machineName' | 'status' | 'paused' | 'currentJobId'>
+
+const nowOf = (machine: Machine): string => {
+  if (machine.status === 'offline') return 'Offline'
+  if (machine.currentJobId) return 'Running'
+  if (machine.paused) return 'Paused'
+  return machine.status === 'disabled' ? 'Not sharing' : 'Ready'
+}
+
+/**
+ * Jobs down, machines across: a column for each machine that is there or has a job on the page, the one that finished
+ * most first, and the column each job stands in. Jobs of a removed machine, and jobs no machine took, get a column of
+ * their own when the page has any.
+ */
+export const jobsByMachine = (
+  jobs: ReadonlyArray<GlobalJobView>,
+  machines: ReadonlyArray<Machine>,
+  counts: ReadonlyArray<JobCount>,
+  project: string | undefined,
+): { columns: ReadonlyArray<MachineColumn>; columnOf: (job: GlobalJobView) => string } => {
+  const known = new Set(machines.map((machine) => machine.id))
+  const columnOf = (job: GlobalJobView): string => {
+    const machine = machineOf(job)
+    if (machine === null) return NO_MACHINE
+    return known.has(machine) ? machine : REMOVED
+  }
+  const used = new Set(jobs.map(columnOf))
+  const doneBy = (id: string): number =>
+    countOf(
+      counts.filter((each) => each.lastWorkerId === id),
+      { state: 'done', ...(project === undefined ? {} : { project }) },
+    )
+  const columns: MachineColumn[] = machines
+    .filter((machine) => machine.status !== 'offline' || used.has(machine.id))
+    .map((machine) => ({
+      key: machine.id,
+      name: machine.machineName,
+      now: nowOf(machine),
+      done: doneBy(machine.id),
+    }))
+    .toSorted((a, b) => b.done - a.done || a.name.localeCompare(b.name))
+  if (used.has(REMOVED)) columns.push({ key: REMOVED, name: 'Removed machine' })
+  if (used.has(NO_MACHINE)) columns.push({ key: NO_MACHINE, name: 'No machine' })
+  return { columns, columnOf }
+}
