@@ -208,9 +208,7 @@ describe('three ways to more', () => {
     expect(task?.initAudioUrl).toBe(`data:audio/wav;base64,${base64Of(struck)}`)
     expect(task?.denoise).toBe(AnotherTry.placeOf(0).denoise)
     expect(document.querySelectorAll('.pad-making')).toHaveLength(0)
-    const row = document.querySelector('.more-row')?.textContent
-    expect(row).toContain('Nearly the same')
-    expect(row).not.toContain('%')
+    expect(document.querySelector('.more-asked')?.textContent).toBe('Nearly the same')
   })
 
   it('gives the same words three places by name, and keeps the distance of the other ways', async () => {
@@ -222,10 +220,10 @@ describe('three ways to more', () => {
     expect(dial()).toBe('A littleA lot40 %')
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
     expect(dial()).toBe('A near relative')
-    expect(slider.value).toBe('50')
+    expect([slider.value, slider.step]).toEqual(['50', '50'])
     await user.click(screen.getByRole('button', { name: 'Other words' }))
     expect(dial()).toBe('A littleA lot40 %')
-    expect(slider.value).toBe('40')
+    expect([slider.value, slider.step]).toEqual(['40', '1'])
   })
 
   it('makes them from the words alone at the end of the slider, and says so', async () => {
