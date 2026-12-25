@@ -6,6 +6,9 @@ import { POOL_MOST } from './cueSheet'
  * the sounds made from one in hand. A sound is known by its file, so the choice holds while its moment moves.
  */
 
+/** The shortest and the longest a take is stretched to, in times its own length. */
+export const STRETCH = { least: 0.5, most: 2 } as const
+
 /** The most sounds that stand under the thirty. */
 export const MORE_MOST = 30
 
@@ -23,7 +26,7 @@ const bentSound = z.strictObject({
   name: z.string().trim().min(1).max(96),
   semitones: z.number().min(-12).max(12).default(0),
   /** How many times as long as its take it lasts. */
-  stretch: z.number().min(0.5).max(2).default(1),
+  stretch: z.number().min(STRETCH.least).max(STRETCH.most).default(1),
 })
 
 const pooledSound = bentSound.extend({
