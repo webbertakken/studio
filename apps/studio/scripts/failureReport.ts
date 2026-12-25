@@ -13,7 +13,10 @@ export type FailedJob = {
   readonly lastError: string | null
   readonly updatedAt: string
   readonly machineName: string | null
+  /** The version the machine runs now, which may be newer than the one that failed. */
   readonly agentVersion: string | null
+  /** What the machine logged at its first update check after the failure. */
+  readonly nextUpdateCheck: string | null
 }
 
 export type FailureGroup = {
@@ -34,6 +37,21 @@ export const causeOf = (error: string | null): string =>
     .replaceAll(/\d+(?:\.\d+)?/gu, '<n>')
     .trim()
 
+/** An update check names the version it runs before any other, so the first one after a failure names what failed. */
+const versionThatFailed = (nextUpdateCheck: string | null): string | null =>
+  /^(?:up to date at|update(?: available)?) (\d+\.\d+\.\d+\S*)/u.exec(nextUpdateCheck ?? '')?.[1] ??
+  null
+
+/** The machine a job failed on, with the version that failed and the one it runs now. */
+export const machineOf = ({ machineName, agentVersion, nextUpdateCheck }: FailedJob): string => {
+  if (machineName === null) return 'no machine'
+  if (agentVersion === null) return `${machineName} (unknown version)`
+  const failed = versionThatFailed(nextUpdateCheck)
+  if (failed === null) return `${machineName} (now ${agentVersion})`
+  if (failed === agentVersion) return `${machineName} (${agentVersion})`
+  return `${machineName} (failed on ${failed}, now ${agentVersion})`
+}
+
 /** The failures as groups of one cause, kind and model, the latest first. */
 export const groupFailures = (jobs: readonly FailedJob[]): FailureGroup[] =>
   [
@@ -47,15 +65,7 @@ export const groupFailures = (jobs: readonly FailedJob[]): FailureGroup[] =>
         cause: newest[0]?.lastError ?? 'no reason given',
         kind: newest[0]?.kind ?? '-',
         model: newest[0]?.model ?? '-',
-        machines: [
-          ...new Set(
-            newest.map((job) =>
-              job.machineName === null
-                ? 'no machine'
-                : `${job.machineName} (${job.agentVersion ?? 'unknown version'})`,
-            ),
-          ),
-        ],
+        machines: [...new Set(newest.map(machineOf))],
         jobs: newest,
         waiting: newest.filter((job) => job.status === 'queued').length,
         latest: newest[0]?.updatedAt ?? '',
