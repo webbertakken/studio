@@ -61,7 +61,7 @@ describe("the narrator's lines", () => {
     expect((await write([home], { settled: false })).status).toBe(200)
     expect(await scripts()).toEqual({
       'boat.docks': {
-        lines: [{ ...home, isAdded: false, isOut: false }],
+        lines: [{ ...home, voices: {}, isAdded: false, isOut: false }],
         settled: false,
         revision: 1,
       },

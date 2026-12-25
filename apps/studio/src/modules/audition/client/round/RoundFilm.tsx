@@ -2,7 +2,6 @@ import { Play } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { handsFree } from '../handsFree'
 import type { RoundPlayer } from './roundPlayer'
-import { RoundWords } from './roundWords'
 
 /** The round as it was filmed: a ring where each sound comes from, and the narrator's words under it. */
 
@@ -65,7 +64,7 @@ export const RoundFilm = ({ player, film, nameOf, narrator }: Props) => {
         )}
         {saying === null ? null : (
           <span className="round-caption">
-            <b>{narrator ?? 'Narrator'}</b> {RoundWords.lineOf(saying)}
+            <b>{narrator ?? 'Narrator'}</b> {player.wordsOf(saying)}
           </span>
         )}
         {isPlaying ? null : (

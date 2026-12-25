@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CueSheet } from './cueSheet'
+import { CueSheet, SheetFields } from './cueSheet'
 import { Script, type StandingLine } from './scriptChoice'
 import { FILE_NAME, SoundChoice } from './soundChoice'
 
@@ -69,6 +69,37 @@ const chosenScript = Script.stored.extend({ revision: z.number() })
 export type ChosenScript = z.infer<typeof chosenScript>
 export const keptChoice = z.object({ revision: z.number() })
 
+/** A line as it was said again: who asked is not told, only what it says and its file. */
+export const recording = z.object({
+  id: z.string(),
+  line: z.string(),
+  language: z.string(),
+  words: z.string(),
+  file: z.string(),
+})
+export type Recording = z.infer<typeof recording>
+
+/** A line to be said. The id is the page's own, so that one press is never paid for twice. */
+export const askedVoice = z.strictObject({
+  id: z.uuid(),
+  language: SheetFields.language,
+  words: SheetFields.words,
+})
+export type AskedVoice = z.infer<typeof askedVoice>
+export const saidLine = z.object({ recording, left: z.number() })
+export type SaidLine = z.infer<typeof saidLine>
+
+/** Whether the studio's voice can say a line: it has no key, its key may not ask, or its maker does not answer. */
+const voiceStanding = z.enum(['ready', 'no_key', 'not_allowed', 'unreachable'])
+export type VoiceStanding = z.infer<typeof voiceStanding>
+export const studioVoice = z.object({
+  standing: voiceStanding,
+  /** The characters that may still be said, of so many in all. */
+  left: z.number(),
+  most: z.number(),
+})
+export type StudioVoice = z.infer<typeof studioVoice>
+
 /** A game as its page shows it: its sheet, where its files are, and what was made and chosen by moment. */
 export const openGame = z.object({
   game: gameLine,
@@ -77,6 +108,8 @@ export const openGame = z.object({
   takes: z.record(z.string(), z.array(take)),
   sounds: z.record(z.string(), chosenSound),
   scripts: z.record(z.string(), chosenScript),
+  /** Its lines that were said again, in the order they were. */
+  recordings: z.array(recording),
 })
 export type OpenGame = z.infer<typeof openGame>
 
@@ -94,7 +127,10 @@ export type SettledSound = {
 export type SettledScript = {
   readonly moment: string
   readonly settledAt: string
-  readonly lines: readonly Pick<StandingLine, 'id' | 'words' | 'written' | 'isAdded' | 'isOut'>[]
+  readonly lines: readonly (Pick<StandingLine, 'id' | 'words' | 'written' | 'isAdded' | 'isOut'> & {
+    /** The languages it was said again in; `GET /audition/pull/lines/<moment>/<line>/<language>` hands out the file. */
+    readonly said: readonly string[]
+  })[]
 }
 export type Pulled = {
   /** The loudness every sound is handed out at, times its own gain: K-weighted dB over its loudest tenth of a second. */

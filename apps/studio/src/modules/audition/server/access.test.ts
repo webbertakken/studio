@@ -74,6 +74,12 @@ describe('a member without access', () => {
       `/games/${game}/scripts/boat.docks`,
       { choice: { lines: [], settled: true }, revision: 0 },
     ],
+    ['GET', `/games/${game}/voice`],
+    [
+      'POST',
+      `/games/${game}/scripts/boat.docks/lines/docks.a/say`,
+      { id: crypto.randomUUID(), language: 'en', words: 'Home at last.' },
+    ],
     ['PUT', `/games/${game}/people/${stranger.id}`, { may: 'chooses' }],
     ['DELETE', `/games/${game}/people/${stranger.id}`],
   ]

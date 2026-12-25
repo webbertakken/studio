@@ -1,6 +1,7 @@
 // Audition (docs/specs/010-audition/audition.md). Sounds: ten more of one sound, ten more of one of those, and so on; the
 // latest ten stand first, each row behind the sound it came from, past any number of rows. Narration: a line is written
-// anew where it stands, one is added, and both are there again after a reload and after a look at the other tab.
+// anew where it stands, one is added, and both are there again after a reload and after a look at the other tab. A line is
+// said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
@@ -129,6 +130,42 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
     .getByRole('button', { name: /^Clear the row/ })
     .click()
   await expect(rows).toHaveCount(6)
+})
+
+test('a line is said again, and the one before it can be taken back', async ({
+  page,
+}, testInfo) => {
+  await signIn(page)
+  const keeper = {
+    id: 'keeper',
+    name: 'The keeper',
+    maker: 'elevenlabs',
+    voice: 'keeper-1',
+    model: 'eleven_v4',
+    speaks: ['en'],
+  }
+  const game = await pushedGame(page.request, { voices: [keeper] })
+  await page.goto(`/audition/${game}?tab=narration&moment=boat.docks`)
+  const said = page.getByRole('list', { name: 'How it was said' }).getByRole('listitem')
+  const field = page.getByRole('textbox', { name: 'Line 1, in English' })
+  await field.click()
+
+  await page.getByRole('button', { name: 'Say it 26 characters' }).click()
+  await expect(said).toHaveCount(1)
+  await field.fill('Home at last.')
+  await field.press('Enter')
+  await page.getByRole('button', { name: 'Say it again 13 characters' }).click()
+  await expect(said).toHaveCount(2)
+  await expect(said.first()).toContainText('Home at last.')
+  await expect(said.first().getByLabel('The line is said like this')).toBeVisible()
+  await check(page, 'said', testInfo)
+
+  await page.getByRole('button', { name: 'Take earlier: Home, and dry. Mostly dry.' }).click()
+  await expect(field).toHaveValue('Home, and dry. Mostly dry.')
+  await page.reload()
+  await expect(field).toHaveValue('Home, and dry. Mostly dry.')
+  await field.click()
+  await expect(said).toHaveCount(2)
 })
 
 test('a line is written anew and another is added, and both stay', async ({ page }, testInfo) => {

@@ -102,6 +102,11 @@ const narration = z.strictObject({
   /** Who says it; the first voice of the sheet when it names none. */
   voice: id.optional(),
   hint: words.optional(),
+  /** How its lines are said, in the words the voice's model knows, as "[whispers]"; nobody is shown it. */
+  direction: z
+    .string()
+    .regex(/^\[[a-z ]{1,40}\]$/, 'must be a word or two between brackets, as [whispers]')
+    .optional(),
   lines: z.array(spokenLine).min(1).max(40),
 })
 

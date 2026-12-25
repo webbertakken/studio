@@ -32,6 +32,7 @@ it, neither a sheet, a line, a prompt nor a picture.
 - A scene's hit has `at` in seconds, `until` for a held sound, its moment, `where` as parts of the picture from 0 to 1, a
   spoken `line` when it is the narrator's, and the pitch and gain the game plays it with.
 - A line has an id of its own, never one made of its words: a reworded line keeps its recordings.
+- A line's direction, as `[whispers]`, is for the voice alone: it is sent and counted with the words and never shown.
 - A moment without a picture says so; the picture of another moment never stands in for it.
 
 ## The push
@@ -49,6 +50,8 @@ it, neither a sheet, a line, a prompt nor a picture.
   its pitch, its length and its loudness, computed as the page does. Every sound stands at one loudness, which the pull
   names as `heardDb`, times its own gain. So a game raises all sounds of a moment by one number: as loud as the sound
   they replace.
+- `GET /audition/pull/lines/<moment>/<line>/<language>` hands out a settled line as it was said again: the recording as
+  its voice made it. The pull names under `said` the languages a line has one in.
 - The first push names the game. A sheet of another game is refused.
 
 | The game                                  | The choice                                              |
@@ -151,6 +154,10 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
 - A language that was not written along is marked, so that no translation tells the old line.
 - Beside a line stands how long it lasts, and by how much it passes the room its moment has. For a line written anew that
   is a guess, by the pace of the voice.
+- "Say it again" has the voice say the words as they stand. The new recording stands above today's, each with its own
+  words. A press on one hears it, "Take this" takes it with its words.
+- Going back to words that were said before brings their recording back, and costs nothing.
+- The bar has every line of the game said that waits for a voice, one after the other, and stops at the first refusal.
 - `Enter` settles the moment, as in Sounds. The game takes back every settled moment whole: each line in every language,
   with what was written anew, added or left out.
 
@@ -164,6 +171,7 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
   changes the whole round between today's sounds and the choice, at the same second.
 - Beside the film the moments stand as rows of ticks along the time. The row that is heard is lit. A press on a row plays
   from there, and a press on its name takes that moment in hand.
+- The narrator says a line as it was said again, and is silent where a line is never said.
 - The sounds, the narrator and the music can each be shut by itself.
 - "One back" and "One on" play a single place of the round and hold after it.
 - From any second a person steps into the moment that bothers them. Coming back, the round stands at that second.
@@ -182,6 +190,9 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
   price and the length of a call, a press costs 35 to 50 neurons, so the budget holds about 200.
 - A spoken line is made by a hosted voice and counted in characters. The number stands on the button before it is
   pressed, with how long the line will last and whether it fits its moment.
-- The owner sets a ceiling of characters a month for each person and game; it begins at 0. One statement checks and
-  reserves before the call, and the provider's own count settles it.
-- A line with the same words, voice and settings is never paid for twice.
+- The studio has a ceiling of characters in all, in its code, which only its owner's word raises. What is left stands in
+  the bar. One statement checks and reserves before the call, and the provider's own count settles it.
+- A refused line gives its characters back. A line whose answer never came keeps them, as it may have been said.
+- One press is paid for once, however often it arrives. Only a new press on "Say it again" pays for the same words anew.
+- A person pays, signed in to the studio, never an agent. Without a key, development hums the line instead.
+- Whether the key may ask for a voice is learned by asking for a voice nobody has, which costs nothing.

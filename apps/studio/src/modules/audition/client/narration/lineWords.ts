@@ -1,5 +1,6 @@
+import type { StudioVoice } from '../../../../shared/audition/auditionApi'
 import type { CueSheet, Moment } from '../../../../shared/audition/cueSheet'
-import type { StandingLine } from '../../../../shared/audition/scriptChoice'
+import { Script, type StandingLine } from '../../../../shared/audition/scriptChoice'
 
 /** What the page says of the narrator's lines (docs/specs/010-audition/audition.md, Narration). */
 
@@ -33,13 +34,21 @@ const lasts = (seconds: number, room: number | undefined, isGuess: boolean): str
     : said
 }
 
-/** What stands beside a line that is not as the game has it. */
-const stateOf = ({ isOut, isAdded, written, alsoTheirs }: StandingLine): string | null => {
-  if (isOut) return 'never said'
-  if (alsoTheirs.length > 0) return 'the game changed it too'
-  if (isAdded) return 'new, no voice yet'
-  return written.length > 0 ? 'written anew' : null
+type LineState = { readonly says: string; readonly kind?: 'waiting' | 'new' }
+
+/** What stands beside a line that is not as the game has it; `language` is the one it is said in. */
+const stateOf = (line: StandingLine, language: string): LineState | null => {
+  if (line.isOut) return { says: 'never said' }
+  if (line.alsoTheirs.length > 0) return { says: 'the game changed it too', kind: 'waiting' }
+  const voice = Script.voiceOf(line, language)
+  if (voice !== null && !voice.isToday) return { says: 'new voice', kind: 'new' }
+  if (line.isAdded) return { says: 'new, no voice yet', kind: 'waiting' }
+  return line.written.length > 0 ? { says: 'written anew', kind: 'waiting' } : null
 }
+
+const NUMBERS = new Intl.NumberFormat('en-GB')
+const characters = (count: number): string =>
+  `${NUMBERS.format(count)} ${count === 1 ? 'character' : 'characters'}`
 
 const LANGUAGES = new Intl.DisplayNames(['en'], { type: 'language' })
 const languageOf = (code: string): string => LANGUAGES.of(code) ?? code
@@ -62,4 +71,20 @@ const voiceOf = (
     .join(' ')
 }
 
-export const LineWords = { metaOf, paceOf, lasts, stateOf, languageOf, voiceOf } as const
+/** Why no line can be said now. */
+const SILENT: Readonly<Record<Exclude<StudioVoice['standing'], 'ready'>, string>> = {
+  no_key: 'The studio has no voice yet.',
+  not_allowed: 'The studio’s key may not ask for a voice yet.',
+  unreachable: 'The voice does not answer now.',
+}
+
+export const LineWords = {
+  SILENT,
+  metaOf,
+  paceOf,
+  lasts,
+  stateOf,
+  characters,
+  languageOf,
+  voiceOf,
+} as const

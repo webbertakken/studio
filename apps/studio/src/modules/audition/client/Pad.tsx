@@ -1,37 +1,10 @@
 import { Check, Plus, X } from 'lucide-react'
 import { memo } from 'react'
 import { handsFree } from './handsFree'
+import { Outline } from './Outline'
 import type { DeskState, SoundsDesk, StandingSound } from './soundsDesk'
 
 /** One sound as a pad: its key, its outline and its name; it says by shape whether it was heard and whether it is in. */
-
-const BAR = 3
-const GAP = 1.5
-const HEIGHT = 32
-const LEAST_BAR = 2
-
-const Outline = ({ shape }: { readonly shape: readonly number[] }) => (
-  <svg
-    className="aud-outline"
-    viewBox={`0 0 ${Math.max(1, shape.length * (BAR + GAP) - GAP)} ${HEIGHT}`}
-    preserveAspectRatio="none"
-    aria-hidden
-  >
-    {shape.map((size, index) => {
-      const height = Math.max(LEAST_BAR, size * HEIGHT)
-      return (
-        <rect
-          key={index}
-          x={index * (BAR + GAP)}
-          y={(HEIGHT - height) / 2}
-          width={BAR}
-          height={height}
-          rx={1.5}
-        />
-      )
-    })}
-  </svg>
-)
 
 type Props = {
   readonly desk: Pick<SoundsDesk, 'press' | 'pool'>

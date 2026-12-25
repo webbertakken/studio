@@ -1,5 +1,6 @@
 import { Check, Pause, Play, Undo2 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import type { StudioVoice } from '../../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../../shared/audition/cueSheet'
 import { handsFree } from '../handsFree'
 import type { Command } from '../keys'
@@ -15,6 +16,52 @@ type Props = {
   readonly mayChoose: boolean
   readonly canUndo: boolean
   readonly onCommand: (command: Command) => void
+  /** What the studio's voice may still say; null while it is not known, and for who may only listen. */
+  readonly studio: StudioVoice | null
+  /** The lines of the whole game that wait for a voice, and the characters they take. */
+  readonly waiting: { readonly lines: number; readonly characters: number }
+  /** Why they cannot be said now; null when they can. */
+  readonly whyNot: string | null
+  readonly isBeingSaid: boolean
+  readonly onSayWaiting: () => void
+}
+
+/** What the voice may still say, and the lines that wait for it. */
+const Voice = ({ studio, waiting, whyNot, isBeingSaid, onSayWaiting }: Props) => {
+  if (studio === null) return null
+  const { standing, left, most } = studio
+  if (standing !== 'ready') return <p className="script-voice">{LineWords.SILENT[standing]}</p>
+  const { lines, characters } = waiting
+  const isNone = lines === 0
+  const isShut = isNone || whyNot !== null || isBeingSaid
+  return (
+    <div className="script-voice" data-done={isNone || undefined}>
+      <div>
+        <p>
+          <strong>{LineWords.characters(left).split(' ')[0]}</strong> characters left
+        </p>
+        <span className="line-meter" aria-hidden>
+          <i style={{ width: `${(left / most) * 100}%` }} />
+        </span>
+      </div>
+      <button
+        type="button"
+        className="line-say"
+        aria-disabled={isShut}
+        {...handsFree}
+        onClick={() => {
+          if (!isShut) onSayWaiting()
+        }}
+      >
+        <span>
+          {isNone
+            ? 'Every line is said'
+            : `Say ${lines === 1 ? 'the new line' : `${lines} new lines`}`}
+        </span>
+        {isNone ? null : <small> {whyNot ?? LineWords.characters(characters)}</small>}
+      </button>
+    </div>
+  )
 }
 
 type Entry = {
@@ -66,6 +113,7 @@ export const ScriptBar = (props: Props) => {
           </button>
         ))}
       </div>
+      <Voice {...props} />
     </section>
   )
 }

@@ -1,5 +1,5 @@
 import type { ChosenSound } from '../../../../shared/audition/auditionApi'
-import { LINE_LANGUAGE, type Round, type Said } from './roundPlan'
+import type { Round } from './roundPlan'
 
 /** What the page says of a round (docs/specs/010-audition/audition.md, The round). */
 
@@ -32,10 +32,14 @@ const heardAt = (
   return isToday ? today : pool.map((one) => one.name).join(', ')
 }
 
-const lineOf = ({ line }: Said): string =>
-  line.words[LINE_LANGUAGE] ?? Object.values(line.words)[0] ?? ''
+/** Who says the lines, and how many of them are not as the game has them today. */
+const voiceOf = (narrator: string | undefined, anew: number, isToday: boolean): string => {
+  const how =
+    isToday || anew === 0 ? 'as in the game' : `${many(anew, 'line', 'lines')} not as in the game`
+  return narrator === undefined ? how : `${narrator}, ${how}`
+}
 
 const secondOf = (second: number, { seconds }: Round): string =>
   `${second.toFixed(1)} s of ${Math.round(seconds)} s`
 
-export const RoundWords = { metaOf, sidesOf, heardAt, lineOf, secondOf, many } as const
+export const RoundWords = { metaOf, sidesOf, heardAt, voiceOf, secondOf, many } as const

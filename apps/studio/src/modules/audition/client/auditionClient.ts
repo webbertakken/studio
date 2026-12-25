@@ -4,6 +4,7 @@ import { callApi, commandApi, jsonBody } from '../../../client/api'
 import {
   addedGame,
   type AskedIdeas,
+  type AskedVoice,
   AUDITION_FOLDER,
   gameLine,
   gamePerson,
@@ -12,6 +13,8 @@ import {
   newKey,
   type NewTake,
   openGame,
+  saidLine,
+  studioVoice,
   tenIdeas,
 } from '../../../shared/audition/auditionApi'
 import type { ScriptChoice } from '../../../shared/audition/scriptChoice'
@@ -62,6 +65,12 @@ export const auditionClient = {
     callApi(`${GAMES}/${game}/scripts/${moment}`, keptChoice, {
       method: 'PUT',
       ...jsonBody({ choice, revision }),
+    }),
+  voice: (game: string) => callApi(`${GAMES}/${game}/voice`, studioVoice),
+  say: (game: string, moment: string, line: string, asked: AskedVoice) =>
+    callApi(`${GAMES}/${game}/scripts/${moment}/lines/${line}/say`, saidLine, {
+      method: 'POST',
+      ...jsonBody(asked),
     }),
   makeSound: (model: string, task: SoundTask) =>
     callApi(`${JOBS}/create`, z.object({ id: z.string() }), {
