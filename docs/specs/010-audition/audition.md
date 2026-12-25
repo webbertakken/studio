@@ -102,7 +102,7 @@ One moment stands on the screen: what happens on the left, what may be heard on 
   heard. A ring marks the place.
 - The film is shown close by, or in the round it was filmed in. There each sound meets the next place the moment has.
 - The thirty stand in three rows of ten, each a pad with its key, its shape and its name. A press plays it at once and
-  takes it in hand. A pad that was heard has a dot, one in the pool is filled and has a tick.
+  takes it in hand. A pad not heard yet has a dot, one in the pool is filled and has a tick.
 - `Space` plays all thirty in reading order and holds again. What is heard is in hand, so one key keeps it.
 - Under them stands the pool, 1 to 8, each with a way out. A ninth is refused in words.
 - Then come three ways to more, each its own button with one slider from "a little" to "a lot":
