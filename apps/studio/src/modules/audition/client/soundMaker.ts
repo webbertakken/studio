@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AnotherTry } from '../../../shared/audition/anotherTry'
 import type { NewTake, SoundIdea, Take } from '../../../shared/audition/auditionApi'
 import type { Moment, MomentSound } from '../../../shared/audition/cueSheet'
 import { TEN } from '../../../shared/audition/otherWords'
@@ -68,9 +69,14 @@ export type SoundJob = {
   readonly lastError?: string | null | undefined
 }
 
+/** The sound that others are varied from: a take as it was made, and how much of it is made anew. */
+export type SoundStart = { readonly file: string; readonly denoise: number }
+
 export type SoundOrder = Pick<MomentSound, 'seconds' | 'loop'> & {
   readonly prompt: string
   readonly seed: number
+  /** null for a sound that is made from its words alone. */
+  readonly start: SoundStart | null
 }
 
 export type MakerWorld = {
@@ -119,6 +125,12 @@ const standsIn = ({
   ...row
 }: MakingRow): SoundRow => row
 
+const startOf = ({ way, far, source }: SoundRow): SoundStart | null => {
+  if (way !== 'again' || far === undefined || source === undefined) return null
+  const { denoise } = AnotherTry.placeOf(far)
+  return denoise === null ? null : { file: source.take, denoise }
+}
+
 const many = (count: number): string => (count === 1 ? 'One sound' : `${count} sounds`)
 
 export const createSoundMaker = (world: MakerWorld) => {
@@ -142,11 +154,11 @@ export const createSoundMaker = (world: MakerWorld) => {
   const order = async (
     { sound }: Moment,
     idea: SoundIdea & { readonly place: number },
-    tries: number,
+    { tries, start }: Pick<Wanted, 'tries'> & Pick<SoundOrder, 'start'>,
   ): Promise<Answer<Wanted>> => {
     const seed = world.seed()
     const { seconds, loop } = sound ?? UNSAID
-    const queued = await world.queue({ prompt: idea.prompt, seconds, loop, seed })
+    const queued = await world.queue({ prompt: idea.prompt, seconds, loop, seed, start })
     return queued.ok ? { ok: true, value: { ...idea, seed, tries, job: queued.value } } : queued
   }
 
@@ -208,7 +220,7 @@ export const createSoundMaker = (world: MakerWorld) => {
     const ready = Takes.ready(made.value, moment.sound ?? UNSAID)
     if (ready === null) return { lost: 'what came is no sound' }
     if (ready.faults.length > 0 && next.tries < TRIES) {
-      const again = await order(moment, next, next.tries + 1)
+      const again = await order(moment, next, { tries: next.tries + 1, start: startOf(row) })
       if (again.ok) return { again: again.value }
     }
     return {
@@ -291,8 +303,13 @@ export const createSoundMaker = (world: MakerWorld) => {
                 prompt: from.prompt,
               })),
             }
+      const start = startOf(begun)
       const orders = ideas.ok
-        ? await Promise.all(ideas.value.map((idea, place) => order(moment, { ...idea, place }, 1)))
+        ? await Promise.all(
+            ideas.value.map((idea, place) =>
+              order(moment, { ...idea, place }, { tries: 1, start }),
+            ),
+          )
         : []
       set({ asking: null })
       const queued = orders.flatMap((one) => (one.ok ? [one.value] : []))

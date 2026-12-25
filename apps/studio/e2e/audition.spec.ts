@@ -135,7 +135,7 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
   await page.getByRole('button', { name: 'Same words, another try' }).click()
   await more.click()
   await expect(rows).toHaveCount(7)
-  await expect(rows.first()).toContainText('Same words, another try')
+  await expect(rows.first()).toContainText('Nearly the same')
   await expect(rows.first()).toContainText('Waits for a free machine.', { timeout: 15_000 })
   await check(page, 'waiting', testInfo)
 
@@ -146,7 +146,7 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
 
   await page.reload()
   await expect(rows).toHaveCount(7)
-  await expect(rows.first()).toContainText('Same words, another try')
+  await expect(rows.first()).toContainText('Nearly the same')
   await rows
     .first()
     .getByRole('button', { name: /^Clear the row/ })

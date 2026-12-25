@@ -1,13 +1,15 @@
 // Rules: audition.md, The face; Sounds: one moment on the screen, a listener chooses nothing, three ways to more, the
 // moment close by or in the round, and the strip as one stop for the keyboard.
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnotherTry } from '../../../shared/audition/anotherTry'
 import type { OpenGame, Standing } from '../../../shared/audition/auditionApi'
 import { Wav } from '../../../shared/audition/ear/wav'
 import { docks, readSheet } from '../../../shared/audition/harbourLights.fixture'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
-import type { AuditionClient } from './auditionClient'
+import { base64Of } from '../../../shared/kernel'
+import type { AuditionClient, SoundTask } from './auditionClient'
 import { SoundsPage } from './SoundsPage'
 
 const file = (index: number) => `${String(index).padStart(64, '0')}.wav`
@@ -20,6 +22,10 @@ const struck = Wav.write({
     (_, index) => Math.exp(-index / 300) * Math.sin(index / 3) * 0.5,
   ),
 })
+
+/** The same sound as a program writes it that does not know its length beforehand: many a take is filed so. */
+const unmeasured = struck.slice()
+for (const at of [4, 40]) new DataView(unmeasured.buffer).setUint32(at, 0xffffffff, true)
 
 const picture = { src: 'pictures/docks.webp', alt: docks.picture.alt, film: 'pictures/docks.mp4' }
 const scenes = [
@@ -83,7 +89,7 @@ const open = (may: Standing = 'owns', sounds: OpenGame['sounds'] = {}) => {
     async (_game: string, _moment: string, _choice: SoundChoice, _revision: number) =>
       ok({ revision: (revision += 1) }),
   )
-  const makeSound = vi.fn(async () => ok({ id: 'job' }))
+  const makeSound = vi.fn(async (_model: string, _task: SoundTask) => ok({ id: 'job' }))
   const onMoment = vi.fn()
   const client = {
     choose,
@@ -127,13 +133,13 @@ beforeAll(() => {
   HTMLMediaElement.prototype.play = vi.fn(async () => undefined)
   HTMLMediaElement.prototype.pause = vi.fn()
   Element.prototype.scrollIntoView = vi.fn()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(struck)),
-  )
+  vi.stubGlobal('fetch', vi.fn())
 })
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  vi.mocked(fetch).mockImplementation(async () => new Response(struck))
+})
 
 describe('one moment on the screen', () => {
   it('puts what a key played into the pool, and takes it back', async () => {
@@ -190,15 +196,59 @@ describe('three ways to more', () => {
     expect(rows().at(-1)?.textContent).not.toContain('From pitch')
   })
 
-  it('makes the same words again, and says beforehand how long that takes', async () => {
+  it('makes the same words again from the sound in hand, and says beforehand how long that takes', async () => {
     const { user, makeSound } = open()
     await user.keyboard('1')
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
-    expect(screen.getByRole('slider', { name: 'How far from it' })).toHaveProperty('disabled', true)
+    vi.mocked(fetch).mockImplementation(async () => new Response(unmeasured))
     await user.click(screen.getByRole('button', { name: /Ten more.*about 1 min/ }))
     expect(await screen.findByRole('button', { name: /^Rope 0, try 10/ })).toBeTruthy()
     expect(makeSound).toHaveBeenCalledTimes(10)
+    const [, task] = makeSound.mock.lastCall ?? []
+    expect(task?.initAudioUrl).toBe(`data:audio/wav;base64,${base64Of(struck)}`)
+    expect(task?.denoise).toBe(AnotherTry.placeOf(0).denoise)
     expect(document.querySelectorAll('.pad-making')).toHaveLength(0)
+    expect(document.querySelector('.more-asked')?.textContent).toBe('Nearly the same')
+  })
+
+  it('gives the same words three places by name, and keeps the distance of the other ways', async () => {
+    const { user } = open()
+    await user.keyboard('1')
+    const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'How far from it' })
+    const dial = () => slider.closest('.dial')?.textContent
+    fireEvent.change(slider, { target: { value: '40' } })
+    expect(dial()).toBe('A littleA lot40 %')
+    await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
+    expect(dial()).toBe('A near relative')
+    expect([slider.value, slider.step]).toEqual(['50', '50'])
+    await user.click(screen.getByRole('button', { name: 'Other words' }))
+    expect(dial()).toBe('A littleA lot40 %')
+    expect([slider.value, slider.step]).toEqual(['40', '1'])
+  })
+
+  it('makes them from the words alone at the end of the slider, and says so', async () => {
+    const { user, makeSound } = open()
+    await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
+    const slider = screen.getByRole('slider', { name: 'How far from it' })
+    fireEvent.change(slider, { target: { value: '100' } })
+    expect(slider.getAttribute('aria-valuetext')).toBe('New tries of the same words')
+    await user.click(screen.getByRole('button', { name: /Ten more/ }))
+    expect(await screen.findByRole('button', { name: /^Rope 0, try 10/ })).toBeTruthy()
+    const [, task] = makeSound.mock.lastCall ?? []
+    expect(task?.prompt).toBeTruthy()
+    expect(task).not.toHaveProperty('initAudioUrl')
+    expect(task).not.toHaveProperty('denoise')
+  })
+
+  it('makes none when the sound they begin from cannot be loaded, and says why', async () => {
+    const { user, makeSound } = open()
+    await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
+    vi.mocked(fetch).mockImplementation(async () => new Response(null, { status: 503 }))
+    await user.click(screen.getByRole('button', { name: /Ten more/ }))
+    expect(await screen.findByText('The sound to begin from could not be loaded.')).toBeTruthy()
+    expect(makeSound).not.toHaveBeenCalled()
   })
 
   it('says in words how far off the other words will be', async () => {

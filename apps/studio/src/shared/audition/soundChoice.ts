@@ -46,7 +46,7 @@ export const soundRow = z.strictObject({
   from: bentSound.shape.name,
   /** That sound itself, bent as it was in hand. */
   source: bentSound.pick({ take: true, semitones: true, stretch: true }).optional(),
-  /** How far from it the ten were asked to lie, 0 to 1; the same words made again have no distance. */
+  /** How far from it the ten were asked to lie, 0 to 1. */
   far: z.number().min(0).max(1).optional(),
   /** When it was asked for, in milliseconds since 1970. */
   at: z.number().int().min(0).optional(),

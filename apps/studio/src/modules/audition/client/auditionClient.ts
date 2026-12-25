@@ -21,6 +21,7 @@ import type { MusicChoice } from '../../../shared/audition/musicChoice'
 import type { ScriptChoice } from '../../../shared/audition/scriptChoice'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
 import { pageSchema } from '../../../shared/team'
+import type { WorkerSoundTaskPayload } from '../../../shared/types/sound'
 
 const GAMES = '/audition/games'
 const JOBS = '/generation/jobs'
@@ -34,8 +35,8 @@ const soundJob = z.object({
 /** The memory a sound model takes on a card, in GB. */
 const VRAM_GB = 3
 
-/** A sound as the queue is asked for it: words, whole seconds, and whether it is held. */
-type SoundTask = {
+/** A sound as the queue is asked for it: words, whole seconds, whether it is held, and what it is varied from. */
+export type SoundTask = Pick<WorkerSoundTaskPayload, 'initAudioUrl' | 'denoise'> & {
   readonly prompt: string
   readonly seconds: number
   readonly loop: boolean

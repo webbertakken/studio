@@ -910,9 +910,6 @@ button.app-people {
   font-size: var(--text-label);
   white-space: nowrap;
 }
-.dial[data-off] input {
-  opacity: 0.35;
-}
 .dial input[data-zones]::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 8px;
@@ -1058,6 +1055,14 @@ button.app-people {
 .dial output {
   min-width: 5ch;
   font-variant-numeric: tabular-nums;
+}
+/* As wide for each name, so that the slider stays where the thumb holds it. */
+.dial[data-named] output {
+  flex: none;
+  inline-size: 13ch;
+  color: var(--room-text);
+  line-height: 1.2;
+  white-space: normal;
 }
 .pad-making {
   display: grid;

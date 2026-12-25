@@ -1,6 +1,8 @@
-// Rules: audition.md, Sounds: the same words again and other words are made on a machine, ten at a time; a silent, static
-// or cut sound is made anew; what is under way goes on when the game is opened again.
+// Rules: audition.md, Sounds: the same words again, begun from the sound in hand unless the slider stands at its end, and
+// other words are made on a machine, ten at a time; a silent, static or cut sound is made anew; what is under way goes on
+// when the game is opened again.
 import { describe, expect, it, vi } from 'vitest'
+import { AnotherTry } from '../../../shared/audition/anotherTry'
 import type { NewTake, SoundIdea, Take } from '../../../shared/audition/auditionApi'
 import { Wav } from '../../../shared/audition/ear/wav'
 import { readSheet } from '../../../shared/audition/harbourLights.fixture'
@@ -135,6 +137,46 @@ describe('the same words, another try', () => {
       model: 'stable-audio-3-small-sfx',
       seed: 10,
     })
+  })
+})
+
+describe('the sound the same words begin from', () => {
+  const startsAt = async (far: number | undefined) => {
+    const { maker, queue, idle } = studioOf()
+    await maker.ten({ ...asked, row: { ...row, ...(far === undefined ? {} : { far }) } })
+    await idle()
+    return new Set(queue.mock.calls.map(([order]) => order.start))
+  }
+
+  it('is the one in hand as it was made, and the slider says how far they go from it', async () => {
+    const [near, ...others] = await startsAt(0.2)
+    expect(others).toEqual([])
+    expect(near).toEqual({ file: source.take, denoise: AnotherTry.placeOf(0.2).denoise })
+  })
+
+  it('is none at the end of the slider, nor in a row from before it had one', async () => {
+    expect(await startsAt(1)).toEqual(new Set([null]))
+    expect(await startsAt(undefined)).toEqual(new Set([null]))
+  })
+
+  it('is none for other words', async () => {
+    const { maker, queue, idle } = studioOf()
+    await maker.ten({ ...askedWords, row: { ...askedWords.row, far: 0.2 } })
+    await idle()
+    expect(queue.mock.calls[0]?.[0].start).toBeNull()
+  })
+
+  it('is the same one when a silent sound is made anew', async () => {
+    const { maker, queue, fetched, idle } = studioOf()
+    fetched.mockImplementation(async (job) => ({
+      ok: true as const,
+      value: job === 'job1' ? silence : struck,
+    }))
+    await maker.ten({ ...asked, row: { ...row, far: 0.5 } })
+    await idle()
+    expect(queue).toHaveBeenCalledTimes(11)
+    expect(queue.mock.calls[10]?.[0].start).toEqual(queue.mock.calls[0]?.[0].start)
+    expect(queue.mock.calls[10]?.[0].start?.file).toBe(source.take)
   })
 })
 

@@ -1,11 +1,20 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ApiResult } from '../../../client/api'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
+import { Wav } from '../../../shared/audition/ear/wav'
 import { Take } from '../../../shared/audition/take'
-import { Json } from '../../../shared/kernel'
+import { base64Of, Json } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
-import type { AuditionClient } from './auditionClient'
-import { type Answer, createSoundMaker, SOUND_MODEL, type SoundMaker } from './soundMaker'
+import { INLINE_SOUND } from '../../../shared/types/sound'
+import type { AuditionClient, SoundTask } from './auditionClient'
+import { fetchBytes } from './pageWorld'
+import {
+  type Answer,
+  createSoundMaker,
+  SOUND_MODEL,
+  type SoundMaker,
+  type SoundStart,
+} from './soundMaker'
 import type { SoundsDesk } from './soundsDesk'
 
 /** Joins the maker of more sounds to the studio, to this browser and to the desk that its sounds arrive at. */
@@ -36,6 +45,31 @@ const keptIn = (key: string) => ({
   },
 })
 
+/**
+ * The sound to begin from, as the queue takes it: written into the request, as no machine may open a game's files, and
+ * written anew, as a take may be a file that does not say how long it is, which a machine refuses.
+ */
+const startIn = async (
+  start: SoundStart | null,
+  urlOf: (file: string) => string,
+): Promise<Answer<Pick<SoundTask, 'initAudioUrl' | 'denoise'>>> => {
+  if (start === null) return { ok: true, value: {} }
+  const wav = await fetchBytes(urlOf(start.file)).catch((error: unknown) => {
+    telemetry.degraded('audition', 'a sound to begin from was not loaded', { error })
+    return null
+  })
+  const sound = wav === null ? null : Wav.read(new Uint8Array(wav))
+  return sound === null
+    ? { ok: false, why: 'The sound to begin from could not be loaded.' }
+    : {
+        ok: true,
+        value: {
+          initAudioUrl: `${INLINE_SOUND}${base64Of(Wav.write(sound))}`,
+          denoise: start.denoise,
+        },
+      }
+}
+
 type Props = {
   readonly game: string
   readonly sheet: CueSheet
@@ -48,16 +82,20 @@ export const useSoundMaker = ({ game, sheet, client, desk }: Props): SoundMaker 
     createSoundMaker({
       ideas: async (moment, from, far) =>
         answered(await client.ideas(game, moment, { from, far }), ({ ideas }) => ideas),
-      queue: async ({ prompt, seed, ...length }) =>
-        answered(
+      queue: async ({ prompt, seed, start, ...length }) => {
+        const from = await startIn(start, (file) => client.fileUrl(game, file))
+        if (!from.ok) return from
+        return answered(
           await client.makeSound(SOUND_MODEL, {
             prompt,
             seed,
             loop: length.loop,
             seconds: Take.askedSeconds(length),
+            ...from.value,
           }),
           ({ id }) => id,
-        ),
+        )
+      },
       look: async (job) => answered(await client.soundJob(job), (one) => one),
       fetch: async (job) => {
         const response = await fetch(client.soundJobUrl(job)).catch(() => null)
