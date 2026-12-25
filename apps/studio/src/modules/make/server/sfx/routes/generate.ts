@@ -27,6 +27,7 @@ import {
   SOUND_MODEL_ID,
 } from '../../../../../shared/types/sound'
 import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
+import { StartSound } from '../../../../generation/server/startSound'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
 import { generateSoundEffect } from '../providers/elevenlabs'
 import {
@@ -40,7 +41,6 @@ import {
   type SoundStart,
   type SoundTake,
 } from '../soundTakes'
-import { StartSound } from '../startSound'
 
 export type SfxEnv = StudioAuthEnv & {
   ASSETS: Fetcher

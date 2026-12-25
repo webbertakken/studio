@@ -75,7 +75,10 @@ const readsInput = (
  * A queued job as its row states it, the kind not yet checked: what the dispatcher is told of a
  * job (`doClient.ts`). `DoMessage.jobCreated` makes a `QueuedJob` of it, or refuses it.
  */
-export type QueuedJobNotice = Omit<QueuedJob, 'kind'> & { readonly kind: string }
+export type QueuedJobNotice = Omit<QueuedJob, 'kind' | 'taskInput'> & {
+  readonly kind: string
+  readonly taskInput: string | null
+}
 
 /** What a job asks of a worker, as its row states it. */
 type WorkAsked = {

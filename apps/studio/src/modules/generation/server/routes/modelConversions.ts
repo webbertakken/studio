@@ -95,6 +95,7 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
         vramGbEstimate: 0,
         kind: KIND,
         modelSource: modelSourceJson,
+        taskInput: null,
       }),
     )
     return c.json({ conversion: { id, gameId, assetName: `${gameId}/${KIND}/${id}` } }, 201)

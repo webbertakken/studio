@@ -38,7 +38,9 @@ import { jobStatusOf } from '../jobStatus'
 import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import { RunInputs } from '../roles/runInputs'
+import { StartSound } from '../startSound'
 import type { GraphicsApp } from '../types'
+import { taskInputOf } from '../WorkerConnections/candidateSelection'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
 import { defer, extractPromptFromTask } from './queueTasks'
 import { nowIso } from './timestamps'
@@ -353,6 +355,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
     if (refusal !== null) return c.json({ error: refusal, code: 'bad_asset' }, 400)
     const closed = OwnersProjects.refusal(c.get('role'), gameId)
     if (closed !== null) return c.json(closed, 403)
+    const startRefusal = StartSound.refusalIn(body.task)
+    if (startRefusal !== null) return c.json({ error: startRefusal }, 400)
     const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
     const vramGbEstimate = body.vramGbEstimate ?? 0
     const database = c.get('database')
@@ -372,6 +376,11 @@ export const queueRoutes = new Hono<GraphicsApp>()
       [body.model],
       OverrideHolder.ownOf(c.get('uid'), c.get('app')),
     )
+    const task = await StartSound.storedIn(
+      c.env.STUDIO_ASSETS,
+      { id, game: gameId, origin: c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin },
+      body.task,
+    )
     const written = await database
       .insert(graphicsJobs)
       .values({
@@ -384,7 +393,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         attempts: 0,
         prompt,
         kind: body.task.kind,
-        task: JSON.stringify(withParameterDefaults(body.task, overrides.get(body.model) ?? {})),
+        task: JSON.stringify(withParameterDefaults(task, overrides.get(body.model) ?? {})),
         maker: JobMaker.stored(callerOf(c).maker),
       })
       .onConflictDoUpdate({
@@ -428,6 +437,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         vramGbEstimate,
         kind: body.task.kind,
         modelSource: modelSourceJson,
+        taskInput: taskInputOf(JSON.stringify(task)),
       }),
     )
     return c.json({ id, gameId, kind: body.task.kind, assetName }, 201)
@@ -471,6 +481,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         vramGbEstimate: row.vramGbEstimate,
         kind: row.kind,
         modelSource: row.modelSource,
+        taskInput: taskInputOf(row.task),
       }),
     )
     return c.json({ status: 'queued' })

@@ -567,6 +567,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
             vramGbEstimate,
             kind,
             modelSource: JSON.stringify(modelSource),
+            taskInput: null,
           }),
         )
       } catch {
@@ -577,6 +578,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
           vramGbEstimate,
           kind,
           modelSource: JSON.stringify(modelSource),
+          taskInput: null,
         })
       }
     }

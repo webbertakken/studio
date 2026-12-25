@@ -20,7 +20,7 @@ import {
 } from '../../../../shared/types/sound'
 import { enqueueGraphicsJob } from '../../../generation/server/enqueue'
 import type { OwnHolder } from '../../../generation/server/modelParameterStore'
-import { StartSound } from './startSound'
+import { StartSound } from '../../../generation/server/startSound'
 
 /** The queue's folder for a sound job's takes: its kind (generation-queue.md, "Completion"). */
 const SOUND_ASSET_TYPE = 'sound'

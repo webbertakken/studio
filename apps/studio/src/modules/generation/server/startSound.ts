@@ -1,7 +1,8 @@
-import { AssetMedia } from '../../../../server/storage/assetMedia'
-import { bytesFromBase64 } from '../../../../shared/kernel'
-import { SoundLimits } from '../../../../shared/types/sound'
-import { RunInputs } from '../../../generation/server/roles/runInputs'
+import { AssetMedia } from '../../../server/storage/assetMedia'
+import type { WorkerTaskPayload } from '../../../shared'
+import { bytesFromBase64 } from '../../../shared/kernel'
+import { SoundLimits } from '../../../shared/types/sound'
+import { RunInputs } from './roles/runInputs'
 
 /**
  * The sound another one is varied from (docs/specs/009-generation/models-and-profiles.md, "Sound model"): one of this
@@ -28,6 +29,18 @@ const inlineRefusal = (inline: string): string | null => {
   return AssetMedia.contentTypeOf({ type: 'sound', ext: 'wav', data }).ok ? null : NOT_INLINE
 }
 
+/** A job, and the origin its worker finds the studio at. */
+type Job = { readonly id: string; readonly game: string; readonly origin: string }
+
+/** Where the worker of `job` fetches the sound: a sound that came with the request is stored for it first. */
+const addressFor = async (bucket: R2Bucket, job: Job, address: string): Promise<string> => {
+  const bytes = isInline(address) ? bytesIn(address) : null
+  if (bytes === null) return address
+  const place = RunInputs.place(job.origin, { gameId: job.game, runId: job.id }, 'sound')
+  await bucket.put(place.storageKey, bytes, { httpMetadata: { contentType: 'audio/wav' } })
+  return place.url
+}
+
 export const StartSound = {
   /** The address as a job may hold it, from what a request asked `here`, or why it is refused. */
   read: (
@@ -42,16 +55,21 @@ export const StartSound = {
     return url?.origin === new URL(here).origin ? { address: url.href } : { refusal: NOT_INLINE }
   },
 
-  /** Where the worker of `job` fetches the sound: a sound that came with the request is stored for it first. */
-  addressFor: async (
+  addressFor,
+
+  /** Why the sound that comes with `task` is refused; null when none comes with it, or it may. */
+  refusalIn: (task: WorkerTaskPayload): string | null =>
+    task.kind === 'sound' && task.initAudioUrl !== undefined && isInline(task.initAudioUrl)
+      ? inlineRefusal(task.initAudioUrl)
+      : null,
+
+  /** `task` as the queue keeps it: a sound that came with it is stored, and named by its address. */
+  storedIn: async (
     bucket: R2Bucket,
-    job: { readonly id: string; readonly game: string; readonly origin: string },
-    address: string,
-  ): Promise<string> => {
-    const bytes = isInline(address) ? bytesIn(address) : null
-    if (bytes === null) return address
-    const place = RunInputs.place(job.origin, { gameId: job.game, runId: job.id }, 'sound')
-    await bucket.put(place.storageKey, bytes, { httpMetadata: { contentType: 'audio/wav' } })
-    return place.url
-  },
+    job: Job,
+    task: WorkerTaskPayload,
+  ): Promise<WorkerTaskPayload> =>
+    task.kind === 'sound' && task.initAudioUrl !== undefined
+      ? { ...task, initAudioUrl: await addressFor(bucket, job, task.initAudioUrl) }
+      : task,
 } as const
