@@ -102,7 +102,7 @@ One moment stands on the screen: what happens on the left, what may be heard on 
 ### Sounds
 
 - The moment's film plays beside the thirty, and starts anew with each sound, so that the two meet at the instant it is
-  heard. A ring marks the place.
+  heard. A ring marks the place. A picture is cut to its row, and that place stays in sight.
 - The film is shown close by, or in the round it was filmed in. There each sound meets the next place the moment has.
 - The thirty stand in three rows of ten, each a pad with its key, its shape and its name. A press plays it at once and
   takes it in hand. A pad not heard yet has a dot, one in the pool is filled and has a tick.

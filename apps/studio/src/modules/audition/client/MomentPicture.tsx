@@ -70,6 +70,8 @@ const closeBy = ({ picture }: Moment, urlOf: UrlOf): Shown =>
         where: picture.where,
       }
 
+const percent = (part: number) => `${part * 100}%`
+
 export const MomentPicture = (props: Props) => {
   const { moment, round, view, onView, urlOf, sounding, onPress } = props
   const film = useRef<HTMLVideoElement>(null)
@@ -78,6 +80,9 @@ export const MomentPicture = (props: Props) => {
   const isInRound = Boolean(place)
   const shown = place ? inRound(place, urlOf) : closeBy(moment, urlOf)
   const since = sounding !== null && sounding.seconds > 0 ? sounding.since : null
+  const [left, top] = [percent(shown.where?.x ?? 0.5), percent(shown.where?.y ?? 0.5)]
+  // A picture fills its row and is cut to it: by its own place, so that the place stays in sight and under its ring.
+  const style = { objectPosition: `${left} ${top}` }
 
   // The round stands at the place before anything is heard; close by, the poster does.
   useEffect(() => {
@@ -112,6 +117,7 @@ export const MomentPicture = (props: Props) => {
             key={shown.film}
             ref={film}
             src={shown.film}
+            style={style}
             {...(shown.still === null ? {} : { poster: shown.still })}
             muted
             playsInline
@@ -120,7 +126,7 @@ export const MomentPicture = (props: Props) => {
             height={600}
           />
         ) : shown.still !== null ? (
-          <img src={shown.still} alt="" width={800} height={600} />
+          <img src={shown.still} alt="" width={800} height={600} style={style} />
         ) : (
           <span className="no-picture">
             <ImageOff aria-hidden />
@@ -129,12 +135,7 @@ export const MomentPicture = (props: Props) => {
           </span>
         )}
         {since !== null && shown.where ? (
-          <span
-            key={since}
-            className="ring"
-            style={{ left: `${shown.where.x * 100}%`, top: `${shown.where.y * 100}%` }}
-            aria-hidden
-          />
+          <span key={since} className="ring" style={{ left, top }} aria-hidden />
         ) : null}
       </button>
       {round.length > 0 ? <Views view={view} onView={onView} /> : null}
