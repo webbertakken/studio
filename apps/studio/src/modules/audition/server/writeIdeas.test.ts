@@ -79,6 +79,28 @@ describe('ten other ideas', () => {
     expect(await spent()).toEqual([{ call: 'sounds', model: TEXT_MODEL, ok: 1, neurons: 35 }])
   })
 
+  it('know the thirty and the latest that were made since, each name once', async () => {
+    const madeAt = (place: number, name: string, at: number) =>
+      studio.env.STUDIO_DB.prepare(
+        `INSERT INTO auditionTake (gameId, momentId, file, place, name, prompt, model, seed, madeBy, madeAt)
+         SELECT gameId, momentId, ?, ?, ?, prompt, model, seed, madeBy, ? FROM auditionTake LIMIT 1`,
+      ).bind(`${name}.wav`, place, name, at)
+    await studio.env.STUDIO_DB.batch([
+      ...Array.from({ length: 70 }, (_, index) =>
+        madeAt(39 - (index % 10), `Oar ${index}`, index + 1),
+      ),
+      madeAt(30, 'Rope 4, try 1', 71),
+      madeAt(31, 'Rope 4, try 2', 72),
+    ])
+    await ask()
+    const said = run.mock.calls[0]?.[1].messages[1]?.content ?? ''
+    const names = /He has these already: (.*)\./.exec(said)?.[1]?.split(', ') ?? []
+    expect(names.slice(0, 2)).toEqual(['Rope 4', 'Oar 11'])
+    expect(names.at(-1)).toBe('Oar 69')
+    expect(new Set(names).size).toBe(names.length)
+    await studio.env.STUDIO_DB.prepare('DELETE FROM auditionTake WHERE place >= 30').run()
+  })
+
   it('are asked for again when an answer does not read, and refused after the third', async () => {
     run.mockResolvedValue({ response: 'I would rather not.', usage: { neurons: 9 } })
     expect((await ask()).status).toBe(502)

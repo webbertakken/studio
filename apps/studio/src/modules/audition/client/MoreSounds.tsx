@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChosenSound } from '../../../shared/audition/auditionApi'
 import { OtherWords } from '../../../shared/audition/otherWords'
-import type { Way } from '../../../shared/audition/soundChoice'
+import type { SoundRow, Way } from '../../../shared/audition/soundChoice'
+import { SoundNames } from '../../../shared/audition/soundNames'
+import type { Known } from './ears'
 import { handsFree } from './handsFree'
-import { MomentChoice } from './momentChoice'
-import { Pads, type PadsProps } from './Pads'
+import { MomentWords } from './momentWords'
+import { Pad } from './Pad'
+import { NO_SHAPE, Pads, type PadsProps } from './Pads'
 import { type MakingRow, secondsUntil, type SoundMaker } from './soundMaker'
+import { SoundRows } from './soundRows'
 import type { SoundsDesk, StandingSound } from './soundsDesk'
 import { glide } from './stillness'
+import { useComesNear } from './useComesNear'
 
-/** Three ways to more like the sound in hand, and the rows of ten that came of them. */
+/**
+ * Three ways to more like the sound in hand, and the rows of ten that came of them: the latest first, each behind the
+ * sound it was made from, so that a person goes on from any sound to the next until it is the one.
+ */
 
 const WAYS: Readonly<Record<Way, { readonly name: string; readonly takes: string }>> = {
   bend: { name: 'Bent a little', takes: 'at once' },
@@ -18,12 +25,18 @@ const WAYS: Readonly<Record<Way, { readonly name: string; readonly takes: string
 }
 const IN_ORDER = ['bend', 'again', 'words'] as const
 
-type Props = Pick<PadsProps, 'desk' | 'known'> & { readonly maker: SoundMaker }
+type Props = Pick<PadsProps, 'desk' | 'known'> & {
+  readonly maker: SoundMaker
+  /** Fetches sounds, so that their shapes are drawn and a press plays them at once. */
+  readonly learn: (files: readonly string[]) => void
+}
+
+const percentOf = (far: number): string => `${Math.round(far * 100)} %`
 
 const farWords = (way: Way, far: number): string =>
-  way === 'words' ? OtherWords.distanceOf(far).name : `${Math.round(far * 100)} %`
+  way === 'words' ? `${percentOf(far)}: ${OtherWords.distanceOf(far).name}` : percentOf(far)
 
-const Asking = ({ desk, maker }: Omit<Props, 'known'>) => {
+const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
   const [way, setWay] = useState<Way>('bend')
   const [percent, setPercent] = useState(20)
   const { hand, moment } = desk.get()
@@ -33,20 +46,16 @@ const Asking = ({ desk, maker }: Omit<Props, 'known'>) => {
   // The same words made again have no distance: only another beginning.
   const isDialOff = isShut || way === 'again'
   const far = percent / 100
-  const underway = maker.underway(moment)
-  const full = MomentChoice.fullOf(desk.choiceAt(moment), underway)
 
   const tenMore = () => {
-    if (source === null) return
     if (way === 'bend') {
-      desk.bendTen(far, underway)
+      desk.bendTen(far)
       return
     }
+    const row = desk.begin(way, far)
+    if (source === null || row === null) return
     const { name, prompt } = source
-    const before = desk
-      .choiceAt(moment)
-      .more.filter((one) => one.row.way === 'again' && one.row.from === name).length
-    void maker.ten({ moment, way, from: { name, prompt }, far, before })
+    void maker.ten({ moment, row, from: { name, prompt }, names: [...desk.takeNames().values()] })
   }
 
   return (
@@ -84,12 +93,12 @@ const Asking = ({ desk, maker }: Omit<Props, 'known'>) => {
             onChange={(event) => setPercent(Number(event.target.value))}
           />
           <span>A lot</span>
+          <output>{way === 'again' ? '' : percentOf(far)}</output>
         </label>
         <button
           type="button"
           className="more-go"
-          disabled={isShut || full !== null || asking !== null}
-          title={full ?? undefined}
+          disabled={isShut || asking !== null}
           {...handsFree}
           onClick={tenMore}
         >
@@ -100,37 +109,23 @@ const Asking = ({ desk, maker }: Omit<Props, 'known'>) => {
   )
 }
 
-type Row = {
-  readonly id: string
-  readonly way: Way
-  readonly from: string
+type Row = SoundRow & {
   readonly sounds: readonly StandingSound[]
   readonly making: MakingRow | null
 }
 
-/** The rows in the order they came: those that stand, each with what is still to come, then those that only began. */
-const rowsOf = (
-  { more }: ChosenSound,
-  standing: readonly StandingSound[],
-  making: readonly MakingRow[],
-): readonly Row[] => {
-  const begun = new Map(
-    [...more.map((one) => one.row), ...making].map(({ id, way, from }) => [id, { id, way, from }]),
-  )
-  return [...begun.values()].map((row) => ({
+/** The rows of the moment that is open, the latest first: those that stand, each with what is still to come. */
+const rowsAt = (desk: SoundsDesk, maker: SoundMaker): readonly Row[] => {
+  const { moment } = desk.get()
+  const { more } = desk.choiceAt(moment)
+  const making = maker.get().rows.filter((one) => one.moment === moment)
+  const sounds = Map.groupBy(desk.more(), (_, index) => more[index]?.row.id)
+  return SoundRows.latestFirst<SoundRow>([...more.map((one) => one.row), ...making]).map((row) => ({
     ...row,
-    sounds: standing.filter((_, index) => more[index]?.row.id === row.id),
+    sounds: sounds.get(row.id) ?? [],
     making: making.find((one) => one.id === row.id) ?? null,
   }))
 }
-
-/** "Knot on wood, higher" stands under "Knot on wood" as "Higher". */
-const shortName =
-  (from: string) =>
-  ({ name }: StandingSound): string =>
-    name.startsWith(`${from}, `)
-      ? name.slice(from.length + 2).replace(/^./, (letter) => letter.toUpperCase())
-      : name
 
 const ToCome = ({ wanted, waits }: MakingRow) =>
   wanted.map(({ place }, index) => (
@@ -139,71 +134,132 @@ const ToCome = ({ wanted, waits }: MakingRow) =>
     </span>
   ))
 
-type RowProps = Props & { readonly row: Row }
+/** How a row was asked for: the way and how far. */
+const askedOf = ({ way, far }: SoundRow): string =>
+  far === undefined ? WAYS[way].name : `${WAYS[way].name}, ${farWords(way, far)}`
 
-const MoreRow = ({ row, desk, known, maker }: RowProps) => (
-  <div className="more-row">
-    <p className="side-word">
-      <b>{row.from}</b>
-      <span>
-        {WAYS[row.way].name.toLowerCase()}
-        <button
-          type="button"
-          className="more-clear"
-          aria-label={`Clear the row of ${row.from}, ${WAYS[row.way].name.toLowerCase()}`}
-          {...handsFree}
-          onClick={() => {
-            void maker.stop(row.id)
-            if (row.sounds.length > 0) desk.clearRow(row.id)
-          }}
-        >
-          Clear
-        </button>
-      </span>
-      {row.making?.waits ? <span className="more-waits">{row.making.waits}</span> : null}
-    </p>
-    <div className="thirty thirty-one">
-      <Pads
-        desk={desk}
-        sounds={row.sounds}
-        known={known}
-        mayChoose
-        labels={false}
-        nameOf={shortName(row.from)}
-      />
-      {row.making === null ? null : <ToCome {...row.making} />}
-    </div>
-  </div>
-)
-
-const rowsAt = (desk: SoundsDesk, maker: SoundMaker): readonly Row[] => {
-  const { moment } = desk.get()
-  const making = maker.get().rows.filter((one) => one.moment === moment)
-  return rowsOf(desk.choiceAt(moment), desk.more(), making)
+/** How the sound a row was made from was bent itself; null for one as it was made. */
+const bentOf = ({ source }: SoundRow): string | null => {
+  const bent = [
+    source && source.semitones !== 0 ? `pitch ${MomentWords.pitch(source.semitones)}` : null,
+    source && source.stretch !== 1 ? `length ${MomentWords.length(source.stretch)}` : null,
+  ].filter((words) => words !== null)
+  return bent.length === 0 ? null : `From ${bent.join(', ')}`
 }
 
-/** Brings a row that has just come into view, as it may begin under the foot of the page. */
-const useNewRowInView = (moment: string, count: number) => {
+type SourceProps = {
+  readonly desk: SoundsDesk
+  readonly sound: StandingSound
+  readonly known: Known | null | undefined
+}
+
+/** The sound a row was made from, before its ten: a press plays it, to hear what became of it. */
+const Source = ({ desk, sound, known }: SourceProps) => {
+  const { hand, sounding } = desk.get()
+  return (
+    <div className="more-source">
+      <Pad
+        desk={desk}
+        sound={sound}
+        name={sound.name}
+        label={null}
+        shape={known?.shape ?? NO_SHAPE}
+        isHeard
+        isIn={desk.isIn({ take: sound.file, semitones: sound.semitones, stretch: sound.stretch })}
+        isInHand={hand?.id === sound.id}
+        mayChoose
+        sounding={sounding?.id === sound.id ? sounding : null}
+      />
+    </div>
+  )
+}
+
+type RowProps = Props & {
+  readonly row: Row
+  /** What the takes of the moment are called, by their files. */
+  readonly takeNames: ReadonlyMap<string, string>
+}
+
+const MoreRow = ({ row, desk, known, maker, learn, takeNames }: RowProps) => {
+  const [place, isNear] = useComesNear<HTMLDivElement>()
+  const source = desk.sourceOf(row)
+  const files = [...new Set([...(source ? [source] : []), ...row.sounds].map((one) => one.file))]
+  const wanted = files.join(' ')
+  useEffect(() => {
+    if (isNear && wanted !== '') learn(wanted.split(' '))
+  }, [isNear, wanted, learn])
+  const bent = bentOf(row)
+  return (
+    <div className="more-row" ref={place}>
+      <div className="more-from" data-kept={source !== null || undefined}>
+        {source === null ? null : (
+          <Source desk={desk} sound={source} known={known.get(source.file)} />
+        )}
+        <div className="side-word">
+          {source === null ? <b>{row.from}</b> : null}
+          <span className="more-asked">{askedOf(row)}</span>
+          {bent === null ? null : <span>{bent}</span>}
+          {row.making?.waits ? <span className="more-waits">{row.making.waits}</span> : null}
+          <button
+            type="button"
+            className="more-clear"
+            aria-label={`Clear the row of ${row.from}, ${WAYS[row.way].name.toLowerCase()}`}
+            {...handsFree}
+            onClick={() => {
+              void maker.stop(row.id)
+              if (row.sounds.length > 0) desk.clearRow(row.id)
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+      <div className="thirty thirty-one">
+        <Pads
+          desk={desk}
+          sounds={row.sounds}
+          known={known}
+          mayChoose
+          labels={false}
+          nameOf={({ name, file }) => SoundNames.short(row.way, name, takeNames.get(file) ?? '')}
+        />
+        {row.making === null ? null : <ToCome {...row.making} />}
+      </div>
+    </div>
+  )
+}
+
+/** Brings a row that has just come into view: it stands first, and the person may be further down. */
+const useLatestInView = (moment: string, latest: string | undefined, count: number) => {
   const rows = useRef<HTMLDivElement>(null)
-  const seen = useRef({ moment, count })
+  const seen = useRef({ moment, latest, count })
   useEffect(() => {
     const before = seen.current
-    seen.current = { moment, count }
-    if (before.moment === moment && count > before.count)
-      rows.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: glide() })
-  }, [moment, count])
+    seen.current = { moment, latest, count }
+    if (before.moment === moment && before.latest !== latest && count > before.count)
+      rows.current?.firstElementChild?.scrollIntoView({ block: 'nearest', behavior: glide() })
+  }, [moment, latest, count])
   return rows
 }
 
-export const MoreSounds = ({ desk, known, maker }: Props) => {
+export const MoreSounds = ({ desk, known, maker, learn }: Props) => {
   const rows = rowsAt(desk, maker)
-  const list = useNewRowInView(desk.get().moment, rows.length)
+  const takeNames = desk.takeNames()
+  const list = useLatestInView(desk.get().moment, rows[0]?.id, rows.length)
   return (
     <>
       <Asking desk={desk} maker={maker} />
       <div className="more-rows" ref={list}>
         {rows.map((row) => (
-          <MoreRow key={row.id} row={row} desk={desk} known={known} maker={maker} />
+          <MoreRow
+            key={row.id}
+            row={row}
+            desk={desk}
+            known={known}
+            maker={maker}
+            learn={learn}
+            takeNames={takeNames}
+          />
         ))}
       </div>
     </>

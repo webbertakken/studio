@@ -105,7 +105,16 @@ One moment stands on the screen: what happens on the left, what may be heard on 
   - **Bent a little**: the same sound at other pitches and lengths, there at once;
   - **Same words, another try**: the same words made again, each from another beginning. The slider rests;
   - **Other words**: new words for the same moment, from close to these to far from them.
-- "Ten more" says before it is pressed how long it takes. The ten stand under the thirty, up to thirty more.
+- "Ten more" says before it is pressed how long it takes. The ten stand under the thirty in a row of their own.
+- A sound is refined from any sound: ten more of one, ten more of one of those, and so on. There is no most.
+  - Each step goes on from the sound as it is in hand, with its pitch and its length. What a machine makes from a bent
+    sound is bent the same.
+  - The latest row stands first, right under the ways to more. Older rows move down.
+  - Before its ten, a row shows the sound it was made from, which a press plays, and how it was asked for: the way, how
+    far, and the pitch and length of that sound.
+  - On a desk the ways to more stay on the screen however far down a person scrolls.
+  - A name says the last step, never the whole way there: "Knot on wood, higher", "Knot on wood, try 12".
+  - A row's sounds are fetched when it comes near the screen, and only a pad that changed is drawn anew.
 - What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static or cut sound
   is made anew, twice at most.
 - A row that is being made says what it waits for, goes on without the page, and stands there when the same browser opens

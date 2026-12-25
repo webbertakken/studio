@@ -69,9 +69,10 @@ const Pool = ({ choice, wish, mayChoose, desk }: PoolProps) => (
 type Props = Pick<PadsProps, 'desk' | 'known' | 'mayChoose'> & {
   readonly moment: Moment
   readonly maker: SoundMaker
+  readonly learn: (files: readonly string[]) => void
 }
 
-export const SoundsRow = ({ desk, known, mayChoose, moment, maker }: Props) => {
+export const SoundsRow = ({ desk, known, mayChoose, moment, maker, learn }: Props) => {
   const sounds = desk.thirty()
   return (
     <>
@@ -92,7 +93,7 @@ export const SoundsRow = ({ desk, known, mayChoose, moment, maker }: Props) => {
             mayChoose={mayChoose}
             desk={desk}
           />
-          {mayChoose ? <MoreSounds desk={desk} known={known} maker={maker} /> : null}
+          {mayChoose ? <MoreSounds desk={desk} known={known} maker={maker} learn={learn} /> : null}
         </div>
       )}
     </>

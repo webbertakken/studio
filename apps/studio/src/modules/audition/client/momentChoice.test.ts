@@ -1,7 +1,7 @@
 // Rules: audition.md, Sounds: the pool holds 1 to 8 sounds, a change opens a settled moment again, and a sound bent a
 // little is there at once.
 import { describe, expect, it } from 'vitest'
-import { MORE_MOST, SoundChoice } from '../../../shared/audition/soundChoice'
+import { SoundChoice, type SoundRow } from '../../../shared/audition/soundChoice'
 import { MomentChoice } from './momentChoice'
 
 const knot = {
@@ -59,22 +59,26 @@ describe('settling a moment', () => {
 })
 
 describe('a sound bent a little', () => {
-  const at = (far: number, row = 'row', underway = 0) => ({ far, row, underway })
+  const asked = (far: number, from: Partial<typeof knot> = {}, id = 'row'): SoundRow => {
+    const { take, name, semitones, stretch } = { ...knot, ...from }
+    return { id, way: 'bend', from: name, source: { take, semitones, stretch }, far, at: 1 }
+  }
+  const tenOf = (far: number, from: Partial<typeof knot> = {}) =>
+    MomentChoice.bend(SoundChoice.none, asked(far, from), 'Knot on wood').more
 
   it('gives ten that differ from it and from one another, named by what was done', () => {
     for (const far of [0, 0.5, 1]) {
-      const ten = MomentChoice.bend(SoundChoice.none, knot, at(far)).choice.more
+      const ten = tenOf(far)
       const ways = new Set(ten.map((one) => `${one.semitones}/${one.stretch}`))
       expect(ways.size).toBe(10)
       expect(ways.has('0/1')).toBe(false)
       expect(ten[0]!.name).toBe('Knot on wood, higher')
-      expect(SoundChoice.saved.safeParse({ ...SoundChoice.none, more: ten }).success).toBe(true)
+      expect(ten[0]!.row).toEqual(asked(far))
     }
   })
 
   it('says which of a row are bent less than the others', () => {
-    const { more } = MomentChoice.bend(SoundChoice.none, knot, at(0.4)).choice
-    expect(more.map((one) => one.name.replace('Knot on wood, ', ''))).toEqual([
+    expect(tenOf(0.4).map((one) => one.name.replace('Knot on wood, ', ''))).toEqual([
       'higher',
       'lower',
       'shorter',
@@ -89,36 +93,43 @@ describe('a sound bent a little', () => {
   })
 
   it('goes further as the slider does', () => {
-    const reach = (far: number) =>
-      Math.max(
-        ...MomentChoice.bend(SoundChoice.none, knot, at(far)).choice.more.map((one) =>
-          Math.abs(one.semitones),
-        ),
-      )
+    const reach = (far: number) => Math.max(...tenOf(far).map((one) => Math.abs(one.semitones)))
     expect([reach(0), reach(1)]).toEqual([1, 7])
   })
 
-  it('stands up to thirty under the thirty, and refuses more in words', () => {
-    const thirty = [0, 1, 2].reduce(
-      (choice, round) =>
-        MomentChoice.bend(choice, round === 1 ? gull : knot, at(round / 2, `row${round}`)).choice,
-      SoundChoice.none,
-    )
-    expect(thirty.more).toHaveLength(MORE_MOST)
-    const { choice, refusal } = MomentChoice.bend(thirty, gull, at(0.3))
-    expect(choice).toBe(thirty)
-    expect(refusal).toBe('Thirty more stand here already. Clear a row first.')
+  it('goes on from a sound that is bent already, and names only the last step', () => {
+    const [higher, lower] = tenOf(0, { name: 'Knot on wood, higher', semitones: 4, stretch: 1.2 })
+    expect(higher).toMatchObject({ semitones: 5, stretch: 1.2, name: 'Knot on wood, higher' })
+    expect(lower).toMatchObject({ semitones: 3, stretch: 1.2, name: 'Knot on wood, lower' })
   })
 
-  it('leaves room for the sounds that are still being made', () => {
-    const { choice } = MomentChoice.bend(SoundChoice.none, knot, at(0.3))
-    expect(MomentChoice.bend(choice, gull, at(0.3, 'next', 10)).refusal).toBeNull()
-    expect(MomentChoice.bend(choice, gull, at(0.3, 'next', 11)).refusal).toContain('Clear a row')
+  it('has ten apart from it and from one another wherever it stands, and may be saved', () => {
+    for (const far of [0, 0.2, 0.5, 0.8, 1])
+      for (const semitones of [-12, -11, -5, 0, 7, 12])
+        for (const stretch of [0.5, 0.55, 0.88, 1, 1.37, 1.95, 2]) {
+          const ten = tenOf(far, { semitones, stretch })
+          const ways = new Set(ten.map((one) => `${one.semitones}/${one.stretch}`))
+          expect(ways.size).toBe(10)
+          expect(ways.has(`${semitones}/${stretch}`)).toBe(false)
+          expect(ten.every((one) => one.name.length > 'Knot on wood, '.length)).toBe(true)
+          expect(SoundChoice.saved.safeParse({ ...SoundChoice.none, more: ten }).success).toBe(true)
+        }
+  })
+
+  it('is refined a hundred times over, and every row stays', () => {
+    let choice = SoundChoice.none
+    let from: Partial<typeof knot> = {}
+    for (let round = 0; round < 100; round += 1) {
+      choice = MomentChoice.bend(choice, asked(0.3, from, `row${round}`), 'Knot on wood')
+      from = { ...choice.more.at(round % 2 === 0 ? -10 : -7)! }
+    }
+    expect(choice.more).toHaveLength(1000)
+    expect(SoundChoice.saved.safeParse(choice).success).toBe(true)
   })
 
   it('goes away by its row, and stays in the pool', () => {
-    const one = MomentChoice.bend(SoundChoice.none, knot, at(0.3)).choice
-    const two = MomentChoice.bend(one, gull, at(0.3, 'next')).choice
+    const one = MomentChoice.bend(SoundChoice.none, asked(0.3), knot.name)
+    const two = MomentChoice.bend(one, asked(0.3, gull, 'next'), gull.name)
     const [bent] = two.more
     const chosen = MomentChoice.press(two, { ...bent!, gain: 1 }).choice
     const left = MomentChoice.clearRow(chosen, 'row')

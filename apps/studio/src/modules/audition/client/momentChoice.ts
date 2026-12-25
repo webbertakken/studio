@@ -2,11 +2,12 @@ import { POOL_MOST } from '../../../shared/audition/cueSheet'
 import {
   type BentSound,
   type MadeSound,
-  MORE_MOST,
   type PooledSound,
   type SoundChoice,
+  type SoundRow,
   STRETCH,
 } from '../../../shared/audition/soundChoice'
+import { SoundNames } from '../../../shared/audition/soundNames'
 
 /**
  * What a press does to the choice of one moment (docs/specs/010-audition/audition.md, Sounds). Every step answers a new
@@ -26,13 +27,26 @@ const idOf = ({ take, semitones, stretch }: Pick<HeldSound, 'take' | 'semitones'
 
 type Bend = Pick<BentSound, 'semitones' | 'stretch'>
 
-const TEN = 10
+/** The most a sound is bent up or down, in semitones. */
+const PITCH_MOST = 12
 
-/** Ten bends that lie round a sound: from hardly (`far` 0) to more than half an octave and half as long again (1). */
-const bendsOf = (far: number): readonly Bend[] => {
+const between = (least: number, value: number, most: number): number =>
+  Math.min(most, Math.max(least, value))
+
+const hundredths = (value: number): number => Math.round(value * 100) / 100
+
+/**
+ * Ten bends that lie round a sound as it is bent already: from hardly (`far` 0) to more than half an octave and half as
+ * long again (1). Near the end of what can be bent they lie round the nearest place that has room for all ten.
+ */
+const bendsOf = (from: Bend, far: number): readonly Bend[] => {
   const full = 1 + Math.round(6 * far)
   const half = Math.round(full / 2)
-  const by = 0.12 + 0.4 * far
+  const by = Math.min(0.5, 0.12 + 0.4 * far)
+  const middle: Bend = {
+    semitones: between(full - PITCH_MOST, from.semitones, PITCH_MOST - full),
+    stretch: between(STRETCH.least / (1 - by), from.stretch, STRETCH.most / (1 + by)),
+  }
   const spread: readonly (readonly [semitones: number, stretch: number])[] = [
     [full, 1],
     [-full, 1],
@@ -45,18 +59,25 @@ const bendsOf = (far: number): readonly Bend[] => {
     [half, 1 + by / 2],
     [-half, 1 - by / 2],
   ]
-  return spread.map(([semitones, stretch]) => ({
-    semitones,
-    stretch: Math.max(STRETCH.least, Math.round(stretch * 100) / 100),
-  }))
+  const at = (semitones: number, times: number): Bend => ({
+    semitones: middle.semitones + semitones,
+    stretch: between(STRETCH.least, hundredths(middle.stretch * times), STRETCH.most),
+  })
+  return spread.map(([semitones, times]) => {
+    const bend = at(semitones, times)
+    const isItself = bend.semitones === from.semitones && bend.stretch === hundredths(from.stretch)
+    return isItself ? at(0, 1) : bend
+  })
 }
 
-/** What was done to a sound, in words; `full` is the most that its row is bent. */
-const wordsOf = ({ semitones, stretch }: Bend, full: number): string => {
+/** What was done to `from`, in words; `full` is the most that its row is bent. */
+const wordsOf = (from: Bend, bend: Bend, full: number): string => {
+  const semitones = bend.semitones - from.semitones
   const pitch = semitones > 0 ? 'higher' : 'lower'
+  const stretch = bend.stretch - hundredths(from.stretch)
   return [
     semitones === 0 ? null : Math.abs(semitones) < full ? `bit ${pitch}` : pitch,
-    stretch > 1 ? 'longer' : stretch < 1 ? 'shorter' : null,
+    stretch > 0 ? 'longer' : stretch < 0 ? 'shorter' : null,
   ]
     .filter((word) => word !== null)
     .join(', ')
@@ -82,36 +103,25 @@ const settle = (choice: SoundChoice, held: HeldSound | null): SoundChoice => {
   return chosen.pool.length === 0 ? choice : { ...chosen, settled: true }
 }
 
-/** Why no further row fits under the thirty, or null; `underway` are still being made. */
-const fullOf = ({ more }: SoundChoice, underway: number): string | null =>
-  more.length + underway + TEN > MORE_MOST
-    ? 'Thirty more stand here already. Clear a row first.'
-    : null
-
-/** Ten more of the sound in hand in a row of their own, bent from hardly (0) to a lot (1). */
-const bend = (
-  choice: SoundChoice,
-  held: HeldSound,
-  { far, row, underway }: { readonly far: number; readonly row: string; readonly underway: number },
-): Step => {
-  const refusal = fullOf(choice, underway)
-  if (refusal !== null) return { choice, refusal }
-  const { take, name } = held
-  const bends = bendsOf(far)
-  const full = Math.max(...bends.map(({ semitones }) => semitones))
+/** The choice with ten more of the sound a row was asked from, each bent on from there. */
+const bend = (choice: SoundChoice, row: SoundRow, takeName: string): SoundChoice => {
+  const { source, far = 0 } = row
+  if (source === undefined) return choice
+  const bends = bendsOf(source, far)
+  const full = Math.max(...bends.map(({ semitones }) => Math.abs(semitones - source.semitones)))
   const more = bends.map((bent, index) => ({
     ...bent,
-    take,
-    name: `${name}, ${wordsOf(bent, full)}`,
-    id: `${row}.${index}`,
-    row: { id: row, way: 'bend' as const, from: name },
+    take: source.take,
+    name: SoundNames.bent(takeName, wordsOf(source, bent, full)),
+    id: `${row.id}.${index}`,
+    row,
   }))
-  return done({ ...choice, more: [...choice.more, ...more] })
+  return { ...choice, more: [...choice.more, ...more] }
 }
 
 /** The choice with a sound that has just been made; one that stands there already stays as it is. */
 const add = (choice: SoundChoice, made: MadeSound): SoundChoice =>
-  choice.more.length >= MORE_MOST || choice.more.some((one) => one.id === made.id)
+  choice.more.some((one) => one.id === made.id)
     ? choice
     : { ...choice, more: [...choice.more, made] }
 
@@ -121,4 +131,4 @@ const clearRow = (choice: SoundChoice, row: string): SoundChoice => ({
   more: choice.more.filter((one) => one.row.id !== row),
 })
 
-export const MomentChoice = { idOf, press, takeOut, settle, fullOf, bend, add, clearRow } as const
+export const MomentChoice = { idOf, press, takeOut, settle, bend, add, clearRow } as const
