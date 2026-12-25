@@ -17,18 +17,25 @@ import {
   type Pulled,
   type Standing,
 } from '../../../shared/audition/auditionApi'
+import { Script } from '../../../shared/audition/scriptChoice'
 import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
 import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games, noSuchGame } from './games'
 import { Push } from './push'
 import { auditionTake } from './schema'
+import { Scripts } from './scripts'
 import { writeIdeas } from './writeIdeas'
 
 const newGame = z.strictObject({ name: z.string().trim().min(1).max(90) })
 const access = z.strictObject({ may: z.enum(MAY) })
 const chosen = z.strictObject({
   choice: SoundChoice.saved,
+  revision: z.number().int().min(0),
+})
+
+const written = z.strictObject({
+  choice: Script.saved,
   revision: z.number().int().min(0),
 })
 
@@ -65,13 +72,13 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
   })
   .get('/pull', async (context) => {
     const game = await ofKey(context)
-    const pulled = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game.id)
+    const pulled = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game)
     return context.json(pulled satisfies Pulled)
   })
   .get('/pull/sounds/:moment/:sound', async (context) => {
     const game = await ofKey(context)
     const { moment, sound } = context.req.param()
-    const { sounds } = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game.id)
+    const { sounds } = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game)
     const settled = sounds
       .find((one) => one.moment === moment)
       ?.pool.find((one) => one.id === sound)
@@ -156,6 +163,21 @@ const personRoutes = new Hono<CallerContext>()
     if ([...choice.pool, ...choice.more].some((one) => !files.has(one.take)))
       return refuse(400, 'bad_request', 'A chosen sound was never made for this moment')
     const kept = await Games.choose(
+      db,
+      { gameId: row.id, momentId, changedBy: caller.userId },
+      { choice, revision },
+      new Date(),
+    )
+    return context.json({ revision: kept })
+  })
+  .put('/games/:game/scripts/:moment', async (context) => {
+    const { db, caller, row } = await opened(context, 'chooses')
+    const { choice, revision } = await parseBody(context.req.raw, written)
+    const momentId = context.req.param('moment')
+    const moment = Games.sheetOf(row)?.moments.find((one) => one.id === momentId)
+    if (moment?.narration === undefined)
+      return refuse(404, 'not_found', 'This game says nothing at that moment')
+    const kept = await Scripts.choose(
       db,
       { gameId: row.id, momentId, changedBy: caller.userId },
       { choice, revision },

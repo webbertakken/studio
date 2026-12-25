@@ -17,6 +17,8 @@ type World = {
   /** The round that stands on the screen; none while a moment does. */
   readonly shown: string | undefined
   readonly onMoment: (moment: string) => void
+  /** Closes the round, back to where it was opened from. */
+  readonly onLeave: () => void
 }
 
 export type Rounds = {
@@ -49,7 +51,7 @@ const createPlayers = ({ game, sheet, shelf, desk, urlOf }: World): readonly Rou
     )
 
 export const useRounds = (world: World): Rounds => {
-  const { game, desk, urlOf, onMoment } = world
+  const { game, desk, urlOf, onMoment, onLeave } = world
   const [players] = useState(() => createPlayers(world))
   const player = players.find((one) => one.round.id === world.shown)
   const film = player === undefined ? undefined : game.files[player.round.film]
@@ -71,9 +73,9 @@ export const useRounds = (world: World): Rounds => {
               const here = player.here()
               if (here !== null) onMoment(here)
             },
-            round: () => onMoment(desk.get().moment),
+            round: onLeave,
           },
-    [desk, player, onMoment],
+    [player, onMoment, onLeave],
   )
   return {
     players,

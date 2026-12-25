@@ -38,13 +38,16 @@ export type MomentGroup = {
   readonly moments: readonly Moment[]
 }
 
-/** The moments with a sound under their headings, in the game's own order; a heading without any is left out. */
-const groupsOf = (sheet: CueSheet): readonly MomentGroup[] =>
+/** The moments with one matter under their headings, in the game's own order; a heading without any is left out. */
+const groupsOf = (
+  sheet: CueSheet,
+  matter: 'sound' | 'narration' = 'sound',
+): readonly MomentGroup[] =>
   sheet.groups
     .map(({ id, name }) => ({
       id,
       name,
-      moments: sheet.moments.filter((one) => one.group === id && one.sound !== undefined),
+      moments: sheet.moments.filter((one) => one.group === id && one[matter] !== undefined),
     }))
     .filter(({ moments }) => moments.length > 0)
 

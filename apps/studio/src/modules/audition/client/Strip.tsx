@@ -1,12 +1,14 @@
 import { Check, Play } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef } from 'react'
-import type { ChosenSound } from '../../../shared/audition/auditionApi'
 import { handsFree } from './handsFree'
 import type { MomentGroup } from './momentWords'
 import type { Round } from './round/roundPlan'
 import { glide } from './stillness'
 
 /** The game as a strip of pictures: where the person is, what is settled, and any other moment in one press. */
+
+/** Whether anything was chosen at a moment, and whether it stands. */
+export type MomentState = 'open' | 'some' | 'settled'
 
 type Props = {
   readonly rounds: readonly Pick<Round, 'id' | 'name'>[]
@@ -15,7 +17,7 @@ type Props = {
   readonly groups: readonly MomentGroup[]
   /** The moment that stands on the screen, or the round. */
   readonly here: string
-  readonly choiceAt: (moment: string) => ChosenSound
+  readonly stateOf: (moment: string) => MomentState
   readonly urlOf: (path: string) => string | null
   readonly onOpen: (moment: string) => void
   readonly onRound: (round: string) => void
@@ -67,7 +69,7 @@ const Rounds = ({ rounds, cover, here, onRound }: RoundsProps) => (
 )
 
 export const Strip = (props: Props) => {
-  const { rounds, cover, groups, here, choiceAt, urlOf, onOpen, onRound } = props
+  const { rounds, cover, groups, here, stateOf, urlOf, onOpen, onRound } = props
   const strip = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -96,12 +98,13 @@ export const Strip = (props: Props) => {
             <h2>
               {name}
               <small>
-                {moments.filter((one) => choiceAt(one.id).settled).length} of {moments.length}
+                {moments.filter((one) => stateOf(one.id) === 'settled').length} of {moments.length}
               </small>
             </h2>
             <ol>
               {moments.map((one) => {
-                const { settled, pool } = choiceAt(one.id)
+                const state = stateOf(one.id)
+                const settled = state === 'settled'
                 const picture = one.picture === undefined ? null : urlOf(one.picture.src)
                 return (
                   <li key={one.id}>
@@ -113,7 +116,7 @@ export const Strip = (props: Props) => {
                       tabIndex={one.id === here ? 0 : -1}
                       data-moment={one.id}
                       data-done={settled || undefined}
-                      data-some={(pool.length > 0 && !settled) || undefined}
+                      data-some={state === 'some' || undefined}
                       {...handsFree}
                       onClick={() => onOpen(one.id)}
                     >

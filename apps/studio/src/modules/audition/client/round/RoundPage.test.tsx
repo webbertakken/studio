@@ -39,12 +39,14 @@ const chosen = {
 const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: string) => {
   const onMoment = vi.fn()
   const onRound = vi.fn()
+  const onLeaveRound = vi.fn()
   const game: OpenGame = {
     game: { id: 'g', name: 'Harbour Lights', may, pushedAt: '2026-12-25T03:00:00.000Z' },
     sheet,
     files: { 'scenes/evening.mp4': file('f', 'mp4') },
     takes: {},
     sounds,
+    scripts: {},
   }
   const pageAt = (at?: string) => (
     <SoundsPage
@@ -57,12 +59,16 @@ const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: s
       }
       onMoment={onMoment}
       onRound={onRound}
+      onLeaveRound={onLeaveRound}
+      tabs={[{ tab: 'sounds', settled: 0, of: 2 }]}
+      onTab={vi.fn()}
       onGames={vi.fn()}
       access={null}
     />
   )
   const { rerender } = render(pageAt(round))
-  return { onMoment, onRound, user: userEvent.setup(), show: (at?: string) => rerender(pageAt(at)) }
+  const show = (at?: string) => rerender(pageAt(at))
+  return { onMoment, onRound, onLeaveRound, user: userEvent.setup(), show }
 }
 
 const video = () => {
@@ -113,10 +119,11 @@ describe('the way into a round', () => {
     ])
   })
 
-  it('leads back to the moment it was opened from', async () => {
-    const { user, onMoment } = open({}, 'owns', 'evening')
+  it('leads back to where it was opened from', async () => {
+    const { user, onMoment, onLeaveRound } = open({}, 'owns', 'evening')
     await user.keyboard('b')
-    expect(onMoment).toHaveBeenCalledWith('lamp.lit')
+    expect(onLeaveRound).toHaveBeenCalledTimes(1)
+    expect(onMoment).not.toHaveBeenCalled()
   })
 })
 
