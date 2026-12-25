@@ -37,7 +37,7 @@ import {
   songSettingsFields,
   type SongSettings,
 } from '../../../../../shared/types/music'
-import { wordsModelOf } from '../../../../brainstorm/server/wordsModel'
+import { wordsDependenciesOf } from '../../../../brainstorm/server/askWords'
 import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
 import {
   runRoleDependenciesOf,
@@ -196,18 +196,15 @@ const artOf = (
   title: string | undefined,
   take: number | null = null,
 ) =>
-  songArtFor(
-    { words: wordsModelOf(c.env), roles: rolesOf(c) },
-    {
-      project,
-      caption,
-      lyrics,
-      title: SongWords.givenTitle(title),
-      take,
-      coverRunId: crypto.randomUUID(),
-      requestedBy: c.get('actor').label,
-    },
-  )
+  songArtFor({ words: wordsDependenciesOf(c.env), roles: rolesOf(c) }, c.get('uid'), {
+    project,
+    caption,
+    lyrics,
+    title: SongWords.givenTitle(title),
+    take,
+    coverRunId: crypto.randomUUID(),
+    requestedBy: c.get('actor').label,
+  })
 
 /** Songs a music model makes: a pending row and a queued `music` job per variation. */
 async function generateWithModel(
@@ -227,7 +224,8 @@ async function generateWithModel(
   const takes = songTakesOf(model, caption, request)
   if (typeof takes === 'string') return c.json({ error: takes }, 400)
   const wording = await songWordsFor(
-    { words: wordsModelOf(c.env) },
+    wordsDependenciesOf(c.env),
+    c.get('uid'),
     {
       caption,
       lyrics: takes[0]?.settings.lyrics ?? '',
