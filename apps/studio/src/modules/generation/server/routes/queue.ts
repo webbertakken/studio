@@ -6,6 +6,7 @@ import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { OpenAsset } from '../../../../server/storage/openAsset'
 import { isPrivateProject } from '../../../../server/storage/privateAssets'
 import { JobMaker, jobsOpenTo, replacesOwnJob } from '../../../../server/storage/privateProjects'
+import { serveObject } from '../../../../server/storage/serveObject'
 import type { GlobalJobView, JobCount } from '../../../../shared'
 /**
  * The generation queue's routes for people and agents (generation-queue.md): every job of the
@@ -299,6 +300,25 @@ export const queueRoutes = new Hono<GraphicsApp>()
     })
   })
 
+  // A finished job's file for whoever may read the job: how a private project's maker gets it, as it has no open address.
+  .get('/jobs/:id/file', async (c) => {
+    const row = await c
+      .get('database')
+      .select()
+      .from(graphicsJobs)
+      .where(jobOpenTo(c, c.req.param('id')))
+      .get()
+    const key = row ? resultKeyOf(row) : null
+    const served =
+      key === null
+        ? null
+        : await serveObject(c.env.STUDIO_ASSETS, key, {
+            range: c.req.header('range') ?? null,
+            cacheHeaders: () => ({ 'Cache-Control': 'private, no-cache' }),
+          })
+    return served ?? c.json({ error: 'Job not found' }, 404)
+  })
+
   .post('/jobs/create', async (c) => {
     const decoded = await decodedBody(
       c.req,
@@ -457,15 +477,22 @@ export const queueRoutes = new Hono<GraphicsApp>()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
   })
 
-/** Where a finished job's file downloads from (its latest key), when it is open. */
-export const resultPathOf = (row: {
+type FinishedJob = {
   readonly gameId: string
   readonly kind: string
   readonly id: string
   readonly status: string
   readonly resultExt: string | null
-}): string | null => {
-  if (jobStatusOf(row.status) !== 'done' || row.resultExt === null) return null
-  const key = `${row.gameId}/${row.kind || 'creatures'}/${row.id}/latest.${row.resultExt}`
-  return OpenAsset.pathOf(key)
+}
+
+/** The latest key of the file a finished job stored, or null while it has none. */
+const resultKeyOf = (row: FinishedJob): string | null =>
+  jobStatusOf(row.status) !== 'done' || row.resultExt === null
+    ? null
+    : `${row.gameId}/${row.kind || 'creatures'}/${row.id}/latest.${row.resultExt}`
+
+/** Where a finished job's file downloads from, when it is open. */
+export const resultPathOf = (row: FinishedJob): string | null => {
+  const key = resultKeyOf(row)
+  return key === null ? null : OpenAsset.pathOf(key)
 }

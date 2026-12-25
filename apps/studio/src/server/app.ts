@@ -3,6 +3,7 @@
 import { Hono } from 'hono'
 import { developmentSignIn } from 'virtual:development-sign-in'
 import { appRoutes } from '../modules/apps/server/routes'
+import { auditionRoutes } from '../modules/audition/server/routes'
 import brainstormModule from '../modules/brainstorm/server/index'
 import generationModule from '../modules/generation/server/index'
 import hostedModule from '../modules/hosted/server/settings/index'
@@ -13,7 +14,7 @@ import sfxModule from '../modules/make/server/sfx/index'
 import { reviewRoutes } from '../modules/review/server/routes'
 import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
-import { JWKS_PATH } from '../shared/apiPaths'
+import { JWKS_PATH, moduleApi } from '../shared/apiPaths'
 import type { SignInMethods } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
 import { publicJwks } from './auth/appTokens'
@@ -70,6 +71,7 @@ export const createApp = () => {
   app.route('/', agentsModule)
   app.route('/', brainstormModule)
   app.route('/', libraryModule)
+  app.route(moduleApi('audition'), auditionRoutes)
   app.route('/api/v1', publicApi())
 
   app.all('/api/*', (context) =>

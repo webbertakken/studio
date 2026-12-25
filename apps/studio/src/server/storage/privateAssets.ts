@@ -1,3 +1,4 @@
+import { AUDITION_FOLDER } from '../../shared/audition/auditionApi'
 import { BRAINSTORM_GAME_ID } from '../../shared/brainstorm/limits'
 /**
  * Asset keys the public download routes never serve (docs/specs/015-studio/content-sets.md#private-and-public-assets).
@@ -20,10 +21,20 @@ const BRAINSTORM_PRIVATE_ASSETS: PrivateAssetPolicy = {
   publicTypePrefixes: [],
 }
 
-/** Every private-asset policy the studio enforces: its games' content types', the bench's and Brainstorming's. */
+/**
+ * A game's pictures, films, recordings and takes are for those who may open that game: Audition's own route reads them
+ * (docs/specs/010-audition/audition.md, Who may open a game).
+ */
+const AUDITION_PRIVATE_ASSETS: PrivateAssetPolicy = {
+  keyPrefix: AUDITION_FOLDER,
+  publicTypePrefixes: [],
+}
+
+/** Every private-asset policy the studio enforces: the bench's, Brainstorming's and Audition's. */
 export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   ...SOURCE_POLICIES,
   BRAINSTORM_PRIVATE_ASSETS,
+  AUDITION_PRIVATE_ASSETS,
 ]
 
 /** Whether `project`'s jobs and files belong to their maker alone (public-api.md, Private projects). */

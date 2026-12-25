@@ -1,0 +1,301 @@
+// Audition's games (docs/specs/010-audition/audition.md): who may open one, what stands in it, and what was chosen.
+import { and, asc, eq, sql } from 'drizzle-orm'
+import { user } from '../../../server/auth/schema'
+import type { Caller } from '../../../server/caller'
+import { type Database, database } from '../../../server/db/database'
+import { retryableD1 } from '../../../server/db/withD1Retry'
+import { refuse } from '../../../server/errors'
+import { newSecret } from '../../../shared/agentAccess'
+import {
+  type ChosenSound,
+  GAME_KEY_PREFIX,
+  type GameLine,
+  type GamePerson,
+  type May,
+  type NewTake,
+  type OpenGame,
+  type Pulled,
+  type SheetFiles,
+  sheetFiles,
+  type Standing,
+  type Take,
+} from '../../../shared/audition/auditionApi'
+import { CueSheet } from '../../../shared/audition/cueSheet'
+import { licenceOf } from '../../../shared/audition/licences'
+import type { SoundChoice } from '../../../shared/audition/soundChoice'
+import { sha256Hex } from '../../../shared/kernel'
+import { telemetry } from '../../../shared/telemetry'
+import { auditionAccess, auditionGame, auditionSound, auditionTake } from './schema'
+import { storedChoiceOf } from './storedChoice'
+
+export type GameRow = typeof auditionGame.$inferSelect
+
+export const auditionDatabase = (binding: D1Database): Database => database(retryableD1(binding))
+
+/** The one answer to no access, no such game and a wrong id: which of them it is, it does not say. */
+export const noSuchGame = (): never => refuse(404, 'not_found', 'No such game')
+
+const STANDINGS: Readonly<Record<Standing, number>> = { listens: 0, chooses: 1, owns: 2 }
+
+const isPerson = (caller: Caller): boolean => caller.kind === 'member'
+
+/** Whether the person behind `caller` owns the studio: an agent may do what its person may. */
+const standing = sql<Standing | null>`CASE WHEN ${user.role} = 'owner' THEN 'owns' ELSE ${auditionAccess.may} END`
+
+const gamesFor = (db: Database, userId: string) =>
+  db
+    .select({ row: auditionGame, may: standing })
+    .from(auditionGame)
+    .innerJoin(user, eq(user.id, userId))
+    .leftJoin(
+      auditionAccess,
+      and(eq(auditionAccess.gameId, auditionGame.id), eq(auditionAccess.userId, userId)),
+    )
+
+const lineOf = ({ id, name, pushedAt }: GameRow, may: Standing): GameLine => ({
+  id,
+  name,
+  may,
+  pushedAt: pushedAt?.toISOString() ?? null,
+})
+
+/** The games `caller` may open, by name; a connected app opens none. */
+const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> => {
+  if (caller.kind === 'app') return []
+  const rows = await gamesFor(db, caller.userId).orderBy(asc(auditionGame.name))
+  return rows.flatMap(({ row, may }) => (may === null ? [] : [lineOf(row, may)]))
+}
+
+/** The game, when `caller` may do at least `need` with it; to anybody without access it does not exist. */
+const open = async (
+  db: Database,
+  caller: Caller,
+  id: string,
+  need: Standing,
+): Promise<{ readonly row: GameRow; readonly may: Standing }> => {
+  const found =
+    caller.kind === 'app'
+      ? undefined
+      : await gamesFor(db, caller.userId).where(eq(auditionGame.id, id)).get()
+  if (!found || found.may === null) {
+    telemetry.trace('audition', 'a game was not opened', { callerKind: caller.kind, game: id })
+    return noSuchGame()
+  }
+  const { row, may } = found
+  if (STANDINGS[may] < STANDINGS[need])
+    return refuse(403, 'forbidden', 'You may listen to this game, not choose for it')
+  if (need === 'owns' && !isPerson(caller))
+    return refuse(403, 'forbidden', 'Only the owner does this, signed in to the studio')
+  return { row, may }
+}
+
+const newKey = async () => {
+  const key = newSecret(GAME_KEY_PREFIX)
+  return { key, keyHash: await sha256Hex(key) }
+}
+
+/** A game without a sheet yet, and the key that brings it; the key is answered this once. */
+const add = async (db: Database, caller: Caller, name: string, now: Date) => {
+  if (!isPerson(caller) || caller.role !== 'owner')
+    return refuse(403, 'forbidden', 'Only the owner adds a game, signed in to the studio')
+  const { key, keyHash } = await newKey()
+  const id = crypto.randomUUID()
+  await db
+    .insert(auditionGame)
+    .values({ id, name, keyHash, createdBy: caller.userId, createdAt: now })
+  telemetry.trace('audition', 'a game was added', { game: id })
+  return { game: { id, name, may: 'owns', pushedAt: null } satisfies GameLine, key }
+}
+
+/** A new key; the one before it opens nothing from now on. */
+const rekey = async (db: Database, id: string): Promise<string> => {
+  const { key, keyHash } = await newKey()
+  await db.update(auditionGame).set({ keyHash }).where(eq(auditionGame.id, id))
+  telemetry.trace('audition', 'a game has a new key', { game: id })
+  return key
+}
+
+/** The game a key opens. */
+const ofKey = async (db: Database, key: string): Promise<GameRow> => {
+  const row = key.startsWith(GAME_KEY_PREFIX)
+    ? await db
+        .select()
+        .from(auditionGame)
+        .where(eq(auditionGame.keyHash, await sha256Hex(key)))
+        .get()
+    : undefined
+  if (row) return row
+  telemetry.trace('audition', 'a key opened no game')
+  return refuse(401, 'bad_key', 'This key opens no game')
+}
+
+const sheetOf = ({ id, sheet }: GameRow): CueSheet | null => {
+  if (sheet === null) return null
+  const reading = CueSheet.read(JSON.parse(sheet))
+  if (reading.ok) return reading.sheet
+  telemetry.incident('audition', 'a stored sheet does not read', { game: id })
+  return null
+}
+
+const filesOf = ({ files }: GameRow): SheetFiles => sheetFiles.parse(JSON.parse(files))
+
+const chosenOf = (row: typeof auditionSound.$inferSelect): ChosenSound => ({
+  ...storedChoiceOf(row),
+  revision: row.revision,
+})
+
+const grouped = <Row, Value>(
+  rows: readonly Row[],
+  momentOf: (row: Row) => string,
+  valueOf: (row: Row) => Value,
+): Record<string, Value[]> => {
+  const groups: Record<string, Value[]> = {}
+  for (const row of rows) (groups[momentOf(row)] ??= []).push(valueOf(row))
+  return groups
+}
+
+const takeOf = ({
+  file,
+  place,
+  name,
+  prompt,
+  model,
+  seed,
+}: typeof auditionTake.$inferSelect): Take => ({ file, place, name, prompt, model, seed })
+
+/** Everything the page of a game shows. */
+const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame> => {
+  const [takes, sounds] = await Promise.all([
+    db
+      .select()
+      .from(auditionTake)
+      .where(eq(auditionTake.gameId, row.id))
+      .orderBy(asc(auditionTake.place)),
+    db.select().from(auditionSound).where(eq(auditionSound.gameId, row.id)),
+  ])
+  return {
+    game: lineOf(row, may),
+    sheet: sheetOf(row),
+    files: filesOf(row),
+    takes: grouped(takes, (one) => one.momentId, takeOf),
+    sounds: Object.fromEntries(sounds.map((one) => [one.momentId, chosenOf(one)])),
+  }
+}
+
+/** Files a sound at its place of the moment; the same bytes there again only bring their words up to date. */
+const addTake = async (
+  db: Database,
+  { gameId, madeBy, file }: { readonly gameId: string; readonly madeBy: string; file: string },
+  { moment, ...made }: NewTake,
+  now: Date,
+): Promise<void> => {
+  await db
+    .insert(auditionTake)
+    .values({ gameId, momentId: moment, file, madeBy, madeAt: now, ...made })
+    .onConflictDoUpdate({
+      target: [auditionTake.gameId, auditionTake.momentId, auditionTake.file],
+      set: made,
+    })
+}
+
+/** Keeps a choice made on `revision`; a choice made on an older one is refused, so that nobody's work is lost. */
+const choose = async (
+  db: Database,
+  { gameId, momentId, changedBy }: { gameId: string; momentId: string; changedBy: string },
+  { choice, revision }: { readonly choice: SoundChoice; readonly revision: number },
+  now: Date,
+): Promise<number> => {
+  const kept = {
+    pool: JSON.stringify(choice.pool),
+    more: JSON.stringify(choice.more),
+    settled: choice.settled,
+    revision: revision + 1,
+    changedBy,
+    changedAt: now,
+  }
+  const [row] = await db
+    .insert(auditionSound)
+    .values({ gameId, momentId, ...kept })
+    .onConflictDoUpdate({
+      target: [auditionSound.gameId, auditionSound.momentId],
+      set: kept,
+      setWhere: eq(auditionSound.revision, revision),
+    })
+    .returning({ revision: auditionSound.revision })
+  return row?.revision ?? refuse(409, 'conflict', 'Somebody chose here since; look again')
+}
+
+/** What is settled, for the game to take back: every sound with its words, its model and its licence. */
+const settled = async (db: Database, gameId: string): Promise<Pulled> => {
+  const [takes, sounds] = await Promise.all([
+    db.select().from(auditionTake).where(eq(auditionTake.gameId, gameId)),
+    db
+      .select()
+      .from(auditionSound)
+      .where(and(eq(auditionSound.gameId, gameId), eq(auditionSound.settled, true)))
+      .orderBy(asc(auditionSound.momentId)),
+  ])
+  const made = new Map(takes.map((one) => [`${one.momentId}/${one.file}`, one]))
+  return {
+    sounds: sounds.map((row) => ({
+      moment: row.momentId,
+      settledAt: row.changedAt.toISOString(),
+      pool: chosenOf(row).pool.flatMap((sound) => {
+        const take = made.get(`${row.momentId}/${sound.take}`)
+        if (!take) return []
+        const { prompt, model, seed } = take
+        return [{ ...sound, prompt, model, seed, licence: licenceOf(model) }]
+      }),
+    })),
+  }
+}
+
+const people = async (db: Database, gameId: string): Promise<readonly GamePerson[]> =>
+  db
+    .select({ id: user.id, name: user.name, may: auditionAccess.may })
+    .from(auditionAccess)
+    .innerJoin(user, eq(user.id, auditionAccess.userId))
+    .where(eq(auditionAccess.gameId, gameId))
+    .orderBy(asc(user.name))
+
+/** Gives a member access, or changes what they may do. */
+const give = async (
+  db: Database,
+  { gameId, userId, may, givenBy }: { gameId: string; userId: string; may: May; givenBy: string },
+  now: Date,
+): Promise<void> => {
+  const member = await db.select({ role: user.role }).from(user).where(eq(user.id, userId)).get()
+  if (!member?.role) refuse(404, 'member_not_found', 'No such member')
+  await db
+    .insert(auditionAccess)
+    .values({ gameId, userId, may, givenBy, givenAt: now })
+    .onConflictDoUpdate({
+      target: [auditionAccess.gameId, auditionAccess.userId],
+      set: { may, givenBy, givenAt: now },
+    })
+  telemetry.trace('audition', 'access was given', { game: gameId, may })
+}
+
+const withdraw = async (db: Database, gameId: string, userId: string): Promise<void> => {
+  await db
+    .delete(auditionAccess)
+    .where(and(eq(auditionAccess.gameId, gameId), eq(auditionAccess.userId, userId)))
+  telemetry.trace('audition', 'access was withdrawn', { game: gameId })
+}
+
+export const Games = {
+  list,
+  open,
+  add,
+  rekey,
+  ofKey,
+  sheetOf,
+  filesOf,
+  read,
+  addTake,
+  choose,
+  settled,
+  people,
+  give,
+  withdraw,
+} as const

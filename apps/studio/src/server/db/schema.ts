@@ -2,4 +2,5 @@
 export * from '../auth/schema'
 export * from '../../modules/team/server/schema'
 export * from '../../modules/apps/server/schema'
+export * from '../../modules/audition/server/schema'
 export * from '../../modules/review/server/schema'

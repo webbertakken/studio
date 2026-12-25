@@ -2,7 +2,8 @@
 // drawings and 3D models, songs, sounds) and the queue's runs of apps and agents, so every finished asset shows once,
 // with its maker, newest first. Each source walks its own index from where the page starts and stops when the page is
 // full (migration 0021), so a page costs what it shows. Brainstorm's pictures are private to their maker
-// (brainstorming.md) and never join it.
+// (brainstorming.md) and never join it, as no run of a private project does.
+import { PRIVATE_PROJECTS } from '../../../server/storage/privateAssets'
 import { BRAINSTORM_GAME_ID, WARM_UP_GAME_ID } from '../../../shared/brainstorm/limits'
 import { LIBRARY_KINDS, type LibraryItem, type LibraryKind } from '../../../shared/library'
 import { personName } from '../../../shared/team'
@@ -91,6 +92,9 @@ type Source = {
   /** Whether a picture of it was kept (`assetPoster`), for a source with 3D models. */
   readonly hasPoster?: string
 }
+
+const sqlList = (words: ReadonlyArray<string>): string =>
+  words.map((word) => `'${word}'`).join(', ')
 
 const iso = (column: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`
 
@@ -242,7 +246,8 @@ const SOURCES: ReadonlyArray<Source> = [
     newestByMaker: null,
     joins: posterOf(jobAsset('r')),
     finished: `r.status = 'done' AND r.resultExt IS NOT NULL
-      AND r.gameId NOT IN (${UNLISTED_PROJECTS.map((project) => `'${project}'`).join(', ')})
+      AND r.gameId NOT IN (${sqlList(UNLISTED_PROJECTS)})
+      AND r.gameId NOT IN (${sqlList(PRIVATE_PROJECTS)})
       AND r.kind IN ('image', 'edit', 'svg', 'mesh', 'music', 'sound')
       AND NOT EXISTS (SELECT 1 FROM studioMusicJobs WHERE id = r.id)
       AND NOT EXISTS (SELECT 1 FROM studioSfxJobs WHERE id = r.id)
