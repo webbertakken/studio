@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ApiResult } from '../../../client/api'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
+import { Wav } from '../../../shared/audition/ear/wav'
 import { Take } from '../../../shared/audition/take'
 import { base64Of, Json } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
@@ -44,7 +45,10 @@ const keptIn = (key: string) => ({
   },
 })
 
-/** The sound to begin from, as the queue takes it: written into the request, as no machine may open a game's files. */
+/**
+ * The sound to begin from, as the queue takes it: written into the request, as no machine may open a game's files, and
+ * written anew, as a take may be a file that does not say how long it is, which a machine refuses.
+ */
 const startIn = async (
   start: SoundStart | null,
   urlOf: (file: string) => string,
@@ -54,11 +58,15 @@ const startIn = async (
     telemetry.degraded('audition', 'a sound to begin from was not loaded', { error })
     return null
   })
-  return wav === null
+  const sound = wav === null ? null : Wav.read(new Uint8Array(wav))
+  return sound === null
     ? { ok: false, why: 'The sound to begin from could not be loaded.' }
     : {
         ok: true,
-        value: { initAudioUrl: `${INLINE_SOUND}${base64Of(wav)}`, denoise: start.denoise },
+        value: {
+          initAudioUrl: `${INLINE_SOUND}${base64Of(Wav.write(sound))}`,
+          denoise: start.denoise,
+        },
       }
 }
 

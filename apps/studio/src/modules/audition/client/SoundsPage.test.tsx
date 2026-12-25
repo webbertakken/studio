@@ -8,6 +8,7 @@ import type { OpenGame, Standing } from '../../../shared/audition/auditionApi'
 import { Wav } from '../../../shared/audition/ear/wav'
 import { docks, readSheet } from '../../../shared/audition/harbourLights.fixture'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
+import { base64Of } from '../../../shared/kernel'
 import type { AuditionClient, SoundTask } from './auditionClient'
 import { SoundsPage } from './SoundsPage'
 
@@ -21,6 +22,10 @@ const struck = Wav.write({
     (_, index) => Math.exp(-index / 300) * Math.sin(index / 3) * 0.5,
   ),
 })
+
+/** The same sound as a program writes it that does not know its length beforehand: many a take is filed so. */
+const unmeasured = struck.slice()
+for (const at of [4, 40]) new DataView(unmeasured.buffer).setUint32(at, 0xffffffff, true)
 
 const picture = { src: 'pictures/docks.webp', alt: docks.picture.alt, film: 'pictures/docks.mp4' }
 const scenes = [
@@ -195,11 +200,12 @@ describe('three ways to more', () => {
     const { user, makeSound } = open()
     await user.keyboard('1')
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
+    vi.mocked(fetch).mockImplementation(async () => new Response(unmeasured))
     await user.click(screen.getByRole('button', { name: /Ten more.*about 1 min/ }))
     expect(await screen.findByRole('button', { name: /^Rope 0, try 10/ })).toBeTruthy()
     expect(makeSound).toHaveBeenCalledTimes(10)
     const [, task] = makeSound.mock.lastCall ?? []
-    expect(task?.initAudioUrl).toMatch(/^data:audio\/wav;base64,UklGR/)
+    expect(task?.initAudioUrl).toBe(`data:audio/wav;base64,${base64Of(struck)}`)
     expect(task?.denoise).toBe(AnotherTry.denoiseOf(0.2))
     expect(document.querySelectorAll('.pad-making')).toHaveLength(0)
     expect(document.querySelector('.more-row')?.textContent).toContain(
