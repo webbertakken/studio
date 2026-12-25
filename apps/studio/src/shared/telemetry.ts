@@ -13,6 +13,7 @@ export type TelemetryScope =
   | 'agentAccess'
   | 'assets'
   | 'audit'
+  | 'audition'
   | 'brainstorm'
   | 'auth'
   | 'client'

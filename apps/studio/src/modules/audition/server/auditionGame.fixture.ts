@@ -1,0 +1,115 @@
+import { AgentTokenStore } from '../../../server/auth/agentTokens'
+import { createStudioDatabase } from '../../../server/db/studioClient'
+import { wavOf, webpOf } from '../../../server/test/mediaBytes'
+import { sheetOf } from '../../../shared/audition/harbourLights.fixture'
+import { PlayerUid, sha256Hex } from '../../../shared/kernel'
+import type { StudioWorker } from '../../../test/worker/studioWorker'
+
+/** Harbour Lights, a game that does not exist, brought to a studio under test. */
+
+const AUDITION = '/api/v1/audition'
+
+export const PICTURE = webpOf('a small ferry against a wooden quay')
+
+const bearer = (key: string) => ({ authorization: `Bearer ${key}` })
+
+const send = (body: unknown) => ({ body: JSON.stringify(body) })
+
+const answered = async (response: Response, status: number): Promise<Response> => {
+  if (response.status === status) return response
+  throw new Error(`${response.status}, not ${status}: ${await response.text()}`)
+}
+
+const answerOf = async <Answer>(response: Response, status: number): Promise<Answer> =>
+  (await answered(response, status)).json<Answer>()
+
+/** What the game's own command sends: its sheet and where its files are. */
+export const pushOf = async (change: object = {}) => ({
+  sheet: sheetOf(change),
+  files: { 'pictures/docks.webp': `${await sha256Hex(PICTURE)}.webp` },
+})
+
+export const auditionOf = (studio: StudioWorker) => {
+  const call = (path: string, init: Parameters<StudioWorker['request']>[1] = {}) =>
+    studio.request(`${AUDITION}${path}`, init)
+
+  const add = async (cookie: string) =>
+    answerOf<{ game: { id: string }; key: string }>(
+      await call('/games', { method: 'POST', cookie, ...send({ name: 'Harbour Lights' }) }),
+      201,
+    )
+
+  const byKey = (key: string, method: string, path: string, body?: unknown) =>
+    call(path, { method, headers: bearer(key), ...(body === undefined ? {} : send(body)) })
+
+  const sendFile = (key: string, name: string, data: ArrayBuffer) =>
+    call(`/push/files/${name}`, { method: 'PUT', headers: bearer(key), body: data })
+
+  const push = async (key: string, change: object = {}) => {
+    const body = await pushOf(change)
+    for (const name of Object.values(body.files))
+      await answered(await sendFile(key, name, PICTURE), 204)
+    return answerOf<{ says: string[] }>(await byKey(key, 'POST', '/push', body), 200)
+  }
+
+  /** Files a sound at `place` of a moment, and answers its file. */
+  const make = async (
+    game: string,
+    who: { cookie?: string; headers?: HeadersInit },
+    { moment = 'boat.docks', place = 0, prompt = 'A wet rope thrown on planks.' } = {},
+  ) => {
+    const form = new FormData()
+    const take = { moment, place, name: `Rope ${place}`, prompt, model: 'stable-audio-3-small-sfx' }
+    form.set('take', JSON.stringify({ ...take, seed: place }))
+    form.set('file', new File([wavOf(`${moment} ${place}`)], 'rope.wav'))
+    const response = await call(`/games/${game}/takes`, { method: 'POST', ...who, body: form })
+    return (await answerOf<{ file: string }>(response, 201)).file
+  }
+
+  const choose = (
+    game: string,
+    who: { cookie?: string; headers?: HeadersInit },
+    moment: string,
+    {
+      files,
+      settled = true,
+      revision = 0,
+    }: { files: string[]; settled?: boolean; revision?: number },
+  ) =>
+    call(`/games/${game}/sounds/${moment}`, {
+      method: 'PUT',
+      ...who,
+      ...send({
+        choice: {
+          pool: files.map((take, index) => ({ id: take, take, name: `Rope ${index}` })),
+          more: [],
+          settled,
+        },
+        revision,
+      }),
+    })
+
+  return { call, add, byKey, sendFile, push, make, choose, answerOf }
+}
+
+/** A person joins the team, and signs in. */
+export const joinTeam = async (studio: StudioWorker, owner: string, email: string) => {
+  await studio.request('/api/v1/invites', {
+    method: 'POST',
+    cookie: owner,
+    body: JSON.stringify({ email, role: 'member' }),
+  })
+  const cookie = await studio.signIn(email)
+  const { id } = await (await studio.request('/api/v1/me', { cookie })).json<{ id: string }>()
+  return { cookie, id }
+}
+
+/** An agent that the person signed in under `cookie` approved. */
+export const agentOf = async (studio: StudioWorker, cookie: string) => {
+  const { id } = await (await studio.request('/api/v1/me', { cookie })).json<{ id: string }>()
+  const uid = PlayerUid.parse(id)
+  if (!uid.ok) throw new Error('no such person')
+  const tokens = new AgentTokenStore(createStudioDatabase(studio.env.STUDIO_DB))
+  const { grant } = await tokens.mint({ uid: uid.value, label: 'a tester' })
+  return { headers: bearer(grant.accessToken) }
+}

@@ -1,0 +1,177 @@
+// Audition's routes (docs/specs/010-audition/audition.md): a game's own key pushes its sheet and pulls what is settled;
+// everybody else is a person or their agent, checked for that one game on every request. A game is named by its random
+// id alone, so that no address and no log line gives its name away.
+import { and, eq, inArray } from 'drizzle-orm'
+import { type Context, Hono } from 'hono'
+import { z } from 'zod'
+import { type CallerContext, requireCaller, resolveCaller } from '../../../server/caller'
+import type { StudioEnv } from '../../../server/env'
+import { refuse } from '../../../server/errors'
+import { parseBody } from '../../../server/shared/parseBody'
+import {
+  MAY,
+  newTake,
+  type PushDone,
+  type PushLook,
+  type Pulled,
+  type Standing,
+} from '../../../shared/audition/auditionApi'
+import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
+import { GameFiles } from './gameFiles'
+import { auditionDatabase, Games, noSuchGame } from './games'
+import { Push } from './push'
+import { auditionTake } from './schema'
+
+const newGame = z.strictObject({ name: z.string().trim().min(1).max(90) })
+const access = z.strictObject({ may: z.enum(MAY) })
+const chosen = z.strictObject({
+  choice: SoundChoice.saved,
+  revision: z.number().int().min(0),
+})
+
+const ofKey = (context: Context<{ Bindings: StudioEnv }>) => {
+  const header = context.req.header('authorization') ?? ''
+  return Games.ofKey(auditionDatabase(context.env.STUDIO_DB), header.replace(/^Bearer /, ''))
+}
+
+/** What a game does with its key, and all it can do. */
+const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
+  .post('/push/look', async (context) => {
+    const game = await ofKey(context)
+    const push = await Push.read(context.req.raw, game)
+    return context.json((await Push.look(context.env.STUDIO_ASSETS, game, push)) satisfies PushLook)
+  })
+  .put('/push/files/:file', async (context) => {
+    const game = await ofKey(context)
+    const file = context.req.param('file')
+    if (!FILE_NAME.test(file)) return refuse(400, 'bad_asset', 'A file is named <sha256>.<ext>')
+    const data = await context.req.arrayBuffer()
+    const kept = await GameFiles.keep(context.env.STUDIO_ASSETS, game.id, {
+      data,
+      ext: file.slice(file.indexOf('.') + 1),
+    })
+    if (kept !== file) return refuse(400, 'bad_asset', `These bytes are ${kept}, not ${file}`)
+    return context.body(null, 204)
+  })
+  .post('/push', async (context) => {
+    const game = await ofKey(context)
+    const push = await Push.read(context.req.raw, game)
+    const db = auditionDatabase(context.env.STUDIO_DB)
+    const says = await Push.keep(db, context.env.STUDIO_ASSETS, { game, push }, new Date())
+    return context.json({ says } satisfies PushDone)
+  })
+  .get('/pull', async (context) => {
+    const game = await ofKey(context)
+    const pulled = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game.id)
+    return context.json(pulled satisfies Pulled)
+  })
+  .get('/pull/files/:file', async (context) => {
+    const game = await ofKey(context)
+    const { sounds } = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game.id)
+    const file = context.req.param('file')
+    const isSettled = sounds.some(({ pool }) => pool.some((one) => one.take === file))
+    const answer = isSettled
+      ? await GameFiles.answer(context.env.STUDIO_ASSETS, game.id, file, context.req.raw)
+      : null
+    return answer ?? refuse(404, 'not_found', 'No such settled sound')
+  })
+
+/** The game of the address with what the caller may do with it, or the one 404. */
+const opened = async (context: Context<CallerContext>, need: Standing) => {
+  const caller = requireCaller(context.get('caller'))
+  const db = auditionDatabase(context.env.STUDIO_DB)
+  const id = context.req.param('game') ?? noSuchGame()
+  return { db, caller, ...(await Games.open(db, caller, id, need)) }
+}
+
+const personRoutes = new Hono<CallerContext>()
+  .use(resolveCaller)
+  .get('/games', async (context) => {
+    const caller = requireCaller(context.get('caller'))
+    const items = await Games.list(auditionDatabase(context.env.STUDIO_DB), caller)
+    return context.json({ items, nextCursor: null })
+  })
+  .post('/games', async (context) => {
+    const caller = requireCaller(context.get('caller'))
+    const { name } = await parseBody(context.req.raw, newGame)
+    const db = auditionDatabase(context.env.STUDIO_DB)
+    return context.json(await Games.add(db, caller, name, new Date()), 201)
+  })
+  .get('/games/:game', async (context) => {
+    const { db, row, may } = await opened(context, 'listens')
+    context.header('Cache-Control', 'private, no-store')
+    return context.json(await Games.read(db, row, may))
+  })
+  .post('/games/:game/key', async (context) => {
+    const { db, row } = await opened(context, 'owns')
+    return context.json({ key: await Games.rekey(db, row.id) }, 201)
+  })
+  .get('/games/:game/files/:file', async (context) => {
+    const { row } = await opened(context, 'listens')
+    const { STUDIO_ASSETS } = context.env
+    const file = context.req.param('file')
+    const answer = await GameFiles.answer(STUDIO_ASSETS, row.id, file, context.req.raw)
+    return answer ?? refuse(404, 'not_found', 'No such file')
+  })
+  .post('/games/:game/takes', async (context) => {
+    const { db, caller, row } = await opened(context, 'chooses')
+    const form = await context.req.raw.formData().catch(() => null)
+    const [words, sound] = [form?.get('take'), form?.get('file')]
+    if (typeof words !== 'string' || !(sound instanceof File))
+      return refuse(400, 'bad_request', 'A take is a form: `take` (JSON) and `file`')
+    const take = await parseBody(
+      new Request(context.req.url, { method: 'POST', body: words }),
+      newTake,
+    )
+    const file = await GameFiles.keep(context.env.STUDIO_ASSETS, row.id, {
+      data: await sound.arrayBuffer(),
+      ext: sound.name.slice(sound.name.lastIndexOf('.') + 1).toLowerCase(),
+    })
+    await Games.addTake(db, { gameId: row.id, madeBy: caller.userId, file }, take, new Date())
+    return context.json({ file }, 201)
+  })
+  .put('/games/:game/sounds/:moment', async (context) => {
+    const { db, caller, row } = await opened(context, 'chooses')
+    const { choice, revision } = await parseBody(context.req.raw, chosen)
+    const momentId = context.req.param('moment')
+    const files = [...new Set([...choice.pool, ...choice.more].map((one) => one.take))]
+    const made = await db
+      .select({ file: auditionTake.file })
+      .from(auditionTake)
+      .where(
+        and(
+          eq(auditionTake.gameId, row.id),
+          eq(auditionTake.momentId, momentId),
+          inArray(auditionTake.file, files),
+        ),
+      )
+    if (made.length < files.length)
+      return refuse(400, 'bad_request', 'A chosen sound was never made for this moment')
+    const kept = await Games.choose(
+      db,
+      { gameId: row.id, momentId, changedBy: caller.userId },
+      { choice, revision },
+      new Date(),
+    )
+    return context.json({ revision: kept })
+  })
+  .get('/games/:game/people', async (context) => {
+    const { db, row } = await opened(context, 'owns')
+    return context.json({ items: await Games.people(db, row.id), nextCursor: null })
+  })
+  .put('/games/:game/people/:member', async (context) => {
+    const { db, caller, row } = await opened(context, 'owns')
+    const { may } = await parseBody(context.req.raw, access)
+    const given = { gameId: row.id, userId: context.req.param('member'), may }
+    await Games.give(db, { ...given, givenBy: caller.userId }, new Date())
+    return context.json({ may })
+  })
+  .delete('/games/:game/people/:member', async (context) => {
+    const { db, row } = await opened(context, 'owns')
+    await Games.withdraw(db, row.id, context.req.param('member'))
+    return context.body(null, 204)
+  })
+
+export const auditionRoutes = new Hono<CallerContext>()
+  .route('/', keyRoutes)
+  .route('/', personRoutes)
