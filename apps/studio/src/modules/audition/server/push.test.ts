@@ -1,7 +1,7 @@
 // Rules: docs/specs/010-audition/audition.md, The push.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenGame, Pulled, PushLook } from '../../../shared/audition/auditionApi'
-import { Heard } from '../../../shared/audition/ear/heard'
+import { Heard, HEARD_DB } from '../../../shared/audition/ear/heard'
 import { Wav } from '../../../shared/audition/ear/wav'
 import { docks, harbour, lamp, storm } from '../../../shared/audition/harbourLights.fixture'
 import {
@@ -222,6 +222,7 @@ describe('a pull', () => {
     await audition.choose(game, owner, 'boat.docks', { files: [file] })
     await audition.choose(game, owner, 'lamp.lit', { files: [open], settled: false })
     const pulled = await audition.answerOf<Pulled>(await audition.byKey(key, 'GET', '/pull'), 200)
+    expect(pulled.heardDb).toBe(HEARD_DB)
     expect(pulled.sounds).toMatchObject([
       {
         moment: 'boat.docks',
