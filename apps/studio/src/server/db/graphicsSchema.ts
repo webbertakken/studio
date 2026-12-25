@@ -57,6 +57,8 @@ export const graphicsJobs = sqliteTable(
     resolution: text('resolution'),
     /** Who queued it (`JobMaker.stored`): a private project's job is its maker's alone (migration 0024). */
     maker: text('maker'),
+    /** A queued job that ran out of attempts is offered to no machine before this time (migration 0025). */
+    retryAt: text('retryAt'),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.id] })],
 )

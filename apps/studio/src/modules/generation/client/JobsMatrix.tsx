@@ -4,7 +4,7 @@ import { ago } from '../../../client/time'
 import { StateWord } from '../../../design/controls'
 import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
-import { jobsByMachine, numberOf, runStateOf, tookWords } from './jobsView'
+import { jobsByMachine, nextTryWords, numberOf, runStateOf, tookWords } from './jobsView'
 import { runTitleOf } from './jobTitle'
 
 type JobsMatrixProps = {
@@ -46,6 +46,7 @@ export const JobsMatrix = ({ jobs, machines, counts, project, now }: JobsMatrixP
             const state = runStateOf(job.status)
             const took = tookWords(job, now)
             const place = columnOf(job)
+            const nextTry = nextTryWords(job, now)
             return (
               <tr key={job.id}>
                 <th scope="row" className="matrix-job">
@@ -55,7 +56,8 @@ export const JobsMatrix = ({ jobs, machines, counts, project, now }: JobsMatrixP
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
-                  {state === 'failed' && job.lastError ? (
+                  {nextTry ? <span className="matrix-meta type-label">{nextTry}</span> : null}
+                  {(state === 'failed' || nextTry) && job.lastError ? (
                     <span
                       className={
                         job.resolvedAt ? 'matrix-reason quiet' : 'matrix-reason job-reason'

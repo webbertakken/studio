@@ -343,7 +343,7 @@ describe('createRepository', () => {
     expect(set.status).toBe('failed')
   })
 
-  it('failJob marks failed when retryable=true but attempts at cap', async () => {
+  it('failJob keeps a retryable job for a later try once attempts in a row run out', async () => {
     const fake = makeFakeDatabase()
     const repository = createRepository(fake.database)
     await repository.failJob({
@@ -356,7 +356,8 @@ describe('createRepository', () => {
     })
     const setCall = fake.calls.find((c) => c.op === 'update.set')
     const set = setCall?.payload as Record<string, unknown>
-    expect(set.status).toBe('failed')
+    expect(set.status).toBe('queued')
+    expect(set.retryAt).not.toBeNull()
     expect(set.attempts).toBe(3)
   })
 

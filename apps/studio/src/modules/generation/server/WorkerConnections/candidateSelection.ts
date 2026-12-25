@@ -13,6 +13,7 @@ import {
   type GraphicsJob as GraphicsJobRow,
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
+import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
 import { parseModelSourceJson } from './parseModelSource'
@@ -224,6 +225,7 @@ export async function findQueuedJobForWorker(
       and(
         eq(graphicsJobs.status, 'queued'),
         isNull(graphicsJobs.claimedBy),
+        or(isNull(graphicsJobs.retryAt), lte(graphicsJobs.retryAt, nowIso())),
         lte(graphicsJobs.vramGbEstimate, capabilities.vramThresholdGb),
         // SQLite `IN` with an empty array errors out; we already
         // returned above when kinds is empty.
@@ -265,6 +267,7 @@ export async function claimJobForWorker(
       claimedAt: nowIso(),
       startedAt: nowIso(),
       lastWorkerId: args.workerId,
+      retryAt: null,
       // A new attempt starts at no stage, whatever an earlier one named.
       progressJson: null,
       updatedAt: nowIso(),
@@ -317,6 +320,7 @@ export async function giveClaimBack(
             claimedAt: nowIso(),
             startedAt: nowIso(),
             attempts: sql`${graphicsJobs.attempts} - 1`,
+            retryAt: null,
             lastError: null,
             updatedAt: nowIso(),
           })
@@ -337,8 +341,8 @@ export async function giveClaimBack(
 }
 
 /**
- * Release a claim back to `queued` (so another worker can pick it up),
- * or to `failed` if `previousAttempts + 1` reaches `maxAttempts`.
+ * Release a claim back to `queued` (so another worker can pick it up, at once or later), or to
+ * `failed` when it had its last try (`nextTry`).
  *
  * Used when a connected worker drops mid-job, rejects an offer, or
  * fails with `retryable=true`.
@@ -354,14 +358,10 @@ export async function releaseClaim(
     reason: string
   },
 ): Promise<void> {
-  const nextAttempts = args.previousAttempts + 1
-  const goesBack = nextAttempts < args.maxAttempts
-
   await database
     .update(graphicsJobs)
     .set({
-      status: goesBack ? 'queued' : 'failed',
-      attempts: nextAttempts,
+      ...nextTry({ ...args, retryable: true, now: Date.now() }),
       lastError: RunInputs.unsaid(args.reason),
       claimedBy: null,
       claimedAt: null,

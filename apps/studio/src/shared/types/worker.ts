@@ -153,6 +153,8 @@ export type GlobalJobView = {
   readonly vramGbEstimate: number
   readonly status: JobQueueStatus
   readonly attempts: number
+  /** When a queued job that ran out of attempts is tried again (generation-queue.md, "Trying again"). */
+  readonly retryAt: string | null
   readonly claimedBy: string | null
   /** The machine that last took it; kept when an attempt fails, which clears `claimedBy`. */
   readonly lastWorkerId: string | null

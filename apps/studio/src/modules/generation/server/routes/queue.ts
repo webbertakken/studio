@@ -26,7 +26,7 @@ import {
 } from '../../../apps/server/jobDeliveries'
 import { deliveryWorld } from '../../../apps/server/routes'
 import { withParameterDefaults } from '../enqueue'
-import { UNRESOLVED, UNRESOLVED_SQL } from '../jobResolution'
+import { QUEUED_ANEW, QUEUED_ANEW_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
 import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
@@ -36,7 +36,7 @@ import { notifyJobCreated } from '../WorkerConnections/doClient'
 import { defer, extractPromptFromTask } from './queueTasks'
 import { nowIso } from './timestamps'
 
-/** The states a job may be cancelled or retried from. */
+/** The states a job may be cancelled or retried from; one that waits for a later try may be retried too. */
 const CANCELLABLE = ['pending', 'queued'] as const
 const RETRYABLE = ['failed', 'completed', 'pending'] as const
 
@@ -83,6 +83,7 @@ const veiled = async (job: GlobalJobView): Promise<GlobalJobView> => ({
   vramGbEstimate: job.vramGbEstimate,
   status: job.status,
   attempts: job.attempts,
+  retryAt: job.retryAt,
   claimedBy: job.claimedBy,
   lastWorkerId: job.claimedBy,
   claimedAt: job.claimedAt,
@@ -155,6 +156,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         vramGbEstimate: graphicsJobs.vramGbEstimate,
         status: graphicsJobs.status,
         attempts: graphicsJobs.attempts,
+        retryAt: graphicsJobs.retryAt,
         claimedBy: graphicsJobs.claimedBy,
         lastWorkerId: graphicsJobs.lastWorkerId,
         claimedAt: graphicsJobs.claimedAt,
@@ -186,6 +188,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       vramGbEstimate: row.vramGbEstimate,
       status: jobStatusOf(row.status),
       attempts: row.attempts,
+      retryAt: row.retryAt,
       claimedBy: row.claimedBy,
       lastWorkerId: row.lastWorkerId,
       claimedAt: row.claimedAt,
@@ -375,7 +378,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
           claimedAt: sql`NULL`,
           startedAt: sql`NULL`,
           completedAt: sql`NULL`,
-          ...UNRESOLVED_SQL,
+          ...QUEUED_ANEW_SQL,
           lastError: sql`NULL`,
           updatedAt: nowIso(),
         },
@@ -412,7 +415,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .where(jobOpenTo(c, c.req.param('id')))
       .get()
     if (!row) return c.json({ error: 'Job not found' }, 404)
-    if (!RETRYABLE.some((status) => status === row.status)) {
+    if (row.retryAt === null && !RETRYABLE.some((status) => status === row.status)) {
       return c.json({ error: `A ${row.status} job cannot be retried` }, 409)
     }
     await database
@@ -428,7 +431,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         claimedAt: null,
         startedAt: null,
         completedAt: null,
-        ...UNRESOLVED,
+        ...QUEUED_ANEW,
         updatedAt: nowIso(),
       })
       .where(and(eq(graphicsJobs.gameId, row.gameId), eq(graphicsJobs.id, row.id)))
@@ -451,7 +454,12 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const result = await c
       .get('database')
       .update(graphicsJobs)
-      .set({ status: 'failed', lastError: 'Cancelled by user', updatedAt: nowIso() })
+      .set({
+        status: 'failed',
+        lastError: 'Cancelled by user',
+        retryAt: null,
+        updatedAt: nowIso(),
+      })
       .where(and(jobOpenTo(c, c.req.param('id')), inArray(graphicsJobs.status, [...CANCELLABLE])))
       .run()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
