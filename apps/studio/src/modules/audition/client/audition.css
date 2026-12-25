@@ -1310,6 +1310,18 @@ button.app-people {
   }
 }
 @media (max-width: 1100px) {
+  .app-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    padding-top: 6px;
+  }
+  .app-tabs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .app-tabs button {
+    min-height: 44px;
+  }
   .row {
     --picture: 100%;
     grid-template-columns: minmax(0, 1fr);
@@ -1396,24 +1408,19 @@ button.app-people {
     grid-template-columns: 136px minmax(0, 1fr);
   }
   .app-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 8px;
     min-height: 0;
-    padding-top: 6px;
   }
   .app-game img {
     width: 40px;
     height: 30px;
   }
   .app-tabs {
-    grid-column: 1 / -1;
     justify-content: space-between;
   }
   .app-tabs button {
     flex: 1;
     justify-content: center;
     gap: 6px;
-    min-height: 44px;
     padding: 0 2px;
   }
   .app-tabs small {

@@ -418,6 +418,14 @@ p.script-voice {
 .script-bar .aud-hand p {
   max-width: 60ch;
 }
+@media (max-width: 1100px) {
+  .line-side {
+    grid-row: 1;
+  }
+  .line-rest {
+    grid-column: 2 / -1;
+  }
+}
 @media (max-width: 760px) {
   .desk-one .row[data-tab='narration'] {
     --picture: 100%;
@@ -469,10 +477,41 @@ p.script-voice {
   .voice-hear .aud-outline {
     display: none;
   }
-  .script-voice {
-    justify-content: space-between;
-    gap: 12px;
+  /* What the voice may still say stands with its name; the lines that wait for it, beside the two. */
+  .script-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
   }
+  .script-bar .aud-commands {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+  }
+  .script-voice {
+    display: contents;
+  }
+  p.script-voice {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  .script-voice > div {
+    grid-area: 2 / 1;
+    color: var(--room-text-quiet);
+    font-size: var(--text-label);
+  }
+  .script-voice > .line-say {
+    grid-area: 1 / 2 / span 2;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding-block: 4px;
+    line-height: 1.25;
+  }
+  .script-voice[data-done] > div {
+    grid-area: 1 / 2;
+  }
+  .script-voice[data-done] > .line-say,
   .script-voice .line-meter {
     display: none;
   }

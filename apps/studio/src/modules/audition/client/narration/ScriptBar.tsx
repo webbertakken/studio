@@ -34,7 +34,7 @@ const Voice = ({ studio, waiting, whyNot, isBeingSaid, onSayWaiting }: Props) =>
   const { lines, characters } = waiting
   const isNone = lines === 0
   return (
-    <div className="script-voice">
+    <div className="script-voice" data-done={isNone || undefined}>
       <div>
         <p>
           <strong>{LineWords.characters(left).split(' ')[0]}</strong> characters left

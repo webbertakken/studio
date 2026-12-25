@@ -150,7 +150,7 @@ test('a line is said again, and the one before it can be taken back', async ({
   const field = page.getByRole('textbox', { name: 'Line 1, in English' })
   await field.click()
 
-  await page.getByRole('button', { name: 'Say it 25 characters' }).click()
+  await page.getByRole('button', { name: 'Say it 26 characters' }).click()
   await expect(said).toHaveCount(1)
   await field.fill('Home at last.')
   await field.press('Enter')
