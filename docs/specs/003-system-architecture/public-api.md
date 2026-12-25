@@ -89,23 +89,42 @@ Everything the UI does goes through the public API, so agents and connected apps
 - One function (`serveObject`) answers every stored file, on the public download and on the signed-in routes. A type the
   studio does not keep is answered as opaque bytes; every answer says `X-Content-Type-Options: nosniff`; every file but a
   sound or a film carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`.
+- What is stored is private until this page names it open. Open is a finished asset's file and nothing else:
+  `<project>/<kind>/<name>/latest.<ext>` or `v<number>.<ext>`, of a project that is not
+  [private](#private-projects). A run's inputs, an asset's `_meta.json` (it names who made each version), a kept poster
+  and every kind of file added later are read through a signed-in route that says who may.
 
 ## Asset reads
 
-- A file download (`GET /api/v1/generation/assets/<key>`) needs no credential: its key is the capability.
+- The download of an open file (`GET /api/v1/generation/assets/<key>`, and the same under `/music` and `/sfx`) needs no
+  credential: its key is the capability. One rule (`OpenAsset`) judges the very key that is read; any other address,
+  however it is written, is `404`, the same whether something lies there or not.
+- An open file's address never leads to a private one.
 - A job files its result under its id, a random UUID unless the caller names the job; an upload under the name
   its uploader gives. Nothing secret goes under a name a caller chose.
-- Released studio-workers fetch job inputs (init, mask and reference pictures) by URL without a credential;
+- Released studio-workers fetch job inputs (init, mask and reference pictures) by URL without a credential: a run's own
+  through its [run-input address](../009-generation/generation-queue.md#run-inputs), a finished asset by its key;
   member-only downloads would break every released worker, so downloads stay capability reads.
 - A download answers one byte range (`Range: bytes=a-b`, `a-`, `-n`) with `206` and its `Content-Range`, so a
   player seeks in a song without fetching it from the start; a range past the end is `416`, several ranges or a
   malformed header get the whole file. Every download says `Accept-Ranges: bytes`.
 - Listings, versions, metadata and uploads need a member, an agent or an app token.
-- Keys under a private-asset policy (Brainstorming pictures, benchmark sources) are never served by the public
-  download; their owners read them through an authenticated route.
 - Connected apps get approved assets pushed to their destination; they never read the studio's downloads.
 - A worker release that sends its token on downloads from its own studio lets downloads become worker-or-member
   reads; until every worker runs it, capability reads stay.
+
+## Private projects
+
+- `brainstorm` (Brainstorming's pictures) and `_bench` (the benchmark's) are private: a job there, its words and its
+  files are its maker's alone. The maker is the member who queued it, their agents included, or the connected app whose
+  token did; an app never reads a member's.
+- To everybody else, the owner included, its id answers as one that does not exist: reading, replacing, retrying,
+  cancelling and resolving the job, reading its run, and uploading, listing or rolling back its file.
+- The queue shows others such a job while a machine is or is about to be busy with it, as a private run
+  (`isPrivate`): its project, kind, model, machine, state and times, without its words, error, file or id.
+  `GET /workers` names it `private`.
+- Its files are never open, sent to review or delivered by hand.
+- A job there without a known maker is nobody's to read.
 
 ## SDK
 

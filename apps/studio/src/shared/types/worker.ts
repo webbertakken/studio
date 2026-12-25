@@ -145,6 +145,8 @@ export type QueueJobView = {
  */
 export type GlobalJobView = {
   readonly id: string
+  /** Another member's private job: it shows that a machine is busy, without its words, its id or its file. */
+  readonly isPrivate: boolean
   readonly gameId: string
   readonly kind: string
   readonly model: string | null

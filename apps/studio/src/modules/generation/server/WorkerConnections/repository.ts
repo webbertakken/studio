@@ -11,6 +11,7 @@ import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerContribution, WorkerLogEntry } from '../../../../shared'
 import { countCompletion, readContribution, tagContributions } from '../contribution'
+import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
 import { ingestLogs } from '../workerLogStore'
 import {
@@ -244,7 +245,7 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .set({
           status: goesBack ? 'queued' : 'failed',
           attempts: nextAttempts,
-          lastError: error,
+          lastError: RunInputs.unsaid(error),
           claimedBy: null,
           claimedAt: null,
           startedAt: null,

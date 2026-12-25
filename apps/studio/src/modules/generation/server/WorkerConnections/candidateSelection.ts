@@ -13,6 +13,7 @@ import {
   type GraphicsJob as GraphicsJobRow,
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
+import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
 import { parseModelSourceJson } from './parseModelSource'
 import type { CurrentJob } from './sessionStore'
@@ -361,7 +362,7 @@ export async function releaseClaim(
     .set({
       status: goesBack ? 'queued' : 'failed',
       attempts: nextAttempts,
-      lastError: args.reason,
+      lastError: RunInputs.unsaid(args.reason),
       claimedBy: null,
       claimedAt: null,
       startedAt: null,

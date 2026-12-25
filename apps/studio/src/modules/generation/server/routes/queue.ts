@@ -1,11 +1,12 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
-import { isPrivateAssetKey } from '../../../../server/storage/privateAssets'
+import { OpenAsset } from '../../../../server/storage/openAsset'
+import { isPrivateProject } from '../../../../server/storage/privateAssets'
+import { JobMaker, jobsOpenTo, replacesOwnJob } from '../../../../server/storage/privateProjects'
 import type { GlobalJobView, JobCount } from '../../../../shared'
-import { moduleApi } from '../../../../shared/apiPaths'
 /**
  * The generation queue's routes for people and agents (generation-queue.md): every job of the
  * team, one job, and enqueue, retry and cancel by id. Jobs come from runs and connected apps; a
@@ -13,7 +14,7 @@ import { moduleApi } from '../../../../shared/apiPaths'
  *
  * The worker-facing upload lives in `queueWorkerRoutes.ts`.
  */
-import { Codec, decodedBody } from '../../../../shared/kernel'
+import { Codec, decodedBody, sha256Hex } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobProgress } from '../../../../shared/types/jobProgress'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
@@ -29,7 +30,7 @@ import { UNRESOLVED, UNRESOLVED_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
 import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
-import { withRunInputsAt } from '../roles/runRole'
+import { RunInputs } from '../roles/runInputs'
 import type { GraphicsApp } from '../types'
 import { notifyJobCreated } from '../WorkerConnections/doClient'
 import { defer, extractPromptFromTask } from './queueTasks'
@@ -59,8 +60,50 @@ const chunked = <T>(items: readonly T[], size: number): T[][] =>
     items.slice(index * size, (index + 1) * size),
   )
 
-/** The jobs a list or a count is asked for: by project, states, machine, model and resolution. */
-const jobsAskedFor = (query: Context<GraphicsApp>['req']) => {
+/** The states in which a machine is, or is about to be, busy with a job. */
+const BUSY = ['queued', 'claimed', 'running'] as const
+
+const callerOf = (c: Context<GraphicsApp>): JobMaker =>
+  JobMaker.of({ uid: c.get('uid'), app: c.get('app') })
+
+/** The jobs `c`'s caller may read and change that go by `id`. */
+const jobOpenTo = (c: Context<GraphicsApp>, id: string) =>
+  and(eq(graphicsJobs.id, id), jobsOpenTo(callerOf(c)))
+
+/**
+ * Another maker's private job as everybody else sees it: that a machine is busy, with which model and since when. It
+ * goes by a name of its own, so its id opens nothing.
+ */
+const veiled = async (job: GlobalJobView): Promise<GlobalJobView> => ({
+  id: `private-${(await sha256Hex(job.id)).slice(0, 16)}`,
+  isPrivate: true,
+  gameId: job.gameId,
+  kind: job.kind,
+  model: job.model,
+  vramGbEstimate: job.vramGbEstimate,
+  status: job.status,
+  attempts: job.attempts,
+  claimedBy: job.claimedBy,
+  lastWorkerId: job.claimedBy,
+  claimedAt: job.claimedAt,
+  startedAt: job.startedAt,
+  completedAt: null,
+  updatedAt: job.updatedAt,
+  lastError: null,
+  prompt: null,
+  progress: job.progress,
+  resultPath: null,
+  resolvedAt: null,
+  resolvedBy: null,
+  resolution: null,
+})
+
+/**
+ * The jobs a list or a count is asked for, by project, states, machine, model and resolution, of those the caller may
+ * know of: their own and the shared ones, and another's private job while a machine is busy with it.
+ */
+const jobsAskedFor = (c: Context<GraphicsApp>) => {
+  const query = c.req
   const resolved = query.query('resolved')
   if (resolved !== undefined && !RESOLVED_FILTERS.some((filter) => filter === resolved)) {
     return { ok: false, reason: `resolved is ${RESOLVED_FILTERS.join(' or ')}` } as const
@@ -72,6 +115,7 @@ const jobsAskedFor = (query: Context<GraphicsApp>['req']) => {
   return {
     ok: true,
     where: and(
+      or(jobsOpenTo(callerOf(c)), inArray(graphicsJobs.status, [...BUSY])),
       resolved === undefined ? isNull(graphicsJobs.resolvedAt) : undefined,
       resolved === 'only' ? isNotNull(graphicsJobs.resolvedAt) : undefined,
       project ? eq(graphicsJobs.gameId, project) : undefined,
@@ -92,7 +136,8 @@ const wholeNumber = (text: string | undefined, least: number, fallback: number):
 export const queueRoutes = new Hono<GraphicsApp>()
 
   .get('/jobs/all', async (c) => {
-    const asked = jobsAskedFor(c.req)
+    const caller = callerOf(c)
+    const asked = jobsAskedFor(c)
     if (!asked.ok) return c.json({ error: asked.reason }, 400)
     const limit = wholeNumber(c.req.query('limit'), 1, JOBS_PAGE_MAX)
     const offset = wholeNumber(c.req.query('offset'), 0, 0)
@@ -123,6 +168,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         resolvedAt: graphicsJobs.resolvedAt,
         resolvedBy: graphicsJobs.resolvedBy,
         resolution: graphicsJobs.resolution,
+        maker: graphicsJobs.maker,
       })
       .from(graphicsJobs)
       .where(asked.where)
@@ -131,8 +177,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .offset(offset)
       .all()
 
-    const jobs: GlobalJobView[] = rows.map((row) => ({
+    const viewOf = (row: (typeof rows)[number]): GlobalJobView => ({
       id: row.id,
+      isPrivate: false,
       gameId: row.gameId,
       kind: row.kind,
       model: row.model,
@@ -152,14 +199,21 @@ export const queueRoutes = new Hono<GraphicsApp>()
       resolvedAt: row.resolvedAt,
       resolvedBy: row.resolvedBy,
       resolution: row.resolution,
-    }))
+    })
+    const jobs = await Promise.all(
+      rows.map(async (row) =>
+        isPrivateProject(row.gameId) && row.maker !== JobMaker.stored(caller)
+          ? veiled(viewOf(row))
+          : viewOf(row),
+      ),
+    )
     return c.json({ jobs })
   })
 
   // How many jobs the whole queue holds, whatever a page of the list shows (generation-queue.md,
   // "Reading the queue"): one count for each project, state and last machine.
   .get('/jobs/counts', async (c) => {
-    const asked = jobsAskedFor(c.req)
+    const asked = jobsAskedFor(c)
     if (!asked.ok) return c.json({ error: asked.reason }, 400)
     const rows = await c
       .get('database')
@@ -194,6 +248,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const database = c.get('database')
     const resolvedAt = nowIso()
     const resolvedBy = c.get('actor').label
+    const openToCaller = jobsOpenTo(callerOf(c))
     const changed = await Promise.all(
       chunked(ids, RESOLVE_IDS_PER_STATEMENT).map((part) =>
         database
@@ -202,6 +257,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
           .where(
             and(
               inArray(graphicsJobs.id, part),
+              openToCaller,
               eq(graphicsJobs.status, 'failed'),
               isNull(graphicsJobs.resolvedAt),
             ),
@@ -227,7 +283,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .get('database')
       .select()
       .from(graphicsJobs)
-      .where(eq(graphicsJobs.id, c.req.param('id')))
+      .where(jobOpenTo(c, c.req.param('id')))
       .get()
     if (!row) return c.json({ error: 'Job not found' }, 404)
     // A done job whose caller named a destination starts its delivery on this read (job deliveries).
@@ -236,7 +292,11 @@ export const queueRoutes = new Hono<GraphicsApp>()
         c,
         deliverDoneJobSafely(() => deliveryWorld(c.env), row.id),
       )
-    return c.json({ ...row, status: jobStatusOf(row.status) })
+    return c.json({
+      ...row,
+      task: RunInputs.leftOut(row.task),
+      status: jobStatusOf(row.status),
+    })
   })
 
   .post('/jobs/create', async (c) => {
@@ -283,7 +343,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       [body.model],
       OverrideHolder.ownOf(c.get('uid'), c.get('app')),
     )
-    await database
+    const written = await database
       .insert(graphicsJobs)
       .values({
         id,
@@ -296,9 +356,11 @@ export const queueRoutes = new Hono<GraphicsApp>()
         prompt,
         kind: body.task.kind,
         task: JSON.stringify(withParameterDefaults(body.task, overrides.get(body.model) ?? {})),
+        maker: JobMaker.stored(callerOf(c)),
       })
       .onConflictDoUpdate({
         target: [graphicsJobs.gameId, graphicsJobs.id],
+        setWhere: replacesOwnJob,
         set: {
           status: sql`'queued'`,
           model: sql`excluded.model`,
@@ -308,6 +370,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
           prompt: sql`excluded.prompt`,
           kind: sql`excluded.kind`,
           task: sql`excluded.task`,
+          maker: sql`excluded.maker`,
           claimedBy: sql`NULL`,
           claimedAt: sql`NULL`,
           startedAt: sql`NULL`,
@@ -318,6 +381,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         },
       })
       .run()
+    if (written.meta.changes === 0) return c.json({ error: 'Job not found' }, 404)
     // Remembered once the job reads as queued, so a read in between never delivers a requeued job's old file.
     if (body.deliverTo)
       await rememberDeliverTo(
@@ -345,7 +409,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const row = await database
       .select()
       .from(graphicsJobs)
-      .where(eq(graphicsJobs.id, c.req.param('id')))
+      .where(jobOpenTo(c, c.req.param('id')))
       .get()
     if (!row) return c.json({ error: 'Job not found' }, 404)
     if (!RETRYABLE.some((status) => status === row.status)) {
@@ -357,7 +421,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         status: 'queued',
         // A run's inputs come from the studio as it is now: a job queued before a move of the studio
         // names its old origin.
-        task: withRunInputsAt(row.task, c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin),
+        task: RunInputs.at(row.task, c.env.STUDIO_ORIGIN ?? new URL(c.req.url).origin),
         attempts: 0,
         lastError: null,
         claimedBy: null,
@@ -388,14 +452,12 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .get('database')
       .update(graphicsJobs)
       .set({ status: 'failed', lastError: 'Cancelled by user', updatedAt: nowIso() })
-      .where(
-        and(eq(graphicsJobs.id, c.req.param('id')), inArray(graphicsJobs.status, [...CANCELLABLE])),
-      )
+      .where(and(jobOpenTo(c, c.req.param('id')), inArray(graphicsJobs.status, [...CANCELLABLE])))
       .run()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
   })
 
-/** Where a finished job's file downloads from (its latest key), unless it is a private asset. */
+/** Where a finished job's file downloads from (its latest key), when it is open. */
 export const resultPathOf = (row: {
   readonly gameId: string
   readonly kind: string
@@ -405,5 +467,5 @@ export const resultPathOf = (row: {
 }): string | null => {
   if (jobStatusOf(row.status) !== 'done' || row.resultExt === null) return null
   const key = `${row.gameId}/${row.kind || 'creatures'}/${row.id}/latest.${row.resultExt}`
-  return isPrivateAssetKey(key) ? null : `${moduleApi('generation')}/assets/${key}`
+  return OpenAsset.pathOf(key)
 }

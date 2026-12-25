@@ -244,7 +244,9 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A machine's column says what it does now (Running, Ready, Paused, Not sharing, Offline) and how many jobs it finished;
   the one that finished most comes first. An offline machine has a column only while the page holds a job of it.
 - Jobs no machine took yet, and jobs of a removed machine, have a column of their own when there are any.
-- A run records no maker yet, so Jobs has no Mine filter until runs carry one (default).
+- Jobs has no Mine filter (default).
+- Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
+  only while a machine is busy with it or about to be, as "Private run", with nothing to press.
 - A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
 - Resolved failures stay hidden until the "Show resolved failures" switch is on, which opens Failed with them among the
   rest; each then says who resolved it, when and why.

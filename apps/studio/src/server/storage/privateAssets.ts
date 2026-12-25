@@ -26,6 +26,13 @@ export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   BRAINSTORM_PRIVATE_ASSETS,
 ]
 
+/** Whether `project`'s jobs and files belong to their maker alone (public-api.md, Private projects). */
+export const PRIVATE_PROJECTS: ReadonlyArray<string> = PRIVATE_ASSET_POLICIES.map(
+  (policy) => policy.keyPrefix,
+)
+
+export const isPrivateProject = (project: string): boolean => PRIVATE_PROJECTS.includes(project)
+
 export const isPrivateAssetKey = (key: string): boolean =>
   PrivateAssetPolicy.isPrivateIn(PRIVATE_ASSET_POLICIES, key)
 

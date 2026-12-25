@@ -9,6 +9,6 @@ const kindWords: Record<string, string> = {
   mesh: 'Model',
 }
 
-/** What a run is called: its prompt, else its kind. */
-export const runTitleOf = (job: Pick<GlobalJobView, 'prompt' | 'kind'>): string =>
-  job.prompt?.trim() || kindWords[job.kind] || job.kind
+/** What a run is called: its prompt, else its kind; another member's private run is called that. */
+export const runTitleOf = (job: Pick<GlobalJobView, 'prompt' | 'kind' | 'isPrivate'>): string =>
+  job.isPrivate ? 'Private run' : job.prompt?.trim() || kindWords[job.kind] || job.kind

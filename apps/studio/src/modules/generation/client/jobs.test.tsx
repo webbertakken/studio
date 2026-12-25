@@ -21,6 +21,7 @@ const ok = { ok: true as const, value: null }
 
 const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   id: 'job-1',
+  isPrivate: false,
   gameId: 'adhoc',
   kind: 'image',
   model: 'z-image-turbo',
@@ -129,8 +130,8 @@ describe('a job in words', () => {
   })
 
   it('is called by its prompt, else its kind', () => {
-    expect(runTitleOf({ prompt: '  ', kind: 'sound' })).toBe('Sound')
-    expect(runTitleOf({ prompt: 'A fox', kind: 'image' })).toBe('A fox')
+    expect(runTitleOf(job({ prompt: '  ', kind: 'sound' }))).toBe('Sound')
+    expect(runTitleOf(job({ prompt: 'A fox' }))).toBe('A fox')
   })
 
   it('says how long it took, or has run so far', () => {
@@ -242,6 +243,21 @@ describe('Jobs', () => {
     renderJobs({ jobs: [job({ status: 'queued', claimedBy: null })], counts: longQueue })
     const rows = within(screen.getByRole('list', { name: 'Runs' })).getAllByRole('listitem')
     expect(within(rows[0]!).getByRole('button', { name: 'Cancel' })).toBeDefined()
+  })
+
+  it('shows another member’s private run as one a machine is busy with, and nothing to do with it', () => {
+    const privateRun = { isPrivate: true, prompt: null }
+    renderJobs({
+      jobs: [
+        job({ id: 'private-1', ...privateRun, status: 'claimed' }),
+        job({ id: 'private-2', ...privateRun, status: 'queued' }),
+      ],
+      counts: longQueue,
+    })
+    expect(screen.getAllByText('Private run')).toHaveLength(2)
+    expect(screen.getAllByText(/on PCWebber/u)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(screen.queryByText('private-1')).toBeNull()
   })
 
   it('shows resolved failures among the failed ones when asked', async () => {

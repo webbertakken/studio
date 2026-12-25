@@ -2,10 +2,16 @@ import { Hono } from 'hono'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migratedTestDatabase } from '../../../../server/test/testD1'
 import type { StudioActor } from '../../../../shared/agentAccess'
-import { pngHeader, aPlayerUid, decodeValue } from '../../../../shared/kernel/testing'
+import {
+  pngHeader,
+  aPlayerUid,
+  decodeValue,
+  stringMatching,
+} from '../../../../shared/kernel/testing'
 import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
+import { runInputPathOf } from '../../../../test/runInputPath'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import type { PictureRunDependencies, PictureRunJob } from './pictureRuns'
 import { runInputRoutes } from './routes'
@@ -28,7 +34,7 @@ const DRAWING = new TextEncoder().encode(
 )
 
 let objects: Map<string, Stored>
-let jobs: Map<string, PictureRunJob & { gameId: string }>
+let jobs: Map<string, PictureRunJob & { gameId: string; maker?: string }>
 let queued: { jobId: string; gameId: string; model: string; task: WorkerTaskPayload }[]
 let ids: number
 let enqueueFails: boolean
@@ -50,7 +56,12 @@ const dependencies = (): PictureRunDependencies => ({
   enqueue: vi.fn<PictureRunDependencies['enqueue']>(async (input) => {
     if (enqueueFails) throw new Error('model "unlimited-svg" is not in the studio registry')
     queued.push(input)
-    jobs.set(input.jobId, { status: 'queued', lastError: null, gameId: input.gameId })
+    jobs.set(input.jobId, {
+      status: 'queued',
+      lastError: null,
+      gameId: input.gameId,
+      maker: 'member:webber',
+    })
   }),
   readJob: async (jobId) => jobs.get(jobId) ?? null,
   putInput: async (key, bytes, contentType) => {
@@ -129,14 +140,18 @@ describe('SVG runs (playground.md, SVG)', () => {
         prompt: '',
         task: {
           kind: 'svg',
-          imageUrl: 'https://studio.minis.gg/api/v1/playground/run-input/svg-1/picture',
+          imageUrl: stringMatching(
+            /^https:\/\/studio\.minis\.gg\/api\/v1\/playground\/run-input\/svg-1\/picture-\w{32}$/,
+          ),
           temperature: 0,
           ext: 'svg',
         },
       },
     ])
-    const input = await app.request('/run-input/svg-1/picture', {}, env())
+    const input = await app.request(runInputPathOf(queued[0]), {}, env())
     expect(input.status).toBe(200)
+    // The run's id alone tells nobody where its picture is.
+    expect((await app.request('/run-input/svg-1/picture', {}, env())).status).toBe(404)
     expect(new Uint8Array(await input.arrayBuffer())).toEqual(PICTURE)
   })
 
@@ -174,7 +189,7 @@ describe('SVG runs (playground.md, SVG)', () => {
     expect(drawing.headers.get('x-content-type-options')).toBe('nosniff')
     expect(drawing.headers.get('content-disposition')).toBe('attachment; filename="svg-1.svg"')
     expect(new Uint8Array(await drawing.arrayBuffer())).toEqual(DRAWING)
-    expect((await app.request('/run-input/svg-1/picture', {}, env())).status).toBe(404)
+    expect((await app.request(runInputPathOf(queued[0]), {}, env())).status).toBe(404)
   })
 
   it("settles a failed run with the worker's reason", async () => {

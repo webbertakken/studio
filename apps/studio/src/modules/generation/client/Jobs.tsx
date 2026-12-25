@@ -54,6 +54,18 @@ const resolutionLine = (job: GlobalJobView, now: Date): string | undefined =>
     ? `Resolved by ${job.resolvedBy ?? 'someone'} ${ago(job.resolvedAt, now)}: ${job.resolution ?? ''}`
     : undefined
 
+const mayCancel = (job: GlobalJobView): boolean =>
+  !job.isPrivate && (job.status === 'pending' || job.status === 'queued')
+
+/** The id a run goes by, to look it up with; another member's private run has none to tell. */
+const RunId = ({ job }: { job: GlobalJobView }) =>
+  job.isPrivate ? null : (
+    <>
+      <dt>Run</dt>
+      <dd className="tabular">{job.id}</dd>
+    </>
+  )
+
 const JobRow = ({
   job,
   machineName,
@@ -105,7 +117,7 @@ const JobRow = ({
             Run again
           </Pill>
         ) : null}
-        {job.status === 'pending' || job.status === 'queued' ? (
+        {mayCancel(job) ? (
           <Pill variant="quiet" disabled={busy} onClick={() => void act(() => api.cancel(job.id))}>
             Cancel
           </Pill>
@@ -114,8 +126,7 @@ const JobRow = ({
       <details className="job-details">
         <summary className="text-link">Details</summary>
         <dl className="facts">
-          <dt>Run</dt>
-          <dd className="tabular">{job.id}</dd>
+          <RunId job={job} />
           <dt>Kind</dt>
           <dd>{job.kind}</dd>
           <dt>Memory</dt>

@@ -13,7 +13,7 @@ import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import { ModelParameters, type ParameterValues } from '../../../../shared/types/modelParameters'
 import { PLAYGROUND_PROJECT_ID, type PlaygroundMesh } from '../../../../shared/types/playground'
-import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
+import { RunInputs } from '../../../generation/server/roles/runInputs'
 import { meshViewOf, type StoredPlaygroundMesh } from './meshRepository'
 import { type PictureRunDependencies, PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import type { PlaygroundApp } from './types'
@@ -107,7 +107,11 @@ export const meshRoutes = new Hono<PlaygroundApp>()
     const options = ModelParameters.options(parameters.value)
     const { bytes, format } = picture
     const id = c.get('newId')()
-    const pictureKey = runInputKey(GAME, id, 'picture')
+    const { storageKey: pictureKey, url: imageUrl } = RunInputs.place(
+      dependencies.origin,
+      { gameId: GAME, runId: id },
+      'picture',
+    )
     await dependencies.putInput(pictureKey, bytes, PictureFormat.contentTypeOf(format))
     const seed = JobSeed.fresh()
     const mesh: StoredPlaygroundMesh = {
@@ -133,7 +137,7 @@ export const meshRoutes = new Hono<PlaygroundApp>()
         prompt: '',
         task: {
           kind: 'mesh',
-          imageUrl: runInputUrl(dependencies.origin, id, 'picture'),
+          imageUrl,
           seed,
           ext: 'glb',
           ...(Object.keys(options).length > 0 ? { options } : {}),

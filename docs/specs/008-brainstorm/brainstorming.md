@@ -340,7 +340,8 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
 - Every studio operator may use Brainstorming (an admin, or a creator of any game); it needs no game
   role, as it belongs to no game.
 - A brainstorm is private to the operator who started it: every route reads and writes the caller's
-  own rows only, and another operator's id answers `404`.
+  own rows only, and another operator's id answers `404`. Its picture jobs and their files keep that promise on the
+  queue's and the assets' routes ([private projects](../003-system-architecture/public-api.md#private-projects)).
 - Agents use it through the studio CLI (`yarn studio brainstorm ...`,
   [agent access](./agent-access.md#commands)).
 - A query is 3 to 500 characters. A brainstorm holds at most 500 queries; an operator at most 100

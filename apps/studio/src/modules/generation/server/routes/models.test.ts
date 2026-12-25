@@ -138,6 +138,7 @@ function makeDatabase(): DB {
       resolvedAt     TEXT,
       resolvedBy     TEXT,
       resolution     TEXT,
+      maker          TEXT,
       PRIMARY KEY (gameId, id)
     );
   `)

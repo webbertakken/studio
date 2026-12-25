@@ -37,6 +37,7 @@ function makeApp(database: RegistryTestDatabase, role: Role = 'owner') {
       c.set('database', database as never)
       c.set('role', role)
       c.set('uid', aPlayerUid('webber'))
+      c.set('app', null)
       await next()
     })
     .route('/', modelConversionRoutes)
