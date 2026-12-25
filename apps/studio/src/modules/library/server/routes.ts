@@ -122,6 +122,7 @@ const queryOf = (c: Context<LibraryApp>): LibraryQuery => {
     return refuse(400, 'bad_request', 'cursor is the next of an earlier page')
   const maker = c.req.query('maker') ?? null
   return {
+    role: c.get('role'),
     kind: kind ?? null,
     maker: maker === 'me' ? c.get('uid') : maker,
     words: c.req.query('words') ?? '',
@@ -148,14 +149,14 @@ export const libraryRoutes = new Hono<LibraryApp>()
   })
 
   .get('/items/:id', async (c) => {
-    const found = await c.get('libraryIndex').find(c.req.param('id'))
+    const found = await c.get('libraryIndex').find(c.req.param('id'), c.get('role'))
     return found ? c.json(answerFor(c, found)) : refuse(404, 'not_found', 'No such asset')
   })
 
   // A 3D model's picture, drawn by the viewer that shows it: the first is kept.
   .put('/items/:id/poster', async (c) => {
     const id = c.req.param('id')
-    const found = await c.get('libraryIndex').find(id)
+    const found = await c.get('libraryIndex').find(id, c.get('role'))
     if (!found) return refuse(404, 'not_found', 'No such asset')
     if (found.item.kind !== 'model')
       return refuse(400, 'bad_request', 'Only a 3D model takes a picture; this asset has its own')
@@ -168,14 +169,14 @@ export const libraryRoutes = new Hono<LibraryApp>()
     const kept = await Posters.keep(c.env, found.item.asset, poster, by)
     if (!kept) return refuse(409, 'refused', 'The model has its picture')
     telemetry.trace('library', 'the picture of a 3D model was kept', { id, ...poster.size })
-    const pictured = await c.get('libraryIndex').find(id)
+    const pictured = await c.get('libraryIndex').find(id, c.get('role'))
     return pictured
       ? c.json(answerFor(c, pictured), 201)
       : refuse(404, 'not_found', 'No such asset')
   })
 
   .get('/items/:id/:part{file|face}', async (c) => {
-    const found = await c.get('libraryIndex').find(c.req.param('id'))
+    const found = await c.get('libraryIndex').find(c.req.param('id'), c.get('role'))
     const stored = found && (c.req.param('part') === 'file' ? found.file : faceFor(c, found))
     if (!found || !stored) return refuse(404, 'not_found', 'No such asset')
     const served = await serveStored(

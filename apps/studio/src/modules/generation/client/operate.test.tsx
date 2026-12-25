@@ -9,6 +9,10 @@ import { candidatesFor, Models, routeWords } from './Models'
 
 const now = new Date('2026-12-12T12:00:00Z')
 const ok = { ok: true as const, value: null }
+const people = [
+  { id: 'u-webber', name: 'Webber', email: 'webber@studio.test' },
+  { id: 'u-ana', name: 'Ana', email: 'ana@studio.test' },
+]
 
 const machine = (overrides: Partial<WorkerView>): WorkerView => ({
   id: 'w1',
@@ -70,6 +74,7 @@ describe('Machines', () => {
       approveJoin: vi.fn(async () => ok),
       rejectJoin: vi.fn(async () => ok),
       setPaused: vi.fn(async () => ok),
+      setOwner: vi.fn(async () => ok),
       remove: vi.fn(async () => ok),
     }
     render(
@@ -77,6 +82,7 @@ describe('Machines', () => {
         owner
         machines={[machine({})]}
         joins={[join]}
+        people={people}
         api={api}
         onChanged={vi.fn(async () => undefined)}
         now={now}
@@ -92,12 +98,20 @@ describe('Machines', () => {
         owner={false}
         machines={[machine({ currentJobId: 'job-1' }), machine({ id: 'w2', status: 'offline' })]}
         joins={[]}
-        api={{ approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn(), remove: vi.fn() }}
+        people={people}
+        api={{
+          approveJoin: vi.fn(),
+          rejectJoin: vi.fn(),
+          setPaused: vi.fn(),
+          setOwner: vi.fn(),
+          remove: vi.fn(),
+        }}
         onChanged={vi.fn()}
         now={now}
       />,
     )
     expect(screen.getByText('Running a job now.')).toBeDefined()
+    expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
@@ -116,7 +130,14 @@ describe('removing a machine', () => {
         owner
         machines={machines}
         joins={[]}
-        api={{ approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn(), remove }}
+        people={people}
+        api={{
+          approveJoin: vi.fn(),
+          rejectJoin: vi.fn(),
+          setPaused: vi.fn(),
+          setOwner: vi.fn(),
+          remove,
+        }}
         onChanged={onChanged}
         now={now}
       />,
@@ -190,7 +211,14 @@ describe('removing a machine', () => {
     const props = {
       owner: true,
       joins: [],
-      api: { approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn(), remove: vi.fn() },
+      people,
+      api: {
+        approveJoin: vi.fn(),
+        rejectJoin: vi.fn(),
+        setPaused: vi.fn(),
+        setOwner: vi.fn(),
+        remove: vi.fn(),
+      },
       onChanged: vi.fn(async () => undefined),
       now,
     }
@@ -206,6 +234,69 @@ describe('removing a machine', () => {
 
     expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+// worker-pool.md, Own machines; information-architecture.md, Machines.
+describe('whose a machine is', () => {
+  const renderCard = (ownerUid: string | undefined, setOwner: GenerationApi['setOwner']) => {
+    const props = {
+      owner: true,
+      joins: [],
+      people,
+      api: {
+        approveJoin: vi.fn(),
+        rejectJoin: vi.fn(),
+        setPaused: vi.fn(),
+        setOwner,
+        remove: vi.fn(),
+      },
+      onChanged: vi.fn(async () => undefined),
+      now,
+    }
+    const cardOf = (uid: string | undefined) => (
+      <Machines {...props} machines={[machine(uid === undefined ? {} : { ownerUid: uid })]} />
+    )
+    const { rerender } = render(cardOf(ownerUid))
+    const field = screen.getByRole<HTMLSelectElement>('combobox', { name: 'PCWebber belongs to' })
+    return {
+      field,
+      shown: () => field.selectedOptions[0]?.textContent,
+      onChanged: props.onChanged,
+      now: (uid?: string) => rerender(cardOf(uid)),
+    }
+  }
+
+  it('is nobody’s until the owner says so, and may be given back', async () => {
+    const setOwner = vi.fn(async () => ok)
+    const card = renderCard(undefined, setOwner)
+    expect(card.shown()).toBe('Nobody')
+
+    await userEvent.selectOptions(card.field, 'Webber')
+    expect(setOwner).toHaveBeenLastCalledWith('w1', 'u-webber')
+    expect(card.onChanged).toHaveBeenCalledOnce()
+    card.now('u-webber')
+    expect(card.shown()).toBe('Webber')
+    expect(document.activeElement).toBe(card.field)
+
+    await userEvent.selectOptions(card.field, 'Nobody')
+    expect(setOwner).toHaveBeenLastCalledWith('w1', null)
+  })
+
+  it('goes back to what it was when the studio refuses, and says why', async () => {
+    const card = renderCard('u-ana', async () => ({
+      ok: false as const,
+      status: 404,
+      error: { error: 'No such member', code: 'refused' as const },
+    }))
+    await userEvent.selectOptions(card.field, 'Webber')
+    expect(screen.getByRole('alert').textContent).toBe('No such member')
+    expect(card.shown()).toBe('Ana')
+    expect(card.onChanged).not.toHaveBeenCalled()
+  })
+
+  it('names an owner who left the team as such', () => {
+    expect(renderCard('u-gone', vi.fn()).shown()).toBe('Somebody who left')
   })
 })
 

@@ -322,7 +322,7 @@ function makeFakeDatabase(rows: FakeRow[]) {
 describe('findQueuedJobForWorker', () => {
   it('returns null when no queued jobs exist', async () => {
     const fake = makeFakeDatabase([])
-    const result = await findQueuedJobForWorker(fake.db, capabilities())
+    const result = await findQueuedJobForWorker(fake.db, 'w-1', capabilities())
     expect(result).toBeNull()
   })
 
@@ -347,7 +347,7 @@ describe('findQueuedJobForWorker', () => {
         updatedAt: '2026-05-25T12:00:00Z',
       },
     ])
-    const result = await findQueuedJobForWorker(fake.db, capabilities())
+    const result = await findQueuedJobForWorker(fake.db, 'w-1', capabilities())
     expect(result?.id).toBe('job-old')
   })
 
@@ -369,6 +369,7 @@ describe('findQueuedJobForWorker', () => {
     ])
     const result = await findQueuedJobForWorker(
       fake.db,
+      'w-1',
       capabilities({ taskKinds: ['image', 'model_convert'], modelEngines: ['sd-cpp'] }),
     )
     expect(result?.id).toBe('image-job')
@@ -392,6 +393,7 @@ describe('findQueuedJobForWorker', () => {
     ])
     const result = await findQueuedJobForWorker(
       fake.db,
+      'w-1',
       capabilities({ taskKinds: ['sound'], modelEngines: ['sa3-cpp'] }),
       ['stable-audio-3-small-sfx'],
     )
@@ -415,6 +417,7 @@ describe('findQueuedJobForWorker', () => {
     ])
     const result = await findQueuedJobForWorker(
       fake.db,
+      'w-1',
       capabilities(),
       [],
       (job) => job.id === 'failed-here',
@@ -424,7 +427,7 @@ describe('findQueuedJobForWorker', () => {
 
   it('returns null when capabilities advertise no task kinds', async () => {
     const fake = makeFakeDatabase([])
-    const result = await findQueuedJobForWorker(fake.db, capabilities({ taskKinds: [] }))
+    const result = await findQueuedJobForWorker(fake.db, 'w-1', capabilities({ taskKinds: [] }))
     expect(result).toBeNull()
     // Short-circuit — never even hits the DB.
     expect(fake.getCaptured()).toBeNull()
@@ -434,6 +437,7 @@ describe('findQueuedJobForWorker', () => {
     const fake = makeFakeDatabase([])
     const result = await findQueuedJobForWorker(
       fake.db,
+      'w-1',
       capabilities({ onlyWhenIdle: true, userPresence: 'active' }),
     )
     expect(result).toBeNull()
@@ -442,7 +446,11 @@ describe('findQueuedJobForWorker', () => {
 
   it('returns null when worker is not autoEnabled', async () => {
     const fake = makeFakeDatabase([])
-    const result = await findQueuedJobForWorker(fake.db, capabilities({ autoEnabled: false }))
+    const result = await findQueuedJobForWorker(
+      fake.db,
+      'w-1',
+      capabilities({ autoEnabled: false }),
+    )
     expect(result).toBeNull()
     expect(fake.getCaptured()).toBeNull()
   })
@@ -459,7 +467,7 @@ describe('findQueuedJobForWorker', () => {
         updatedAt: '2026-05-25T10:00:00Z',
       },
     ])
-    const result = await findQueuedJobForWorker(fake.db, capabilities())
+    const result = await findQueuedJobForWorker(fake.db, 'w-1', capabilities())
     expect(result?.id).toBe('job-odd')
   })
 })

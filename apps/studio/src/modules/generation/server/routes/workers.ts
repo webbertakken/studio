@@ -22,8 +22,10 @@
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
+import { user } from '../../../../server/auth/schema'
+import { database as studioDatabase } from '../../../../server/db/database'
 import { studioWorkers, workerRegistrationRequests } from '../../../../server/db/graphicsSchema'
-import { anothersPrivateJobs, JobMaker } from '../../../../server/storage/privateProjects'
+import { JobMaker, jobsClosedTo } from '../../../../server/storage/privateProjects'
 import {
   PENDING_WORKER_STATUSES,
   type AutoRegisterRequestResponse,
@@ -205,10 +207,10 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
       const session = live.get(row.id)
       return session ? session.currentJobId : row.currentJobId
     }
-    const hidden = await anothersPrivateJobs(
+    const hidden = await jobsClosedTo(
       c.env.STUDIO_DB,
       rows.map(jobIdOf).filter((id) => id !== null),
-      JobMaker.of({ uid: c.get('uid'), app: c.get('app') }),
+      { maker: JobMaker.of({ uid: c.get('uid'), app: c.get('app') }), role: c.get('role') },
     )
 
     const workers: WorkerView[] = rows.map((row) => {
@@ -224,6 +226,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
         id: row.id,
         ...settings,
         paused: row.paused === 1,
+        ...(row.ownerUid === null ? {} : { ownerUid: row.ownerUid }),
         ...(row.pausedAt === null ? {} : { pausedAt: normaliseTimestamp(row.pausedAt) }),
         ...(row.paused === 1 ? { pauseReason: row.pauseReason, pausedBy: row.pausedBy } : {}),
         status: deriveStatus(session, settings.autoEnabled, now),
@@ -294,6 +297,41 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
       reason: reason.reason,
     })
     return c.json({ ok: true, paused, ...hold })
+  })
+
+  // PUT /workers/:id/owner — whose machine it is (worker-pool.md, Own machines): the studio's owner says it, no agent,
+  // as it opens private jobs to whoever sits at that machine.
+  .put('/workers/:id/owner', requireStudioAdmin, async (c) => {
+    const id = c.req.param('id')
+    const { uid } = await bodyFields(c.req)
+    if (uid !== null && typeof uid !== 'string') {
+      return c.json({ error: 'uid is a member, or null for nobody' }, 400)
+    }
+    if (uid !== null) {
+      const member = await studioDatabase(c.env.STUDIO_DB)
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, uid))
+        .get()
+      if (!member?.role) return c.json({ error: 'No such member' }, 404)
+    }
+    const changed = await c
+      .get('database')
+      .update(studioWorkers)
+      .set({ ownerUid: uid })
+      .where(eq(studioWorkers.id, id))
+      .returning({ machineName: studioWorkers.machineName })
+      .get()
+    if (!changed) return c.json({ error: 'worker not found' }, 404)
+    await c.get('auditLog').record({
+      actor: c.get('actor'),
+      action: 'workerOwned',
+      target: `worker:${id}`,
+      detail: { machineName: changed.machineName, isOwned: uid !== null },
+    })
+    c.set('audited', true)
+    telemetry.trace('workers', 'a machine has an owner', { workerId: id, isOwned: uid !== null })
+    return c.json({ ok: true, ownerUid: uid })
   })
 
   .delete('/workers/:id', requireStudioAdmin, async (c) => {

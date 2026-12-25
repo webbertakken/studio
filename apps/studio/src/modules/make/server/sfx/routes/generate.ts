@@ -16,6 +16,7 @@ import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
 import { uploadAsset } from '../../../../../server/storage'
 import { AssetFolder } from '../../../../../server/storage/assetFolder'
+import { OwnersProjects } from '../../../../../server/storage/ownersProjects'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { Text } from '../../../../../shared/kernel'
 import {
@@ -49,17 +50,16 @@ type SfxApp = { Bindings: SfxEnv; Variables: { database: SfxDatabase } } & Studi
 type SfxContext = Context<SfxApp>
 
 /** The job `:id` names, or the answer to send. */
-const jobOf = async (c: SfxContext) =>
-  foundRow(
-    c,
-    await c
-      .get('database')
-      .select()
-      .from(studioSfxJobs)
-      .where(eq(studioSfxJobs.id, c.req.param('id') ?? ''))
-      .get(),
-    'Job not found',
-  )
+const jobOf = async (c: SfxContext) => {
+  const row = await c
+    .get('database')
+    .select()
+    .from(studioSfxJobs)
+    .where(eq(studioSfxJobs.id, c.req.param('id') ?? ''))
+    .get()
+  const isOpen = row !== undefined && OwnersProjects.areOpenTo(c.get('role'), row.game)
+  return foundRow(c, isOpen ? row : null, 'Job not found')
+}
 
 /** ElevenLabs' accepted durations, in seconds. */
 const ELEVENLABS_DURATION = { min: 0.5, max: 30 } as const
@@ -315,6 +315,8 @@ export const generateRoutes = new Hono<SfxApp>()
     }
     const refusal = AssetFolder.projectRefusal(game)
     if (refusal !== null) return c.json({ error: refusal }, 400)
+    const closed = OwnersProjects.refusal(c.get('role'), game)
+    if (closed !== null) return c.json(closed, 403)
 
     const job = { id: crypto.randomUUID(), game, prompt }
     // No model named: ElevenLabs when its key is set, else the first enabled sound model (IA, Make: Sound).
@@ -331,6 +333,7 @@ export const generateRoutes = new Hono<SfxApp>()
     if (!game) {
       return c.json({ error: 'project query parameter is required' }, 400)
     }
+    if (!OwnersProjects.areOpenTo(c.get('role'), game)) return c.json({ jobs: [] })
 
     const database = c.get('database')
     const rows = await database

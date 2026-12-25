@@ -4,8 +4,14 @@ import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { OpenAsset } from '../../../../server/storage/openAsset'
-import { isPrivateProject } from '../../../../server/storage/privateAssets'
-import { JobMaker, jobsOpenTo, replacesOwnJob } from '../../../../server/storage/privateProjects'
+import { OwnersProjects } from '../../../../server/storage/ownersProjects'
+import {
+  isJobOpenTo,
+  JobMaker,
+  type JobReader,
+  jobsOpenTo,
+  replacesOwnJob,
+} from '../../../../server/storage/privateProjects'
 import { serveObject } from '../../../../server/storage/serveObject'
 import type { GlobalJobView, JobCount } from '../../../../shared'
 /**
@@ -30,6 +36,7 @@ import { withParameterDefaults } from '../enqueue'
 import { QUEUED_ANEW, QUEUED_ANEW_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
 import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
+import { OwnMachines } from '../ownMachines'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import { RunInputs } from '../roles/runInputs'
 import type { GraphicsApp } from '../types'
@@ -64,8 +71,10 @@ const chunked = <T>(items: readonly T[], size: number): T[][] =>
 /** The states in which a machine is, or is about to be, busy with a job. */
 const BUSY = ['queued', 'claimed', 'running'] as const
 
-const callerOf = (c: Context<GraphicsApp>): JobMaker =>
-  JobMaker.of({ uid: c.get('uid'), app: c.get('app') })
+const callerOf = (c: Context<GraphicsApp>): JobReader => ({
+  maker: JobMaker.of({ uid: c.get('uid'), app: c.get('app') }),
+  role: c.get('role'),
+})
 
 /** The jobs `c`'s caller may read and change that go by `id`. */
 const jobOpenTo = (c: Context<GraphicsApp>, id: string) =>
@@ -204,12 +213,16 @@ export const queueRoutes = new Hono<GraphicsApp>()
       resolvedBy: row.resolvedBy,
       resolution: row.resolution,
     })
+    const waitedFor = rows.some(isWaitingForOwnMachine)
+      ? await OwnMachines.waitedFor(c.get('database'), c.get('uid'))
+      : null
     const jobs = await Promise.all(
-      rows.map(async (row) =>
-        isPrivateProject(row.gameId) && row.maker !== JobMaker.stored(caller)
-          ? veiled(viewOf(row))
-          : viewOf(row),
-      ),
+      rows.map(async (row) => {
+        if (!isJobOpenTo(caller, row)) return veiled(viewOf(row))
+        return waitedFor !== null && isWaitingForOwnMachine(row)
+          ? { ...viewOf(row), waitsFor: waitedFor }
+          : viewOf(row)
+      }),
     )
     return c.json({ jobs })
   })
@@ -300,6 +313,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
       ...row,
       task: RunInputs.leftOut(row.task),
       status: jobStatusOf(row.status),
+      ...(isWaitingForOwnMachine(row)
+        ? { waitsFor: await OwnMachines.waitedFor(c.get('database'), c.get('uid')) }
+        : {}),
     })
   })
 
@@ -347,6 +363,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
     const id = body.id ?? crypto.randomUUID()
     const refusal = AssetFolder.refusal({ game: gameId, type: body.task.kind, name: id })
     if (refusal !== null) return c.json({ error: refusal, code: 'bad_asset' }, 400)
+    const closed = OwnersProjects.refusal(c.get('role'), gameId)
+    if (closed !== null) return c.json(closed, 403)
     const assetName = body.assetName ?? `${gameId}/${body.task.kind}/${id}`
     const vramGbEstimate = body.vramGbEstimate ?? 0
     const database = c.get('database')
@@ -379,7 +397,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
         prompt,
         kind: body.task.kind,
         task: JSON.stringify(withParameterDefaults(body.task, overrides.get(body.model) ?? {})),
-        maker: JobMaker.stored(callerOf(c)),
+        maker: JobMaker.stored(callerOf(c).maker),
       })
       .onConflictDoUpdate({
         target: [graphicsJobs.gameId, graphicsJobs.id],
@@ -484,6 +502,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .run()
     return c.json({ status: result.meta.changes > 0 ? 'cancelled' : 'unchanged' })
   })
+
+const isWaitingForOwnMachine = (row: { readonly gameId: string; readonly status: string }) =>
+  jobStatusOf(row.status) === 'queued' && OwnMachines.isAsked(row.gameId)
 
 type FinishedJob = {
   readonly gameId: string

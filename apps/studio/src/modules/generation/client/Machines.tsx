@@ -1,11 +1,12 @@
 // Machines (information-architecture.md, Jobs, Machines, Models, Settings): one sentence first,
 // then the machines asking to join (the owner approves or turns them away), then a card per
-// machine: what it does now, its memory, its models, and for the owner Pause or Resume, and Remove
-// once it is offline.
+// machine: what it does now, its memory, its models, and for the owner whose it is, Pause or Resume, and
+// Remove once it is offline.
 import { type ReactNode, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, SectionHeading, StateWord } from '../../../design/controls'
+import { type Member, personName } from '../../../shared/team'
 import type { PendingWorkerView, WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
 
@@ -58,11 +59,18 @@ const nowWords = (machine: WorkerView, now: Date): string => {
   return 'Waiting for work.'
 }
 
+type Person = Pick<Member, 'id' | 'name' | 'email'>
+
 type MachinesProps = {
   readonly owner: boolean
   readonly machines: ReadonlyArray<WorkerView>
   readonly joins: ReadonlyArray<PendingWorkerView>
-  readonly api: Pick<GenerationApi, 'approveJoin' | 'rejectJoin' | 'setPaused' | 'remove'>
+  /** Whom a machine can belong to; only the owner is asked. */
+  readonly people: ReadonlyArray<Person>
+  readonly api: Pick<
+    GenerationApi,
+    'approveJoin' | 'rejectJoin' | 'setPaused' | 'setOwner' | 'remove'
+  >
   readonly onChanged: () => Promise<void>
   readonly now?: Date
 }
@@ -198,15 +206,58 @@ const Removable = ({
   )
 }
 
+/**
+ * Whose a machine is (worker-pool.md, Own machines). The choice stands while it is saved, and goes back when it is
+ * refused; the field keeps the focus throughout.
+ */
+const BelongsTo = ({
+  machine,
+  people,
+  onChosen,
+}: {
+  readonly machine: Pick<WorkerView, 'machineName' | 'ownerUid'>
+  readonly people: ReadonlyArray<Person>
+  readonly onChosen: (uid: string | null) => Promise<unknown>
+}) => {
+  const [chosen, setChosen] = useState<string | undefined>()
+  const id = useId()
+  const uid = chosen ?? machine.ownerUid ?? ''
+  const isKnown = uid === '' || people.some((person) => person.id === uid)
+  return (
+    <span className="machine-owner">
+      <label htmlFor={id}>Belongs to</label>
+      <select
+        id={id}
+        className="field"
+        aria-label={`${machine.machineName} belongs to`}
+        value={uid}
+        onChange={(event) => {
+          setChosen(event.target.value)
+          void onChosen(event.target.value || null).then(() => setChosen(undefined))
+        }}
+      >
+        <option value="">Nobody</option>
+        {isKnown ? null : <option value={uid}>Somebody who left</option>}
+        {people.map((person) => (
+          <option key={person.id} value={person.id}>
+            {personName(person)}
+          </option>
+        ))}
+      </select>
+    </span>
+  )
+}
+
 const MachineCard = ({
   machine,
   owner,
+  people,
   api,
   onChanged,
   now,
 }: { machine: WorkerView; owner: boolean; now: Date } & Pick<
   MachinesProps,
-  'api' | 'onChanged'
+  'api' | 'onChanged' | 'people'
 >) => {
   const { refusal, busy, settle } = useSettle(onChanged)
   const [pausing, setPausing] = useState(false)
@@ -240,6 +291,13 @@ const MachineCard = ({
         {machine.username} · {machine.vramTotalGb} GB · {machine.supportedModels.length} models ·
         version {machine.agentVersion}
       </p>
+      {owner ? (
+        <BelongsTo
+          machine={machine}
+          people={people}
+          onChosen={(uid) => settle(() => api.setOwner(machine.id, uid))}
+        />
+      ) : null}
       {owner ? (
         pausing && !machine.paused ? (
           <form
@@ -292,6 +350,7 @@ export const Machines = ({
   owner,
   machines,
   joins,
+  people,
   api,
   onChanged,
   now: givenNow,
@@ -313,12 +372,18 @@ export const Machines = ({
       {machines.length > 0 ? (
         <section aria-labelledby="machines-all">
           <SectionHeading id="machines-all">Machines</SectionHeading>
+          {owner ? (
+            <p className="quiet machines-private">
+              A private sound is made only on a machine that belongs to whoever asked for it.
+            </p>
+          ) : null}
           <ul className="machine-cards">
             {machines.map((machine) => (
               <MachineCard
                 key={machine.id}
                 machine={machine}
                 owner={owner}
+                people={people}
                 api={api}
                 onChanged={onChanged}
                 now={now}

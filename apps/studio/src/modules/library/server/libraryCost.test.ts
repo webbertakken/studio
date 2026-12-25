@@ -35,6 +35,7 @@ const counted = (db: D1Database) => {
 const read = async (query: Partial<LibraryQuery>) => {
   const { cost, db } = counted(worker.env.STUDIO_DB)
   const page = await new LibraryIndex(db).page({
+    role: 'member',
     kind: null,
     maker: null,
     words: '',

@@ -19,7 +19,7 @@ const stateOf = () =>
   studio.env.STUDIO_DB.prepare('SELECT status, retryAt FROM graphicsJobs').first()
 
 const offered = async () =>
-  (await repository.findQueuedJobForWorker(capabilities(), [], () => false))?.id ?? null
+  (await repository.findQueuedJobForWorker('w1', capabilities(), [], () => false))?.id ?? null
 
 const failedTimes = (attempts: number, retryable = true) =>
   repository.failJob({

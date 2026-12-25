@@ -233,6 +233,21 @@
   overflow-wrap: anywhere;
 }
 
+.machines-private {
+  margin: 0 0 var(--space-md);
+}
+
+.machine-owner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.machine-owner select {
+  flex: 1;
+  min-width: 0;
+}
+
 .machine-pause {
   display: flex;
   flex-wrap: wrap;

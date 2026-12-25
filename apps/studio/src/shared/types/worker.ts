@@ -103,6 +103,8 @@ export type WorkerView = WorkerCapabilities & {
   readonly pauseReason?: string | null
   /** The label of the actor that held it; absent while it is not held. */
   readonly pausedBy?: string | null
+  /** The member whose machine it is, once the studio's owner said so (worker-pool.md, Own machines). */
+  readonly ownerUid?: string
   readonly registeredAt: string
   readonly currentJobId: string | null
   /** Seconds since last heartbeat — null if never seen. */
@@ -172,6 +174,8 @@ export type GlobalJobView = {
   readonly resolvedAt: string | null
   readonly resolvedBy: string | null
   readonly resolution: string | null
+  /** What a queued job waits for, when not every machine may take it (worker-pool.md, Own machines). */
+  readonly waitsFor?: string | undefined
 }
 
 /** How many jobs of one project are in one state and were last taken by one machine (`GET /jobs/counts`). */

@@ -157,6 +157,12 @@ runtime answers `ping` with `pong` without waking the object.
   without the engine does not count). The other picks it up as it frees, or on its next idle heartbeat. When no other
   worker could, the same one tries again. What breaks on one machine (five songs, three attempts each within 1.4
   seconds, all on the one whose Python environment was broken) then does not spend every attempt there.
+- **Own machines** (`ownMachines.ts`): a machine shows the words of its jobs to whoever sits at it. So a job of
+  `audition` goes only to a machine that belongs to its maker. Whose a machine is stands in `studioWorkers.ownerUid`
+  (migration 0026). The studio's owner sets it, no agent, on the machine's card or by
+  `PUT /workers/:id/owner` with `{ "uid": member | null }`; what a machine says about itself proves nothing. A machine
+  without an owner gets no such job. The claim itself asks for the owner, so no way of offering gets round it. Until
+  such a machine is free the job waits, and `waitsFor` on the job says for which.
 - **Claiming** is an optimistic in-memory reservation followed by a D1 compare-and-set
   (`claimJobForWorker`: `status = 'queued' AND claimedBy IS NULL`). A lost race releases the
   reservation and tries the next candidate, up to five times. The reservation stops concurrent

@@ -21,6 +21,7 @@ import { logProviderFailure } from '../../../../../server/shared/ProviderApiErro
 import { uploadAsset } from '../../../../../server/storage'
 import { AssetFolder } from '../../../../../server/storage/assetFolder'
 import { ownerCacheHeaders } from '../../../../../server/storage/cacheHeaders'
+import { OwnersProjects } from '../../../../../server/storage/ownersProjects'
 import { serveLatest } from '../../../../../server/storage/serveObject'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { SongWords } from '../../../../../shared/music/songWords'
@@ -75,17 +76,16 @@ type MusicRouteEnv = {
 type MusicContext = Context<MusicRouteEnv>
 
 /** The job `:id` names, or the answer to send. */
-const jobOf = async (c: MusicContext) =>
-  foundRow(
-    c,
-    await c
-      .get('database')
-      .select()
-      .from(studioMusicJobs)
-      .where(eq(studioMusicJobs.id, c.req.param('id') ?? ''))
-      .get(),
-    'Job not found',
-  )
+const jobOf = async (c: MusicContext) => {
+  const row = await c
+    .get('database')
+    .select()
+    .from(studioMusicJobs)
+    .where(eq(studioMusicJobs.id, c.req.param('id') ?? ''))
+    .get()
+  const isOpen = row !== undefined && OwnersProjects.areOpenTo(c.get('role'), row.game)
+  return foundRow(c, isOpen ? row : null, 'Job not found')
+}
 
 const decodeGenerate = Codec.object({
   project: Codec.optional(Codec.string),
@@ -396,6 +396,8 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (!project) return c.json({ error: 'Project is required' }, 400)
     const refusal = AssetFolder.projectRefusal(project)
     if (refusal !== null) return c.json({ error: refusal }, 400)
+    const closed = OwnersProjects.refusal(c.get('role'), project)
+    if (closed !== null) return c.json(closed, 403)
 
     // No model named: Suno when its key is set, else the first enabled music model (IA, Make: Music).
     const chosen =
@@ -413,6 +415,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (!game) {
       return c.json({ error: 'project query parameter is required' }, 400)
     }
+    if (!OwnersProjects.areOpenTo(c.get('role'), game)) return c.json({ jobs: [] })
     const database = c.get('database')
     const rows = await database
       .select()
