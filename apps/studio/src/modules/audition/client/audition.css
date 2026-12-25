@@ -820,7 +820,7 @@ button.app-people {
   align-items: center;
   min-height: 42px;
 }
-.pool-chips {
+.pool-sounds {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -838,14 +838,14 @@ button.app-people {
   color: var(--room-text);
   font-weight: 600;
 }
-.pool-chip {
+.pool-sound {
   display: inline-flex;
   align-items: center;
   border-radius: var(--rounded-pill);
   background: var(--work-light);
   color: var(--work-light-ink);
 }
-.pool-chip button {
+.pool-sound button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -859,17 +859,17 @@ button.app-people {
   font-weight: 600;
   cursor: pointer;
 }
-.pool-chip svg {
+.pool-sound svg {
   width: 15px;
   height: 15px;
   stroke-width: 2.75;
 }
-.pool-chip small {
+.pool-sound small {
   font-size: 0.8125rem;
   font-weight: 480;
   font-variant-numeric: tabular-nums;
 }
-.pool-chip .pool-out {
+.pool-sound .pool-out {
   width: 34px;
   justify-content: center;
   padding: 0;

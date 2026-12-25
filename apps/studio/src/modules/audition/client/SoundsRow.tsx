@@ -72,14 +72,14 @@ const Pool = ({ choice, wish, mayChoose, desk }: PoolProps) => (
       <b>In the game</b>
       <span>{MomentWords.poolOf(choice.pool.length, wish)}</span>
     </p>
-    <div className="pool-chips">
+    <div className="pool-sounds">
       {choice.pool.length === 0 ? (
         <span className="pool-none">
           Nothing yet. <kbd>V</kbd> puts what you hear in.
         </span>
       ) : null}
       {choice.pool.map((member) => (
-        <span key={member.id} className="pool-chip">
+        <span key={member.id} className="pool-sound">
           <button type="button" {...handsFree} onClick={() => desk.hear(member)}>
             <Check aria-hidden />
             {member.name}
