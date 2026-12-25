@@ -23,6 +23,7 @@ export const STUDIO_AUDIT_ACTIONS = [
   'workerPaused',
   'workerResumed',
   'workerRemoved',
+  'workerOwned',
 ] as const
 export type StudioAuditAction = (typeof STUDIO_AUDIT_ACTIONS)[number]
 

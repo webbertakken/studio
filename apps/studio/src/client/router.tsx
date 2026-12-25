@@ -23,6 +23,7 @@ import {
   generationApi,
   loadJobs,
   loadMachines,
+  loadMachinesPage,
   loadModelRoles,
   setRoleDefault,
 } from '../modules/generation/client/generationApi'
@@ -436,16 +437,14 @@ const machinesRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/machines',
   staticData: { title: 'Machines' },
-  loader: ({ context }) => loadMachines(context.me.role === 'owner'),
+  loader: ({ context }) => loadMachinesPage(context.me.role === 'owner'),
   component: function MachinesRoute() {
     const router = useRouter()
     useRefresh()
-    const { workers, joins } = machinesRoute.useLoaderData()
     return (
       <Machines
+        {...machinesRoute.useLoaderData()}
         owner={machinesRoute.useRouteContext().me.role === 'owner'}
-        machines={workers}
-        joins={joins}
         api={generationApi}
         onChanged={() => router.invalidate()}
       />

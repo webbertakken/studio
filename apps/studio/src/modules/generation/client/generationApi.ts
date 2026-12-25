@@ -8,6 +8,7 @@ import {
 import { decodeModelRolesView, type ModelRole } from '../../../shared/types/modelRoles'
 import { decodeGlobalJobs, decodeJobCounts } from '../../../shared/types/queueDecoders'
 import { decodePendingWorkers, decodeWorkerList } from '../../../shared/types/workerDecoders'
+import { loadTeam } from '../../team/client/teamApi'
 import { jobsQuery, type JobsSearch } from './jobsView'
 
 const BASE = '/generation'
@@ -51,6 +52,15 @@ export const loadMachines = async (owner: boolean) => {
   }
 }
 
+/** What the Machines page shows, and for the owner whom a machine can belong to. */
+export const loadMachinesPage = async (owner: boolean) => {
+  const [{ workers, joins }, people] = await Promise.all([
+    loadMachines(owner),
+    owner ? loadTeam().then((team) => team.members) : [],
+  ])
+  return { machines: workers, joins, people }
+}
+
 export const generationApi = {
   retry: (jobId: string) =>
     callDecoded(`${BASE}/jobs/${jobId}/retry`, decodeAnything, { method: 'POST' }),
@@ -67,6 +77,12 @@ export const generationApi = {
     callDecoded(`${BASE}/workers/${workerId}`, decodeAnything, {
       method: 'PATCH',
       ...jsonBody(reason === '' ? { paused } : { paused, reason }),
+    }),
+  /** Says whose a machine is; null for nobody's. */
+  setOwner: (workerId: string, uid: string | null) =>
+    callDecoded(`${BASE}/workers/${workerId}/owner`, decodeAnything, {
+      method: 'PUT',
+      ...jsonBody({ uid }),
     }),
   remove: (workerId: string) =>
     callDecoded(`${BASE}/workers/${workerId}`, decodeAnything, { method: 'DELETE' }),

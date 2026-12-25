@@ -765,8 +765,12 @@ describe('fail', () => {
     await ctx.orchestrator.handleWebSocketMessage(other.ws, helloFrame(VALID_TOKEN))
     ctx.fake.claimJobForWorker.mockResolvedValue(true)
     ctx.fake.findQueuedJobForWorker.mockImplementation(
-      async (_capabilities, _refused, isLeft: (job: typeof retried) => boolean) =>
-        isLeft(retried) ? null : retried,
+      async (
+        _workerId,
+        _capabilities,
+        _refused,
+        isLeft: (job: typeof retried) => Promise<boolean>,
+      ) => ((await isLeft(retried)) ? null : retried),
     )
 
     await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame(ctx.job.id, 'no uv', true))
@@ -1553,7 +1557,7 @@ describe('a model the worker has not switched on', () => {
   }
 
   const lastRefused = (ctx: Awaited<ReturnType<typeof refusedAt>>): unknown =>
-    ctx.fake.findQueuedJobForWorker.mock.lastCall?.[1] as unknown
+    ctx.fake.findQueuedJobForWorker.mock.lastCall?.[2] as unknown
 
   it('requeues the job without counting an attempt', async () => {
     const ctx = await refusedAt({ now: 1_000_000 })

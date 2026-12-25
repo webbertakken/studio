@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
+import { OwnersProjects } from '../../../../server/storage/ownersProjects'
 import { JobMaker, mayQueue, mayReadRun } from '../../../../server/storage/privateProjects'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import {
@@ -121,6 +122,8 @@ export const runRoutes = new Hono<GraphicsApp>()
     const read = await readRunForm(await c.req.formData().catch(() => null))
     if (!read.ok) return c.json({ error: read.error }, read.status)
     const { run, runId, size, picture, mask } = read
+    const closed = OwnersProjects.refusal(c.get('role'), run.project)
+    if (closed !== null) return c.json(closed, 403)
     const asset = `${run.project}/image/${runId}`
     const maker = JobMaker.of({ uid: c.get('uid'), app: c.get('app') })
     if (!(await mayQueue(c.env.STUDIO_DB, { project: run.project, id: runId }, maker)))
@@ -183,8 +186,11 @@ export const runRoutes = new Hono<GraphicsApp>()
     const route = memberOf(['local', 'hosted'] as const, c.req.query('route'))
     if (route === null) return c.json({ error: 'route must be local or hosted' }, 400)
     const runId = c.req.param('id')
-    const maker = JobMaker.of({ uid: c.get('uid'), app: c.get('app') })
-    if (!(await mayReadRun(c.env.STUDIO_DB, runId, maker)))
+    const reader = {
+      maker: JobMaker.of({ uid: c.get('uid'), app: c.get('app') }),
+      role: c.get('role'),
+    }
+    if (!(await mayReadRun(c.env.STUDIO_DB, runId, reader)))
       return c.json({ error: 'Run not found' }, 404)
     const state = await readRun(
       runRoleDependenciesOf(c.env, new URL(c.req.url).origin, () =>

@@ -92,9 +92,10 @@ Everything the UI does goes through the public API, so agents and connected apps
   studio does not keep is answered as opaque bytes; every answer says `X-Content-Type-Options: nosniff`; every file but a
   sound or a film carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`.
 - What is stored is private until this page names it open. Open is a finished asset's file and nothing else:
-  `<project>/<kind>/<name>/latest.<ext>` or `v<number>.<ext>`, of a project that is not
-  [private](#private-projects). A run's inputs, an asset's `_meta.json` (it names who made each version), a kept poster
-  and every kind of file added later are read through a signed-in route that says who may.
+  `<project>/<kind>/<name>/latest.<ext>` or `v<number>.<ext>`, of a project that is neither
+  [private](#private-projects) nor [the owner's](#the-owners-projects). A run's inputs, an asset's `_meta.json` (it
+  names who made each version), a kept poster and every kind of file added later are read through a signed-in route
+  that says who may.
 
 ## Asset reads
 
@@ -128,6 +129,16 @@ Everything the UI does goes through the public API, so agents and connected apps
 - Its files are never open, sent to review or delivered by hand, and its runs never stand in the Library. Its maker
   reads a file by its job, `GET /jobs/:id/file`.
 - A job there without a known maker is nobody's to read.
+
+## The owner's projects
+
+- A project whose name ends in `-audition` is the studio's owner's, whoever queued its jobs: the owner in person reads
+  its jobs, their words and its files, and nobody else does, the owner's own agents included.
+- To everybody else its sounds and songs stand in no list and in no search of the Library, and an id of one answers as
+  one that does not exist. The queue shows its busy jobs as private runs.
+- Its files have no open address. The owner hears them in the Library.
+- Making something there is refused to everybody else with `403 owner_only`.
+- One rule says which projects these are (`OwnersProjects`), by the ending of the name alone.
 
 ## SDK
 

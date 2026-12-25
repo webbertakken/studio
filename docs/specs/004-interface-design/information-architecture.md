@@ -192,6 +192,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   the picture it was made from and the rest of the team a quiet glyph.
 - Brainstorm's pictures are private to their maker and never listed; nor are the runs that check machines and models
   (`_bench`, `_warmup`, `_verification`) (default).
+- What lies in one of the [owner's projects](../003-system-architecture/public-api.md#the-owners-projects) is listed for
+  the studio's owner alone.
 - Each kind has a face: a picture or drawing itself, a 3D model a picture of itself, a song its cover, a
   sound a quiet glyph; a tile that is not a picture carries its kind as a word (SVG, 3D, Song, Sound) (default).
 - Under a tile: its title, else its kind, and when it was made.
@@ -263,6 +265,9 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   the last two ask for the sign-in again.
 - Machines asking to join are let in or turned away (with a reason their owner sees) by the owner; the owner pauses a
   machine with an optional reason and resumes it.
+- The owner says on a machine's card whom it belongs to: nobody, until a member is chosen. One sentence above the cards
+  says what it is for: a private sound is made only on a machine of whoever asked for it
+  ([own machines](../009-generation/worker-pool.md)).
 - The owner removes a machine that is offline and holds no job (Webber, 23 December 2026). Remove asks once, in the
   card, and says that the machine leaves the studio and asks to join again if it comes back (default).
 

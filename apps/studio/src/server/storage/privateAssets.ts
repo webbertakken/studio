@@ -8,6 +8,7 @@ import { BRAINSTORM_GAME_ID } from '../../shared/brainstorm/limits'
  */
 import { PrivateAssetPolicy } from '../../shared/kernel'
 import { BENCH_PRIVATE_ASSETS } from '../../shared/types/bench'
+import { OwnersProjects } from './ownersProjects'
 
 /** The policies whose keys an editor reads through its game's `/source/*` route. */
 const SOURCE_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [BENCH_PRIVATE_ASSETS]
@@ -45,7 +46,8 @@ export const PRIVATE_PROJECTS: ReadonlyArray<string> = PRIVATE_ASSET_POLICIES.ma
 export const isPrivateProject = (project: string): boolean => PRIVATE_PROJECTS.includes(project)
 
 export const isPrivateAssetKey = (key: string): boolean =>
-  PrivateAssetPolicy.isPrivateIn(PRIVATE_ASSET_POLICIES, key)
+  PrivateAssetPolicy.isPrivateIn(PRIVATE_ASSET_POLICIES, key) ||
+  OwnersProjects.has(key.slice(0, key.indexOf('/')))
 
 /**
  * The keys a game's authenticated `/source/*` route reads: every key a policy governs, private or
