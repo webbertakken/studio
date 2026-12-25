@@ -13,7 +13,7 @@ import { JobMaker, replacesOwnJob } from '../../../server/storage/privateProject
 import type { WorkerTaskPayload } from '../../../shared'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../shared/types/languageModels'
 import { ModelParameters, type ParameterValues } from '../../../shared/types/modelParameters'
-import { UNRESOLVED_SQL } from './jobResolution'
+import { QUEUED_ANEW_SQL } from './jobResolution'
 import { type OwnHolder, readJobOverrides } from './modelParameterStore'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
 import { notifyJobCreated } from './WorkerConnections/doClient'
@@ -156,7 +156,7 @@ export async function enqueueGraphicsJobs(
           startedAt: sql`NULL`,
           completedAt: sql`NULL`,
           lastError: sql`NULL`,
-          ...UNRESOLVED_SQL,
+          ...QUEUED_ANEW_SQL,
           updatedAt: sql`datetime('now')`,
         },
       })

@@ -61,6 +61,7 @@ const decodeGlobalJobView: Decoder<GlobalJobView> = Codec.object({
   vramGbEstimate: Codec.number,
   status: Codec.oneOf(JOB_QUEUE_STATUSES),
   attempts: Codec.number,
+  retryAt: nullableText,
   claimedBy: nullableText,
   lastWorkerId: nullableText,
   claimedAt: nullableText,

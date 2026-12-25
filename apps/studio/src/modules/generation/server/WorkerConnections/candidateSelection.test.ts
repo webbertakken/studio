@@ -551,7 +551,7 @@ describe('releaseClaim', () => {
     expect(update?.set.lastError).toBe('worker disconnected')
   })
 
-  it('marks the job failed once attempts hit the cap', async () => {
+  it('keeps the job for a later try once attempts in a row run out', async () => {
     const fake = makeFakeDatabase([])
     await releaseClaim(fake.db, {
       jobId: 'job-1',
@@ -562,7 +562,8 @@ describe('releaseClaim', () => {
       reason: 'too many failures',
     })
     const update = fake.getLastUpdate()
-    expect(update?.set.status).toBe('failed')
+    expect(update?.set.status).toBe('queued')
+    expect(update?.set.retryAt).not.toBeNull()
     expect(update?.set.attempts).toBe(3)
     expect(update?.set.lastError).toBe('too many failures')
   })

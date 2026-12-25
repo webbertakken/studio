@@ -2,4 +2,4 @@
 
 Follow the references below only as needed; never upfront.
 
-No instruction sets yet.
+- [mending-failures.md](./mending-failures.md) - when jobs in the queue fail, or a routine keeps the queue healthy

@@ -22,6 +22,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   vramGbEstimate: 14,
   status: 'failed',
   attempts: 1,
+  retryAt: null,
   claimedBy: null,
   lastWorkerId: null,
   claimedAt: null,

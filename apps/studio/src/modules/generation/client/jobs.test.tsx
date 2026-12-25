@@ -11,6 +11,7 @@ import {
   jobsSearch,
   type JobsSearch,
   machineOf,
+  nextTryWords,
   runStateOf,
   tookWords,
 } from './jobsView'
@@ -28,6 +29,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   vramGbEstimate: 8,
   status: 'done',
   attempts: 0,
+  retryAt: null,
   claimedBy: 'w1',
   lastWorkerId: 'w1',
   claimedAt: null,
@@ -237,6 +239,25 @@ describe('Jobs', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
     expect(api.retry).toHaveBeenCalledWith('job-1')
     expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('says when a run that ran out of attempts is tried again, why, and where it failed', async () => {
+    const waiting = failed({ status: 'queued', retryAt: '2026-12-12T12:08:00Z' })
+    const { api } = renderJobs({ jobs: [waiting], counts: longQueue })
+
+    expect(screen.getByText('Tries again in 8 min')).toBeDefined()
+    expect(screen.getByText('Out of memory')).toBeDefined()
+    expect(screen.getByText(/on PCWebber/u)).toBeDefined()
+    await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+    expect(api.retry).toHaveBeenCalledWith('job-1')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDefined()
+  })
+
+  it('says a later try in hours, and one that is due', () => {
+    const at = (retryAt: string) => nextTryWords({ status: 'queued', retryAt }, now)
+    expect(at('2026-12-12T18:00:00Z')).toBe('Tries again in 6 h')
+    expect(at('2026-12-12T11:59:00Z')).toBe('Tries again as soon as a machine is free')
+    expect(nextTryWords({ status: 'claimed', retryAt: null }, now)).toBeUndefined()
   })
 
   it('offers a waiting run Cancel', () => {

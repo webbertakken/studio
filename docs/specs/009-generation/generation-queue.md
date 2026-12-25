@@ -38,7 +38,7 @@ Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 | `queued`  | Visible to workers, unclaimed                              |
 | `claimed` | Reserved by one worker and generating (`startedAt` is set) |
 | `done`    | Output stored (R2 asset or `resultJson`)                   |
-| `failed`  | Out of attempts, cancelled, or unrunnable                  |
+| `failed`  | Out of tries, cancelled, or unrunnable                     |
 
 | From                | Trigger                                                                                              | To        |
 | ------------------- | ---------------------------------------------------------------------------------------------------- | --------- |
@@ -50,7 +50,7 @@ Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 | `queued`            | The Durable Object's CAS claim for a worker                                                          | `claimed` |
 | `claimed`           | Multipart `/complete` or a `completeJson` frame                                                      | `done`    |
 | `claimed`           | Retryable `fail`, permanent reject, or socket drop, attempts remain                                  | `queued`  |
-| `claimed`           | The same with `attempts` reaching 3, or a non-retryable `fail`                                       | `failed`  |
+| `claimed`           | The same, its last try used ([Trying again](#trying-again)), or a non-retryable `fail`               | `failed`  |
 | `claimed`           | Transient reject (`busy`, `paused`, `insufficient_memory`, `model_switched_off`); no attempt counted | `queued`  |
 | `queued`            | Offer attempted without `model`, `task` or `modelSource`                                             | `failed`  |
 
@@ -63,6 +63,19 @@ Claiming, offering and failure handling are specified in [worker-pool.md](./work
 - `JobProgress.read` answers it for a `claimed` job only, so a job that waits, ended or failed names no stage.
 - Claiming a job clears it, so a second attempt never shows the stage of the first.
 - `GET /jobs/all` answers it as `progress` on each row; Jobs says it beside a running job ("Refine, 2 of 3").
+
+### Trying again
+
+- A job whose attempt failed goes back to `queued` at once, twice. The third failure in a row makes it wait:
+  `retryAt` says until when, and no machine is offered it before then.
+- It waits 10 minutes, then an hour, then 6 hours (`RETRY_WAITS_MS`), three attempts each time. The twelfth failure
+  is the last: `failed`. `attempts` counts on through the waits.
+- While it waits it is `queued`, so whoever asked for it sees a job that waits, never a failure that later succeeds.
+- A machine that frees or heartbeats idle takes it once it is due; nothing has to wake it.
+- Jobs says when it is tried again, why it failed and on which machine; "Try now" queues it at once, Cancel ends it.
+- A failure no other try could change (`fail` without `retryable`) is `failed` at once.
+- Warm-up, verification and benchmark jobs never wait: a later answer is of no use to them.
+- Failures of either kind are for an agent to mend: [mending failures](../../instructions/mending-failures.md).
 
 ## Ways in
 

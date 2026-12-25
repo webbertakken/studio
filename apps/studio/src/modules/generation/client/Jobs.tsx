@@ -16,6 +16,7 @@ import {
   JOBS_PER_PAGE,
   type JobsSearch,
   machineOf,
+  nextTryWords,
   numberOf,
   runStateOf,
 } from './jobsView'
@@ -66,6 +67,21 @@ const RunId = ({ job }: { job: GlobalJobView }) =>
     </>
   )
 
+/** Why a run failed, when it is tried again, and who resolved it. */
+const JobOutcome = ({ job, now }: { job: GlobalJobView; now: Date }) => {
+  const resolved = resolutionLine(job, now)
+  const nextTry = nextTryWords(job, now)
+  return (
+    <>
+      {nextTry ? <span>{nextTry}</span> : null}
+      {(job.status === 'failed' || nextTry) && job.lastError ? (
+        <span className={resolved ? 'job-reason quiet' : 'job-reason'}>{job.lastError}</span>
+      ) : null}
+      {resolved ? <span className="quiet job-resolution">{resolved}</span> : null}
+    </>
+  )
+}
+
 const JobRow = ({
   job,
   machineName,
@@ -88,7 +104,7 @@ const JobRow = ({
     if (result.ok) await onChanged()
   }
   const when = job.updatedAt ?? job.completedAt ?? job.startedAt ?? job.claimedAt
-  const resolved = resolutionLine(job, now)
+  const nextTry = nextTryWords(job, now)
   const meta = [
     projectName(job.gameId),
     job.model,
@@ -102,19 +118,16 @@ const JobRow = ({
       <span className="row-text">
         <span className="job-title">{runTitleOf(job)}</span>
         <span className="quiet type-label">{meta.join(' · ')}</span>
-        {state === 'failed' && job.lastError ? (
-          <span className={resolved ? 'job-reason quiet' : 'job-reason'}>{job.lastError}</span>
-        ) : null}
-        {resolved ? <span className="quiet job-resolution">{resolved}</span> : null}
+        <JobOutcome job={job} now={now} />
       </span>
       <span className="row-actions">
-        {state === 'failed' ? (
+        {state === 'failed' || (nextTry && !job.isPrivate) ? (
           <Pill
             variant="secondary"
             disabled={busy}
             onClick={() => void act(() => api.retry(job.id))}
           >
-            Run again
+            {nextTry ? 'Try now' : 'Run again'}
           </Pill>
         ) : null}
         {mayCancel(job) ? (
@@ -139,7 +152,7 @@ const JobRow = ({
               <dd>{machineName ?? machineOf(job)}</dd>
             </>
           ) : null}
-          {job.lastError && state !== 'failed' ? (
+          {job.lastError && state !== 'failed' && !nextTry ? (
             <>
               <dt>Last error</dt>
               <dd>{job.lastError}</dd>

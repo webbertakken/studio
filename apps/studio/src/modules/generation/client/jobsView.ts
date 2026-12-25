@@ -72,9 +72,10 @@ export const numberOf = (count: number): string => numberWords.format(count)
 
 /** The machine that took a job, and still counts as its machine: none for one that waits or never ran. */
 export const machineOf = (
-  job: Pick<GlobalJobView, 'claimedBy' | 'lastWorkerId' | 'status' | 'attempts'>,
+  job: Pick<GlobalJobView, 'claimedBy' | 'lastWorkerId' | 'status' | 'attempts' | 'retryAt'>,
 ): string | null =>
-  job.claimedBy ?? (job.status === 'failed' && job.attempts > 0 ? job.lastWorkerId : null)
+  job.claimedBy ??
+  ((job.status === 'failed' || job.retryAt !== null) && job.attempts > 0 ? job.lastWorkerId : null)
 
 const spanWords = (milliseconds: number): string => {
   const seconds = Math.max(1, Math.round(milliseconds / 1000))
@@ -93,6 +94,18 @@ export const tookWords = (
   if (job.startedAt === null) return undefined
   const end = job.status === 'claimed' ? now : job.completedAt && instantOf(job.completedAt)
   return end ? spanWords(end.getTime() - instantOf(job.startedAt).getTime()) : undefined
+}
+
+/** When a job that ran out of attempts is tried again, in words; nothing for any other job. */
+export const nextTryWords = (
+  job: Pick<GlobalJobView, 'retryAt' | 'status'>,
+  now: Date,
+): string | undefined => {
+  if (job.retryAt === null || runStateOf(job.status) !== 'waiting') return undefined
+  const wait = instantOf(job.retryAt).getTime() - now.getTime()
+  if (wait <= 0) return 'Tries again as soon as a machine is free'
+  const minutes = Math.ceil(wait / 60_000)
+  return `Tries again in ${minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`}`
 }
 
 export type MachineColumn = {
