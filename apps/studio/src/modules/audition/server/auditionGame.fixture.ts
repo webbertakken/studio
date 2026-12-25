@@ -59,12 +59,17 @@ export const auditionOf = (studio: StudioWorker) => {
   const make = async (
     game: string,
     who: { cookie?: string; headers?: HeadersInit },
-    { moment = 'boat.docks', place = 0, prompt = 'A wet rope thrown on planks.' } = {},
+    {
+      moment = 'boat.docks',
+      place = 0,
+      prompt = 'A wet rope thrown on planks.',
+      sound = wavOf(`${moment} ${place}`),
+    }: { moment?: string; place?: number; prompt?: string; sound?: ArrayBuffer } = {},
   ) => {
     const form = new FormData()
     const take = { moment, place, name: `Rope ${place}`, prompt, model: 'stable-audio-3-small-sfx' }
     form.set('take', JSON.stringify({ ...take, seed: place }))
-    form.set('file', new File([wavOf(`${moment} ${place}`)], 'rope.wav'))
+    form.set('file', new File([sound], 'rope.wav'))
     const response = await call(`/games/${game}/takes`, { method: 'POST', ...who, body: form })
     return (await answerOf<{ file: string }>(response, 201)).file
   }
@@ -77,14 +82,20 @@ export const auditionOf = (studio: StudioWorker) => {
       files,
       settled = true,
       revision = 0,
-    }: { files: string[]; settled?: boolean; revision?: number },
+      bend = {},
+    }: {
+      files: string[]
+      settled?: boolean
+      revision?: number
+      bend?: { semitones?: number; stretch?: number }
+    },
   ) =>
     call(`/games/${game}/sounds/${moment}`, {
       method: 'PUT',
       ...who,
       ...send({
         choice: {
-          pool: files.map((take, index) => ({ id: take, take, name: `Rope ${index}` })),
+          pool: files.map((take, index) => ({ id: take, take, name: `Rope ${index}`, ...bend })),
           more: [],
           settled,
         },

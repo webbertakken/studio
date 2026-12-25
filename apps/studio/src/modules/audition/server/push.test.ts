@@ -1,6 +1,9 @@
 // Rules: docs/specs/010-audition/audition.md, The push.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { wavOf } from '../../../server/test/mediaBytes'
 import type { OpenGame, Pulled, PushLook } from '../../../shared/audition/auditionApi'
+import { bentSamples } from '../../../shared/audition/ear/bend'
+import { Wav } from '../../../shared/audition/ear/wav'
 import { docks, harbour, lamp, storm } from '../../../shared/audition/harbourLights.fixture'
 import {
   OWNER_EMAIL,
@@ -210,6 +213,9 @@ describe('what was chosen, after a push', () => {
 })
 
 describe('a pull', () => {
+  const finished = (moment: string, id: string) =>
+    audition.byKey(key, 'GET', `/pull/sounds/${moment}/${id}`)
+
   it('answers what is settled, each sound with its words, its model and its licence', async () => {
     await audition.push(key)
     const file = await audition.make(game, owner, { place: 4 })
@@ -234,7 +240,49 @@ describe('a pull', () => {
         ],
       },
     ])
-    expect((await audition.byKey(key, 'GET', `/pull/files/${file}`)).status).toBe(200)
-    expect((await audition.byKey(key, 'GET', `/pull/files/${open}`)).status).toBe(404)
+  })
+
+  it('hands out a settled sound as the file that was made, and no sound that is still open', async () => {
+    await audition.push(key)
+    const file = await audition.make(game, owner, { place: 4 })
+    const open = await audition.make(game, owner, { moment: 'lamp.lit' })
+    await audition.choose(game, owner, 'boat.docks', { files: [file] })
+    await audition.choose(game, owner, 'lamp.lit', { files: [open], settled: false })
+
+    const answer = await finished('boat.docks', file)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get('Content-Type')).toBe('audio/wav')
+    expect(new Uint8Array(await answer.arrayBuffer())).toEqual(
+      new Uint8Array(wavOf('boat.docks 4')),
+    )
+    expect((await finished('lamp.lit', open)).status).toBe(404)
+    expect((await finished('boat.docks', open)).status).toBe(404)
+  })
+
+  it('hands out a bent sound at its pitch and its length, as it was heard when it was chosen', async () => {
+    await audition.push(key)
+    const rate = 44_100
+    const samples = Float32Array.from({ length: rate / 5 }, (_, at) => Math.sin(at / 16))
+    const bend = { semitones: 3, stretch: 1.5 }
+    const sound = Wav.write({ rate, samples }).buffer
+    const file = await audition.make(game, owner, { sound })
+    await audition.choose(game, owner, 'boat.docks', { files: [file], bend })
+
+    const answer = await finished('boat.docks', file)
+    const heard = Wav.read(new Uint8Array(await answer.arrayBuffer()))
+    const wanted = bentSamples(Wav.read(new Uint8Array(sound))!.samples, rate, bend)
+    const loudest = Math.max(1, ...wanted.map(Math.abs))
+    expect(heard?.rate).toBe(rate)
+    expect(heard?.samples).toHaveLength(samples.length * 1.5)
+    heard?.samples.forEach((sample, at) => {
+      if (Math.abs(sample - wanted[at]! / loudest) > 0.001) throw new Error(`differs at ${at}`)
+    })
+  })
+
+  it('says so when a sound cannot be bent, as its file is no PCM', async () => {
+    await audition.push(key)
+    const file = await audition.make(game, owner)
+    await audition.choose(game, owner, 'boat.docks', { files: [file], bend: { semitones: 2 } })
+    expect((await finished('boat.docks', file)).status).toBe(415)
   })
 })

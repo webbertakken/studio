@@ -1,9 +1,9 @@
+import { bentSamples } from '../../../shared/audition/ear/bend'
 import { Decibels } from '../../../shared/audition/ear/decibels'
 import { Level } from '../../../shared/audition/ear/level'
 import { Shape } from '../../../shared/audition/ear/shape'
 import { Sound } from '../../../shared/audition/ear/sound'
 import type { BentSound } from '../../../shared/audition/soundChoice'
-import { bentSamples } from './stretch'
 
 /**
  * Plays a sound the moment it is asked for (docs/specs/010-audition/audition.md, Sounds; Loudness): what a moment holds
