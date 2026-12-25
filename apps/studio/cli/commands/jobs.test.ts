@@ -46,6 +46,9 @@ let out: string[]
 let error: string[]
 let tokenFile: TokenFile
 
+/** The addresses that were asked, by name: a list and its count go out together, in either order. */
+const asked = (): string[] => sent.map(({ path }) => path).toSorted()
+
 const run = (...argv: string[]) =>
   runCli([...argv, '--studio', STUDIO], {
     out: (text) => out.push(text),
@@ -93,10 +96,7 @@ describe('jobs list', () => {
   it('asks for open jobs only by default', async () => {
     expect(await run('jobs', 'list', '--status', 'failed')).toBe(0)
 
-    expect(sent.map((request) => request.path)).toEqual([
-      `${JOBS}/all?status=failed`,
-      `${JOBS}/counts?status=failed`,
-    ])
+    expect(asked()).toEqual([`${JOBS}/all?status=failed`, `${JOBS}/counts?status=failed`])
   })
 
   it('says how many jobs there are, not how many it read', async () => {
@@ -118,7 +118,7 @@ describe('jobs list', () => {
 
     expect(await run('jobs', 'list', '--resolved', 'only')).toBe(0)
 
-    expect(sent[0]?.path).toBe(`${JOBS}/all?resolved=only`)
+    expect(asked()[0]).toBe(`${JOBS}/all?resolved=only`)
     expect(out.join('\n')).toContain(
       'resolved 2026-12-14 05:00 by agent-cli (on behalf of 7d3e91ab): fixed in studio-worker 0.4.49',
     )
@@ -139,7 +139,7 @@ describe('jobs show', () => {
 
     expect(await run('jobs', 'show', '0696')).toBe(0)
 
-    expect(sent[0]?.path).toBe(`${JOBS}/all?resolved=include`)
+    expect(asked()[0]).toBe(`${JOBS}/all?resolved=include`)
     expect(out.join('\n')).toContain('resolved  2026-12-14 05:00 by Webber: no fault')
   })
 })
@@ -160,7 +160,7 @@ describe('jobs resolve', () => {
       await run('jobs', 'resolve', '0696', '--project', '__prototype__', '--reason', 'r'),
     ).toBe(0)
 
-    expect(sent[0]?.path).toBe(`${JOBS}/all?project=__prototype__&status=failed`)
+    expect(asked()[0]).toBe(`${JOBS}/all?project=__prototype__&status=failed`)
   })
 
   it('requires a reason, and sends nothing without one', async () => {
