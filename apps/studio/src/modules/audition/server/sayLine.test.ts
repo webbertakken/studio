@@ -8,7 +8,7 @@ import {
   startStudioWorker,
   type StudioWorker,
 } from '../../../test/worker/studioWorker'
-import { agentOf, auditionOf, joinTeam } from './auditionGame.fixture'
+import { agentOf, auditionOf, joinTeam, mp3Of } from './auditionGame.fixture'
 import { CHARACTERS_MOST } from './recordings'
 
 const VOICE = 'https://api.elevenlabs.io/v1/text-to-speech/'
@@ -24,10 +24,6 @@ const whispered = { ...docks, narration: { ...docks.narration, direction: '[whis
 const WORDS = 'Home at last.'
 /** The direction for the voice and a space are sent, and counted. */
 const COST = '[whispers] '.length + WORDS.length
-
-/** An MP3 as short as one frame's head, told apart by its last byte. */
-const mp3 = (last: number) =>
-  new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...Array.from({ length: 60 }, () => 0), last])
 
 type Who = Parameters<ReturnType<typeof auditionOf>['call']>[1]
 
@@ -75,7 +71,7 @@ beforeEach(async () => {
   await audition.push(key, { voices: [keeper], moments: [whispered, lamp] })
   let turn = 0
   speak.mockImplementation(
-    async () => new Response(mp3((turn += 1)), { headers: { 'character-cost': String(COST) } }),
+    async () => new Response(mp3Of((turn += 1)), { headers: { 'character-cost': String(COST) } }),
   )
 })
 afterEach(async () => {
@@ -127,7 +123,7 @@ describe('a line that is said again', () => {
     expect((await keep(false, 0)).status).toBe(200)
     expect((await pull()).status).toBe(404)
     expect((await keep(true, 1)).status).toBe(200)
-    expect(new Uint8Array(await (await pull()).arrayBuffer())).toEqual(mp3(1))
+    expect(new Uint8Array(await (await pull()).arrayBuffer())).toEqual(mp3Of(1))
     const { scripts } = await audition.answerOf<Pulled>(
       await audition.byKey(key, 'GET', '/pull'),
       200,

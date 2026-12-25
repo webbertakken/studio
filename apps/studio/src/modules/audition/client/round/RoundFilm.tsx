@@ -9,16 +9,22 @@ import type { RoundPlayer } from './roundPlayer'
 const LOW = 0.72
 const NAME_KEEPS_IN = { least: 20, most: 80 } as const
 
+const wordsFor = (isPlaying: boolean, isUnderASong: boolean): string =>
+  `${isPlaying ? 'Hold' : 'Play'} the ${isUnderASong ? 'song' : 'round'}`
+
 type Props = {
   readonly player: RoundPlayer
   readonly film: string
   readonly nameOf: (moment: string) => string
   /** Who says the lines. */
   readonly narrator: string | undefined
+  /** What a press does where something else is heard over the round, which then plays along with it. */
+  readonly press?: { readonly isPlaying: boolean; readonly onPress: () => void }
 }
 
-export const RoundFilm = ({ player, film, nameOf, narrator }: Props) => {
-  const { isPlaying, heard, saying } = useSyncExternalStore(player.listen, player.get)
+export const RoundFilm = ({ player, film, nameOf, narrator, press }: Props) => {
+  const { isPlaying: isRunning, heard, saying } = useSyncExternalStore(player.listen, player.get)
+  const isPlaying = press?.isPlaying ?? isRunning
   const video = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -35,9 +41,9 @@ export const RoundFilm = ({ player, film, nameOf, narrator }: Props) => {
     <figure className="round-film">
       <button
         type="button"
-        aria-label={isPlaying ? 'Hold the round' : 'Play the round'}
+        aria-label={wordsFor(isPlaying, press !== undefined)}
         {...handsFree}
-        onClick={player.toggle}
+        onClick={press?.onPress ?? player.toggle}
       >
         <video ref={video} src={film} muted playsInline preload="auto" width={1500} height={938} />
         {placed.map(({ id, where }) => (

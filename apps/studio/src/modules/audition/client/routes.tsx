@@ -9,6 +9,7 @@ import { Access } from './Access'
 import { auditionClient } from './auditionClient'
 import type { Tab, TabCount } from './GameHead'
 import { Games } from './Games'
+import { MusicPage } from './music/MusicPage'
 import { NarrationPage } from './narration/NarrationPage'
 import { SoundsPage } from './SoundsPage'
 
@@ -54,15 +55,14 @@ const teamMembers = async () => (await loadTeam()).members
 
 /** What the address says: which tab, which moment, and the round when that stands in the place of a moment. */
 const shown = z.object({
-  tab: z.enum(['sounds', 'narration']).optional(),
+  tab: z.enum(['sounds', 'narration', 'music']).optional(),
   moment: z.string().max(64).optional(),
   round: z.string().max(64).optional(),
 })
 type Shown = z.infer<typeof shown>
 
 /** Which page draws what the address asks for: a round is played among the sounds, wherever it was opened from. */
-const pageOf = ({ tab, round }: Shown): Tab =>
-  tab === 'narration' && round === undefined ? 'narration' : 'sounds'
+const pageOf = ({ tab = 'sounds', round }: Shown): Tab => (round === undefined ? tab : 'sounds')
 
 /** The moment that is asked for, or else the first that is open. */
 const momentOf = (
@@ -90,12 +90,14 @@ const GameScreen = ({ game, people, shown: asked }: GameScreenProps) => {
   if (sheet === null) return <p className="aud-games">This game has sent no sheet yet.</p>
   const sounding = sheet.moments.filter((one) => one.sound !== undefined)
   const speaking = sheet.moments.filter((one) => one.narration !== undefined)
+  const playing = sheet.moments.filter((one) => one.music !== undefined)
   const { id, may } = game.game
   const show = (search: Shown) =>
     void navigate({ to: '/audition/$game', params: { game: id }, search })
   const tabs: readonly TabCount[] = [
     { tab: 'sounds' as const, of: sounding, settled: settledIn(game.sounds) },
     { tab: 'narration' as const, of: speaking, settled: settledIn(game.scripts) },
+    { tab: 'music' as const, of: playing, settled: settledIn(game.music) },
   ]
     .filter(({ of }) => of.length > 0)
     .map((one) => ({ tab: one.tab, settled: one.of.filter(one.settled).length, of: one.of.length }))
@@ -113,6 +115,18 @@ const GameScreen = ({ game, people, shown: asked }: GameScreenProps) => {
       ) : null,
   }
 
+  const place = momentOf(playing, moment, (one) => !game.music[one]?.settled)
+  const isPlayed =
+    pageOf(asked) === 'music' || (round === undefined && sounding.length + speaking.length === 0)
+  if (isPlayed && place !== undefined)
+    return (
+      <MusicPage
+        key={id}
+        {...shared}
+        moment={place.id}
+        onMoment={(to) => show({ tab: 'music', moment: to })}
+      />
+    )
   const line = momentOf(speaking, moment, (one) => !game.scripts[one]?.settled)
   const isSpoken = pageOf(asked) === 'narration' || (round === undefined && sounding.length === 0)
   if (isSpoken && line !== undefined)

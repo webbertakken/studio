@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AskedVoice, ChosenScript, OpenGame } from '../../../../shared/audition/auditionApi'
 import { docks, harbour, lamp, readSheet } from '../../../../shared/audition/harbourLights.fixture'
 import { Script, type ScriptChoice } from '../../../../shared/audition/scriptChoice'
-import type { SaveAnswer } from '../soundsDesk'
+import type { SaveAnswer } from '../choiceKeeper'
 import { createScriptDesk } from './scriptDesk'
 import type { SayAnswer } from './voiceDesk'
 
@@ -46,6 +46,8 @@ const open = (scripts: Record<string, ChosenScript> = {}) => {
     sounds: {},
     scripts,
     recordings: [],
+    songs: {},
+    music: {},
   }
   const timers = new Map<number, { at: number; run: () => void }>()
   let clock = 0

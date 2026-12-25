@@ -32,6 +32,10 @@ export const pushOf = async (change: object = {}) => ({
   files: { 'pictures/docks.webp': `${await sha256Hex(PICTURE)}.webp` },
 })
 
+/** An MP3 as short as one frame's head, told apart by its last byte. */
+export const mp3Of = (last: number) =>
+  new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...Array.from({ length: 60 }, () => 0), last])
+
 export const auditionOf = (studio: StudioWorker) => {
   const call = (path: string, init: Parameters<StudioWorker['request']>[1] = {}) =>
     studio.request(`${AUDITION}${path}`, init)
@@ -103,7 +107,35 @@ export const auditionOf = (studio: StudioWorker) => {
       }),
     })
 
-  return { call, add, byKey, sendFile, push, make, choose, answerOf }
+  /** Files a song for a place, told apart by its last byte, and answers its file. */
+  const compose = async (
+    game: string,
+    who: { cookie?: string; headers?: HeadersInit },
+    {
+      moment = 'harbour',
+      last = 1,
+      ...told
+    }: { moment?: string; last?: number; title?: string } = {},
+  ) => {
+    const form = new FormData()
+    const song = {
+      moment,
+      title: 'Rope and tide',
+      about: '84 beats a minute',
+      prompt: 'A slow accordion by the water.',
+      model: 'ace-music-v1-flash',
+      seed: 7,
+      seconds: 120,
+      level: -18.5,
+      shape: Array.from({ length: 40 }, (_, index) => index),
+      ...told,
+    }
+    form.set('song', JSON.stringify(song))
+    form.set('file', new File([mp3Of(last)], 'tide.mp3'))
+    return call(`/games/${game}/songs`, { method: 'POST', ...who, body: form })
+  }
+
+  return { call, add, byKey, sendFile, push, make, choose, compose, answerOf }
 }
 
 /** A person joins the team, and signs in. */

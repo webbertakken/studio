@@ -12,6 +12,11 @@ import { Sound } from './sound'
 /** Where every sound is laid, in K-weighted dB over its loudest tenth of a second: low enough for a sharp strike. */
 export const HEARD_DB = -26.6
 
+/** Where a game's music plays, in K-weighted dB over the whole of a song: 10 dB under its narrator. */
+export const MUSIC_DB = -26
+/** What the music is multiplied by while the narrator speaks. */
+export const DUCKED = 0.3
+
 type Tuning = Pick<BentSound, 'semitones' | 'stretch'> & {
   /** How loud beside the others: 1 is as loud as they are. */
   readonly gain: number
@@ -29,4 +34,8 @@ const heard = (sound: Sound, { gain, ...bend }: Tuning): Sound => {
   return Sound.scaled({ rate: sound.rate, samples }, gainOf(measured, gain))
 }
 
-export const Heard = { gainOf, heard } as const
+/** What a song is multiplied by, so that every song is as loud as the game plays its music. */
+const songGainOf = ({ level }: { readonly level: number }): number =>
+  Decibels.toAmplitude(MUSIC_DB - level)
+
+export const Heard = { gainOf, heard, songGainOf } as const

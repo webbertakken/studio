@@ -71,6 +71,8 @@ const gameFor = (may: Standing, sounds: OpenGame['sounds']): OpenGame => {
     sounds,
     scripts: {},
     recordings: [],
+    songs: {},
+    music: {},
   }
 }
 

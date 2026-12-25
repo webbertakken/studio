@@ -48,6 +48,8 @@ const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: s
     sounds,
     scripts: {},
     recordings: [],
+    songs: {},
+    music: {},
   }
   const pageAt = (at?: string) => (
     <SoundsPage

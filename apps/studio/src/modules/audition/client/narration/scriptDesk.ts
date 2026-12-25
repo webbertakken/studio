@@ -6,8 +6,8 @@ import {
   type ScriptChoice,
   type StandingLine,
 } from '../../../../shared/audition/scriptChoice'
+import { createChoiceKeeper, nextOpen, type SaveAnswer } from '../choiceKeeper'
 import type { Ears } from '../ears'
-import type { SaveAnswer } from '../soundsDesk'
 import { createVoiceDesk, type VoiceState, type VoiceWorld } from './voiceDesk'
 
 /**
@@ -52,7 +52,6 @@ export type ScriptWorld = VoiceWorld & {
 const REST_MS = 900
 const GAP_MS = 450
 const OLD_VOICE = 'These are the old words. The new ones have no voice yet.'
-const STEPS_BACK = 60
 const NOTHING: ChosenScript = { ...Script.none, revision: 0 }
 
 const draftKey = (line: string, language: string): string => `${line} ${language}`
@@ -73,13 +72,11 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     beingSaid: new Set(),
     notice: null,
   }
-  let past: readonly { readonly moment: string; readonly choice: ScriptChoice }[] = []
   let callOff: (() => void) | null = null
   let rest: (() => void) | null = null
   /** While a person writes, everything they write is one step to undo. */
   let isWriting = false
   const listeners = new Set<() => void>()
-  const saving = new Map<string, Promise<void>>()
 
   const [voice] = [game.sheet?.languages[0] ?? 'en']
   const moments: readonly Moment[] = game.sheet?.moments.filter((one) => one.narration) ?? []
@@ -89,7 +86,23 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     for (const told of listeners) told()
   }
 
-  const choiceAt = (moment: string): ChosenScript => state.choices[moment] ?? NOTHING
+  const keeper = createChoiceKeeper<ScriptChoice>({
+    get: () => state.choices,
+    set: (change) => set(change),
+    say: (notice) => set({ notice }),
+    none: NOTHING,
+    bare: (kept) => {
+      const { revision: _, ...choice } = kept
+      return choice
+    },
+    save: world.save,
+    meanwhile: async (moment) => {
+      const theirs = await world.look()
+      return theirs && { kept: theirs.scripts[moment] ?? NOTHING, isToSave: false }
+    },
+    clash: 'Somebody else wrote here meanwhile. These are their lines.',
+  })
+  const choiceAt = keeper.at
 
   /** The lines of a moment, with one that was only just added at their end. */
   const linesAt = (moment = state.moment): readonly StandingLine[] => {
@@ -116,53 +129,22 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
         ]
   }
 
-  const save = (moment: string) => {
-    const send = async () => {
-      const { revision, ...choice } = choiceAt(moment)
-      const answer = await world.save(moment, choice, revision)
-      if (answer.ok) {
-        const now = { ...choiceAt(moment), revision: answer.revision }
-        set({ choices: { ...state.choices, [moment]: now } })
-        return
-      }
-      const theirs = answer.status === 409 ? await world.look() : null
-      if (theirs === null) {
-        set({ notice: `Not saved: ${answer.why}` })
-        return
-      }
-      past = past.filter((step) => step.moment !== moment)
-      set({
-        choices: { ...state.choices, [moment]: theirs.scripts[moment] ?? NOTHING },
-        notice: 'Somebody else wrote here meanwhile. These are their lines.',
-      })
-    }
-    saving.set(moment, (saving.get(moment) ?? Promise.resolve()).then(send))
-  }
-
-  const choose = (moment: string, choice: ScriptChoice) => {
-    const { revision } = choiceAt(moment)
-    set({ choices: { ...state.choices, [moment]: { ...choice, revision } } })
-    save(moment)
-  }
-
   const voices = createVoiceDesk(game.sheet, world, {
     get: () => state,
     set,
     linesAt: (moment) => linesAt(moment),
-    change: (moment, by) => {
-      const { revision: _, ...choice } = choiceAt(moment)
-      choose(moment, by(choice))
-    },
+    change: (moment, by) => keeper.choose(moment, by(keeper.choiceAt(moment))),
   })
 
-  const step = (change: (choice: ScriptChoice) => ScriptChoice, isMore = false) => {
+  /** Changes the moment that is open; answers whether anything became otherwise. `isMore` belongs to the step before. */
+  const step = (change: (choice: ScriptChoice) => ScriptChoice, isMore = false): boolean => {
     const { moment } = state
-    const { revision: _, ...before } = choiceAt(moment)
+    const before = keeper.choiceAt(moment)
     const after = change(before)
-    if (JSON.stringify(after) === JSON.stringify(before)) return
-    if (!isMore) past = [...past, { moment, choice: before }].slice(-STEPS_BACK)
-    set({ notice: null })
-    choose(moment, after)
+    if (JSON.stringify(after) === JSON.stringify(before)) return false
+    if (isMore) keeper.choose(moment, after)
+    else keeper.step(moment, after)
+    return true
   }
 
   const lineOf = (id: string): StandingLine | undefined => linesAt().find((one) => one.id === id)
@@ -173,8 +155,7 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     rest = null
     const drafts = Object.entries(state.drafts)
     if (drafts.length === 0) return
-    const before = past.length
-    step(
+    const isWritten = step(
       (choice) =>
         drafts.reduce((so, [key, text]) => {
           const [id = '', language = ''] = key.split(' ')
@@ -186,7 +167,7 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
         }, choice),
       isWriting,
     )
-    isWriting ||= past.length > before
+    isWriting ||= isWritten
   }
 
   /** A person is done with writing: what stands is what was kept, and a line without words is gone. */
@@ -370,20 +351,14 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     settle: (): string | null => {
       done()
       if (!choiceAt(state.moment).settled) step(Script.settle)
-      const here = moments.findIndex((one) => one.id === state.moment)
-      const others = [...moments.slice(here + 1), ...moments.slice(0, here)]
-      return others.find((one) => !choiceAt(one.id).settled)?.id ?? null
+      return nextOpen(moments, state.moment, ({ id }) => !choiceAt(id).settled)
     },
     /** Takes the last step back, in the moment it was made in; answers that moment. */
     undo: (): string | null => {
       done()
-      const last = past.at(-1)
-      if (last === undefined) return null
-      past = past.slice(0, -1)
-      choose(last.moment, last.choice)
-      return last.moment
+      return keeper.undo()
     },
-    canUndo: () => past.length > 0,
+    canUndo: keeper.canUndo,
     leave: () => {
       done()
       hold()

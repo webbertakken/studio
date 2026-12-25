@@ -128,6 +128,20 @@ describe('the ears of a round', () => {
     expect(gains.flatMap((one) => one.faded.map(([to]) => to))).toEqual([0, 1])
   })
 
+  it('play the music lower while the narrator speaks, and leave it shut when it is', async () => {
+    const { ears, gains } = await open()
+    const heard = () => gains.flatMap((one) => one.faded.map(([to]) => to))
+    ears.duck(true)
+    ears.duck(true)
+    ears.duck(false)
+    expect(heard()).toEqual([0.3, 1])
+    ears.open('music', false)
+    ears.duck(true)
+    expect(heard().slice(2)).toEqual([0, 0])
+    ears.open('music', true)
+    expect(heard().at(-1)).toBe(0.3)
+  })
+
   it('wake within the press that asks for sound', async () => {
     const { ears, context } = await open()
     ears.wake()

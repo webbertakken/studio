@@ -12,6 +12,7 @@ import {
   askedIdeas,
   askedVoice,
   MAY,
+  newSong,
   newTake,
   type PushDone,
   type PushLook,
@@ -19,11 +20,13 @@ import {
   type Standing,
   type StudioVoice,
 } from '../../../shared/audition/auditionApi'
+import { Music } from '../../../shared/audition/musicChoice'
 import { Script } from '../../../shared/audition/scriptChoice'
 import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
 import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games, noSuchGame } from './games'
+import { Songs } from './music'
 import { Push } from './push'
 import { CHARACTERS_MOST, Recordings } from './recordings'
 import { sayLine } from './sayLine'
@@ -41,6 +44,11 @@ const chosen = z.strictObject({
 
 const written = z.strictObject({
   choice: Script.saved,
+  revision: z.number().int().min(0),
+})
+
+const chosenMusic = z.strictObject({
+  choice: Music.saved,
   revision: z.number().int().min(0),
 })
 
@@ -104,6 +112,33 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     return answer ?? refuse(404, 'not_found', 'No settled line was said again there')
   })
 
+  .get('/pull/songs/:moment/:file', async (context) => {
+    const game = await ofKey(context)
+    const { moment, file } = context.req.param()
+    const { STUDIO_DB, STUDIO_ASSETS } = context.env
+    const places = await Songs.settled(auditionDatabase(STUDIO_DB), game.id)
+    const isSettled = places.some(
+      (one) => one.moment === moment && one.songs.some((song) => song.file === file),
+    )
+    const answer = isSettled
+      ? await GameFiles.answer(STUDIO_ASSETS, game.id, file, context.req.raw)
+      : null
+    return answer ?? refuse(404, 'not_found', 'No such settled song')
+  })
+
+/** A form of a file and what is said of it in JSON, as whoever made it files it. */
+const filed = async <Told>(request: Request, name: string, told: z.ZodType<Told>) => {
+  const form = await request.formData().catch(() => null)
+  const [words, file] = [form?.get(name), form?.get('file')]
+  if (typeof words !== 'string' || !(file instanceof File))
+    return refuse(400, 'bad_request', `This is a form: \`${name}\` (JSON) and \`file\``)
+  return {
+    told: await parseBody(new Request(request.url, { method: 'POST', body: words }), told),
+    data: await file.arrayBuffer(),
+    ext: file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase(),
+  }
+}
+
 /** The game of the address with what the caller may do with it, or the one 404. */
 const opened = async (context: Context<CallerContext>, need: Standing) => {
   const caller = requireCaller(context.get('caller'))
@@ -143,20 +178,27 @@ const personRoutes = new Hono<CallerContext>()
   })
   .post('/games/:game/takes', async (context) => {
     const { db, caller, row } = await opened(context, 'chooses')
-    const form = await context.req.raw.formData().catch(() => null)
-    const [words, sound] = [form?.get('take'), form?.get('file')]
-    if (typeof words !== 'string' || !(sound instanceof File))
-      return refuse(400, 'bad_request', 'A take is a form: `take` (JSON) and `file`')
-    const take = await parseBody(
-      new Request(context.req.url, { method: 'POST', body: words }),
-      newTake,
-    )
-    const file = await GameFiles.keep(context.env.STUDIO_ASSETS, row.id, {
-      data: await sound.arrayBuffer(),
-      ext: sound.name.slice(sound.name.lastIndexOf('.') + 1).toLowerCase(),
-    })
-    await Games.addTake(db, { gameId: row.id, madeBy: caller.userId, file }, take, new Date())
+    const { told, ...sound } = await filed(context.req.raw, 'take', newTake)
+    const file = await GameFiles.keep(context.env.STUDIO_ASSETS, row.id, sound)
+    await Games.addTake(db, { gameId: row.id, madeBy: caller.userId, file }, told, new Date())
     return context.json({ file }, 201)
+  })
+  .post('/games/:game/songs', async (context) => {
+    const { db, caller, row } = await opened(context, 'chooses')
+    const { told, ...song } = await filed(context.req.raw, 'song', newSong)
+    const file = await GameFiles.keep(context.env.STUDIO_ASSETS, row.id, song)
+    await Songs.add(db, { gameId: row.id, madeBy: caller.userId, file }, told, new Date())
+    return context.json({ file }, 201)
+  })
+  .put('/games/:game/music/:moment', async (context) => {
+    const { db, caller, row } = await opened(context, 'chooses')
+    const asked = await parseBody(context.req.raw, chosenMusic)
+    const at = {
+      gameId: row.id,
+      momentId: context.req.param('moment'),
+      changedBy: caller.userId,
+    }
+    return context.json({ revision: await Songs.choose(db, at, asked, new Date()) })
   })
   .post('/games/:game/sounds/:moment/ideas', async (context) => {
     const { db, caller, row, may } = await opened(context, 'chooses')
