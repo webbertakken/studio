@@ -46,6 +46,8 @@ const open = (scripts: Record<string, ChosenScript> = {}) => {
     sounds: {},
     scripts,
     recordings: [],
+    songs: {},
+    music: {},
   }
   const timers = new Map<number, { at: number; run: () => void }>()
   let clock = 0

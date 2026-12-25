@@ -72,6 +72,8 @@ const open = ({ may = 'chooses', scenes = [evening], standing = 'ready' }: Asked
     sounds: {},
     scripts: {},
     recordings: [],
+    songs: {},
+    music: {},
   }
   const write = vi.fn(async () => ({ ok: true as const, value: { revision: 1 } }))
   const say = vi.fn(async (_game: string, _moment: string, line: string, asked: AskedVoice) => ({

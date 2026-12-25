@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CueSheet, SheetFields } from './cueSheet'
+import { Music } from './musicChoice'
 import { Script, type StandingLine } from './scriptChoice'
 import { FILE_NAME, SoundChoice } from './soundChoice'
 
@@ -37,6 +38,31 @@ export type NewTake = z.infer<typeof newTake>
 const take = newTake.omit({ moment: true }).extend({ file: z.string().regex(FILE_NAME) })
 export type Take = z.infer<typeof take>
 
+/** How a song runs from its beginning to its end is told by at most so many numbers. */
+const SHAPE_MOST = 400
+
+/** A song that was made for a place, as its maker files it: measured whole, as no page reads all of it to draw it. */
+export const newSong = z.strictObject({
+  moment: z.string().min(1).max(64),
+  title: z.string().trim().min(1).max(90),
+  /** What a musician would say of it: "112 beats a minute, E minor". */
+  about: z.string().trim().min(1).max(160).optional(),
+  prompt: z.string().trim().min(1).max(6000),
+  model: z.string().trim().min(1).max(128),
+  seed: z.number().int().min(0).nullable(),
+  seconds: z.number().min(5).max(900),
+  /** How loud the whole of it is, in K-weighted dB. */
+  level: z.number().min(-70).max(0),
+  /** How loud it is from its beginning to its end, each 0 to 100. */
+  shape: z.array(z.number().int().min(0).max(100)).min(40).max(SHAPE_MOST),
+})
+export type NewSong = z.infer<typeof newSong>
+
+const song = newSong
+  .omit({ moment: true })
+  .extend({ file: z.string().regex(FILE_NAME), about: z.string().nullable() })
+export type Song = z.infer<typeof song>
+
 /** What a sound is asked for with: what its pad says, and the words of a sound library's label. */
 const soundIdea = newTake.pick({ name: true, prompt: true })
 export type SoundIdea = z.infer<typeof soundIdea>
@@ -67,6 +93,8 @@ export type ChosenSound = z.infer<typeof chosenSound>
 const chosenScript = Script.stored.extend({ revision: z.number() })
 /** What was done with the narrator's lines of a moment. */
 export type ChosenScript = z.infer<typeof chosenScript>
+const chosenMusic = Music.stored.extend({ revision: z.number() })
+export type ChosenMusic = z.infer<typeof chosenMusic>
 export const keptChoice = z.object({ revision: z.number() })
 
 /** A line as it was said again: who asked is not told, only what it says and its file. */
@@ -110,6 +138,8 @@ export const openGame = z.object({
   scripts: z.record(z.string(), chosenScript),
   /** Its lines that were said again, in the order they were. */
   recordings: z.array(recording),
+  songs: z.record(z.string(), z.array(song)),
+  music: z.record(z.string(), chosenMusic),
 })
 export type OpenGame = z.infer<typeof openGame>
 
@@ -132,11 +162,19 @@ export type SettledScript = {
     readonly said: readonly string[]
   })[]
 }
+/** A settled place with music; `GET /audition/pull/songs/<moment>/<file>` hands out a song of it. */
+export type SettledMusic = {
+  readonly moment: string
+  readonly settledAt: string
+  /** In the order they play. */
+  readonly songs: readonly (Omit<Song, 'shape'> & { readonly licence: string | null })[]
+}
 export type Pulled = {
   /** The loudness every sound is handed out at, times its own gain: K-weighted dB over its loudest tenth of a second. */
   readonly heardDb: number
   readonly sounds: readonly SettledSound[]
   readonly scripts: readonly SettledScript[]
+  readonly music: readonly SettledMusic[]
 }
 
 /** The folder every game's files lie in; the public download serves nothing of it. */

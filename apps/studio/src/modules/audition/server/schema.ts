@@ -1,6 +1,14 @@
 // Audition's tables (docs/specs/010-audition/audition.md; migration 0024): a game by its random id, who may open it, the
 // sounds made for its moments, and what was chosen at each. A row of a moment that left the sheet stays, set aside.
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { May } from '../../../shared/audition/auditionApi'
 
@@ -105,6 +113,47 @@ export const auditionRecording = sqliteTable(
     madeAt: integer('madeAt', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [index('auditionRecording_game_idx').on(table.gameId, table.lineId)],
+)
+
+/** The songs that were made for a place with music (migration 0030). */
+export const auditionSong = sqliteTable(
+  'auditionSong',
+  {
+    gameId: gameId(),
+    momentId: text('momentId').notNull(),
+    file: text('file').notNull(),
+    title: text('title').notNull(),
+    about: text('about'),
+    prompt: text('prompt').notNull(),
+    model: text('model').notNull(),
+    seed: integer('seed'),
+    seconds: real('seconds').notNull(),
+    /** The whole song, in K-weighted dB. */
+    level: real('level').notNull(),
+    shape: text('shape').notNull(),
+    madeBy: text('madeBy')
+      .notNull()
+      .references(() => user.id),
+    madeAt: integer('madeAt', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.momentId, table.file] })],
+)
+
+export const auditionMusic = sqliteTable(
+  'auditionMusic',
+  {
+    gameId: gameId(),
+    momentId: text('momentId').notNull(),
+    /** The files of the songs that are in, in the order they play, as JSON. */
+    pool: text('pool').notNull(),
+    settled: integer('settled', { mode: 'boolean' }).notNull(),
+    revision: integer('revision').notNull(),
+    changedBy: text('changedBy')
+      .notNull()
+      .references(() => user.id),
+    changedAt: integer('changedAt', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.momentId] })],
 )
 
 export const auditionSound = sqliteTable(

@@ -27,6 +27,8 @@ const gameOf = (over: Partial<OpenGame> = {}): OpenGame => {
     sounds: {},
     scripts: {},
     recordings: [],
+    songs: {},
+    music: {},
     ...over,
   }
 }

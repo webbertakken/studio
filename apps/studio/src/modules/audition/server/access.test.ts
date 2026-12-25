@@ -75,6 +75,8 @@ describe('a member without access', () => {
       { choice: { lines: [], settled: true }, revision: 0 },
     ],
     ['GET', `/games/${game}/voice`],
+    ['POST', `/games/${game}/songs`, {}],
+    ['PUT', `/games/${game}/music/harbour`, { choice: { pool: [], settled: false }, revision: 0 }],
     [
       'POST',
       `/games/${game}/scripts/boat.docks/lines/docks.a/say`,
