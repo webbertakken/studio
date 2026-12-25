@@ -8,7 +8,7 @@ import {
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
-import { agentOf, auditionOf, joinTeam, PICTURE, pushOf } from './auditionGame.fixture'
+import { agentOf, appFor, auditionOf, joinTeam, PICTURE, pushOf } from './auditionGame.fixture'
 
 /** Words of the game that nobody without access may read anywhere. */
 const SECRETS = ['Harbour', 'harbour-lights', 'boat.docks', 'rope', 'Rope', 'ferry']
@@ -66,6 +66,7 @@ describe('a member without access', () => {
     ['GET', `/games/${game}/files/${file}`],
     ['GET', `/games/${game}/people`],
     ['POST', `/games/${game}/key`],
+    ['POST', `/games/${game}/takes`, {}],
     ['PUT', `/games/${game}/sounds/boat.docks`, { choice: {}, revision: 0 }],
     ['PUT', `/games/${game}/people/${stranger.id}`, { may: 'chooses' }],
     ['DELETE', `/games/${game}/people/${stranger.id}`],
@@ -89,6 +90,22 @@ describe('a member without access', () => {
     expect(await answersTo(stranger, game)).toEqual(nowhere)
     expect(await answersTo(await agentOf(studio, stranger.cookie!), game)).toEqual(nowhere)
     expect(await games(stranger)).toEqual([])
+  })
+
+  it('and so does an app that acts for the owner, who has access by being the owner', async () => {
+    const { id } = await (await studio.request('/api/v1/me', owner)).json<{ id: string }>()
+    const app = await appFor(studio, id)
+    expect(new Set(await answersTo(app, game))).toEqual(
+      new Set(['404 {"error":"No such game","code":"not_found"}']),
+    )
+    expect(await games(app)).toEqual([])
+  })
+
+  it('learns nothing signed out either, whether the game is there or not', async () => {
+    const signedOut = await answersTo({}, game)
+    expect(signedOut.every((one) => one.startsWith('401 '))).toBe(true)
+    expect(await answersTo({}, crypto.randomUUID())).toEqual(signedOut)
+    expect((await audition.call('/games')).status).toBe(401)
   })
 
   it('finds its files under no address of the public download', async () => {
@@ -176,6 +193,8 @@ describe('access', () => {
       body: JSON.stringify({ may: 'chooses' }),
     })
     expect(byAgent.status).toBe(403)
+    const keyByAgent = await audition.call(`/games/${game}/key`, { method: 'POST', ...agent })
+    expect(keyByAgent.status).toBe(403)
     for (const who of [agent, friend])
       expect(
         (await audition.call('/games', { method: 'POST', ...who, body: '{"name":"A game"}' }))

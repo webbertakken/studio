@@ -1,9 +1,12 @@
 import { AgentTokenStore } from '../../../server/auth/agentTokens'
+import { issueAppToken } from '../../../server/auth/appTokens'
+import { authSecret } from '../../../server/auth/authServer'
 import { createStudioDatabase } from '../../../server/db/studioClient'
 import { wavOf, webpOf } from '../../../server/test/mediaBytes'
 import { sheetOf } from '../../../shared/audition/harbourLights.fixture'
 import { PlayerUid, sha256Hex } from '../../../shared/kernel'
-import type { StudioWorker } from '../../../test/worker/studioWorker'
+import { scopes } from '../../../shared/scopes'
+import { type StudioWorker, TEST_ORIGIN } from '../../../test/worker/studioWorker'
 
 /** Harbour Lights, a game that does not exist, brought to a studio under test. */
 
@@ -112,4 +115,29 @@ export const agentOf = async (studio: StudioWorker, cookie: string) => {
   const tokens = new AgentTokenStore(createStudioDatabase(studio.env.STUDIO_DB))
   const { grant } = await tokens.mint({ uid: uid.value, label: 'a tester' })
   return { headers: bearer(grant.accessToken) }
+}
+
+/** A connected app that `memberId` installed, and that acts for them with every scope there is. */
+export const appFor = async (studio: StudioWorker, memberId: string) => {
+  const database = studio.env.STUDIO_DB
+  await database
+    .prepare(
+      `INSERT INTO connectedApp (id, origin, manifest, status, approvedScopes, addedBy, addedAt, readAt)
+       VALUES ('lighthouse', 'https://lighthouse.test', '{}', 'approved', ?, ?, 0, 0)`,
+    )
+    .bind(JSON.stringify(scopes), memberId)
+    .run()
+  await database
+    .prepare(
+      `INSERT INTO appMember (appId, memberId, allowedBy, allowedAt, installedAt)
+       VALUES ('lighthouse', ?, ?, 0, 1)`,
+    )
+    .bind(memberId, memberId)
+    .run()
+  const { token } = await issueAppToken(
+    { rootSecret: authSecret(studio.env), issuer: TEST_ORIGIN },
+    { appId: 'lighthouse', memberId, scopes: [...scopes] },
+    new Date(),
+  )
+  return { headers: bearer(token) }
 }

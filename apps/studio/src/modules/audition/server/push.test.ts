@@ -145,6 +145,24 @@ describe('what was chosen, after a push', () => {
     expect(sounds).toMatchObject({ 'lantern.lit': { settled: true, pool: [{ take: file }] } })
   })
 
+  it('wins over a choice that was set aside under its new name', async () => {
+    await audition.push(key)
+    const [old, own] = [
+      await audition.make(game, owner, { moment: 'lamp.lit', place: 1 }),
+      await audition.make(game, owner, { moment: 'boat.docks', place: 2 }),
+    ]
+    await chosenAt('lamp.lit', [old])
+    await chosenAt('boat.docks', [own])
+    await audition.push(key, { moments: [docks, harbour, storm] })
+    const moored = { ...docks, id: 'lamp.lit', was: ['boat.docks'] }
+    await audition.push(key, { moments: [moored, harbour, storm] })
+    const { takes, sounds } = await opened()
+    expect(Object.keys(takes)).toEqual(['lamp.lit'])
+    expect(takes['lamp.lit']?.map(({ file }) => file)).toEqual([old, own])
+    expect(sounds).toMatchObject({ 'lamp.lit': { settled: true, pool: [{ take: own }] } })
+    expect(Object.keys(sounds)).toEqual(['lamp.lit'])
+  })
+
   it('goes into both halves of a split moment, each open again', async () => {
     await audition.push(key)
     const file = await audition.make(game, owner, { moment: 'lamp.lit' })

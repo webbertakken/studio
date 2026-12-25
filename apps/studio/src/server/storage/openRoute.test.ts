@@ -28,6 +28,8 @@ const CLOSED = [
   '_bench/image/case/latest.webp',
   'brainstorm/image/idea/latest.webp',
   'brainstorm/image/idea/v1.webp',
+  `audition/${RUN}/${'a1'.repeat(32)}.wav`,
+  'audition/sound/rope/latest.wav',
 ]
 
 let worker: StudioWorker

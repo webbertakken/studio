@@ -1,6 +1,7 @@
 // What a push does to what was chosen (docs/specs/010-audition/audition.md, The push): it follows its moment to a new
 // name, into both halves of a split and into a joined one; what is gone stays where it was, set aside.
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { Database } from '../../../server/db/database'
 import type { CueSheetChange } from '../../../shared/audition/cueSheetChange'
 import { auditionSound, auditionTake } from './schema'
@@ -8,6 +9,7 @@ import { storedChoiceOf } from './storedChoice'
 
 type Moments = CueSheetChange['moments']
 type SoundRow = typeof auditionSound.$inferSelect
+type Statement = BatchItem<'sqlite'>
 
 /** Each takes the whole of its three rows of ten. */
 const PLACES = 30
@@ -25,57 +27,114 @@ const joinedOf = (rows: readonly SoundRow[]): Pick<SoundRow, 'pool' | 'more'> =>
   }
 }
 
+const takesAt = (gameId: string, momentId: string) =>
+  and(eq(auditionTake.gameId, gameId), eq(auditionTake.momentId, momentId))
+
+const soundAt = (gameId: string, momentId: string) =>
+  and(eq(auditionSound.gameId, gameId), eq(auditionSound.momentId, momentId))
+
+/** The takes of `from` at `to` as well, `offset` places further on; a sound that stands there already stays once. */
+const copyTakes = (
+  db: Database,
+  gameId: string,
+  { from, to, offset }: { readonly from: string; readonly to: string; readonly offset: number },
+): Statement =>
+  db
+    .insert(auditionTake)
+    .select(
+      db
+        .select({
+          gameId: auditionTake.gameId,
+          momentId: sql<string>`${to}`.as('momentId'),
+          file: auditionTake.file,
+          place: sql<number>`${auditionTake.place} + ${offset}`.as('place'),
+          name: auditionTake.name,
+          prompt: auditionTake.prompt,
+          model: auditionTake.model,
+          seed: auditionTake.seed,
+          madeBy: auditionTake.madeBy,
+          madeAt: auditionTake.madeAt,
+        })
+        .from(auditionTake)
+        .where(takesAt(gameId, from)),
+    )
+    .onConflictDoNothing()
+
+/** A choice that was set aside under the new name long ago gives way to the one that arrives. */
+const rename = (
+  db: Database,
+  gameId: string,
+  { from, to }: Moments['renamed'][number],
+  isChosen: boolean,
+): readonly Statement[] => {
+  const heldThere = db
+    .select({ file: auditionTake.file })
+    .from(auditionTake)
+    .where(takesAt(gameId, to))
+  return [
+    db
+      .update(auditionTake)
+      .set({ momentId: to })
+      .where(and(takesAt(gameId, from), notInArray(auditionTake.file, heldThere))),
+    db.delete(auditionTake).where(takesAt(gameId, from)),
+    ...(isChosen
+      ? [
+          db.delete(auditionSound).where(soundAt(gameId, to)),
+          db.update(auditionSound).set({ momentId: to }).where(soundAt(gameId, from)),
+        ]
+      : []),
+  ]
+}
+
 /** The statements that let `gameId`'s takes and choices follow its moments, to run in one batch with the new sheet. */
 export const carry = async (
   db: Database,
   gameId: string,
   { renamed, split, joined }: Moments,
   now: Date,
-) => {
+): Promise<readonly Statement[]> => {
   const copies = [
     ...split.flatMap(({ from, into }) => into.map((to) => ({ from: [from], to }))),
     ...joined.map(({ from, into }) => ({ from: [...from], to: into })),
   ]
-  const sources = [...new Set(copies.flatMap((one) => one.from))]
-  const chosen =
-    sources.length === 0
-      ? []
-      : await db
-          .select()
-          .from(auditionSound)
-          .where(and(eq(auditionSound.gameId, gameId), inArray(auditionSound.momentId, sources)))
-  const moved = renamed.flatMap(({ from, to }) =>
-    [auditionTake, auditionSound].map((table) =>
-      db.run(
-        sql`UPDATE OR IGNORE ${table} SET momentId = ${to} WHERE gameId = ${gameId} AND momentId = ${from}`,
-      ),
-    ),
-  )
-  const copied = copies.flatMap(({ from, to }) => {
-    const rows = from.flatMap((id) => chosen.filter((one) => one.momentId === id))
-    const [first] = rows
-    return [
-      ...from.map((source, index) =>
-        db.run(sql`INSERT OR IGNORE INTO auditionTake
-          SELECT gameId, ${to}, file, place + ${index * PLACES}, name, prompt, model, seed, madeBy, madeAt
-          FROM auditionTake WHERE gameId = ${gameId} AND momentId = ${source}`),
-      ),
-      ...(first === undefined
-        ? []
-        : [
-            db
-              .insert(auditionSound)
-              .values({
-                ...first,
-                ...joinedOf(rows),
-                momentId: to,
-                settled: false,
-                revision: 1,
-                changedAt: now,
-              })
-              .onConflictDoNothing(),
-          ]),
-    ]
-  })
-  return [...moved, ...copied]
+  const sources = [
+    ...new Set([...renamed.map(({ from }) => from), ...copies.flatMap(({ from }) => from)]),
+  ]
+  if (sources.length === 0) return []
+  const chosen = await db
+    .select()
+    .from(auditionSound)
+    .where(and(eq(auditionSound.gameId, gameId), inArray(auditionSound.momentId, sources)))
+  const chosenAt = (id: string) => chosen.filter((one) => one.momentId === id)
+  return [
+    ...renamed.flatMap((one) => rename(db, gameId, one, chosenAt(one.from).length > 0)),
+    ...copies.flatMap(({ from, to }) => {
+      const rows = from.flatMap(chosenAt)
+      const [first] = rows
+      const arrived = first && {
+        ...first,
+        ...joinedOf(rows),
+        momentId: to,
+        settled: false,
+        revision: 1,
+        changedAt: now,
+      }
+      return [
+        ...from.map((source, index) =>
+          copyTakes(db, gameId, { from: source, to, offset: index * PLACES }),
+        ),
+        ...(arrived
+          ? [
+              db
+                .insert(auditionSound)
+                .values(arrived)
+                .onConflictDoUpdate({
+                  target: [auditionSound.gameId, auditionSound.momentId],
+                  set: arrived,
+                }),
+            ]
+          : []),
+      ]
+    }),
+  ]
 }
