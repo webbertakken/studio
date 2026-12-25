@@ -15,6 +15,26 @@ type WordsInput = {
   readonly temperature: number
 }
 
+/** The neurons a million tokens cost, read and written (developers.cloudflare.com/workers-ai/platform/pricing). */
+const NEURONS_PER_MILLION: Readonly<
+  Record<WordsModelId, { readonly read: number; readonly written: number }>
+> = {
+  '@cf/mistralai/mistral-small-3.1-24b-instruct': { read: 31_876, written: 50_488 },
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast': { read: 26_668, written: 204_805 },
+}
+
+/** The fewest characters a token of ordinary words stands for. */
+const CHARACTERS_PER_TOKEN = 2
+
+/** The most neurons a call can spend: every word of the question, and the longest answer. */
+export const mostNeuronsOf = (model: WordsModelId, input: WordsInput): number => {
+  const { read, written } = NEURONS_PER_MILLION[model]
+  const characters = input.messages.reduce((sum, { content }) => sum + content.length, 0)
+  return Math.ceil(
+    ((characters / CHARACTERS_PER_TOKEN) * read + input.max_tokens * written) / 1_000_000,
+  )
+}
+
 export type WordsModel = {
   readonly run: (model: WordsModelId, input: WordsInput) => Promise<unknown>
 }

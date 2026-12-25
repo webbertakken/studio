@@ -42,22 +42,17 @@ export const writeIdeas = async (
   const uid = PlayerUid.parse(userId)
   if (!uid.ok) return refuse(403, 'forbidden', 'No member asks')
   const words = wordsDependenciesOf(context.env)
-  const written = await AskWords.ask(
-    words,
-    uid.value,
-    {
-      call: 'sounds',
-      messages: OtherWords.messages(sheet, moment, {
-        from,
-        far,
-        heard: heardOf(takes[id]),
-      }),
-      maxTokens: TOKENS_MOST,
-      read: OtherWords.read,
-      fixed: () => OtherWords.fixed(from),
-    },
-    await AskWords.admit(words, uid.value),
-  )
+  const written = await AskWords.ask(words, uid.value, {
+    call: 'sounds',
+    messages: OtherWords.messages(sheet, moment, {
+      from,
+      far,
+      heard: heardOf(takes[id]),
+    }),
+    maxTokens: TOKENS_MOST,
+    read: OtherWords.read,
+    fixed: () => OtherWords.fixed(from),
+  })
   if (written.ok) return written.value
   const { code, message } = written.violation
   return refuse(REFUSAL_STATUS[code], 'unavailable', message)

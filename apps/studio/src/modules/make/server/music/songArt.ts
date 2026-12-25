@@ -72,7 +72,6 @@ export async function songWordsFor(
   if (model === null) return fallback('no words model')
   const misses: string[] = []
   try {
-    if (await AskWords.budgetSpent(words)) return fallback('the free neurons of the day are spent')
     const question = wordsQuestion(song, takes)
     for (const [index, id] of SONG_WORDS_MODELS.entries()) {
       const asked = { model: id, number: index + 1 }
@@ -86,6 +85,7 @@ export async function songWordsFor(
         return { title: answer.value.title, coverPrompts: answer.value.imagePrompts }
       }
       misses.push(`${id}: ${answer.violation.message}`)
+      if (answer.violation.refusal) break
     }
   } catch (error) {
     misses.push(`the count of the words: ${messageOf(error)}`)

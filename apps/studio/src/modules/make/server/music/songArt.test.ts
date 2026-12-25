@@ -4,6 +4,7 @@ import { migratedTestDatabase, type TestDatabase } from '../../../../server/test
 import { DAILY_NEURON_BUDGET } from '../../../../shared/brainstorm/limits'
 import { aPlayerUid } from '../../../../shared/kernel/testing'
 import { SONG_WORDS_MODELS } from '../../../../shared/music/songWords'
+import { recordWordCall } from '../../../brainstorm/server/wordCall.fixture'
 import { WordCallRepository } from '../../../brainstorm/server/wordCallRepository'
 import type { WordsModel } from '../../../brainstorm/server/wordsModel'
 import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
@@ -71,7 +72,7 @@ const countedCalls = async () =>
   ).results
 
 const spendTheDay = (neurons: number) =>
-  calls.recordWordCall({
+  recordWordCall(calls, {
     id: 'spent',
     uid: aPlayerUid('somebody'),
     day: '2026-12-25',
