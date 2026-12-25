@@ -20,6 +20,7 @@ A job row is keyed by `(gameId, id)` and carries:
 | `vramGbEstimate`                                                    | VRAM the job needs; workers with a lower threshold never get it     |
 | `attempts`, `lastError`, `lastWorkerId`                             | Failure bookkeeping                                                 |
 | `resolvedAt`, `resolvedBy`, `resolution`                            | A failed job marked resolved: when, by whom, why (below)            |
+| `maker`                                                             | Who queued it: `member:<id>`, or `app:<id>` for an app's token      |
 | `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                |
 | `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results            |
 | `progressJson`                                                      | The stage its worker last named, while it is `claimed` (below)      |
@@ -74,8 +75,8 @@ All routes are under `/graphics/api` behind the studio auth (`routes/queue.ts`).
   persists the row as `queued`. `game` defaults to `game-of-elements`.
 - **Ad-hoc jobs.** `POST /jobs/create` accepts `model` plus a structured `task` of any kind and
   queues it directly (`gameId` defaults to `adhoc`). An unknown or disabled model answers `400`.
-- **Retry and regenerate.** Retry points a run's input URLs (`imageUrl`, `maskUrl`, `initImageUrl` on the
-  run-input route) at the studio's current origin (`withRunInputsAt`), so a job queued before the studio moved
+- **Retry and regenerate.** Retry points a run's input URLs ([Run inputs](#run-inputs)) at the studio's current
+  origin (`RunInputs.at`), so a job queued before the studio moved
   fetches its picture from where it lives now. Retry re-bakes the task with the current per-game settings before
   queuing, so operators see their latest overrides. Regenerate returns jobs to `pending` for a new
   promote. Retry, cancel and regenerate look jobs up in a game's manifest job store (`game` defaults
@@ -111,6 +112,16 @@ per-job defaults (`imageTaskBuilder.buildImageTask`) and, when a `studioGameSett
 top, and may switch the model to the binding's. `initImageAsset` resolves to the public
 `latest.<ext>` URL of a sibling asset, which becomes `task.initImageUrl` for image-to-image. The
 composed `task` and its `modelSource` are stored on the row, so an offer never recomputes them.
+
+## Run inputs
+
+- A run's own files, the picture its maker put in and an edit's mask, are private: they lie at
+  `<project>/run-inputs/<run id>-<input>-<key>`, the key random and each input's own (`RunInputs`).
+- Its worker fetches one, without a credential, from `/api/v1/playground/run-input/<run id>/<input>-<key>`, while the job
+  is `queued` or `claimed`. No other route serves it to anybody but its maker.
+- Only the worker is told that address. The run's id does not lead to it, a job's `task` is read without it, and a
+  worker's error is stored without it.
+- An input stored without a key is served only to a job whose row keeps no maker; queuing its id anew never opens it.
 
 ## Completion
 

@@ -23,6 +23,7 @@ import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
 import { studioWorkers, workerRegistrationRequests } from '../../../../server/db/graphicsSchema'
+import { anothersPrivateJobs, JobMaker } from '../../../../server/storage/privateProjects'
 import {
   PENDING_WORKER_STATUSES,
   type AutoRegisterRequestResponse,
@@ -80,6 +81,9 @@ function freshnessSeconds(lastHeartbeatAt: number | null, now: number): number |
 }
 
 /** A stored request's status; one this build does not know is an error naming it. */
+/** What a machine is said to be running when that is another member's private job. */
+const PRIVATE_JOB_ID = 'private'
+
 const pendingStatusOf = (status: string): PendingWorkerView['status'] => {
   const known = memberOf(PENDING_WORKER_STATUSES, status)
   if (known === null) throw new Error(`stored registration status ${status} is unknown`)
@@ -197,8 +201,18 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     }
     const rows = await database.select().from(studioWorkers)
     const now = Date.now()
+    const jobIdOf = (row: (typeof rows)[number]): string | null => {
+      const session = live.get(row.id)
+      return session ? session.currentJobId : row.currentJobId
+    }
+    const hidden = await anothersPrivateJobs(
+      c.env.STUDIO_DB,
+      rows.map(jobIdOf).filter((id) => id !== null),
+      JobMaker.of({ uid: c.get('uid'), app: c.get('app') }),
+    )
 
     const workers: WorkerView[] = rows.map((row) => {
+      const currentJobId = jobIdOf(row)
       const session = live.get(row.id)
       const settings = session ? reportedSettings(session.capabilities) : storedSettings(row)
       const lastHeartbeatAt = session
@@ -215,7 +229,8 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
         status: deriveStatus(session, settings.autoEnabled, now),
         lastHeartbeatAt: lastHeartbeatAt === null ? null : new Date(lastHeartbeatAt).toISOString(),
         registeredAt: normaliseTimestamp(row.registeredAt),
-        currentJobId: session ? session.currentJobId : row.currentJobId,
+        currentJobId:
+          currentJobId !== null && hidden.has(currentJobId) ? PRIVATE_JOB_ID : currentJobId,
         freshnessSeconds: freshnessSeconds(lastHeartbeatAt, now),
       }
     })

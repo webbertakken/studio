@@ -13,6 +13,7 @@ const ok = { ok: true as const, value: null }
 
 const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   id: 'job-1',
+  isPrivate: false,
   gameId: 'adhoc',
   kind: 'image',
   model: 'z-image-turbo',
@@ -63,8 +64,28 @@ describe('Jobs', () => {
   })
 
   it('names a run by its prompt, else its kind', () => {
-    expect(runTitleOf({ prompt: '  ', kind: 'sound' })).toBe('Sound')
-    expect(runTitleOf({ prompt: 'A fox', kind: 'image' })).toBe('A fox')
+    expect(runTitleOf(job({ prompt: '  ', kind: 'sound' }))).toBe('Sound')
+    expect(runTitleOf(job({ prompt: 'A fox' }))).toBe('A fox')
+  })
+
+  it('shows another member’s private run as one a machine is busy with, and nothing to do with it', () => {
+    render(
+      <Jobs
+        jobs={[
+          job({ id: 'private-1', isPrivate: true, prompt: null, status: 'claimed' }),
+          job({ id: 'private-2', isPrivate: true, prompt: null, status: 'queued' }),
+        ]}
+        machines={[machine({})]}
+        api={{ retry: vi.fn(async () => ok), cancel: vi.fn(async () => ok) }}
+        onChanged={vi.fn(async () => undefined)}
+        showResolved={false}
+        onShowResolved={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByText('Private run')).toHaveLength(2)
+    expect(screen.getAllByText(/on PCWebber/)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(screen.queryByText('private-1')).toBeNull()
   })
 
   it('names a failed run’s reason and runs it again', async () => {

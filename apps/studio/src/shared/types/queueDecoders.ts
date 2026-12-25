@@ -54,6 +54,7 @@ export const decodeQueueStats: Decoder<QueueStats> = Codec.object({
 
 const decodeGlobalJobView: Decoder<GlobalJobView> = Codec.object({
   id: Codec.string,
+  isPrivate: Codec.boolean,
   gameId: Codec.string,
   kind: Codec.string,
   model: nullableText,

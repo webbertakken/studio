@@ -26,6 +26,7 @@ import type {
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 import type { HostedGateway } from '../../../hosted/server/gateway'
 import { buildRemovalTaskFor, composeInpaintPrompt, objectName } from '../editTasks'
+import { RunInputs } from './runInputs'
 
 /** What a run is given; which fields a role needs is its own (a prompt, or a picture and words). */
 export type RoleRunInput = {
@@ -74,10 +75,12 @@ export type RoleRunResult =
   | { readonly ok: false; readonly reason: string; readonly message: string }
 
 /** A local job as the queue records it. */
-type LocalJob = {
+export type LocalJob = {
   readonly status: string
   readonly lastError: string | null
   readonly gameId: string
+  /** Who queued it (`JobMaker.stored`); null on a row that keeps none. */
+  readonly maker: string | null
 }
 
 export type RunRoleDependencies = {
@@ -92,7 +95,7 @@ export type RunRoleDependencies = {
     readonly prompt: string
     readonly task: WorkerTaskPayload
   }) => Promise<void>
-  /** Store a local run's input where its worker can fetch it (`runInputKey`). */
+  /** Store a local run's input where its worker can fetch it (`RunInputs.place`). */
   readonly putInput: (key: string, bytes: Uint8Array, contentType: string) => Promise<void>
   readonly gateway: Pick<HostedGateway, 'submit' | 'advance'>
   readonly readLocalJob: (jobId: string) => Promise<LocalJob | null>
@@ -102,16 +105,6 @@ export type RunRoleDependencies = {
   readonly origin: string
   readonly now: () => string
 }
-
-export type RunInput = 'picture' | 'mask'
-
-/** The R2 key of a local run's input. */
-export const runInputKey = (gameId: string, runId: string, input: RunInput): string =>
-  `${gameId}/run-inputs/${runId}-${input}`
-
-/** The URL a worker fetches a local run's input from (served only while its job is in flight). */
-export const runInputUrl = (origin: string, runId: string, input: RunInput): string =>
-  `${origin.replace(/\/+$/, '')}/api/v1/playground/run-input/${runId}/${input}`
 
 /** Where a run's picture lands, whoever made it. */
 const runAssetName = (gameId: string, runId: string): string => `${gameId}/image/${runId}`
@@ -127,7 +120,7 @@ const localTask = async (
   input: RoleRunInput,
   registryModelId: string,
 ): Promise<WorkerTaskPayload> => {
-  const { role, runId, gameId } = input
+  const { role } = input
   if (role === 'generate')
     return {
       kind: 'image',
@@ -138,27 +131,24 @@ const localTask = async (
       ext: 'webp',
     }
   const picture = need(input.picture, 'a picture')
-  await dependencies.putInput(
-    runInputKey(gameId, runId, 'picture'),
-    picture.bytes,
-    picture.contentType,
-  )
-  const pictureUrl = runInputUrl(dependencies.origin, runId, 'picture')
+  const pictureInput = RunInputs.place(dependencies.origin, input, 'picture')
+  await dependencies.putInput(pictureInput.storageKey, picture.bytes, picture.contentType)
   if (role === 'change')
     return {
       kind: 'image',
       prompt: composeInpaintPrompt(need(input.instruction, 'an instruction')),
-      refImageUrl: pictureUrl,
+      refImageUrl: pictureInput.url,
       width: picture.width,
       height: picture.height,
       seed: input.seed,
       ext: 'webp',
     }
   const mask = need(input.mask, 'a mask')
-  await dependencies.putInput(runInputKey(gameId, runId, 'mask'), mask.bytes, 'image/png')
+  const maskInput = RunInputs.place(dependencies.origin, input, 'mask')
+  await dependencies.putInput(maskInput.storageKey, mask.bytes, 'image/png')
   return buildRemovalTaskFor(registryModelId, {
-    baseImageUrl: pictureUrl,
-    maskUrl: runInputUrl(dependencies.origin, runId, 'mask'),
+    baseImageUrl: pictureInput.url,
+    maskUrl: maskInput.url,
     object: need(input.instruction, "the object's name"),
     width: picture.width,
     height: picture.height,
@@ -390,37 +380,4 @@ export const readRun = async (
     error: status === 'failed' ? (job.lastError ?? 'the worker failed') : null,
     assetName: runAssetName(job.gameId, run.runId),
   }
-}
-
-/** The task fields that carry a run input's URL. */
-const RUN_INPUT_FIELDS = ['imageUrl', 'maskUrl', 'initImageUrl'] as const
-const RUN_INPUT_PATH = /\/run-input\/([^/?#]+)\/(picture|mask)$/
-
-/**
- * A stored task with each run-input URL pointed at `origin`: a job queued again (a retry) fetches its inputs
- * from the studio as it is now, not from the origin it was first queued under. Other URLs, and a task that
- * is not JSON, stay as they are.
- */
-export const withRunInputsAt = (task: string | null, origin: string): string | null => {
-  if (task === null) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(task)
-  } catch {
-    return task
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return task
-  const fields: Record<string, unknown> = { ...parsed }
-  let changed = false
-  for (const field of RUN_INPUT_FIELDS) {
-    const value = fields[field]
-    const found = typeof value === 'string' ? RUN_INPUT_PATH.exec(value) : null
-    if (!found?.[1] || (found[2] !== 'picture' && found[2] !== 'mask')) continue
-    const current = runInputUrl(origin, found[1], found[2])
-    if (current !== value) {
-      fields[field] = current
-      changed = true
-    }
-  }
-  return changed ? JSON.stringify(fields) : task
 }

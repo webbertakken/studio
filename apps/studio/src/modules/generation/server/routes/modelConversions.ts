@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
+import { JobMaker } from '../../../../server/storage/privateProjects'
 /**
  * Model conversion routes (docs/specs/015-studio/model-conversion.md), behind the studio auth and
  * the game's access check:
@@ -74,6 +75,7 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
         prompt: extractPromptFromTask(task),
         kind: KIND,
         task: JSON.stringify(task),
+        maker: JobMaker.stored(JobMaker.of({ uid: c.get('uid'), app: c.get('app') })),
       })
       .run()
 

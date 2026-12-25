@@ -55,6 +55,8 @@ export const graphicsJobs = sqliteTable(
     resolvedBy: text('resolvedBy'),
     /** Why: fixed, superseded, or no fault. */
     resolution: text('resolution'),
+    /** Who queued it (`JobMaker.stored`): a private project's job is its maker's alone (migration 0024). */
+    maker: text('maker'),
   },
   (table) => [primaryKey({ columns: [table.gameId, table.id] })],
 )
