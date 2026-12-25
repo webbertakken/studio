@@ -13,7 +13,6 @@ import {
   type GraphicsJob as GraphicsJobRow,
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
-import { OwnMachines } from '../ownMachines'
 import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
@@ -45,8 +44,6 @@ export type ConnectedWorker = {
 
 /** The fields of a queued job the matcher needs (no D1 row required). */
 export type QueuedJob = {
-  /** The machines that may do it, when only its maker's own may (worker-pool.md, Own machines); else absent or null. */
-  readonly onlyOn?: ReadonlySet<string> | null
   readonly jobId: string
   readonly gameId: string
   readonly model: string
@@ -68,7 +65,6 @@ export type QueuedJobNotice = Omit<QueuedJob, 'kind'> & { readonly kind: string 
 
 /** What a job asks of a worker, as its row states it. */
 type WorkAsked = {
-  readonly onlyOn?: ReadonlySet<string> | null
   readonly model: string | null
   readonly vramGbEstimate: number
   readonly kind: string
@@ -143,8 +139,6 @@ export function explainEligibility(
 }
 
 function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean; reason: string } {
-  if (job.onlyOn && !job.onlyOn.has(w.workerId))
-    return { eligible: false, reason: 'not a machine of its maker, who alone may have this job' }
   if (w.paused) return { eligible: false, reason: 'paused by the studio' }
   if (!isAvailableForWork(w.capabilities))
     return { eligible: false, reason: 'not available for work' }
@@ -219,10 +213,9 @@ export type QueuedJobRow = GraphicsJobRow
 
 export async function findQueuedJobForWorker(
   database: GraphicsDatabase,
-  workerId: string,
   capabilities: WorkerCapabilities,
   refusedModels: readonly string[] = [],
-  isLeftToOthersHere: (job: QueuedJobRow) => Promise<boolean> | boolean = () => false,
+  isLeftToOthersHere: (job: QueuedJobRow) => boolean = () => false,
 ): Promise<QueuedJobRow | null> {
   if (!isAvailableForWork(capabilities)) return null
   const kinds = capabilities.taskKinds ?? ['image']
@@ -236,7 +229,6 @@ export async function findQueuedJobForWorker(
         eq(graphicsJobs.status, 'queued'),
         isNull(graphicsJobs.claimedBy),
         or(isNull(graphicsJobs.retryAt), lte(graphicsJobs.retryAt, nowIso())),
-        OwnMachines.mayTake(workerId),
         lte(graphicsJobs.vramGbEstimate, capabilities.vramThresholdGb),
         // SQLite `IN` with an empty array errors out; we already
         // returned above when kinds is empty.
@@ -246,11 +238,14 @@ export async function findQueuedJobForWorker(
     .orderBy(asc(graphicsJobs.updatedAt))
     .limit(OFFER_SCAN_LIMIT)
     .all()
-  const takes = (job: QueuedJobRow): boolean =>
-    workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
-    !refusedModels.includes(job.model ?? '')
-  for (const job of candidates) if (takes(job) && !(await isLeftToOthersHere(job))) return job
-  return null
+  return (
+    candidates.find(
+      (job) =>
+        workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
+        !refusedModels.includes(job.model ?? '') &&
+        !isLeftToOthersHere(job),
+    ) ?? null
+  )
 }
 
 function sqlInKinds(kinds: readonly WorkerTaskKind[]) {
@@ -286,7 +281,6 @@ export async function claimJobForWorker(
         eq(graphicsJobs.id, args.jobId),
         eq(graphicsJobs.status, 'queued'),
         isNull(graphicsJobs.claimedBy),
-        OwnMachines.mayTake(args.workerId),
       ),
     )
     .run()

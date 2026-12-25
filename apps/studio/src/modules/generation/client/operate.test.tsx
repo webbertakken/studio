@@ -240,7 +240,7 @@ describe('removing a machine', () => {
   })
 })
 
-// worker-pool.md, Own machines; information-architecture.md, Machines.
+// worker-pool.md, Shared machines; information-architecture.md, Machines.
 describe('whose a machine is', () => {
   const renderCard = (ownerUid: string | undefined, setOwner: GenerationApi['setOwner']) => {
     const props = {

@@ -299,8 +299,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     return c.json({ ok: true, paused, ...hold })
   })
 
-  // PUT /workers/:id/owner — whose machine it is (worker-pool.md, Own machines): the studio's owner says it, no agent,
-  // as it opens private jobs to whoever sits at that machine.
+  // PUT /workers/:id/owner — whose machine it is (worker-pool.md, Shared machines): the studio's owner says it, no agent.
   .put('/workers/:id/owner', requireStudioAdmin, async (c) => {
     const id = c.req.param('id')
     const { uid } = await bodyFields(c.req)

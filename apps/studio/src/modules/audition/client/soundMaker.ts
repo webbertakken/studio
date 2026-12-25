@@ -21,6 +21,8 @@ const TRIES = 3
 const LOOK_MS = 1500
 /** While no machine is at it, there is less to look at. */
 const IDLE_LOOK_MS = 10_000
+/** A sound that is still queued after so many looks waits because every machine is busy or away. */
+const LOOKS_QUEUED = 4
 /** A sound of which nothing is said. */
 const UNSAID = { seconds: 1, loop: false }
 /** So many looks without an answer, and the row waits for the page to be opened again. */
@@ -45,7 +47,7 @@ const makingRow = z.object({
 })
 /** A row that is being made: the sounds that are still to come, in the order they are looked for. */
 export type MakingRow = z.infer<typeof makingRow> & {
-  /** What it waits for, in words; null while a machine is at it. */
+  /** What it waits for, in words; null while a machine is at it, or is only just being found. */
   readonly waits: string | null
 }
 export const makingRows = z.array(makingRow)
@@ -57,7 +59,6 @@ export type Answer<Value> =
 /** A job as the queue answers it. */
 export type SoundJob = {
   readonly status: string
-  readonly waitsFor?: string | undefined
   readonly lastError?: string | null | undefined
 }
 
@@ -139,6 +140,7 @@ export const createSoundMaker = (world: MakerWorld) => {
 
   /** The first sound of the row that is done, or what stopped it; null when the page went meanwhile. */
   const done = async (id: string, { job }: Wanted): Promise<Answer<Uint8Array> | null> => {
+    let queued = 0
     for (let lost = 0; lost < LOOKS_LOST;) {
       const looked = await world.look(job)
       if (!isOpen || rowOf(id) === undefined) return null
@@ -148,11 +150,12 @@ export const createSoundMaker = (world: MakerWorld) => {
         continue
       }
       lost = 0
-      const { status, waitsFor, lastError } = looked.value
+      const { status, lastError } = looked.value
       if (status === 'done') return world.fetch(job)
       if (status !== 'queued' && status !== 'claimed' && status !== 'running')
         return { ok: false, why: lastError ?? 'the machine gave no reason' }
-      const waits = waitsFor ?? null
+      queued = status === 'queued' ? queued + 1 : 0
+      const waits = queued > LOOKS_QUEUED ? 'Waits for a free machine.' : null
       if (rowOf(id)?.waits !== waits) change(id, { waits })
       await world.wait(waits === null ? LOOK_MS : IDLE_LOOK_MS)
     }
