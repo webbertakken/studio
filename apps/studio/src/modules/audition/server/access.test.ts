@@ -1,7 +1,7 @@
 // Rules: docs/specs/010-audition/audition.md, Who may open a game: a member without access learns nothing of it, wherever
 // they look.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { GameLine, OpenGame } from '../../../shared/audition/auditionApi'
+import { AUDITION_FOLDER, type GameLine, type OpenGame } from '../../../shared/audition/auditionApi'
 import { installTelemetrySink, type TelemetrySinkHandle } from '../../../test/telemetrySink'
 import {
   OWNER_EMAIL,
@@ -153,6 +153,50 @@ describe('a member without access', () => {
   it('leaves no trace in the audit log that every member reads', async () => {
     const rows = await studio.env.STUDIO_DB.prepare('SELECT * FROM studioAuditLog').all()
     expect(JSON.stringify(rows.results)).not.toContain('audition')
+  })
+})
+
+describe('a sound being made', () => {
+  const API = '/api/v1/generation'
+
+  it('is its maker’s alone, in the queue, in the Library and as a file', async () => {
+    const queued = await studio.request(`${API}/jobs/create`, {
+      method: 'POST',
+      ...agent,
+      body: JSON.stringify({
+        projectId: AUDITION_FOLDER,
+        model: 'stable-audio-3-small-sfx',
+        task: { kind: 'sound', prompt: 'A wet rope thrown on planks.', seconds: 1, seed: 1 },
+      }),
+    })
+    const { id } = await audition.answerOf<{ id: string }>(queued, 201)
+    const reads = (who: Who) =>
+      Promise.all(
+        [`/jobs/${id}`, `/jobs/${id}/file`].map(
+          async (path) => (await studio.request(API + path, who)).status,
+        ),
+      )
+    const shown = async (who: Who, path: string) => (await studio.request(path, who)).text()
+
+    expect(await reads(owner)).toEqual([200, 404])
+    await studio.env.STUDIO_ASSETS.put(`audition/sound/${id}/latest.wav`, 'a rope')
+    await studio.env.STUDIO_DB.prepare(
+      "UPDATE graphicsJobs SET status = 'done', resultExt = 'wav', completedAt = updatedAt WHERE id = ?",
+    )
+      .bind(id)
+      .run()
+
+    expect(await reads(owner)).toEqual([200, 200])
+    expect(await shown(owner, `${API}/jobs/${id}/file`)).toBe('a rope')
+    expect(await reads(stranger)).toEqual([404, 404])
+    expect(await reads({})).toEqual([401, 401])
+    for (const path of [
+      `${API}/jobs/all`,
+      '/api/v1/library/items',
+      `${API}/jobs?projectId=audition`,
+    ])
+      expect(await shown(stranger, path)).not.toMatch(new RegExp(`rope|${id}`))
+    expect((await studio.request(`${API}/assets/audition/sound/${id}/latest.wav`)).status).toBe(404)
   })
 })
 

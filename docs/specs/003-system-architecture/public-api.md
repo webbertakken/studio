@@ -117,15 +117,16 @@ Everything the UI does goes through the public API, so agents and connected apps
 
 ## Private projects
 
-- `brainstorm` (Brainstorming's pictures) and `_bench` (the benchmark's) are private: a job there, its words and its
-  files are its maker's alone. The maker is the member who queued it, their agents included, or the connected app whose
-  token did; an app never reads a member's.
+- `brainstorm` (Brainstorming's pictures), `_bench` (the benchmark's) and `audition` (sounds made for a game) are
+  private: a job there, its words and its files are its maker's alone. The maker is the member who queued it, their
+  agents included, or the connected app whose token did; an app never reads a member's.
 - To everybody else, the owner included, its id answers as one that does not exist: reading, replacing, retrying,
   cancelling and resolving the job, reading its run, and uploading, listing or rolling back its file.
 - The queue shows others such a job while a machine is or is about to be busy with it, as a private run
   (`isPrivate`): its project, kind, model, machine, state and times, without its words, error, file or id.
   `GET /workers` names it `private`.
-- Its files are never open, sent to review or delivered by hand.
+- Its files are never open, sent to review or delivered by hand, and its runs never stand in the Library. Its maker
+  reads a file by its job, `GET /jobs/:id/file`.
 - A job there without a known maker is nobody's to read.
 
 ## SDK
