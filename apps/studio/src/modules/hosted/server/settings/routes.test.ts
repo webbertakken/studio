@@ -57,6 +57,7 @@ describe('GET /hosted/providers', () => {
       mode: 'removal' as const,
       gameId: aGameId('findTheDifferences'),
       requestedBy: 'webber',
+      maker: 'member:webber',
       estimateMicroUsd: 24_000,
       month: '2026-10',
     }
@@ -95,7 +96,11 @@ describe('GET /hosted/providers', () => {
       refused: 1,
       failed: 0,
     })
-    expect(bfl?.recent.map((entry) => entry.id)).toEqual(['b', 'a', 'last-month'])
+    expect(bfl?.recent.map((entry) => entry.createdAt)).toEqual([
+      '2026-10-07T08:01:00.000Z',
+      '2026-10-07T08:00:00.000Z',
+      '2026-09-30T08:00:00.000Z',
+    ])
     expect(replicate).toMatchObject({ configured: false, capCents: 500, calls: 0, recent: [] })
   })
 })

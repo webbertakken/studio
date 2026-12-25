@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
-import { JobMaker } from '../../../../server/storage/privateProjects'
+import { OwnersProjects } from '../../../../server/storage/ownersProjects'
+import { JobMaker, jobReaderOf, jobsOpenTo } from '../../../../server/storage/privateProjects'
 /**
  * Model conversion routes (docs/specs/015-studio/model-conversion.md), behind the studio auth and
  * the game's access check:
@@ -46,6 +47,8 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
     )
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
     const { projectId: gameId, task } = decoded.value
+    const closed = OwnersProjects.refusal(c.get('role'), gameId)
+    if (closed !== null) return c.json(closed, 403)
 
     const database = c.get('database')
     const modelSource = await resolveModelSourceFromDatabase(database, MODEL_CONVERSION_MODEL_ID)
@@ -75,7 +78,7 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
         prompt: extractPromptFromTask(task),
         kind: KIND,
         task: JSON.stringify(task),
-        maker: JobMaker.stored(JobMaker.of({ uid: c.get('uid'), app: c.get('app') })),
+        maker: JobMaker.stored(jobReaderOf(c).maker),
       })
       .run()
 
@@ -116,7 +119,12 @@ export const modelConversionRoutes = new Hono<GraphicsApp>()
       })
       .from(graphicsJobs)
       .where(
-        and(eq(graphicsJobs.gameId, gameId), eq(graphicsJobs.id, id), eq(graphicsJobs.kind, KIND)),
+        and(
+          eq(graphicsJobs.gameId, gameId),
+          eq(graphicsJobs.id, id),
+          eq(graphicsJobs.kind, KIND),
+          jobsOpenTo(jobReaderOf(c)),
+        ),
       )
       .get()
     if (!row) return c.json({ error: `no model conversion ${id} for ${gameId}` }, 404)

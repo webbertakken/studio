@@ -4,9 +4,8 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { issueAppToken } from '../../../../server/auth/appTokens'
-import { authSecret } from '../../../../server/auth/authServer'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../../shared/types/worker'
+import { connectedApp } from '../../../../test/worker/connectedApp'
 import { registeredWorker } from '../../../../test/worker/registeredWorker'
 import {
   OWNER_EMAIL,
@@ -81,22 +80,11 @@ beforeAll(async () => {
   })
   maker = { cookie: await worker.signIn('maker@studio.test') }
   makerId = (await (await worker.request('/api/v1/me', maker)).json<{ id: string }>()).id
-  await run(
-    `INSERT INTO connectedApp (id, origin, manifest, status, approvedScopes, addedBy, addedAt, readAt)
-     VALUES ('minis', 'https://studio-app.minis.gg', '{}', 'approved', '["jobs:run","jobs:read"]', ?, 0, 0)`,
-    makerId,
-  )
-  await run(
-    `INSERT INTO appMember (appId, memberId, allowedBy, allowedAt, installedAt) VALUES ('minis', ?, ?, 0, 1)`,
-    makerId,
-    makerId,
-  )
-  const { token } = await issueAppToken(
-    { rootSecret: authSecret(worker.env), issuer: TEST_ORIGIN },
-    { appId: 'minis', memberId: makerId, scopes: ['jobs:run', 'jobs:read'] },
-    new Date(),
-  )
-  app = { headers: { authorization: `Bearer ${token}` } }
+  app = await connectedApp(worker, {
+    id: 'minis',
+    memberId: makerId,
+    scopes: ['jobs:run', 'jobs:read'],
+  })
 })
 
 afterAll(() => worker.dispose())
@@ -113,7 +101,12 @@ describe("a private project's job", () => {
       const response = await read(`/jobs/${id}`, other)
       expect(response.status).toBe(404)
       expect(await response.text()).toBe(unknown)
-      expect((await read(`/runs/${id}?route=local`, other)).status).toBe(404)
+      for (const route of ['local', 'hosted']) {
+        const run = await read(`/runs/${id}?route=${route}`, other)
+        const unknownRun = await read(`/runs/no-such-job?route=${route}`, other)
+        expect(run.status).toBe(unknownRun.status)
+        expect(await run.text()).toBe(await unknownRun.text())
+      }
     }
     expect((await read(`/runs/${id}?route=local`, maker)).status).toBe(200)
   })
@@ -225,6 +218,118 @@ describe("a private project's job", () => {
   })
 })
 
+describe("a private project's model conversion", () => {
+  const TASK = {
+    kind: 'model_convert',
+    source: 'hf:zarqankhn/quickdraw-345-tflite@f978d83cfc41fa3c76435a4c96417e055220c735',
+    file: 'quickdraw_model_int8.tflite',
+    labels: 'labels.txt',
+    converter: 'tf2onnx',
+    opset: 13,
+    gateSet: { dataset: 'quickdraw-raw', drawingsPerWord: 100, seed: 3577 },
+    recipe: 'quickdraw-issue-19',
+    polarities: ['inkOnDark', 'darkOnLight'],
+    referenceCount: 20,
+  }
+
+  it('is read by its maker, and unknown to everybody else', async () => {
+    const id = await made(maker)
+    await run(
+      "UPDATE graphicsJobs SET kind = 'model_convert', status = 'failed', lastError = ? WHERE id = ?",
+      WORDS,
+      id,
+    )
+    const path = `/model-conversions/${id}?project=brainstorm`
+
+    expect(await (await read(path, maker)).text()).toContain(WORDS)
+    for (const other of [owner, app]) expect((await read(path, other)).status).toBe(404)
+  })
+
+  it('is made in the owner’s projects by nobody else', async () => {
+    const answer = await post('/model-conversions', maker, { projectId: 'x-audition', task: TASK })
+
+    expect(answer.status).toBe(403)
+    expect(await answer.json()).toMatchObject({ code: 'owner_only' })
+  })
+})
+
+describe("a private project's run at a hosted provider", () => {
+  /** Starts a hosted run; without a provider's key it is refused, and its call keeps why. */
+  const called = async (auth: Auth, project = 'brainstorm') => {
+    const runId = crypto.randomUUID()
+    const form = new FormData()
+    form.set(
+      'run',
+      JSON.stringify({ role: 'generate', project, runId, modelId: 'flux-3', prompt: WORDS }),
+    )
+    const answer = await worker.request(`${API}/runs`, { method: 'POST', ...auth, body: form })
+    expect(await answer.json()).toMatchObject({ reason: 'no-key' })
+    await run(
+      'UPDATE studioHostedCalls SET error = ? WHERE id = ?',
+      `the provider refused "${WORDS}"`,
+      runId,
+    )
+    return runId
+  }
+
+  const answered = async (auth: Auth, id: string, route = 'hosted') => {
+    const response = await read(`/runs/${id}?route=${route}`, auth)
+    return { status: response.status, body: await response.text() }
+  }
+
+  it('is read by its maker, and unknown to everybody else', async () => {
+    const id = await called(maker)
+
+    expect((await answered(maker, id)).body).toContain(WORDS)
+    for (const other of [owner, app])
+      expect(await answered(other, id)).toEqual(await answered(other, 'no-such-run'))
+  })
+
+  it('is its app’s when an app started it', async () => {
+    const id = await called(app, '_bench')
+
+    expect((await answered(app, id)).body).toContain(WORDS)
+    expect((await answered(maker, id)).body).not.toContain(WORDS)
+  })
+
+  it('leaves a shared project’s runs the team’s', async () => {
+    const id = await called(maker, 'poker')
+
+    expect((await answered(owner, id)).body).toContain(WORDS)
+  })
+
+  it('gives its id, and the file under it, to nobody else', async () => {
+    const id = await called(maker)
+    await worker.env.STUDIO_ASSETS.put(
+      `brainstorm/image/${id}/_meta.json`,
+      JSON.stringify({ currentVersion: 1, versions: [] }),
+    )
+    const again = new FormData()
+    again.set(
+      'run',
+      JSON.stringify({ role: 'generate', project: 'brainstorm', runId: id, prompt: 'mine' }),
+    )
+
+    const taken = await worker.request(`${API}/runs`, { method: 'POST', ...owner, body: again })
+    expect(taken.status).toBe(404)
+    expect((await create(owner, { id })).status).toBe(404)
+    expect((await read(`/assets/brainstorm/image/${id}/versions`, owner)).status).toBe(404)
+    expect((await read(`/assets/brainstorm/image/${id}/versions`, maker)).status).toBe(200)
+  })
+
+  it('stands among a provider’s last calls without its words or its id', async () => {
+    const id = await called(maker)
+
+    for (const each of [maker, owner]) {
+      const answer = await worker.request('/api/v1/hosted/hosted/providers', each)
+      const told = await answer.text()
+      expect(told).toContain('no-key')
+      expect(told).not.toContain(WORDS)
+      expect(told).not.toContain(id)
+    }
+  })
+})
+
 describe("a private project's files", () => {
   const folder = (id: string) => `/assets/brainstorm/image/${id}`
 
@@ -294,6 +399,35 @@ describe("a run input's address", () => {
         initImageUrl: 'https://studio-app.minis.gg/differences/api/bench-input/r1/case-1',
       })
     }
+  })
+})
+
+describe('the makers of the hosted calls already made', () => {
+  it('are the benchmark’s app, and nobody for the rest', async () => {
+    const migration = await readFile(
+      resolve(import.meta.dirname, '../../../../../migrations/0031_hosted_call_makers.sql'),
+      'utf8',
+    )
+    const call = (id: string, project: string) =>
+      run(
+        `INSERT INTO studioHostedCalls (id, provider, modelId, endpoint, mode, gameId, requestedBy, assetName, status,
+           error, estimateMicroUsd, month, createdAt)
+         VALUES (?, 'bfl', 'flux-3', 'flux-3-image', 'generate', ?, 'someone', '', 'failed', ?, 0, '2026-12', '')`,
+        id,
+        project,
+        WORDS,
+      )
+    await call('old-bench', '_bench')
+    await call('old-brainstorm', 'brainstorm')
+
+    for (const statement of migration.split('--> statement-breakpoint'))
+      if (statement.includes('UPDATE')) await run(statement)
+
+    expect(await (await read('/runs/old-bench?route=hosted', app)).text()).toContain(WORDS)
+    for (const each of [maker, owner, app])
+      expect(await (await read('/runs/old-brainstorm?route=hosted', each)).text()).not.toContain(
+        WORDS,
+      )
   })
 })
 

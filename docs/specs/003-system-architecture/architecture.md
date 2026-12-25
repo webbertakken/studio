@@ -29,9 +29,10 @@
 - The shell owns navigation, the realtime socket, the scroll, toasts and the bug report.
 - A module appears in the navigation only once it has a screen; nothing links to a screen that does not exist.
 
-- Each module names the scope an app token needs for its reads and for its writes: generation, music, sound,
-  Playground and Brainstorming `jobs:read` / `jobs:run`; hosted providers `models:read`; agent access `team:write`,
-  which no app is granted. A refused app token answers `403` with `scope_missing` and the scope.
+- A module is closed to connected apps unless it opens groups to them, with the scope their reads and their writes
+  need: generation, music and sound `jobs:read` / `jobs:run`; the Library `assets:read` / `assets:write`; hosted
+  providers `models:read`. The Playground, Brainstorming, favourites and agent access are members' alone
+  (public-api.md, What an app reaches).
 
 ## Repository layout
 

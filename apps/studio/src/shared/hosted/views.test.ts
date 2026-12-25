@@ -8,12 +8,10 @@ import {
 } from './views'
 
 const call: HostedCallView = {
-  id: 'job-1',
   modelId: 'flux-3',
   mode: 'removal',
   status: 'refused',
   reason: 'cap-reached',
-  error: "Black Forest Labs's monthly cap is reached",
   costMicroUsd: 0,
   estimateMicroUsd: 24_000,
   createdAt: '2026-10-07T08:05:00.000Z',
@@ -21,10 +19,8 @@ const call: HostedCallView = {
 
 const running: HostedCallView = {
   ...call,
-  id: 'job-2',
   status: 'submitted',
   reason: null,
-  error: null,
   costMicroUsd: null,
 }
 

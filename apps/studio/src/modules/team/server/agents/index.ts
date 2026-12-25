@@ -14,7 +14,6 @@ import type { AccessApp } from './types'
 
 export default studioModule<AccessApp>({
   name: 'agents',
-  scopes: { read: 'team:write', write: 'team:write' },
   provide: async (c, next) => {
     const database = createStudioDatabase(c.env.STUDIO_DB)
     c.set('tokens', new AgentTokenStore(database))

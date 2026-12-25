@@ -31,6 +31,8 @@ export type HostedCall = {
   readonly mode: BenchMode
   readonly gameId: string
   readonly requestedBy: string
+  /** Whose the call is (`JobMaker.stored`), as a job keeps it; null on a row that keeps none. */
+  readonly maker: string | null
   /** `{game}/{type}/{name}` the picture is stored under. */
   readonly assetName: string
   readonly status: HostedCallStatus

@@ -24,7 +24,7 @@ import type {
   ModelRoleOverride,
 } from '../../../../shared/types/modelRoles'
 import type { WorkerTaskPayload } from '../../../../shared/types/worker'
-import type { HostedGateway } from '../../../hosted/server/gateway'
+import type { HostedGateway, HostedSubmitInput } from '../../../hosted/server/gateway'
 import { buildRemovalTaskFor, composeInpaintPrompt, objectName } from '../editTasks'
 import { RunInputs } from './runInputs'
 
@@ -97,7 +97,13 @@ export type RunRoleDependencies = {
   }) => Promise<void>
   /** Store a local run's input where its worker can fetch it (`RunInputs.place`). */
   readonly putInput: (key: string, bytes: Uint8Array, contentType: string) => Promise<void>
-  readonly gateway: Pick<HostedGateway, 'submit' | 'advance'>
+  /** The hosted gateway for the caller, who becomes the maker of every call. */
+  readonly gateway: {
+    readonly submit: (
+      input: Omit<HostedSubmitInput, 'maker'>,
+    ) => ReturnType<HostedGateway['submit']>
+    readonly advance: HostedGateway['advance']
+  }
   readonly readLocalJob: (jobId: string) => Promise<LocalJob | null>
   /** The parameter schema of registry model `registryModelId`, or null when the registry has no such model. */
   readonly parameterSchemaOf: (registryModelId: string) => Promise<ParameterSchema | null>
@@ -354,6 +360,13 @@ const fromCall = (call: HostedCall): RunState => ({
   assetName: call.assetName,
 })
 
+/** How a run reads that was never started, and one that is not the caller's to read. */
+export const unknownRun = (route: 'local' | 'hosted'): RunState => ({
+  status: 'failed',
+  error: route === 'hosted' ? 'the call is unknown' : 'the job is unknown',
+  assetName: null,
+})
+
 /** A run's state, read from its local job or advanced from its hosted call. */
 export const readRun = async (
   dependencies: Pick<RunRoleDependencies, 'readLocalJob' | 'gateway'>,
@@ -361,12 +374,10 @@ export const readRun = async (
 ): Promise<RunState> => {
   if (run.route === 'hosted') {
     const call = await dependencies.gateway.advance(run.runId)
-    return call
-      ? fromCall(call)
-      : { status: 'failed', error: 'the call is unknown', assetName: null }
+    return call ? fromCall(call) : unknownRun(run.route)
   }
   const job = await dependencies.readLocalJob(run.runId)
-  if (!job) return { status: 'failed', error: 'the job is unknown', assetName: null }
+  if (!job) return unknownRun(run.route)
   const status =
     job.status === 'done'
       ? 'done'

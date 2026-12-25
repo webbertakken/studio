@@ -9,10 +9,12 @@ import { type LibraryApp, libraryRoutes } from './routes'
 
 export default studioModule<LibraryApp>({
   name: 'library',
-  scopes: { read: 'assets:read', write: 'assets:write' },
   provide: async (c, next) => {
     c.set('libraryIndex', new LibraryIndex(retryableD1(c.env.STUDIO_DB)))
     await next()
   },
-  routes: (api) => api.route('/', libraryRoutes),
+  appRoutes: {
+    scopes: { read: 'assets:read', write: 'assets:write' },
+    routes: (api) => api.route('/', libraryRoutes),
+  },
 })
