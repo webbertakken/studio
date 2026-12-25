@@ -1,5 +1,12 @@
 import { ChevronDown } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useRoom } from '../../../design/useRoom'
 import type { OpenGame } from '../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
@@ -29,32 +36,28 @@ const fetchBytes = async (url: string): Promise<ArrayBuffer> => {
   return answer.arrayBuffer()
 }
 
-/** What is known of the sounds of a moment, as each arrives. */
+/** What is known of the sounds that were learnt, as each arrives; the thirty of a moment are learnt as it opens. */
 const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string) => {
   const { moment } = desk.get()
   const [known, setKnown] = useState<ReadonlyMap<string, Known | null>>(new Map())
-  const more = desk
-    .more(moment)
-    .map((one) => one.file)
-    .join(' ')
+  const learn = useCallback(
+    (files: readonly string[]) => {
+      for (const file of files)
+        void ears
+          .ready(urlOf(file))
+          .then((sound) =>
+            setKnown((before) =>
+              before.get(file) === sound ? before : new Map(before).set(file, sound),
+            ),
+          )
+    },
+    [ears, urlOf],
+  )
   useEffect(() => {
-    let isHere = true
-    const files = new Set([
-      ...[...desk.thirty(moment), desk.today(moment)].flatMap((one) =>
-        one === null ? [] : [one.file],
-      ),
-      ...more.split(' ').filter((file) => file !== ''),
-    ])
-    const learn = async (file: string) => {
-      const sound = await ears.ready(urlOf(file))
-      if (isHere) setKnown((before) => new Map(before).set(file, sound))
-    }
-    for (const file of files) void learn(file)
-    return () => {
-      isHere = false
-    }
-  }, [ears, desk, moment, more, urlOf])
-  return known
+    const today = desk.today(moment)
+    learn([...desk.thirty(moment), ...(today === null ? [] : [today])].map((one) => one.file))
+  }, [desk, moment, learn])
+  return { known, learn }
 }
 
 /** Where a press of a key belongs to what is under it, and not to the board. */
@@ -121,6 +124,7 @@ export const SoundsPage = (props: Props) => {
         return looked.ok ? looked.value : null
       },
       now: () => performance.now(),
+      clock: () => Date.now(),
       newId,
       after: (milliseconds, run) => {
         const timer = setTimeout(run, milliseconds)
@@ -131,7 +135,7 @@ export const SoundsPage = (props: Props) => {
   const state = useSyncExternalStore(desk.listen, desk.get)
   const maker = useSoundMaker({ game: id, sheet, client, desk })
   const [view, setView] = useState<PictureView>('near')
-  const known = useKnown(ears, desk, urlOf)
+  const { known, learn } = useKnown(ears, desk, urlOf)
   const groups = useMemo(() => MomentWords.groupsOf(sheet), [sheet])
   const pathUrl = (path: string) => {
     const file = game.files[path]
@@ -271,6 +275,7 @@ export const SoundsPage = (props: Props) => {
                 mayChoose={mayChoose}
                 moment={moment}
                 maker={maker}
+                learn={learn}
               />
             </section>
           </div>

@@ -1,7 +1,7 @@
 // Audition's routes (docs/specs/010-audition/audition.md): a game's own key pushes its sheet and pulls what is settled;
 // everybody else is a person or their agent, checked for that one game on every request. A game is named by its random
 // id alone, so that no address and no log line gives its name away.
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import { type CallerContext, requireCaller, resolveCaller } from '../../../server/caller'
@@ -148,18 +148,12 @@ const personRoutes = new Hono<CallerContext>()
     const { db, caller, row } = await opened(context, 'chooses')
     const { choice, revision } = await parseBody(context.req.raw, chosen)
     const momentId = context.req.param('moment')
-    const files = [...new Set([...choice.pool, ...choice.more].map((one) => one.take))]
     const made = await db
       .select({ file: auditionTake.file })
       .from(auditionTake)
-      .where(
-        and(
-          eq(auditionTake.gameId, row.id),
-          eq(auditionTake.momentId, momentId),
-          inArray(auditionTake.file, files),
-        ),
-      )
-    if (made.length < files.length)
+      .where(and(eq(auditionTake.gameId, row.id), eq(auditionTake.momentId, momentId)))
+    const files = new Set(made.map((one) => one.file))
+    if ([...choice.pool, ...choice.more].some((one) => !files.has(one.take)))
       return refuse(400, 'bad_request', 'A chosen sound was never made for this moment')
     const kept = await Games.choose(
       db,

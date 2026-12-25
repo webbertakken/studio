@@ -23,7 +23,7 @@ import {
 import { CueSheet } from '../../../shared/audition/cueSheet'
 import { HEARD_DB } from '../../../shared/audition/ear/heard'
 import { licenceOf } from '../../../shared/audition/licences'
-import type { SoundChoice } from '../../../shared/audition/soundChoice'
+import { type SoundChoice, THIRTY } from '../../../shared/audition/soundChoice'
 import { sha256Hex } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
 import { auditionAccess, auditionGame, auditionSound, auditionTake } from './schema'
@@ -164,6 +164,13 @@ const takeOf = ({
   seed,
 }: typeof auditionTake.$inferSelect): Take => ({ file, place, name, prompt, model, seed })
 
+/** The thirty by their places, then what was made since in the order it came. */
+const inOrder = [
+  sql`min(${auditionTake.place}, ${THIRTY})`,
+  asc(auditionTake.madeAt),
+  asc(auditionTake.place),
+]
+
 /** Everything the page of a game shows. */
 const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame> => {
   const [takes, sounds] = await Promise.all([
@@ -171,7 +178,7 @@ const read = async (db: Database, row: GameRow, may: Standing): Promise<OpenGame
       .select()
       .from(auditionTake)
       .where(eq(auditionTake.gameId, row.id))
-      .orderBy(asc(auditionTake.place)),
+      .orderBy(...inOrder),
     db.select().from(auditionSound).where(eq(auditionSound.gameId, row.id)),
   ])
   return {

@@ -70,7 +70,6 @@ export const useSoundMaker = ({ game, sheet, client, desk }: Props): SoundMaker 
         answered(await client.fileTake(game, take, wav), (one) => one.file),
       wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
       seed: () => Math.floor(Math.random() * 2 ** 31),
-      newId,
       kept: keptIn(`audition.making.${game}`),
       momentOf: (id) => sheet.moments.find((one) => one.id === id),
       arrived: desk.arrive,
