@@ -67,6 +67,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
   15 minutes long.
 - The app asks for a fresh one with `app:token` before expiry; the studio answers with `studio:session`.
 - The app's backend verifies tokens against `https://<studio>/.well-known/jwks.json` and calls the public API with it.
+- `GET /api/v1/me` with the token answers whom it names: their id, name and e-mail as the studio holds them. The e-mail is
+  the one they signed in with, verified; the name is their own words, so an app never tells people apart by it.
 - The studio mints one with `POST /api/v1/apps/:id/token`, for a member's own session only, once they installed the app
   (`403 app_not_installed`; the owner needs no install): its scopes are those
   approved for the app that the member holds too, never `team:write`; an app acts as a member, never as the owner.

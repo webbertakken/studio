@@ -17,6 +17,7 @@
 ## Agents
 
 - A member signs an agent in from the CLI with a device code and approves it under Team → Agents.
+- A waiting sign-in says the town and country it was asked from, as Cloudflare places it; its IP address is not kept.
 - An agent acts for that member, with the scopes approved; the member or the owner revokes it.
 
 ## Shared machines

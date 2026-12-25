@@ -5,6 +5,7 @@
 
 import { Hono, type Context } from 'hono'
 import { agentLoginStatus } from '../../../../server/auth/agentTokens'
+import { requestPlace } from '../../../../server/auth/requestPlace'
 import {
   AGENT_DEFAULT_LABEL,
   AGENT_LABEL_MAX,
@@ -47,7 +48,10 @@ export const accessPublicRoutes = new Hono<AccessPublicApp>()
         400,
       )
     }
-    const created = await c.get('logins').create(label.trim())
+    const created = await c.get('logins').create({
+      label: label.trim(),
+      askedFrom: requestPlace(c.req.raw),
+    })
     if (!created) return c.json({ error: 'No sign-in code was free; try again' }, 503)
     telemetry.trace('agentAccess', 'sign-in requested', { loginId: created.row.id })
     const start: AgentLoginStart = {
