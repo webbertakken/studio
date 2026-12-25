@@ -1,0 +1,230 @@
+// Rules: audition.md, Sounds: a press plays at once and takes in hand, `Space` plays all, one key keeps what is heard,
+// `Enter` settles and goes on, every step can be taken back, and each choice is saved as it is made.
+import { describe, expect, it, vi } from 'vitest'
+import type { OpenGame } from '../../../shared/audition/auditionApi'
+import { readSheet } from '../../../shared/audition/harbourLights.fixture'
+import { SoundChoice } from '../../../shared/audition/soundChoice'
+import { createSoundsDesk, type SaveAnswer } from './soundsDesk'
+
+const file = (letter: string, index: number) =>
+  `${letter.repeat(62)}${String(index).padStart(2, '0')}.wav`
+const takes = (letter: string, count: number) =>
+  Array.from({ length: count }, (_, place) => ({
+    place,
+    name: `${letter}${place}`,
+    prompt: `the words of ${letter}${place}`,
+    model: 'stable-audio-3-small-sfx',
+    seed: place,
+    file: file(letter, place),
+  }))
+
+const gameOf = (over: Partial<OpenGame> = {}): OpenGame => {
+  return {
+    game: { id: 'g', name: 'Harbour Lights', may: 'owns', pushedAt: '2026-12-25T03:00:00.000Z' },
+    sheet: readSheet(),
+    files: {},
+    takes: { 'boat.docks': takes('a', 30), 'lamp.lit': takes('b', 30) },
+    sounds: {},
+    ...over,
+  }
+}
+
+const deskOf = (game = gameOf()) => {
+  let clock = 0
+  let waiting: { readonly at: number; readonly run: () => void }[] = []
+  const revisions = new Map<string, number>()
+  const save = vi.fn(
+    async (moment: string, _choice: SoundChoice, _revision: number): Promise<SaveAnswer> => {
+      const revision = (revisions.get(moment) ?? 0) + 1
+      revisions.set(moment, revision)
+      return { ok: true, revision }
+    },
+  )
+  const play = vi.fn(async (_voice: { readonly url: string }) => 0.5)
+  const look = vi.fn(async (): Promise<OpenGame | null> => null)
+  const world = {
+    ears: { play, hush: vi.fn() },
+    urlOf: (name: string) => `/f/${name}`,
+    save,
+    look,
+    now: () => clock,
+    after: (milliseconds: number, run: () => void) => {
+      const one = { at: clock + milliseconds, run }
+      waiting = [...waiting, one]
+      return () => {
+        waiting = waiting.filter((other) => other !== one)
+      }
+    },
+  }
+  const settled = () => new Promise<void>((resolve) => setTimeout(resolve))
+  const pass = async (milliseconds: number) => {
+    clock += milliseconds
+    const due = waiting.filter((one) => one.at <= clock)
+    waiting = waiting.filter((one) => one.at > clock)
+    for (const one of due) one.run()
+    await settled()
+  }
+  const desk = createSoundsDesk(game, 'boat.docks', world)
+  const names = () => desk.choiceAt(desk.get().moment).pool.map((one) => one.name)
+  return { desk, world, save, play, look, pass, settled, names }
+}
+
+describe('a press on a sound', () => {
+  it('plays it at once, takes it in hand and marks it as heard', async () => {
+    const { desk, play, settled } = deskOf()
+    desk.press(desk.thirty()[3])
+    await settled()
+    expect(play).toHaveBeenCalledWith({
+      url: `/f/${file('a', 3)}`,
+      semitones: 0,
+      stretch: 1,
+      gain: 1,
+    })
+    expect(desk.get()).toMatchObject({ hand: { name: 'a3' }, sounding: { seconds: 0.5 } })
+    expect(desk.get().heard.has(`boat.docks/${file('a', 3)}`)).toBe(true)
+  })
+
+  it('says so when a sound cannot be loaded', async () => {
+    const { desk, play, settled } = deskOf()
+    play.mockResolvedValueOnce(0)
+    desk.press(desk.thirty()[0])
+    await settled()
+    expect(desk.get().notice).toBe('This sound could not be loaded. Press it again.')
+    expect(desk.get().sounding).toBeNull()
+  })
+})
+
+describe('playing all', () => {
+  it('goes through the thirty in reading order, and ends by itself', async () => {
+    const { desk, play, pass } = deskOf(gameOf({ takes: { 'boat.docks': takes('a', 3) } }))
+    desk.all()
+    for (let turn = 0; turn < 5; turn += 1) await pass(1000)
+    expect(play.mock.calls.map(([voice]) => voice.url)).toEqual(
+      [0, 1, 2].map((at) => `/f/${file('a', at)}`),
+    )
+    expect(desk.get().isPlayingAll).toBe(false)
+  })
+
+  it('holds, and goes on from the sound in hand', async () => {
+    const { desk, play, pass } = deskOf()
+    desk.all()
+    await pass(0)
+    desk.all()
+    await pass(5000)
+    expect(play).toHaveBeenCalledTimes(1)
+    desk.all()
+    await pass(0)
+    expect(desk.get().hand?.name).toBe('a1')
+  })
+
+  it('takes a key that comes just after a sound began to mean the one before it', async () => {
+    const { desk, pass, names } = deskOf()
+    desk.all()
+    await pass(0)
+    await pass(820)
+    expect(desk.get().hand?.name).toBe('a1')
+    desk.pool()
+    expect(names()).toEqual(['a0'])
+    await pass(300)
+    desk.pool()
+    expect(names()).toEqual(['a0', 'a1'])
+  })
+})
+
+describe('the choice of a moment', () => {
+  it('is saved as it is made, one after the other, each with the revision before it', async () => {
+    const { desk, save, settled } = deskOf()
+    desk.press(desk.thirty()[0])
+    desk.pool()
+    desk.press(desk.thirty()[1])
+    desk.pool()
+    await settled()
+    expect(save.mock.calls.map(([, choice, revision]) => [choice.pool.length, revision])).toEqual([
+      [expect.any(Number), 0],
+      [2, 1],
+    ])
+  })
+
+  it('gives way to what somebody else chose first, and says so', async () => {
+    const { desk, save, look, settled, names } = deskOf()
+    const theirs = {
+      ...SoundChoice.none,
+      revision: 4,
+      pool: [{ id: 'x', take: file('a', 9), name: 'a9', semitones: 0, stretch: 1, gain: 1 }],
+    }
+    save.mockResolvedValueOnce({ ok: false, status: 409, why: 'Somebody chose here since' })
+    look.mockResolvedValueOnce(gameOf({ sounds: { 'boat.docks': theirs } }))
+    desk.press(desk.thirty()[0])
+    desk.pool()
+    await settled()
+    expect(names()).toEqual(['a9'])
+    expect(desk.get().notice).toBe('Somebody else chose here meanwhile. This is their choice.')
+    expect(desk.canUndo()).toBe(false)
+  })
+
+  it('stays on the screen when it could not be saved, and goes along with the next', async () => {
+    const { desk, save, settled, names } = deskOf()
+    save.mockResolvedValueOnce({ ok: false, status: 0, why: 'The studio could not be reached' })
+    desk.press(desk.thirty()[0])
+    desk.pool()
+    await settled()
+    expect(names()).toEqual(['a0'])
+    expect(desk.get().notice).toBe('Not saved: The studio could not be reached')
+    desk.press(desk.thirty()[1])
+    desk.pool()
+    await settled()
+    expect(save.mock.calls.at(-1)?.slice(1)).toEqual([
+      expect.objectContaining({ pool: [expect.anything(), expect.anything()] }),
+      0,
+    ])
+  })
+
+  it('never holds today’s sound, which the game has already', async () => {
+    const { desk, names } = deskOf()
+    desk.press({
+      id: 'today',
+      kind: 'today',
+      file: 'x',
+      name: 'Today’s sound',
+      words: '',
+      semitones: 0,
+      stretch: 1,
+    })
+    desk.pool()
+    desk.bendTen(0.5)
+    expect([names(), desk.more()]).toEqual([[], []])
+  })
+})
+
+describe('settling', () => {
+  it('goes on to the next moment that is open and has sounds', () => {
+    const { desk } = deskOf()
+    desk.press(desk.thirty()[0])
+    expect(desk.settle()).toBe('lamp.lit')
+    expect(desk.choiceAt('boat.docks').settled).toBe(true)
+    desk.open('lamp.lit')
+    desk.press(desk.thirty()[0])
+    expect(desk.settle()).toBeNull()
+  })
+
+  it('asks for a sound when the moment holds none', () => {
+    const { desk, save } = deskOf()
+    expect(desk.settle()).toBeNull()
+    expect(desk.get().notice).toBe('Put a sound in first.')
+    expect(save).not.toHaveBeenCalled()
+  })
+})
+
+describe('taking a step back', () => {
+  it('goes back in the moment it was made in, and is saved as well', async () => {
+    const { desk, save, settled } = deskOf()
+    desk.press(desk.thirty()[0])
+    desk.pool()
+    desk.open('lamp.lit')
+    expect(desk.undo()).toBe('boat.docks')
+    expect(desk.choiceAt('boat.docks').pool).toEqual([])
+    await settled()
+    expect(save).toHaveBeenLastCalledWith('boat.docks', SoundChoice.none, 1)
+    expect(desk.undo()).toBeNull()
+  })
+})

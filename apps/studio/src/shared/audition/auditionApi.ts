@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import type { CueSheet } from './cueSheet'
-import { FILE_NAME, type SoundChoice } from './soundChoice'
+import { CueSheet } from './cueSheet'
+import { FILE_NAME, SoundChoice } from './soundChoice'
 
 /** What Audition's routes take and answer (docs/specs/010-audition/audition.md, The push; Who may open a game). */
 
@@ -9,6 +9,7 @@ export const MAY = ['listens', 'chooses'] as const
 export type May = (typeof MAY)[number]
 /** What a person may do with a game: what they were given, or everything, as the owner. */
 export type Standing = May | 'owns'
+const standing = z.enum([...MAY, 'owns'])
 
 /** A sheet's files by their paths, each named by its bytes. */
 export const sheetFiles = z.record(z.string().max(200), z.string().regex(FILE_NAME))
@@ -32,28 +33,38 @@ export const newTake = z.strictObject({
 })
 export type NewTake = z.infer<typeof newTake>
 
-export type Take = Omit<NewTake, 'moment'> & { readonly file: string }
+const take = newTake.omit({ moment: true }).extend({ file: z.string().regex(FILE_NAME) })
+export type Take = z.infer<typeof take>
 
-export type GameLine = {
-  readonly id: string
-  readonly name: string
-  readonly may: Standing
+export const gameLine = z.object({
+  id: z.string(),
+  name: z.string(),
+  may: standing,
   /** When its sheet last came in, or null before the first. */
-  readonly pushedAt: string | null
-}
+  pushedAt: z.string().nullable(),
+})
+export type GameLine = z.infer<typeof gameLine>
 
-export type ChosenSound = SoundChoice & { readonly revision: number }
+/** A game that was just added, and its key: shown once, as only its hash is kept. */
+export const addedGame = z.object({ game: gameLine, key: z.string() })
+export const newKey = z.object({ key: z.string() })
+
+const chosenSound = SoundChoice.stored.extend({ revision: z.number() })
+export type ChosenSound = z.infer<typeof chosenSound>
+export const keptChoice = z.object({ revision: z.number() })
 
 /** A game as its page shows it: its sheet, where its files are, and what was made and chosen by moment. */
-export type OpenGame = {
-  readonly game: GameLine
-  readonly sheet: CueSheet | null
-  readonly files: SheetFiles
-  readonly takes: Readonly<Record<string, readonly Take[]>>
-  readonly sounds: Readonly<Record<string, ChosenSound>>
-}
+export const openGame = z.object({
+  game: gameLine,
+  sheet: CueSheet.shape.nullable(),
+  files: sheetFiles,
+  takes: z.record(z.string(), z.array(take)),
+  sounds: z.record(z.string(), chosenSound),
+})
+export type OpenGame = z.infer<typeof openGame>
 
-export type GamePerson = { readonly id: string; readonly name: string; readonly may: May }
+export const gamePerson = z.object({ id: z.string(), name: z.string(), may: z.enum(MAY) })
+export type GamePerson = z.infer<typeof gamePerson>
 
 /** A settled moment as its game takes it back. */
 export type SettledSound = {
