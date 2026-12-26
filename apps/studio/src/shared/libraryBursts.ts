@@ -5,7 +5,7 @@ import { Codec, type Decoder } from './kernel'
 import { decodeLibraryItem, type LibraryItem } from './library'
 
 /** One work of a burst, as its strip shows it. */
-export type BurstMember = Pick<LibraryItem, 'id' | 'face'>
+export type BurstMember = Pick<LibraryItem, 'id' | 'face' | 'wantsPoster'>
 
 export type LibraryBurst = {
   /** The newest work, the one on top. */
@@ -72,7 +72,7 @@ export const Bursts = {
       [],
       items.map((item) => ({
         lead: item,
-        members: [{ id: item.id, face: item.face }],
+        members: [{ id: item.id, face: item.face, wantsPoster: item.wantsPoster }],
         until: item.madeAt,
       })),
     ),
@@ -83,7 +83,13 @@ export const decodeLibraryBurstPage: Decoder<LibraryBurstPage> = Codec.object({
   bursts: Codec.array(
     Codec.object({
       lead: decodeLibraryItem,
-      members: Codec.array(Codec.object({ id: Codec.string, face: Codec.nullable(Codec.string) })),
+      members: Codec.array(
+        Codec.object({
+          id: Codec.string,
+          face: Codec.nullable(Codec.string),
+          wantsPoster: Codec.boolean,
+        }),
+      ),
       until: Codec.string,
     }),
   ),

@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { webpOf } from '../../../server/test/mediaBytes'
 import type { LibraryItem, LibraryPage } from '../../../shared/library'
 import type { LibraryBurstPage } from '../../../shared/libraryBursts'
 import {
@@ -10,6 +11,7 @@ import {
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
+import { hashToken } from '../../generation/server/workerAuth'
 
 const ITEMS = '/api/v1/library/items'
 const BURSTS = '/api/v1/library/bursts'
@@ -214,7 +216,7 @@ describe('the library', () => {
       face: `${ITEMS}/picture.pic-a/face`,
       width: null,
       height: null,
-      wantsPoster: false,
+      wantsPoster: true,
     })
     expect(byId.get('picture.pic-b')).toMatchObject({
       maker: { id: maker, name: 'Jay' },
@@ -327,7 +329,70 @@ describe('the library', () => {
     expect(await read(cookie)).toMatchObject(pictured)
   })
 
-  it('takes a picture of a 3D model only, and only a picture', async () => {
+  it('shows a picture by its small version once one is kept, and still opens the picture itself', async () => {
+    const path = `${ITEMS}/picture.pic-a`
+    const read = async () => (await worker.request(path, { cookie })).json<LibraryItem>()
+    const served = async (url: string) => (await worker.request(url, { cookie })).text()
+    expect(await read()).toMatchObject({ wantsPoster: true, face: `${path}/face` })
+    expect(await served(`${path}/face`)).toBe('webp pic-a')
+
+    const small = pngOf(640, 480)
+    const kept = await worker.request(`${path}/poster`, {
+      method: 'PUT',
+      cookie,
+      body: new Blob([small]),
+    })
+    expect(kept.status).toBe(201)
+    expect(await read()).toMatchObject({ wantsPoster: false, face: `${path}/face?v=poster` })
+    const face = await worker.request(`${path}/face?v=poster`, { cookie })
+    expect(new Uint8Array(await face.arrayBuffer())).toEqual(small)
+    expect(await served(`${path}/file`)).toBe('webp pic-a')
+    await run(`DELETE FROM assetPoster WHERE asset = '__prototype__/image/pic-a'`)
+  })
+
+  it('shows an app’s picture by its small version too, until the app makes it again', async () => {
+    await job('findTheDifferences', 'app-again', 'image', 0, 'webp')
+    await put('findTheDifferences/image/app-again/latest.webp', 'app', 'image/webp')
+    const path = `${ITEMS}/run.app-again`
+    const read = async () => (await worker.request(path, { cookie })).json<LibraryItem>()
+    expect(await read()).toMatchObject({ wantsPoster: true, width: null, height: null })
+    const kept = await worker.request(`${path}/poster`, {
+      method: 'PUT',
+      cookie,
+      body: new Blob([pngOf(640, 480)]),
+    })
+    expect(kept.status).toBe(201)
+    const small = { wantsPoster: false, face: `${path}/face?v=poster`, width: 640, height: 480 }
+    expect(await read()).toMatchObject(small)
+
+    // The app makes it again under the same name: its old small version goes with its old file.
+    await run(
+      `INSERT INTO studioWorkers (id, machineName, username, agentVersion, authTokenHash)
+       VALUES ('worker-again', 'again', 'again', '1', ?)`,
+      await hashToken('again'),
+    )
+    await run(
+      `UPDATE graphicsJobs SET status = 'claimed', claimedBy = 'worker-again' WHERE id = 'app-again'`,
+    )
+    const form = new FormData()
+    form.set('image', new Blob([webpOf('made again')]), 'result.webp')
+    form.set('ext', 'webp')
+    const completed = await worker.request(
+      '/graphics/api/workers/worker-again/jobs/app-again/complete',
+      { method: 'POST', headers: { authorization: 'Bearer again' }, body: form },
+    )
+    expect(completed.status).toBe(200)
+    expect(await read()).toMatchObject({ wantsPoster: true, face: `${path}/face` })
+    const face = await worker.request(`${path}/face`, { cookie })
+    expect(await face.arrayBuffer()).toEqual(webpOf('made again'))
+    const { objects } = await worker.env.STUDIO_ASSETS.list({
+      prefix: 'findTheDifferences/image/app-again/poster-',
+    })
+    expect(objects).toEqual([])
+    await run(`DELETE FROM graphicsJobs WHERE id = 'app-again'`)
+  })
+
+  it('takes a picture of a 3D model or a picture only, and only a picture', async () => {
     const put = async (id: string, body: Uint8Array) =>
       (
         await worker.request(`${ITEMS}/${id}/poster`, {
@@ -341,7 +406,7 @@ describe('the library', () => {
        VALUES ('mesh-b', ?, 'trellis2-ultrashape', 'done', 'x', '__prototype__/mesh/mesh-b', 1, '2026-01-01T00:00:00.000Z')`,
       owner,
     )
-    expect(await put('picture.pic-a', pngOf(640, 640))).toBe(400)
+    expect(await put('song.song-a', pngOf(640, 640))).toBe(400)
     expect(await put('model.nothing', pngOf(640, 640))).toBe(404)
     expect(await put('model.mesh-b', new TextEncoder().encode('<svg/>'))).toBe(422)
     expect(await put('model.mesh-b', pngOf(4000, 4000))).toBe(422)
@@ -474,6 +539,7 @@ describe('the wall', () => {
     expect(first.bursts[1]?.members[1]).toEqual({
       id: 'picture.sprite-fox',
       face: `${ITEMS}/picture.sprite-fox/face`,
+      wantsPoster: true,
     })
     const rest = await bursts(`limit=9&cursor=${encodeURIComponent(first.next ?? '')}`)
     expect(rest.next).toBeNull()

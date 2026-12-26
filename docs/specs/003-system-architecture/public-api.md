@@ -56,16 +56,19 @@ Everything the UI does goes through the public API, so agents and connected apps
   `next` is the cursor of the following page, null on the last. `kind` is `picture`, `drawing`, `model`, `song` or
   `sound`; `words` matches title, prompt, project, model and maker. An item's `id` is `<source>.<record id>`.
 - `maker` is a member's id, or `me`. `GET /library/bursts` answers `{ bursts, next }`: each burst its `lead` (the newest
-  item), its `members` (`{ id, face }`, newest first) and `until` (when its oldest was made). A burst cut by the end of
-  a page goes on in the next one.
-- An item's `width` and `height` are its face's, null when its record keeps none.
+  item), its `members` (`{ id, face, wantsPoster }`, newest first) and `until` (when its oldest was made). A burst cut
+  by the end of a page goes on in the next one.
+- An item's `width` and `height` give its face's proportions: a picture's own size, else that of the picture kept of
+  it; null when its record keeps neither.
 - An item answers its `maker` (`{ id, name }`, null for an app's or an agent's run), `asset` (the name Review and
   deliveries take), and where its `file` and `face` (the picture that shows it, or null) are served.
 - `/file` and `/face` need a caller; both answer one byte range and name the file after the asset
   (`Content-Disposition`). A 3D model's `face` is the picture kept of it; until one is (`wantsPoster`), it is the
-  picture its maker put in, null for anyone but that member and their agents.
+  picture its maker put in, null for anyone but that member and their agents. A picture's `face` is its small version;
+  until one is kept (`wantsPoster`), it is the picture itself. `/file` is always the picture itself.
 - `PUT /library/items/:id/poster` (`assets:write`; the body a PNG, JPEG or WebP of at most 1 MiB and 1024 px) keeps the
-  picture of a 3D model and answers the item; the first one stays, a later one is `409`.
+  picture of a 3D model, or the small version of a picture, and answers the item; the first one stays, a later one is
+  `409`, until a job makes the asset again under its name.
 - `POST /music/jobs/:id/cover` draws a picture for a song that has none (`202 { job }`); a song that has one, or whose
   picture is being drawn, is `409`.
 - Files are answered as every asset is ([Asset files](#asset-files)), a drawing as `image/svg+xml`.

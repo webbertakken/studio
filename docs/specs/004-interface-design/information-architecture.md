@@ -193,6 +193,10 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A 3D model shows by a picture of the model itself: the browser that first shows it (Make as it lands, else the Library
   or Explore) draws it, square and on nothing, and the studio keeps that one for the team. Until then its maker sees
   the picture it was made from and the rest of the team a quiet glyph.
+- A picture shows as a tile by its small version, a WebP of at most 640 pixels a side; opening or downloading it gives
+  the picture itself.
+- The browser that first shows a larger picture as a tile makes its small version from what it loaded, and the studio
+  keeps that one for the team. Until then, and when none can be made, the tile shows the picture itself.
 - Brainstorm's pictures are private to their maker and never listed; nor are the runs that check machines and models
   (`_bench`, `_warmup`, `_verification`) (default).
 - What lies in one of the [owner's projects](../003-system-architecture/public-api.md#the-owners-projects) is listed for

@@ -27,6 +27,7 @@ import {
   decodeConversionReport,
   ModelConversionLimits,
 } from '../../../../shared/types/modelConversion'
+import { Posters } from '../../../library/server/posters'
 import { countCompletion } from '../contribution'
 import { workerLog } from '../logging'
 import { extractGenerationMeta } from '../pngMetadata'
@@ -166,6 +167,10 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
       createdBy: `worker:${workerId}`,
       unversioned,
     })
+
+    // An app may make an asset again under its name. Dropped before the job reads as done: until then the Library does
+    // not list it, so no browser gives the old picture back.
+    if (!unversioned) await Posters.forget(c.env, assetName)
 
     const meta = extractGenerationMeta(buffer)
     const generatedAt = new Date().toISOString()
