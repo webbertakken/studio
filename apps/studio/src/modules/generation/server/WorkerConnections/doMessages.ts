@@ -15,6 +15,7 @@ const jobCreated: Decoder<QueuedJob> = Codec.object({
   vramGbEstimate: Codec.number,
   kind: Codec.oneOf(WORKER_TASK_KINDS),
   modelSource: Codec.nullable(Codec.string),
+  taskInput: Codec.optional(Codec.nullable(Codec.string)),
 })
 
 const liveWorker: Decoder<LiveWorker> = Codec.object({

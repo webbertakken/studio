@@ -11,9 +11,13 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
+import { defer } from '../../../../server/shared/defer'
 import { formText } from '../../../../server/shared/formText'
 import { uploadAsset } from '../../../../server/storage'
-import { putLatestAsset, type LatestAssetInput } from '../../../../server/storage/putLatestAsset'
+import type { IncomingAsset } from '../../../../server/storage/admitAsset'
+import { AssetFolder } from '../../../../server/storage/assetFolder'
+import { AssetMedia } from '../../../../server/storage/assetMedia'
+import { putLatestAsset } from '../../../../server/storage/putLatestAsset'
 import { UNVERSIONED_ASSET_GAMES, WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
 import { describeDecodeFailure, Json } from '../../../../shared/kernel'
 import { sha256Hex, Text } from '../../../../shared/kernel'
@@ -21,10 +25,8 @@ import { telemetry } from '../../../../shared/telemetry'
 import {
   ConversionReportCheck,
   decodeConversionReport,
-  MODEL_CONVERSION_EXTENSION,
   ModelConversionLimits,
 } from '../../../../shared/types/modelConversion'
-import { SVG_EXTENSION, SvgDrawing } from '../../../../shared/types/svgDrawing'
 import { Posters } from '../../../library/server/posters'
 import { countCompletion } from '../contribution'
 import { workerLog } from '../logging'
@@ -33,47 +35,7 @@ import type { WorkerApp } from '../types'
 import { VERIFICATION_GAME_ID, writeLiveCheckResult } from '../verification/liveCheck'
 import { requireWorkerToken } from '../workerAuth'
 import { notifyJobCompleted } from '../WorkerConnections/doClient'
-import { defer } from './queueTasks'
 import { nowIso } from './timestamps'
-
-/**
- * Upload hardening for the multipart `/complete` route.
- *
- * Only known media extensions are accepted, and the stored R2 content-type is
- * derived from the *validated* extension — never from the worker-supplied
- * `file.type` — so a compromised/leaked worker token cannot store
- * `text/html` / `image/svg+xml` that would be served back as active content
- * (stored XSS on the assets domain). SVG is excluded here: only an `svg` job's passive drawing is taken, as
- * opaque bytes (`uploadContentTypeOf`).
- */
-const ALLOWED_UPLOAD_CONTENT_TYPES: Readonly<Record<string, string>> = {
-  webp: 'image/webp',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  ogg: 'audio/ogg',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  // A mesh job's 3D model (binary glTF); a model, never active content.
-  glb: 'model/gltf-binary',
-  // A model conversion's ONNX file: opaque bytes, served for download only.
-  [MODEL_CONVERSION_EXTENSION]: 'application/octet-stream',
-}
-
-/**
- * The stored content type of an upload, or undefined when the extension is refused: the media allowlist, and
- * `svg` from an `svg` job only, stored as `application/octet-stream` so no asset route renders it
- * (playground.md, "SVG").
- */
-const uploadContentTypeOf = (extension: string, kind: string): string | undefined =>
-  extension === SVG_EXTENSION
-    ? kind === 'svg'
-      ? 'application/octet-stream'
-      : undefined
-    : ALLOWED_UPLOAD_CONTENT_TYPES[extension]
 
 /** Reject uploads larger than this before buffering the file into memory / R2. */
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024 // 25 MiB
@@ -120,34 +82,6 @@ async function generationMetaRefusal(
 }
 
 /**
- * Why a result cannot be stored, or null: its generation metadata (above), or a drawing that is not passive
- * (studio-access.md, "Upload hardening").
- */
-async function resultRefusal(
-  kind: string,
-  extension: string,
-  generationMeta: string | null,
-  file: ArrayBuffer,
-): Promise<{ readonly status: 413 | 422; readonly error: string } | null> {
-  const metaRefusal = await generationMetaRefusal(kind, generationMeta, file)
-  if (metaRefusal !== null || extension !== SVG_EXTENSION) return metaRefusal
-  const drawingRefusal = SvgDrawing.refusal(new TextDecoder().decode(file))
-  return drawingRefusal === null ? null : { status: 422, error: `drawing: ${drawingRefusal}` }
-}
-
-/** Where an asset name stores: its game prefix, its type folder and its name. */
-function assetPathOf(
-  assetName: string,
-  gameId: string,
-  jobId: string,
-): { readonly game: string; readonly type: string; readonly name: string } {
-  const parts = assetName.split('/')
-  const name = parts.pop() ?? jobId
-  const type = parts.pop() ?? 'creatures'
-  return { game: parts.join('/') || gameId, type, name }
-}
-
-/**
  * Store a finished job's file; answers how long the storage took. A game whose assets are made
  * once (Brainstorming) stores one `latest` object with one put; every other game keeps its
  * versions (asset-storage.md, "Unversioned games").
@@ -155,7 +89,7 @@ function assetPathOf(
 async function storeResult(
   bucket: R2Bucket,
   gameId: string,
-  input: LatestAssetInput & { readonly createdBy: string; readonly unversioned: boolean },
+  input: IncomingAsset & { readonly createdBy: string; readonly unversioned: boolean },
 ): Promise<number> {
   // A warm-up only loads the model on the worker; its picture is dropped (brainstorming.md, Speed).
   if (gameId === WARM_UP_GAME_ID) return 0
@@ -183,7 +117,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     if (!claim) return c.json({ error: 'job not claimed by this worker' }, 409)
     const claimMs = Date.now() - started
 
-    const refuse = (status: 413 | 422, error: string) => {
+    const refuse = (status: 400 | 413 | 415 | 422, error: string) => {
       workerLog({
         category: 'queue:complete',
         method: 'POST',
@@ -204,32 +138,32 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     const formExtension = formText(form, 'ext')
     const extension = (Text.nonEmpty(formExtension) ?? 'webp').toLowerCase()
 
-    // Reject anything outside the media allowlist (blocks html/js, and svg but from an svg job).
-    const storedContentType = uploadContentTypeOf(extension, claim.kind)
-    if (!storedContentType) {
-      return c.json({ error: `unsupported upload type: ${extension}` }, 415)
-    }
     // Cap size before buffering the whole file into memory / R2.
-    if (file.size > MAX_UPLOAD_BYTES) {
-      return c.json({ error: 'file too large' }, 413)
-    }
+    if (file.size > MAX_UPLOAD_BYTES) return refuse(413, 'file too large')
 
     const prompt = formText(form, 'prompt') ?? claim.prompt ?? ''
     const generationMeta = formText(form, 'generationMeta')
     const buffer = await file.arrayBuffer()
     const formMs = Date.now() - started - claimMs
-    const refusal = await resultRefusal(claim.kind, extension, generationMeta, buffer)
+    // A job is filed by its project and kind.
+    const result: IncomingAsset = {
+      game: claim.gameId,
+      type: claim.kind || 'creatures',
+      name: jobId,
+      ext: extension,
+      data: buffer,
+    }
+    const pathRefusal = AssetFolder.refusal(result)
+    if (pathRefusal !== null) return refuse(400, pathRefusal)
+    const contentType = AssetMedia.contentTypeOf(result)
+    if (!contentType.ok) return refuse(415, contentType.violation)
+    const refusal = await generationMetaRefusal(claim.kind, generationMeta, buffer)
     if (refusal !== null) return refuse(refusal.status, refusal.error)
-    const assetName =
-      // A job is filed by its project and kind.
-      `${claim.gameId}/${claim.kind || 'creatures'}/${jobId}`
+    const assetName = `${result.game}/${result.type}/${result.name}`
 
     const unversioned = UNVERSIONED_ASSET_GAMES.has(claim.gameId)
     const storageMs = await storeResult(c.env.STUDIO_ASSETS, claim.gameId, {
-      ...assetPathOf(assetName, claim.gameId, jobId),
-      data: buffer,
-      contentType: storedContentType,
-      ext: extension,
+      ...result,
       createdBy: `worker:${workerId}`,
       unversioned,
     })

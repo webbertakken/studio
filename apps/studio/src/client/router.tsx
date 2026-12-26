@@ -1,11 +1,9 @@
 // The app's routes. Signed-in pages sit under the studio layout, which draws the shell; signed-out
 // visitors are sent to sign in (information-architecture.md, Sign in).
 import {
-  createRootRoute,
   createRoute,
   createRouter,
   notFound,
-  Outlet,
   redirect,
   useNavigate,
   useRouter,
@@ -13,8 +11,9 @@ import {
 import { useCallback } from 'react'
 import { z } from 'zod'
 import { Apps } from '../modules/apps/client/Apps'
-import { appsApi, loadApps } from '../modules/apps/client/appsApi'
+import { appsApi } from '../modules/apps/client/appsApi'
 import { AppScreen, StoreScreen } from '../modules/apps/client/appScreens'
+import { auditionRoutes } from '../modules/audition/client/routes'
 import { BrainstormCanvas, BrainstormList } from '../modules/brainstorm/client/Brainstorm'
 import { createBrainstormApi } from '../modules/brainstorm/client/brainstormApi'
 import { useWarmPictures } from '../modules/brainstorm/client/useWarmPictures'
@@ -23,10 +22,12 @@ import {
   generationApi,
   loadJobs,
   loadMachines,
+  loadMachinesPage,
   loadModelRoles,
   setRoleDefault,
 } from '../modules/generation/client/generationApi'
 import { Jobs } from '../modules/generation/client/Jobs'
+import { jobsSearch } from '../modules/generation/client/jobsView'
 import { Machines } from '../modules/generation/client/Machines'
 import { Models } from '../modules/generation/client/Models'
 import { KeysAndCaps, loadProviders, setCap } from '../modules/hosted/client/KeysAndCaps'
@@ -46,31 +47,20 @@ import { Agents, agentsApi, loadAgents } from '../modules/team/client/Agents'
 import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
 import { inviteGreetingSchema } from '../shared/team'
-import { Shell } from '../shell/Shell'
-import { ToastProvider } from '../shell/toasts'
 import { callApi } from './api'
-import { Profile } from './Profile'
 import { Home } from './screens/Home'
 import { loadHome } from './screens/homeData'
 import { Invite } from './screens/Invite'
 import { More } from './screens/More'
-import { NotFound } from './screens/NotFound'
 import { SettingsNav } from './screens/SettingsNav'
 import { SignIn } from './screens/SignIn'
-import { Unreachable } from './screens/Unreachable'
-import { loadMe, loadSignInMethods } from './session'
+import { loadSignInMethods } from './session'
+import { rootRoute, studioRoute } from './studioRoute'
 import { useNow } from './time'
 import { REFRESH_INTERVAL_MS, useRefresh } from './useRefresh'
 
 /** Home and Make read again this often when nothing of the maker's is running. */
 const HOME_REFRESH_MS = 30_000
-
-const rootRoute = createRootRoute({
-  beforeLoad: async () => ({ me: await loadMe() }),
-  component: Outlet,
-  notFoundComponent: NotFound,
-  errorComponent: Unreachable,
-})
 
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -100,29 +90,6 @@ const inviteRoute = createRoute({
   component: function InviteRoute() {
     const { greeting, methods } = inviteRoute.useLoaderData()
     return <Invite greeting={greeting} methods={methods} />
-  },
-})
-
-const studioRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  id: 'studio',
-  beforeLoad: ({ context, location }) => {
-    if (!context.me) throw redirect({ to: '/sign-in', replace: location.pathname === '/' })
-    return { me: context.me }
-  },
-  // The apps the shell lists change rarely: read once, again after a change in Settings.
-  loader: async () => ({ apps: await loadApps() }),
-  staleTime: Infinity,
-  component: function StudioLayout() {
-    const { me } = studioRoute.useRouteContext()
-    const { apps } = studioRoute.useLoaderData()
-    return (
-      <ToastProvider>
-        <Shell profile={<Profile me={me} />} apps={apps}>
-          <Outlet />
-        </Shell>
-      </ToastProvider>
-    )
   },
 })
 
@@ -400,28 +367,32 @@ const jobsRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/jobs',
   staticData: { title: 'Jobs' },
-  validateSearch: z.object({ resolved: z.boolean().optional() }),
-  loaderDeps: ({ search }) => ({ resolved: search.resolved === true }),
+  validateSearch: jobsSearch,
+  // Not the view: either one draws the same page of jobs.
+  loaderDeps: ({ search: { state, project, resolved, page } }) => ({
+    state,
+    project,
+    resolved,
+    page,
+  }),
   loader: async ({ deps }) => {
-    const [jobs, machines] = await Promise.all([loadJobs(deps.resolved), loadMachines(false)])
-    return { jobs, machines: machines.workers }
+    const [{ jobs, counts }, machines] = await Promise.all([loadJobs(deps), loadMachines(false)])
+    return { jobs, counts, machines: machines.workers }
   },
   component: function JobsRoute() {
     const router = useRouter()
     const navigate = useNavigate()
     useRefresh()
-    const { jobs, machines } = jobsRoute.useLoaderData()
-    const showResolved = jobsRoute.useSearch().resolved === true
+    const { jobs, counts, machines } = jobsRoute.useLoaderData()
     return (
       <Jobs
         jobs={jobs}
+        counts={counts}
         machines={machines}
         api={generationApi}
         onChanged={() => router.invalidate()}
-        showResolved={showResolved}
-        onShowResolved={(show) =>
-          void navigate({ to: '/jobs', search: show ? { resolved: true } : {} })
-        }
+        search={jobsRoute.useSearch()}
+        onSearch={(search) => navigate({ to: '/jobs', search })}
       />
     )
   },
@@ -431,16 +402,14 @@ const machinesRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/machines',
   staticData: { title: 'Machines' },
-  loader: ({ context }) => loadMachines(context.me.role === 'owner'),
+  loader: ({ context }) => loadMachinesPage(context.me.role === 'owner'),
   component: function MachinesRoute() {
     const router = useRouter()
     useRefresh()
-    const { workers, joins } = machinesRoute.useLoaderData()
     return (
       <Machines
+        {...machinesRoute.useLoaderData()}
         owner={machinesRoute.useRouteContext().me.role === 'owner'}
-        machines={workers}
-        joins={joins}
         api={generationApi}
         onChanged={() => router.invalidate()}
       />
@@ -503,6 +472,7 @@ const routeTree = rootRoute.addChildren([
     makeRoute,
     brainstormsRoute,
     brainstormRoute,
+    ...auditionRoutes,
     libraryRoute,
     exploreRoute,
     reviewRoute,

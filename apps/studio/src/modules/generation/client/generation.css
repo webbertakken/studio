@@ -4,6 +4,108 @@
   max-width: 920px;
 }
 
+.jobs[data-view='machines'] {
+  max-width: 1100px;
+}
+
+.jobs-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 60px;
+  border-top: 1px solid var(--room-hairline);
+}
+
+/* Jobs by machine: jobs down, machines across. The machines' names stay in place while the jobs scroll by. */
+.matrix-scroll {
+  overflow: visible;
+}
+
+.matrix-scroll:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.matrix th,
+.matrix td {
+  padding: var(--space-xs);
+  border-top: 1px solid var(--room-hairline);
+  text-align: left;
+  vertical-align: top;
+  font-weight: inherit;
+}
+
+.matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-top: 0;
+  background: var(--room-ground);
+  vertical-align: bottom;
+}
+
+.matrix thead .matrix-job {
+  z-index: 2;
+}
+
+.matrix-where {
+  display: none;
+}
+
+.matrix .matrix-job {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 38%;
+  min-width: 0;
+  padding-left: 0;
+  background: var(--room-ground);
+}
+
+.matrix thead .matrix-job,
+.matrix-name {
+  font-weight: 600;
+}
+
+.matrix-name,
+.matrix-note,
+.matrix-meta,
+.matrix-reason,
+.matrix-took {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.matrix-reason {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.matrix-took {
+  padding-left: 14px;
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+
+/* A machine's column is seen running down the page. */
+.matrix td {
+  border-left: 1px solid var(--room-hairline);
+}
+
+.matrix td[data-taken] {
+  background: var(--fill-quiet);
+}
+
 .job-row > .state-word {
   flex: 0 0 92px;
 }
@@ -36,11 +138,47 @@
 }
 
 .jobs-resolved-switch {
-  width: var(--target-min);
-  height: var(--target-min);
+  position: relative;
+  width: max(36px, var(--target-min));
+  height: max(24px, var(--target-min));
   margin: 0;
-  accent-color: var(--work-light);
+  appearance: none;
+  border-radius: var(--rounded-pill);
   cursor: pointer;
+}
+
+/* The track and its thumb: the thumb's place says on or off, the colour only repeats it. */
+.jobs-resolved-switch::before,
+.jobs-resolved-switch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  border-radius: var(--rounded-pill);
+  transform: translateY(-50%);
+}
+
+.jobs-resolved-switch::before {
+  left: 0;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--room-text-quiet);
+}
+
+.jobs-resolved-switch::after {
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  background: var(--room-text-quiet);
+}
+
+.jobs-resolved-switch:checked::before {
+  border-color: var(--work-light);
+  background: var(--work-light);
+}
+
+.jobs-resolved-switch:checked::after {
+  left: 20px;
+  background: var(--work-light-ink);
 }
 
 .jobs-resolved-switch:focus-visible {
@@ -63,6 +201,16 @@
   flex-direction: column;
   gap: var(--space-section);
   max-width: 1100px;
+}
+
+/* The code the owner compares, letter by letter, with the one on the computer. */
+.join-text {
+  gap: 4px;
+}
+
+.join-code {
+  white-space: nowrap;
+  letter-spacing: 0.06em;
 }
 
 .machines-sentence {
@@ -95,6 +243,17 @@
   overflow-wrap: anywhere;
 }
 
+.machine-owner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.machine-owner select {
+  flex: 1;
+  min-width: 0;
+}
+
 .machine-pause {
   display: flex;
   flex-wrap: wrap;
@@ -108,6 +267,38 @@
 }
 
 @media (max-width: 760px) {
+  /* The machines scroll sideways past the job; each cell then names its machine itself. */
+  .matrix-scroll {
+    overflow-x: auto;
+  }
+  .matrix-took {
+    padding-left: 0;
+  }
+  .matrix-where {
+    display: block;
+    font-size: var(--text-label);
+    overflow-wrap: anywhere;
+  }
+  .jobs .segment input:checked + span .segment-count {
+    display: inline;
+  }
+  .matrix {
+    width: max-content;
+    min-width: 100%;
+  }
+  .matrix .matrix-job {
+    width: 132px;
+    padding-right: var(--space-xs);
+  }
+  .matrix .matrix-machine {
+    width: 92px;
+  }
+  .matrix-meta {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .job-row > .state-word {
     flex-basis: auto;
   }

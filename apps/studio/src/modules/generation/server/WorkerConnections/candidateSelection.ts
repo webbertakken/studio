@@ -13,7 +13,11 @@ import {
   type GraphicsJob as GraphicsJobRow,
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
+import { storedRecord } from '../../../../shared/storedJson'
+import { MOST_LOSSES, nextTry } from '../retryPlan'
+import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
+import { FailedOn } from './failedOn'
 import { parseModelSourceJson } from './parseModelSource'
 import type { CurrentJob } from './sessionStore'
 
@@ -52,19 +56,55 @@ export type QueuedJob = {
    * it. `null` for a row without one, which any worker of the kind may be offered.
    */
   readonly modelSource: string | null
+  /** An optional input its task has, which a worker must say it reads ({@link taskInputOf}). */
+  readonly taskInput?: string | null | undefined
 }
+
+/** The optional input of a stored task that an older worker would ignore without a word. */
+export const taskInputOf = (task: string | null): string | null =>
+  storedRecord(task)['initAudioUrl'] === undefined ? null : 'initAudioUrl'
+
+const readsInput = (
+  capabilities: WorkerCapabilities,
+  kind: string,
+  input: string | null | undefined,
+): boolean =>
+  input === null || input === undefined || capabilities.taskInputs?.[kind]?.includes(input) === true
 
 /**
  * A queued job as its row states it, the kind not yet checked: what the dispatcher is told of a
  * job (`doClient.ts`). `DoMessage.jobCreated` makes a `QueuedJob` of it, or refuses it.
  */
-export type QueuedJobNotice = Omit<QueuedJob, 'kind'> & { readonly kind: string }
+export type QueuedJobNotice = Omit<QueuedJob, 'kind' | 'taskInput'> & {
+  readonly kind: string
+  readonly taskInput: string | null
+}
 
-function workerHandlesKind(capabilities: WorkerCapabilities, kind: WorkerTaskKind): boolean {
+/** What a job asks of a worker, as its row states it. */
+type WorkAsked = {
+  readonly model: string | null
+  readonly vramGbEstimate: number
+  readonly kind: string
+  readonly modelSource: string | null
+  /** {@link QueuedJob.taskInput} */
+  readonly taskInput?: string | null | undefined
+}
+
+/** What the dispatcher is told of a job that is back on the queue. */
+const noticeOf = ({
+  task,
+  model,
+  ...job
+}: Omit<QueuedJobNotice, 'model' | 'taskInput'> & {
+  readonly model: string | null
+  readonly task: string | null
+}): QueuedJobNotice => ({ ...job, model: model ?? '', taskInput: taskInputOf(task) })
+
+function workerHandlesKind(capabilities: WorkerCapabilities, kind: string): boolean {
   // Workers without `taskKinds` declared default to image.  Once the worker fleet has caught up
   // the `?? ['image']` fallback can go.
   const advertised = capabilities.taskKinds ?? ['image']
-  return advertised.includes(kind)
+  return advertised.some((each) => each === kind)
 }
 
 /**
@@ -127,7 +167,7 @@ export function explainEligibility(
   return workers.map((w) => ({ workerId: w.workerId, ...eligibilityOf(w, job) }))
 }
 
-function eligibilityOf(w: ConnectedWorker, job: QueuedJob): { eligible: boolean; reason: string } {
+function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean; reason: string } {
   if (w.paused) return { eligible: false, reason: 'paused by the studio' }
   if (!isAvailableForWork(w.capabilities))
     return { eligible: false, reason: 'not available for work' }
@@ -145,10 +185,40 @@ function eligibilityOf(w: ConnectedWorker, job: QueuedJob): { eligible: boolean;
   if (!workerRunsEngine(w.capabilities, engine)) {
     return { eligible: false, reason: `cannot run ${engine} models` }
   }
-  if (w.refusedModels?.includes(job.model)) {
+  if (!readsInput(w.capabilities, job.kind, job.taskInput)) {
+    return { eligible: false, reason: `does not read the ${job.taskInput} of a ${job.kind} job` }
+  }
+  if (w.refusedModels?.includes(job.model ?? '')) {
     return { eligible: false, reason: `refused model ${job.model} (model_switched_off)` }
   }
   return { eligible: true, reason: 'eligible' }
+}
+
+/** A queued job with the workers it failed on. */
+type TriedJob = Omit<WorkAsked, 'taskInput'> & {
+  readonly task: string | null
+  readonly failedOn: string | null
+}
+
+/**
+ * Whether `workerId` leaves this job to another worker (worker-pool.md, "Another try, another
+ * worker"): it failed on `workerId` lately, and another connected worker it did not fail on could
+ * take it, now or once it is free. What breaks on one machine then does not spend every attempt there.
+ */
+export function isLeftToOthers(
+  workers: readonly ConnectedWorker[],
+  job: TriedJob,
+  workerId: string,
+  now: number,
+): boolean {
+  const failedOn = FailedOn.read(job.failedOn)
+  if (!FailedOn.isRecent(failedOn, workerId, now)) return false
+  const asked = { ...job, taskInput: taskInputOf(job.task) }
+  return workers.some(
+    (other) =>
+      !FailedOn.isRecent(failedOn, other.workerId, now) &&
+      eligibilityOf({ ...other, currentJobId: null }, asked).eligible,
+  )
 }
 
 /** Least recently offered first (never offered before any), then the earliest connection. */
@@ -179,6 +249,7 @@ export async function findQueuedJobForWorker(
   database: GraphicsDatabase,
   capabilities: WorkerCapabilities,
   refusedModels: readonly string[] = [],
+  isLeftToOthersHere: (job: QueuedJobRow) => boolean = () => false,
 ): Promise<QueuedJobRow | null> {
   if (!isAvailableForWork(capabilities)) return null
   const kinds = capabilities.taskKinds ?? ['image']
@@ -191,6 +262,7 @@ export async function findQueuedJobForWorker(
       and(
         eq(graphicsJobs.status, 'queued'),
         isNull(graphicsJobs.claimedBy),
+        or(isNull(graphicsJobs.retryAt), lte(graphicsJobs.retryAt, nowIso())),
         lte(graphicsJobs.vramGbEstimate, capabilities.vramThresholdGb),
         // SQLite `IN` with an empty array errors out; we already
         // returned above when kinds is empty.
@@ -204,7 +276,9 @@ export async function findQueuedJobForWorker(
     candidates.find(
       (job) =>
         workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
-        !refusedModels.includes(job.model ?? ''),
+        readsInput(capabilities, job.kind, taskInputOf(job.task)) &&
+        !refusedModels.includes(job.model ?? '') &&
+        !isLeftToOthersHere(job),
     ) ?? null
   )
 }
@@ -231,6 +305,7 @@ export async function claimJobForWorker(
       claimedAt: nowIso(),
       startedAt: nowIso(),
       lastWorkerId: args.workerId,
+      retryAt: null,
       // A new attempt starts at no stage, whatever an earlier one named.
       progressJson: null,
       updatedAt: nowIso(),
@@ -251,7 +326,8 @@ export async function claimJobForWorker(
  * Give `workerId` back its claim on a job it still runs after its socket dropped (worker-pool.md,
  * "A job in flight across a reconnect"): one the row still holds, or one the drop released and
  * nobody took since. The attempt the release counted is taken off, since the same run goes on; a
- * queued job without a counted attempt was queued anew and is not that run. `null` for any other row.
+ * queued job without a counted attempt was queued anew and is not that run. A job that had ended
+ * because its machines went away goes on too: this one came back. `null` for any other row.
  */
 export async function giveClaimBack(
   database: GraphicsDatabase,
@@ -283,13 +359,22 @@ export async function giveClaimBack(
             claimedAt: nowIso(),
             startedAt: nowIso(),
             attempts: sql`${graphicsJobs.attempts} - 1`,
+            losses: sql`max(${graphicsJobs.losses} - 1, 0)`,
+            retryAt: null,
             lastError: null,
             updatedAt: nowIso(),
           })
           .where(
             and(
               eq(graphicsJobs.id, jobId),
-              eq(graphicsJobs.status, 'queued'),
+              or(
+                eq(graphicsJobs.status, 'queued'),
+                and(
+                  eq(graphicsJobs.status, 'failed'),
+                  gte(graphicsJobs.losses, MOST_LOSSES),
+                  isNull(graphicsJobs.resolvedAt),
+                ),
+              ),
               isNull(graphicsJobs.claimedBy),
               eq(graphicsJobs.lastWorkerId, workerId),
               gte(graphicsJobs.attempts, 1),
@@ -302,9 +387,25 @@ export async function giveClaimBack(
   return model === null ? rest : { ...rest, model }
 }
 
+/** What a job says that ended because machines went away with it. */
+const LOST_TOO_OFTEN =
+  'Twice a machine went away while it made this, so no other machine gets it by itself. Retry starts it anew.'
+
+const lossesOf = async (
+  database: GraphicsDatabase,
+  { jobId, gameId }: { jobId: string; gameId: string },
+): Promise<number> => {
+  const row = await database
+    .select({ losses: graphicsJobs.losses })
+    .from(graphicsJobs)
+    .where(and(eq(graphicsJobs.gameId, gameId), eq(graphicsJobs.id, jobId)))
+    .get()
+  return row?.losses ?? 0
+}
+
 /**
- * Release a claim back to `queued` (so another worker can pick it up),
- * or to `failed` if `previousAttempts + 1` reaches `maxAttempts`.
+ * Release a claim back to `queued` (so another worker can pick it up, at once or later), or to
+ * `failed` when it had its last try, or cost a second machine its program (`nextTry`).
  *
  * Used when a connected worker drops mid-job, rejects an offer, or
  * fails with `retryable=true`.
@@ -318,17 +419,19 @@ export async function releaseClaim(
     previousAttempts: number
     maxAttempts: number
     reason: string
+    /** Its worker went away without a word. */
+    isLost: boolean
   },
 ): Promise<void> {
-  const nextAttempts = args.previousAttempts + 1
-  const goesBack = nextAttempts < args.maxAttempts
-
+  const now = Date.now()
+  const losses = args.isLost ? (await lossesOf(database, args)) + 1 : 0
   await database
     .update(graphicsJobs)
     .set({
-      status: goesBack ? 'queued' : 'failed',
-      attempts: nextAttempts,
-      lastError: args.reason,
+      ...nextTry({ ...args, retryable: true, losses, now }),
+      ...(args.isLost ? { losses } : {}),
+      failedOn: FailedOn.with(args.workerId, now),
+      lastError: losses >= MOST_LOSSES ? LOST_TOO_OFTEN : RunInputs.unsaid(args.reason),
       claimedBy: null,
       claimedAt: null,
       startedAt: null,
@@ -369,8 +472,9 @@ export async function releaseClaimsHeldBy(
       vramGbEstimate: graphicsJobs.vramGbEstimate,
       kind: graphicsJobs.kind,
       modelSource: graphicsJobs.modelSource,
+      task: graphicsJobs.task,
     })
-  return released.map((job) => ({ ...job, model: job.model ?? '' }))
+  return released.map(noticeOf)
 }
 
 /** A claim this fresh may be an offer still on its way to the worker: never settled as stale. */
@@ -420,6 +524,7 @@ export async function settleStaleClaimsHeldBy(
       vramGbEstimate: graphicsJobs.vramGbEstimate,
       kind: graphicsJobs.kind,
       modelSource: graphicsJobs.modelSource,
+      task: graphicsJobs.task,
     })
   const failed = await database
     .update(graphicsJobs)
@@ -429,7 +534,7 @@ export async function settleStaleClaimsHeldBy(
     )
     .returning({ jobId: graphicsJobs.id })
   return {
-    requeued: requeued.map((job) => ({ ...job, model: job.model ?? '' })),
+    requeued: requeued.map(noticeOf),
     failed: failed.map((job) => job.jobId),
   }
 }

@@ -130,7 +130,11 @@ describe('hello + welcome', () => {
     fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
     fake.findQueuedJobForWorker.mockResolvedValue(null)
     fake.tagContributions.mockResolvedValue(2)
-    fake.readContribution.mockResolvedValue({ total: { image: 7 }, since: '2026-05-01' })
+    fake.readContribution.mockResolvedValue({
+      total: { image: 7 },
+      since: '2026-05-01',
+      days: { '2026-05-01': { image: 7 } },
+    })
     const ws = makeFakeWs()
     const machineId = '0123456789abcdef0123456789abcdef'
 
@@ -145,6 +149,7 @@ describe('hello + welcome', () => {
     expect(parseFrames(ws.sent)[0]?.contribution).toEqual({
       total: { image: 7 },
       since: '2026-05-01',
+      days: { '2026-05-01': { image: 7 } },
     })
   })
 
@@ -201,7 +206,7 @@ describe('hello + welcome', () => {
     ).resolves.not.toThrow()
 
     expect(fake.releaseClaim).toHaveBeenCalledWith(
-      objectContaining({ jobId: 'job-1', workerId: 'w-1' }),
+      objectContaining({ jobId: 'job-1', workerId: 'w-1', isLost: false }),
     )
     expect(fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
     sink.expectTelemetry({ channel: 'transient', scope: 'workerConnections' })
@@ -745,6 +750,35 @@ describe('fail', () => {
     expect(acks.length).toBe(1)
   })
 
+  // worker-pool.md, "Another try, another worker".
+  it('leaves the job to another worker that could take it, which then gets it', async () => {
+    const ctx = await offered()
+    const retried = {
+      ...ctx.job,
+      kind: 'image',
+      attempts: 1,
+      failedOn: JSON.stringify({ 'w-1': ctx.now() }),
+    }
+    ctx.fake.findQueuedJobForWorker.mockResolvedValueOnce(null)
+    const other = makeFakeWs()
+    await ctx.orchestrator.connect(other.ws, 'w-2')
+    await ctx.orchestrator.handleWebSocketMessage(other.ws, helloFrame(VALID_TOKEN))
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    ctx.fake.findQueuedJobForWorker.mockImplementation(
+      async (_capabilities, _refused, isLeft: (job: typeof retried) => boolean) =>
+        isLeft(retried) ? null : retried,
+    )
+
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame(ctx.job.id, 'no uv', true))
+    await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, heartbeatFrame(capabilities(), null))
+    const offersTo = (socket: { sent: string[] }) =>
+      parseFrames(socket.sent).filter((frame) => frame.type === 'offer').length
+    expect(offersTo(ctx.ws)).toBe(1)
+
+    await ctx.orchestrator.handleWebSocketMessage(other.ws, heartbeatFrame(capabilities(), null))
+    expect(offersTo(other)).toBe(1)
+  })
+
   it('rejects a fail for a different jobId as a protocol violation', async () => {
     const ctx = await offered()
     await ctx.orchestrator.handleWebSocketMessage(ctx.ws.ws, failFrame('not-mine', 'e', false))
@@ -901,8 +935,15 @@ describe('handleWebSocketClose', () => {
         gameId: ctx.job.gameId,
         workerId: 'w-1',
         previousAttempts: ctx.job.attempts,
+        isLost: true,
       }),
     )
+  })
+
+  it('counts no loss when the worker said goodbye', async () => {
+    const ctx = await offered()
+    await ctx.orchestrator.handleWebSocketClose(ctx.ws.ws, 1000, 'session ended', true)
+    expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(objectContaining({ isLost: false }))
   })
 
   it('ignores a close for an unknown ws (idempotent)', async () => {
@@ -1057,7 +1098,12 @@ describe('handleAlarm', () => {
 
     expect(ctx.fake.releaseClaim).toHaveBeenCalledTimes(1)
     expect(ctx.fake.releaseClaim).toHaveBeenCalledWith(
-      objectContaining({ jobId: ctx.job.id, workerId: 'w-1', reason: 'heartbeat timeout' }),
+      objectContaining({
+        jobId: ctx.job.id,
+        workerId: 'w-1',
+        reason: 'heartbeat timeout',
+        isLost: true,
+      }),
     )
     expect(ctx.fake.setWorkerCurrentJob).toHaveBeenLastCalledWith('w-1', null)
   })

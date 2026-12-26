@@ -46,9 +46,77 @@ describe('the queue', () => {
     expect(await created.json()).toMatchObject({ gameId: 'adhoc' })
   })
 
+  it('refuses a picture larger than any machine makes, and queues nothing', async () => {
+    const id = 'far-too-wide'
+    const created = await create({
+      id,
+      model: MODEL,
+      task: { kind: 'image', prompt: 'a blue chip', width: 100_000, height: 64 },
+    })
+    expect(created.status).toBe(400)
+    expect(await created.text()).toContain('8192 pixels')
+    const read = await worker.request(`/api/v1/generation/jobs/${id}`, { cookie })
+    expect(read.status).toBe(404)
+  })
+
   it('refuses a model the registry does not hold', async () => {
     const created = await create({ model: 'nope', task: { kind: 'image', prompt: 'x' } })
     expect(created.status).toBe(400)
+  })
+})
+
+describe('reading the queue a page at a time', () => {
+  const queued = async (project: string, prompt: string) =>
+    (
+      await (
+        await create({ projectId: project, model: MODEL, task: { kind: 'image', prompt } })
+      ).json<{ id: string }>()
+    ).id
+
+  it('answers a page and what follows it, each job once', async () => {
+    const ids = [await queued('paged', 'a'), await queued('paged', 'b'), await queued('paged', 'c')]
+
+    const first = await listed('project=paged&limit=2')
+    const second = await listed('project=paged&limit=2&offset=2')
+
+    expect(first).toHaveLength(2)
+    expect(second).toHaveLength(1)
+    expect([...first, ...second].map((job) => job.id).toSorted()).toEqual(ids.toSorted())
+  })
+
+  it('lists several states at once', async () => {
+    const waiting = await queued('states', 'a')
+    const failed = await failedJob('states')
+
+    expect((await listed('project=states&status=queued,pending')).map((job) => job.id)).toEqual([
+      waiting,
+    ])
+    expect(await listed('project=states&status=queued,failed')).toHaveLength(2)
+    expect((await listed('project=states&status=failed'))[0]?.id).toBe(failed)
+  })
+
+  it.each(['limit=0', 'limit=501', 'limit=ten', 'offset=-1'])('refuses %s', async (query) => {
+    const answer = await worker.request(`${JOBS}/all?${query}`, { cookie })
+    expect(answer.status).toBe(400)
+  })
+
+  it('counts every job by project, state and last machine, resolved failures only when asked', async () => {
+    await queued('counted', 'a')
+    await queued('counted', 'b')
+    const resolved = await failedJob('counted')
+    await resolve({ ids: [resolved], reason: 'no fault' })
+    const counts = async (query: string) =>
+      (
+        await (
+          await worker.request(`${JOBS}/counts?project=counted${query}`, { cookie })
+        ).json<{ counts: unknown[] }>()
+      ).counts
+
+    const open = { gameId: 'counted', status: 'queued', lastWorkerId: null, jobs: 2 }
+    const failed = { gameId: 'counted', status: 'failed', lastWorkerId: null, jobs: 1 }
+    expect(await counts('')).toEqual([open])
+    expect(await counts('&resolved=include')).toEqual(expect.arrayContaining([open, failed]))
+    expect((await worker.request(`${JOBS}/counts?resolved=all`, { cookie })).status).toBe(400)
   })
 })
 
@@ -154,6 +222,22 @@ describe('resolved failures', () => {
 })
 
 describe('retry', () => {
+  it('forgets the machines that went away with the job', async () => {
+    await worker.env.STUDIO_DB.prepare(
+      `INSERT INTO graphicsJobs (id, gameId, status, model, kind, task, modelSource, losses)
+       VALUES ('lost-twice', 'poker', 'failed', ?, 'image', '{"kind":"image","prompt":"x"}', '{}', 2)`,
+    )
+      .bind(MODEL)
+      .run()
+
+    await worker.request(`${JOBS}/lost-twice/retry`, { method: 'POST', cookie })
+
+    const job = await worker.env.STUDIO_DB.prepare(
+      "SELECT status, losses FROM graphicsJobs WHERE id = 'lost-twice'",
+    ).first()
+    expect(job).toEqual({ status: 'queued', losses: 0 })
+  })
+
   it("points a run's inputs at the studio's current origin", async () => {
     const id = 'f3a78c01-2595-42a7-8c4b-650c2a4ba1ae'
     const stale = `https://studio.minis.gg/playground/api/run-input/${id}/picture`
@@ -166,9 +250,10 @@ describe('retry', () => {
 
     await worker.request(`${JOBS}/${id}/retry`, { method: 'POST', cookie })
 
-    const shown = await worker.request(`${JOBS}/${id}`, { cookie })
-    const { task } = await shown.json<{ task: string }>()
-    expect(JSON.parse(task)).toEqual({
+    const queued = await worker.env.STUDIO_DB.prepare('SELECT task FROM graphicsJobs WHERE id = ?')
+      .bind(id)
+      .first<{ task: string }>()
+    expect(JSON.parse(queued?.task ?? '')).toEqual({
       kind: 'svg',
       imageUrl: `${TEST_ORIGIN}/api/v1/playground/run-input/${id}/picture`,
       temperature: 0,

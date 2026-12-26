@@ -9,12 +9,14 @@
 import { eq, sql } from 'drizzle-orm'
 import { createGraphicsDatabase } from '../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../server/db/graphicsSchema'
+import { JobMaker, replacesOwnJob } from '../../../server/storage/privateProjects'
 import type { WorkerTaskPayload } from '../../../shared'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../shared/types/languageModels'
 import { ModelParameters, type ParameterValues } from '../../../shared/types/modelParameters'
-import { UNRESOLVED_SQL } from './jobResolution'
+import { QUEUED_ANEW_SQL } from './jobResolution'
 import { type OwnHolder, readJobOverrides } from './modelParameterStore'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
+import { taskInputOf } from './WorkerConnections/candidateSelection'
 import { notifyJobCreated } from './WorkerConnections/doClient'
 
 export type EnqueueInput = {
@@ -31,8 +33,8 @@ export type EnqueueInput = {
 type QueueEnv = { STUDIO_DB: D1Database; WORKER_CONNECTIONS: DurableObjectNamespace }
 
 /**
- * Insert a queued job of its task's kind + notify the DO so a connected worker is offered it. `own` is whose own
- * parameter overrides the job takes over the team's: the queueing member's, or the app's when an app queued it.
+ * Insert a queued job of its task's kind + notify the DO so a connected worker is offered it. `own` is who queues
+ * it, a member or an app: the job is theirs, and takes their own parameter overrides over the team's.
  */
 export async function enqueueGraphicsJob(
   env: QueueEnv,
@@ -135,9 +137,11 @@ export async function enqueueGraphicsJobs(
           withParameterDefaults(input.task, models.get(input.model)?.overrides ?? {}),
         ),
         modelSource: row.modelSource,
+        maker: JobMaker.stored(own),
       })
       .onConflictDoUpdate({
         target: [graphicsJobs.gameId, graphicsJobs.id],
+        setWhere: replacesOwnJob,
         set: {
           status: sql`'queued'`,
           model: sql`excluded.model`,
@@ -147,17 +151,21 @@ export async function enqueueGraphicsJobs(
           kind: sql`excluded.kind`,
           task: sql`excluded.task`,
           modelSource: sql`excluded.modelSource`,
+          maker: sql`excluded.maker`,
           claimedBy: sql`NULL`,
           claimedAt: sql`NULL`,
           startedAt: sql`NULL`,
           completedAt: sql`NULL`,
           lastError: sql`NULL`,
-          ...UNRESOLVED_SQL,
+          ...QUEUED_ANEW_SQL,
           updatedAt: sql`datetime('now')`,
         },
       })
   }
-  await database.batch([insertOf(first), ...rest.map(insertOf)])
+  const written = await database.batch([insertOf(first), ...rest.map(insertOf)])
+  const refused = inputs.filter((_, index) => written[index]?.meta.changes === 0)
+  if (refused.length > 0)
+    throw new Error(`jobs of another maker: ${refused.map((input) => input.jobId).join(', ')}`)
 
   await Promise.all(
     inputs.map((input) => {
@@ -169,6 +177,7 @@ export async function enqueueGraphicsJobs(
         vramGbEstimate: row.vramGbEstimate,
         kind: input.task.kind,
         modelSource: row.modelSource,
+        taskInput: taskInputOf(JSON.stringify(input.task)),
       })
     }),
   )

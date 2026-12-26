@@ -192,7 +192,7 @@ describe('the session handoff', () => {
     (await call('POST', '/apps/minis/token', cookie)).json<{
       token: string
       scopes: string[]
-      member: { role: string }
+      member: { id: string; role: string }
     }>()
 
   const asApp = (token: string, path: string) =>
@@ -205,6 +205,8 @@ describe('the session handoff', () => {
     expect(handed.member.role).toBe('member')
     const me = await asApp(handed.token, '/me')
     expect(me.status).toBe(200)
+    // The app learns whom the token names from the studio, never from the member.
+    expect(await me.json()).toMatchObject({ id: handed.member.id, email: 'member@studio.test' })
     expect((await asApp(handed.token, '/members')).status).toBe(403)
   })
 
@@ -258,7 +260,7 @@ describe('the session handoff', () => {
     const handed = await response.json<{
       token: string
       scopes: string[]
-      member: { role: string }
+      member: { id: string; role: string }
     }>()
     expect(handed.scopes).toEqual(['jobs:run', 'assets:read'])
     expect(handed.member.role).toBe('member')

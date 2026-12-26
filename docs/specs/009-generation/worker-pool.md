@@ -70,6 +70,11 @@ inference capacity.
 
 1. The worker files `POST /graphics/api/workers/register-request` and polls until an operator
    approves it in the Workers section (details in [studio-access.md](../007-team/team.md)).
+   Anyone may ask, so every field that is kept has a length, the body holds at most 32 KB, and a network asks at
+   most 10 times a minute. At most 50 computers wait at once, 5 of one network (default); the next is `429`,
+   which a worker answers by asking again later. The owner's list shows 100 requests, those that wait first.
+   A request that waited 7 days, or was turned away 30 days ago, is cleared; a computer still waiting asks anew.
+   What the owner reads before letting one in is under [Which computer asks](#which-computer-asks).
 2. It opens `GET /graphics/api/workers/:id/connect` with its bearer token. The route forwards the
    upgrade to the singleton Durable Object (`idFromName('global')`) at `/connect` with an
    `X-Worker-Id` header (`forwardConnect` in `doClient.ts`).
@@ -79,6 +84,24 @@ inference capacity.
 
 A second connection for the same worker id closes the first with `4003 duplicate_worker`. Any frame
 other than `hello` on an unauthenticated session is a protocol violation.
+
+### Which computer asks
+
+A machine that is let in is handed members' words, pictures and voices, and its results are shown as the studio's own.
+Every name in a request is the asker's own word, so the owner tells a computer by its code, never by its name.
+
+- The studio-worker shows a code while it waits, and the request's row on Machines shows the same code and asks the
+  owner to compare the two.
+- The code is read from the request's id, which the studio hands only to the asker: each of the first eight bytes of
+  the id's SHA-256, modulo 20, picks a letter of `BCDFGHJKLMNPQRSTVWXZ`, shown as `XXXX-XXXX`
+  (`rr-00000000-0000-4000-8000-000000000001` reads `STXS-XWJG`). Both ends test that example.
+- A studio-worker shows its code from version 0.4.69 on. An older one still joins: its row says that it cannot show a
+  code, and Let it join asks once more, because an older version is as easily claimed as a name.
+- The row says which town and country it was asked from, as Cloudflare places it, or that the place is unknown. A
+  request that another Worker passed on, such as the former host, has no known place.
+- The row says when the machine name or the label is that of a registered machine, whatever its case, spaces, width or
+  unseen letters. A name that only looks alike is not noticed.
+- "Same machine" is worded as the asker's claim ([machine id](#machine-id)).
 
 ## Wire protocol
 
@@ -133,7 +156,7 @@ runtime answers `ping` with `pong` without waking the object.
   `modelEngines` takes a job only when the job's `modelSource.engine` is among them: every worker
   advertises every kind through its synthetic engine, which is no promise it runs the real engine
   (a worker whose convert engine cannot run, off Linux x86_64, was offered a `model_convert` job). A
-  worker that reports no `modelEngines` (older versions) takes any engine, as before. A free worker
+  worker that reports no `modelEngines` (older versions) takes any engine, as before. A job whose task has an optional input an older worker would ignore (`initAudioUrl` of a sound) goes only to a worker whose `taskInputs` name it for the kind. A free worker
   looks through the 50 oldest jobs that fit its kinds and VRAM for the first whose engine it runs,
   so one job for another engine never blocks the jobs behind it.
 - **Turns** (round robin): among eligible workers, the one offered a job least recently wins; a
@@ -152,6 +175,19 @@ runtime answers `ping` with `pong` without waking the object.
 - **Worker to job.** `offerNextFor` runs on a `hello` that names no job, after every completion, failure or permanent
   reject, on `readyForMore`, and on any heartbeat that reports the worker idle while it holds no
   reservation. It takes the oldest queued job (by `updatedAt`) the worker fits.
+- **Another try, another worker** (`isLeftToOthers`): a job remembers each worker it failed on, and when (`failedOn`). A
+  worker is not offered a job it failed in the last 30 minutes while another connected worker, one the job did not fail
+  on, could take it, now or once it is free (held, unavailable, too small or without the engine does not count). The
+  other picks it up as it frees, or on its next idle heartbeat.
+  - When no other worker could, the same one tries again. What breaks on one machine then does not spend every attempt
+    there.
+  - A worker that declines a job has not failed it. The last worker of a job is no measure: a decline changes it, and on
+    25 December four songs went to and fro between a machine that declined them and one that failed them.
+  - The 30 minutes end the wait for a worker that is there and only ever declines.
+- **Shared machines:** every machine makes every member's work, whosever the machine is, a private sound of
+  `audition` too. So whoever sits at a machine can read the words of the job it makes. Whose a machine is stands in
+  `studioWorkers.ownerUid` (migration 0027). The studio's owner sets it, no agent, on the machine's card or by
+  `PUT /workers/:id/owner` with `{ "uid": member | null }`. It is a name on the card and decides no job.
 - **Claiming** is an optimistic in-memory reservation followed by a D1 compare-and-set
   (`claimJobForWorker`: `status = 'queued' AND claimedBy IS NULL`). A lost race releases the
   reservation and tries the next candidate, up to five times. The reservation stops concurrent
@@ -162,21 +198,21 @@ runtime answers `ping` with `pong` without waking the object.
 
 ## Outcomes
 
-| Worker says, or event                                        | Effect on the job                                                          |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `accept`                                                     | None (the claim already stands)                                            |
-| Multipart `/complete`, then the HTTP route                   | `done`; `notifyJobCompleted` offers the next job                           |
-| `completeJson`                                               | `done` with `resultJson`; `completeAck`                                    |
-| `fail` with `retryable`                                      | Attempt counted; back to `queued` unless attempts reach 3; `failAck`       |
-| `fail` without `retryable`                                   | `failed`; `failAck`                                                        |
-| `reject` with code `busy`, `paused` or `insufficient_memory` | Back to `queued` with no attempt counted, and no immediate re-offer        |
-| `reject` with code `model_switched_off`                      | The same, and the worker is offered no job of that model for a while       |
-| `reject` for any other reason                                | Attempt counted, as a retryable failure; the next job is offered           |
-| Socket closes while holding a job                            | Attempt counted, as a retryable failure; `workersChanged`                  |
-| `hello` names the job it still holds                         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted |
-| Socket already closed when the offer is sent                 | Same release at once (`transient` log), since its close may be past        |
-| Operator deletes the worker                                  | Back to `queued` with no attempt counted, and offered to other workers     |
-| Worker idle, D1 still holds its claim                        | See [stale claims](#stale-claims): back to `queued`, or failed after a day |
+| Worker says, or event                                        | Effect on the job                                                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `accept`                                                     | None (the claim already stands)                                                                                   |
+| Multipart `/complete`, then the HTTP route                   | `done`; `notifyJobCompleted` offers the next job                                                                  |
+| `completeJson`                                               | `done` with `resultJson`; `completeAck`                                                                           |
+| `fail` with `retryable`                                      | Attempt counted; [tried again](./generation-queue.md#trying-again), at once or later; `failAck`                   |
+| `fail` without `retryable`                                   | `failed`; `failAck`                                                                                               |
+| `reject` with code `busy`, `paused` or `insufficient_memory` | Back to `queued` with no attempt counted, and no immediate re-offer                                               |
+| `reject` with code `model_switched_off`                      | The same, and the worker is offered no job of that model for a while                                              |
+| `reject` for any other reason                                | Attempt counted, as a retryable failure; the next job is offered                                                  |
+| Socket closes while holding a job                            | Attempt counted, as a retryable failure, or [the job's end](#a-job-that-takes-its-machine-down); `workersChanged` |
+| `hello` names the job it still holds                         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted                                        |
+| Socket already closed when the offer is sent                 | Same release at once (`transient` log), since its close may be past                                               |
+| Operator deletes the worker                                  | Back to `queued` with no attempt counted, and offered to other workers                                            |
+| Worker idle, D1 still holds its claim                        | See [stale claims](#stale-claims): back to `queued`, or failed after a day                                        |
 
 A handler acts on the session as it is after its awaits, never on the copy it began with. A job's
 end (`endJob`) frees the worker's slot only while the slot still holds that job. An offer
@@ -226,6 +262,22 @@ Workers without a reject `code` are classified by their reason text. Every state
 `jobsChanged` for the job's game. The job states themselves are specified in
 [generation-queue.md](./generation-queue.md).
 
+### A job that takes its machine down
+
+A job can end the program that makes it: one that reserves more memory than there is takes the whole worker down, with
+every other job it runs. Handed on, it would do the same to the next machine, for each of its
+[twelve tries](./generation-queue.md#trying-again).
+
+- A job's `losses` (migration 0034) count the machines that went away without a word while they made it: the socket
+  closed without a goodbye (`wasClean` is false), or the heartbeat stopped. A worker that is stopped, or whose computer
+  shuts down, says goodbye and is no loss.
+- The first loss is an attempt like any other, for a computer may be switched off or lose its network.
+- The second ends the job (`MOST_LOSSES`), whichever machine it was: `failed`, in words that say so and that Retry starts
+  it anew.
+- A worker that is [back with the job](#a-job-in-flight-across-a-reconnect) goes on with it and the loss is taken off, so
+  deploys and a network that blinks never add up.
+- A job queued anew has no losses.
+
 ### A job in flight across a reconnect
 
 A socket can drop while its worker runs a job: a deploy restarts the Durable Object, a network blinks.
@@ -234,14 +286,16 @@ studio gives the claim back instead of offering that job, or another.
 
 - `hello` carries `currentJobId`, optional: the job the worker still runs, or whose outcome it has
   not had acknowledged. Absent or `null`: none.
-- The studio gives the claim back (`giveClaimBack`, `candidateSelection.ts`) in two cases:
+- The studio gives the claim back (`giveClaimBack`, `candidateSelection.ts`) in three cases:
   - the row is still claimed by this worker (a restart dropped the socket without a close). Nothing
     is written;
   - the row is `queued`, unclaimed, last claimed by this worker (`lastWorkerId`), with a counted
-    attempt: the drop released it and nobody took it since. It is claimed again and the attempt the
-    release counted is taken off, since the same run goes on. Its stage is kept.
-- Any other row is not given back: another worker claimed it, it is done or failed, its operator
-  cancelled it, or it was queued anew (retry and enqueue set the attempts to 0).
+    attempt: the drop released it and nobody took it since. It is claimed again and the attempt and
+    the loss the release counted are taken off, since the same run goes on. Its stage is kept;
+  - the row is `failed` because this drop was its [second loss](#a-job-that-takes-its-machine-down),
+    and nobody resolved it since. It is claimed again in the same way.
+- Any other row is not given back: another worker claimed it, it is done or failed for another
+  reason, its operator cancelled it, or it was queued anew (retry and enqueue set the attempts to 0).
 - `welcome` answers with `currentJobId`: the job the studio counts as this worker's, or `null`. The
   session's slot holds that job, so its `progress`, `completeJson` and `fail` are taken as before
   the drop, and so is its `/complete`.
@@ -316,8 +370,10 @@ it gave the studio, and a reinstall keeps its history.
   `completedAt`. Jobs deleted before then are not in it.
 - On `hello` with a machine id, the studio tags that worker's untagged ledger rows with it. A worker's
   contribution is the sum over the rows of its worker id, and of every row tagged with its machine
-  id: per kind, plus `since`, the earliest day.
-- `welcome` carries it as `contribution: { total: { <kind>: <jobs> }, since: <day> | null }`. When
+  id: per kind, plus `since`, the earliest day, and `days`, the last 371 days one by one (the 53
+  weeks a worker's Home page shows).
+- `welcome` carries it as `contribution: { total: { <kind>: <jobs> }, since: <day> | null, days:
+  { <day>: { <kind>: <jobs> } } }`; a day without jobs is not listed. When
   the read fails, `welcome` leaves it out and the studio logs `degraded` (`workerConnections`,
   "contribution unavailable"); the hello carries on.
 - "Today" is the worker's to count, on its own clock; the studio's days are UTC and only order the
@@ -381,12 +437,17 @@ the offer's `modelSource.cliDefaults`, as it is.
   the worker had claimed (`releaseClaimsHeldBy`: back to `queued`, no attempt counted) and calls
   `notifyJobCreated` for each, so the remaining workers pick them up. The response lists them as
   `releasedJobIds`.
+- Only the owner in person may call it; an agent never acts with the owner's role and gets `403 owner_only`.
+- It is audited (`workerRemoved`, target `worker:<id>`, detail `{ machineName, releasedJobs }`).
+- The Machines page offers it on an offline machine that holds no job (Webber, 23 December 2026).
+- A removed worker that connects again is answered `404 worker not found`; it then asks to join by itself (its version
+  0.4.18 or newer), so nothing is installed anew.
 
 ## Worker logs
 
 A `logBatch` frame carries up to 200 entries (`ingestLogs`, `workerLogStore.ts`). They are written
 to the D1 `workerLogs` table in chunks of 50 and mirrored into the in-memory log buffer the
-dashboard's log viewer reads.
+dashboard's log viewer reads. A message is kept up to 4,000 characters.
 
 ## Relocation
 

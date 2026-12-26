@@ -25,12 +25,11 @@ vi.mock('../../../../server/storage', async () => {
           name: string
           ext: string
           data: ArrayBuffer
-          contentType: string
         },
       ) => {
         bucket.objects.set(`${input.game}/${input.type}/${input.name}/latest.${input.ext}`, {
           bytes: new Uint8Array(input.data),
-          contentType: input.contentType,
+          contentType: `image/${input.ext}`,
         })
         return { version: 1, versionedKey: 'k', latestKey: 'l' }
       },
@@ -44,7 +43,7 @@ import type { HostedCall } from '../../../../shared/hosted/calls'
 import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import { PICTURE_SCHEMA } from '../../../../test/pictureParameters'
-import type { RunRoleDependencies } from '../../../generation/server/roles/runRole'
+import type { LocalJob, RunRoleDependencies } from '../../../generation/server/roles/runRole'
 import { PlaygroundRepository } from './repository'
 import { playgroundRoutes, runInputRoutes } from './routes'
 import type { PlaygroundApp } from './types'
@@ -125,7 +124,7 @@ beforeEach(() => {
   bucket = { objects: new Map() }
   ids = 0
   calls = new Map()
-  const local = new Map<string, { status: string; lastError: string | null; gameId: string }>()
+  const local = new Map<string, LocalJob>()
   dependencies = {
     // The global defaults the studio runs today: a hosted Change and Generate, a local Remove.
     roles: {
@@ -133,7 +132,12 @@ beforeEach(() => {
       overrides: async () => [],
     },
     enqueueLocal: vi.fn<RunRoleDependencies['enqueueLocal']>(async (input) => {
-      local.set(input.jobId, { status: 'queued', lastError: null, gameId: input.gameId })
+      local.set(input.jobId, {
+        status: 'queued',
+        lastError: null,
+        gameId: input.gameId,
+        maker: 'member:webber',
+      })
     }),
     putInput: vi.fn(async (key: string, bytes: Uint8Array, contentType: string) => {
       bucket.objects.set(key, { bytes, contentType })
@@ -208,6 +212,7 @@ describe('the Playground thread', () => {
       status: 'done',
       lastError: null,
       gameId: PLAYGROUND_PROJECT_ID,
+      maker: 'member:webber',
     })
     const [settled] = await thread(app)
     expect(settled).toMatchObject({
@@ -226,6 +231,7 @@ describe('the Playground thread', () => {
         status,
         lastError,
         gameId: PLAYGROUND_PROJECT_ID,
+        maker: 'member:webber',
       })
     job('failed', 'sd-cli crashed')
     expect((await thread(app))[0]).toMatchObject({ status: 'failed', error: 'sd-cli crashed' })
@@ -284,6 +290,7 @@ describe('the Playground thread', () => {
       status: 'done',
       lastError: null,
       gameId: PLAYGROUND_PROJECT_ID,
+      maker: 'member:webber',
     })
 
     expect((await thread(app))[0]).toMatchObject({ status: 'done', width: 1200, height: 896 })
@@ -368,7 +375,8 @@ describe('the Playground thread', () => {
 describe('the run input route', () => {
   it('serves a local run its input only while its job is in flight', async () => {
     const app = makeApp()
-    bucket.objects.set(`${PLAYGROUND_PROJECT_ID}/run-inputs/run-9-picture`, {
+    const file = `picture-${'0a'.repeat(16)}`
+    bucket.objects.set(`${PLAYGROUND_PROJECT_ID}/run-inputs/run-9-${file}`, {
       bytes: PICTURE,
       contentType: 'image/png',
     })
@@ -376,14 +384,16 @@ describe('the run input route', () => {
       status: 'claimed',
       lastError: null,
       gameId: PLAYGROUND_PROJECT_ID,
+      maker: 'member:webber',
     })
-    expect((await app.request('/run-input/run-9/picture', {}, env())).status).toBe(200)
+    expect((await app.request(`/run-input/run-9/${file}`, {}, env())).status).toBe(200)
     vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
       status: 'done',
       lastError: null,
       gameId: PLAYGROUND_PROJECT_ID,
+      maker: 'member:webber',
     })
-    expect((await app.request('/run-input/run-9/picture', {}, env())).status).toBe(404)
+    expect((await app.request(`/run-input/run-9/${file}`, {}, env())).status).toBe(404)
     expect((await app.request('/run-input/run-9/secret', {}, env())).status).toBe(404)
   })
 })

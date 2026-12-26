@@ -6,25 +6,18 @@
  */
 
 import { Hono, type Context } from 'hono'
-import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
-import { SANDBOX_HEADERS, SVG_CONTENT_TYPE } from '../../../../server/storage/sandboxHeaders'
+import { ownerCacheHeaders } from '../../../../server/storage/cacheHeaders'
+import { serveLatest } from '../../../../server/storage/serveObject'
 import { messageOf, PictureFormat } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
-import { runInputKey, runInputUrl } from '../../../generation/server/roles/runRole'
+import { RunInputs } from '../../../generation/server/roles/runInputs'
 import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import { svgViewOf, type StoredPlaygroundSvg } from './svgRepository'
 import type { PlaygroundApp } from './types'
 
 const GAME = PLAYGROUND_PROJECT_ID
-
-/** How a drawing is answered: as SVG, but sandboxed, never sniffed, and saved rather than shown. */
-const DRAWING_HEADERS = {
-  ...SANDBOX_HEADERS,
-  'Content-Type': SVG_CONTENT_TYPE,
-  'Cache-Control': 'private, max-age=31536000, immutable',
-} as const
 
 /** Where a run's drawing lands: the completion route's `<game>/<kind>/<jobId>`. */
 const svgAssetKey = (id: string): string => `${GAME}/svg/${id}`
@@ -94,7 +87,11 @@ export const svgRoutes = new Hono<PlaygroundApp>()
     if ('error' in model) return c.json({ error: model.error }, model.status)
     const dependencies = c.get('svgDependencies')
     const id = c.get('newId')()
-    const pictureKey = runInputKey(GAME, id, 'picture')
+    const { storageKey: pictureKey, url: imageUrl } = RunInputs.place(
+      dependencies.origin,
+      { gameId: GAME, runId: id },
+      'picture',
+    )
     await dependencies.putInput(
       pictureKey,
       picture.bytes,
@@ -122,7 +119,7 @@ export const svgRoutes = new Hono<PlaygroundApp>()
         prompt: '',
         task: {
           kind: 'svg',
-          imageUrl: runInputUrl(dependencies.origin, id, 'picture'),
+          imageUrl,
           temperature: temperature.value,
           ext: SVG_EXTENSION,
         },
@@ -165,12 +162,14 @@ export const svgRoutes = new Hono<PlaygroundApp>()
     const stored = await c.get('svgRepository').get(c.get('uid'), id)
     const svg = stored ? await settled(c, stored) : null
     if (!svg?.assetKey) return c.json({ error: 'not found' }, 404)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, svg.assetKey)
-    if (!object) {
+    const drawing = await serveLatest(c.env.STUDIO_ASSETS, svg.assetKey, {
+      cacheHeaders: ownerCacheHeaders,
+      drawing: true,
+    })
+    if (!drawing) {
       telemetry.incident('playground', 'svg drawing missing from storage', { svgId: id })
       return c.json({ error: 'the drawing is missing from storage' }, 404)
     }
-    return new Response(object.body, {
-      headers: { ...DRAWING_HEADERS, 'Content-Disposition': `attachment; filename="${id}.svg"` },
-    })
+    drawing.headers.set('Content-Disposition', `attachment; filename="${id}.svg"`)
+    return drawing
   })

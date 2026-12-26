@@ -7,6 +7,7 @@ Everything the UI does goes through the public API, so agents and connected apps
 - Base path `/api/v1`; JSON in and out; files as multipart in and as streams out.
 - Callers: a member's session (cookie), an agent token, an app token (Bearer); one middleware resolves all three.
 - Every route names its scope; a token without it is refused `403` with `{ error, code: "scope_missing", scope }`.
+- A route that names none is closed to app tokens ([What an app reaches](#what-an-app-reaches)).
 - Errors are `{ error, code }` with a stable `code`; a transient infrastructure failure is `503` with `Retry-After`.
 - Lists page by cursor (`?cursor=`, `limit` up to 100) and answer `{ items, nextCursor }`.
 - A breaking change makes `/api/v2`; `/api/v1` keeps working until no caller used it for 30 days.
@@ -20,6 +21,8 @@ Everything the UI does goes through the public API, so agents and connected apps
 | Assets       | `GET /assets`, `GET /assets/:id`, `GET /assets/:id/versions/:n`, `POST /assets`                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `assets:read`, `assets:write`      |
 | Library      | `GET /library/items?kind=&maker=&words=&cursor=&limit=`, `GET /library/bursts` (the same query), `GET /library/items/:id`, `GET /library/items/:id/file`, `GET /library/items/:id/face`                                                                                                                                                                                                                                                                                                                                          | `assets:read`                      |
 | Review       | `POST /review/items` (asset, title, model), `GET /review/items?asset=`, `GET /review/queues`, `GET /review/queues/:id/next?skip=`, `POST /review/verdicts`, `DELETE /review/verdicts/:id`                                                                                                                                                                                                                                                                                                                                        | `review:read`, `review:write`      |
+| Audition     | `GET /audition/games`, `POST` (answers its key once), `GET /audition/games/:id`, `POST …/key`, `GET …/files/:file`, `POST …/takes`, `PUT …/sounds/:moment`, `GET …/people`, `PUT` and `DELETE …/people/:memberId`; [audition.md](../010-audition/audition.md)                                                                                                                                                                                                                                                                    |
+| Audition key | A game's own key, not a session: `POST /audition/push/look`, `PUT /audition/push/files/:file`, `POST /audition/push`, `GET /audition/pull`, `GET /audition/pull/files/:file`                                                                                                                                                                                                                                                                                                                                                     |
 | Content sets | `GET /content-sets`, `POST /content-sets`, `POST /content-sets/:id/moves`                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `content:read`, `content:write`    |
 | Models       | `GET /models`, `GET /roles`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `models:read`                      |
 | Workers      | `GET /workers`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `workers:read`                     |
@@ -68,7 +71,20 @@ Everything the UI does goes through the public API, so agents and connected apps
   `409`, until a job makes the asset again under its name.
 - `POST /music/jobs/:id/cover` draws a picture for a song that has none (`202 { job }`); a song that has one, or whose
   picture is being drawn, is `409`.
-- Files are answered sandboxed (`Content-Security-Policy: sandbox`, `nosniff`), a drawing as `image/svg+xml`.
+- Files are answered as every asset is ([Asset files](#asset-files)), a drawing as `image/svg+xml`.
+
+## What an app reaches
+
+- A connected app acts for a member with the scopes the owner approved, and reads and changes only what the member
+  shares with the team. What is the member's alone is no app's, whatever its scopes, its server token included.
+- The member's alone are every brainstorm, their Playground (what they put in, and their runs with their failures), their
+  favourites, and their agents' access.
+- One rule says it for every module (`studioModule`): a module names the groups an app reaches and the scopes they
+  take (`appRoutes`). Every other group is closed, and so is a module that says nothing.
+- A closed route answers an app `403` with `code: "members_only"`, the same whether or not the thing it names exists.
+- Open to apps are generation, music, sound, the Library and the hosted providers' spend, without the favourites.
+- The queue and the Library are the team's: an app reads there what every member reads, the jobs and the finished assets
+  of the Playground among them. The picture a member put in for a 3D model stays theirs.
 
 ## Projects
 
@@ -78,22 +94,69 @@ Everything the UI does goes through the public API, so agents and connected apps
   read it in every offer, and production rows copy across unchanged. Answers carry the stored names.
 - An asset key starts with its project: `<project>/<kind>/<name>/latest.<ext>`.
 
+## Asset files
+
+- The studio decides what an asset is, from its extension and its first bytes; the type its sender names counts for
+  nothing.
+- It keeps pictures (`webp`, `png`, `jpg`, `jpeg`, `gif`), sounds (`wav`, `mp3`, `ogg`), films (`mp4`, `webm`), 3D models
+  (`glb`), converted models (`onnx`) and, under the kind `svg` only, passive drawings (`svg`). Anything else is
+  refused `415` with the reason.
+- An `onnx` or `svg` file is kept as opaque bytes (`application/octet-stream`).
+- The parts of an asset key hold one shape, on an upload, a worker's result, a queued job and a rollback, else `400`:
+  project `[a-zA-Z0-9_-]{1,64}`, kind `[a-z][a-z0-9_]{0,31}`, name `[a-zA-Z0-9._-]{1,128}` (never `.` or `..`),
+  extension `[a-zA-Z0-9]{1,16}`.
+- One function (`serveObject`) answers every stored file, on the public download and on the signed-in routes. A type the
+  studio does not keep is answered as opaque bytes; every answer says `X-Content-Type-Options: nosniff`; every file but a
+  sound or a film carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`.
+- What is stored is private until this page names it open. Open is a finished asset's file and nothing else:
+  `<project>/<kind>/<name>/latest.<ext>` or `v<number>.<ext>`, of a project that is neither
+  [private](#private-projects) nor [the owner's](#the-owners-projects). A run's inputs, an asset's `_meta.json` (it
+  names who made each version), a kept poster and every kind of file added later are read through a signed-in route
+  that says who may.
+
 ## Asset reads
 
-- A file download (`GET /api/v1/generation/assets/<key>`) needs no credential: its key is the capability.
+- The download of an open file (`GET /api/v1/generation/assets/<key>`, and the same under `/music` and `/sfx`) needs no
+  credential: its key is the capability. One rule (`OpenAsset`) judges the very key that is read; any other address,
+  however it is written, is `404`, the same whether something lies there or not.
+- An open file's address never leads to a private one.
 - A job files its result under its id, a random UUID unless the caller names the job; an upload under the name
   its uploader gives. Nothing secret goes under a name a caller chose.
-- Released studio-workers fetch job inputs (init, mask and reference pictures) by URL without a credential;
+- Released studio-workers fetch job inputs (init, mask and reference pictures) by URL without a credential: a run's own
+  through its [run-input address](../009-generation/generation-queue.md#run-inputs), a finished asset by its key;
   member-only downloads would break every released worker, so downloads stay capability reads.
 - A download answers one byte range (`Range: bytes=a-b`, `a-`, `-n`) with `206` and its `Content-Range`, so a
   player seeks in a song without fetching it from the start; a range past the end is `416`, several ranges or a
   malformed header get the whole file. Every download says `Accept-Ranges: bytes`.
 - Listings, versions, metadata and uploads need a member, an agent or an app token.
-- Keys under a private-asset policy (Brainstorming pictures, benchmark sources) are never served by the public
-  download; their owners read them through an authenticated route.
 - Connected apps get approved assets pushed to their destination; they never read the studio's downloads.
 - A worker release that sends its token on downloads from its own studio lets downloads become worker-or-member
   reads; until every worker runs it, capability reads stay.
+
+## Private projects
+
+- `brainstorm` (Brainstorming's pictures), `_bench` (the benchmark's) and `audition` (sounds made for a game) are
+  private: a job there, its words and its files are its maker's alone. The maker is the member who queued it, their
+  agents included, or the connected app whose token did; an app never reads a member's.
+- To everybody else, the owner included, its id answers as one that does not exist: reading, replacing, retrying,
+  cancelling and resolving the job, reading its run, and uploading, listing or rolling back its file.
+- A run is private wherever it ran: a call to a hosted provider keeps its maker as a job does.
+- The queue shows others such a job while a machine is or is about to be busy with it, as a private run
+  (`isPrivate`): its project, kind, model, machine, state and times, without its words, error, file or id.
+  `GET /workers` names it `private`.
+- Its files are never open, sent to review or delivered by hand, and its runs never stand in the Library. Its maker
+  reads a file by its job, `GET /jobs/:id/file`.
+- A job there without a known maker is nobody's to read.
+
+## The owner's projects
+
+- A project whose name ends in `-audition` is the studio's owner's, whoever queued its jobs: the owner in person reads
+  its jobs, their words and its files, and nobody else does, the owner's own agents included.
+- To everybody else its sounds and songs stand in no list and in no search of the Library, and an id of one answers as
+  one that does not exist. The queue shows its busy jobs as private runs.
+- Its files have no open address. The owner hears them in the Library.
+- Making something there is refused to everybody else with `403 owner_only`.
+- One rule says which projects these are (`OwnersProjects`), by the ending of the name alone.
 
 ## SDK
 

@@ -209,9 +209,13 @@ The words are written by a language model on Workers AI, called by the studio Wo
   checked as strictly.
   An answer that does not read is asked for again once, then once from the second model, then the
   part fails (`wordsUnreadable`).
-- **Budget**: every call records the neurons Workers AI reports for it. A day's calls (UTC) may
-  spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
-  (`wordsBudgetSpent`) until the next day, and the top bar says so. An expansion (directions, two
+- **Budget**: every call is written down before it goes out, with the most neurons it can spend, in one
+  statement with the look at the budget and the rate; calls asked for at once so count each other. Its
+  answer sets it right with the neurons Workers AI reports; a call that ran out of time keeps the most.
+  A day's calls (UTC) may spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
+  (`wordsBudgetSpent`) until the next day, and the top bar says so. The free neurons are the account's, so Audition's
+  "Other words" and the names of songs are counted in the same sum and stop at the same line; a song is then named by
+  its description. An expansion (directions, two
   lenses, four ideas) costs about 136 neurons, so the budget is about 66 expansions a day.
 - **Rate**: an operator may make 60 calls a minute; the next is refused (`wordsTooFast`).
 - **Development and tests** never call Workers AI: a local studio (`MODE=development`, no `AI`
@@ -277,9 +281,10 @@ The budgets hold with two workers online that hold the picture model warm and wh
 nothing else. They rest on these:
 
 - **Few round trips.** A part's route reads the query with its brainstorm in one statement, runs its
-  other reads together (the claim, the tree the words are told about, the words' rate and budget, the
-  picture model and room), writes its rows and settles its part in one batch, and answers from the
-  rows it wrote. The directions wait on five D1 round trips, 0.19 s before the words model is called.
+  other reads together (the claim, the tree the words are told about, the picture model and room), writes
+  the words' call down under its rate and budget, writes its rows and settles its part in one batch, and
+  answers from the rows it wrote. The directions wait on six D1 round trips of about 0.04 s, four of them
+  before the words model is called.
   The page and the CLI read the view while the focus is being set, and show each part's answer at
   once instead of reading the view again. Every picture and queue read finds its rows through an
   index (migration 0083; `OWNED_BY`).
@@ -340,7 +345,8 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
 - Every studio operator may use Brainstorming (an admin, or a creator of any game); it needs no game
   role, as it belongs to no game.
 - A brainstorm is private to the operator who started it: every route reads and writes the caller's
-  own rows only, and another operator's id answers `404`.
+  own rows only, and another operator's id answers `404`. Its picture jobs and their files keep that promise on the
+  queue's and the assets' routes ([private projects](../003-system-architecture/public-api.md#private-projects)).
 - Agents use it through the studio CLI (`yarn studio brainstorm ...`,
   [agent access](./agent-access.md#commands)).
 - A query is 3 to 500 characters. A brainstorm holds at most 500 queries; an operator at most 100

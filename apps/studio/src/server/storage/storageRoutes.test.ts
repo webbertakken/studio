@@ -108,7 +108,7 @@ describe('GET /assets/:game/:type/:name/latest.* (public download)', () => {
     const app = new Hono().route('/', assetDownloadRoutes)
 
     const response = await app.request(
-      '/assets/findTheDifferences/served-left/some-id/latest.webp',
+      '/assets/findTheDifferences/image/some-id/latest.webp',
       {},
       { STUDIO_ASSETS: { get } },
     )

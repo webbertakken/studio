@@ -29,7 +29,7 @@ export type NewHostedCall = Pick<
   | 'estimateMicroUsd'
   | 'month'
   | 'createdAt'
->
+> & { readonly maker: string }
 
 export type HostedProviderCap = {
   readonly provider: HostedProvider
@@ -62,6 +62,7 @@ type CallRow = {
   mode: HostedCall['mode']
   gameId: string
   requestedBy: string
+  maker: string | null
   assetName: string
   status: HostedCallStatus
   reason: HostedCall['reason']
@@ -88,7 +89,7 @@ const SPEND_SQL = `COALESCE(SUM(CASE WHEN status = 'refused' THEN 0
   WHEN costMicroUsd IS NULL THEN estimateMicroUsd ELSE costMicroUsd END), 0)`
 
 const INSERT_COLUMNS =
-  'id, provider, modelId, endpoint, mode, gameId, requestedBy, assetName, status, reason, error, estimateMicroUsd, costMicroUsd, month, createdAt'
+  'id, provider, modelId, endpoint, mode, gameId, requestedBy, assetName, status, reason, error, estimateMicroUsd, costMicroUsd, month, createdAt, maker'
 
 export class HostedRepository {
   private readonly database: HostedDatabase
@@ -105,7 +106,7 @@ export class HostedRepository {
     await this.database
       .prepare(
         `INSERT OR IGNORE INTO studioHostedCalls (${INSERT_COLUMNS})
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'submitted', NULL, NULL, ?9, NULL, ?10, ?11
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'submitted', NULL, NULL, ?9, NULL, ?10, ?11, ?12
          WHERE ((SELECT ${SPEND_SQL} FROM studioHostedCalls WHERE provider = ?2 AND month = ?10) + ?9)
            * ${EUR_PER_USD} <= (SELECT capCents FROM studioHostedProviders WHERE provider = ?2) * 10000`,
       )
@@ -121,6 +122,7 @@ export class HostedRepository {
         call.estimateMicroUsd,
         call.month,
         call.createdAt,
+        call.maker,
       )
       .run()
     const stored = await this.get(call.id)
@@ -132,7 +134,7 @@ export class HostedRepository {
     await this.database
       .prepare(
         `INSERT OR IGNORE INTO studioHostedCalls (${INSERT_COLUMNS}, settledAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'refused', ?, ?, ?, 0, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'refused', ?, ?, ?, 0, ?, ?, ?, ?)`,
       )
       .bind(
         call.id,
@@ -148,6 +150,7 @@ export class HostedRepository {
         call.estimateMicroUsd,
         call.month,
         call.createdAt,
+        call.maker,
         call.createdAt,
       )
       .run()

@@ -47,7 +47,7 @@ import {
   type StoredQuery,
 } from './rows'
 import type { BrainstormApp } from './types'
-import { Words, type WordsAdmission, type WordsDependencies, type WordsRefusal } from './words'
+import { Words, type WordsDependencies, type WordsRefusal } from './words'
 
 type PartContext = Context<BrainstormApp>
 
@@ -68,15 +68,12 @@ const wordsDependencies = (c: PartContext): WordsDependencies => ({
   newId: c.get('newId'),
 })
 
-const admit = (c: PartContext, query: StoredQuery) => Words.admit(wordsDependencies(c), query.uid)
-
 const writeWords = (
   c: PartContext,
   query: StoredQuery,
   request: WordsRequest,
   context: WordsContext,
-  admission: WordsAdmission,
-) => Words.write(wordsDependencies(c), query.uid, request, context, admission)
+) => Words.write(wordsDependencies(c), query.uid, request, context)
 
 /**
  * Claim a part. `won` when this request writes it; otherwise the answer to give: the stored part
@@ -162,10 +159,7 @@ export const partRoutes = new Hono<BrainstormApp>()
     const repository = c.get('brainstormRepository')
     const more = (await bodyFields(c.req)).more === true
     if (!more && query.directionsState === 'done') return storedDirections(c, query)
-    const [tree, admission] = await Promise.all([
-      repository.treeOf(query, query.id),
-      admit(c, query),
-    ])
+    const tree = await repository.treeOf(query, query.id)
     if (tree.size + DIRECTIONS_PER_SET > MAX_QUERIES) return refuse(c, 'queryLimit')
     const claimed = await claim(c, query, 'directions', more ? 'more' : 'write')
     if (claimed === 'stored') return storedDirections(c, query)
@@ -173,7 +167,7 @@ export const partRoutes = new Hono<BrainstormApp>()
     if (claimed === 'notReady') return refuse(c, 'partNotReady')
     // Under the claim no other request writes these directions, so the sets read now stay true.
     const [written, earlier] = await Promise.all([
-      writeWords(c, query, { call: 'directions' }, contextOf(tree, query.text), admission),
+      writeWords(c, query, { call: 'directions' }, contextOf(tree, query.text)),
       more ? repository.directionsOf(query.uid, query.id) : [],
     ])
     if (!written.ok) return failPart(c, query, 'directions', written.violation, more)
@@ -211,12 +205,11 @@ export const partRoutes = new Hono<BrainstormApp>()
     if (lens === null) return refuse(c, 'invalidQuery', 'A lens is wide or deep.')
     const again = body.again === true
     if (!again && query[`${lens}State`] === 'done') return storedLens(c, query, lens)
-    const [claimed, modelId, room, tree, admission] = await Promise.all([
+    const [claimed, modelId, room, tree] = await Promise.all([
       claim(c, query, lens, again ? 'again' : 'write'),
       pictureModelOf(c, brainstorm),
       pictureRoomFor(repository, query.uid, PICTURES_PER_LENS),
       repository.treeOf(query, query.id),
-      admit(c, query),
     ])
     if (claimed === 'stored') return storedLens(c, query, lens)
     if (claimed === 'writing') return c.json({ state: 'writing' as const, pictures: [] }, 202)
@@ -232,7 +225,6 @@ export const partRoutes = new Hono<BrainstormApp>()
       query,
       { call: 'pictures', lens },
       contextOf(tree, query.text),
-      admission,
     )
     if (!written.ok) return failPart(c, query, lens, written.violation, again)
     if (again)
@@ -272,10 +264,9 @@ export const partRoutes = new Hono<BrainstormApp>()
       return refuse(c, 'invalidQuery', 'Ideas belong to directions.')
     const repository = c.get('brainstormRepository')
     if (query.ideasState === 'done') return storedIdeas(c, query)
-    const [claimed, tree, admission, modelId] = await Promise.all([
+    const [claimed, tree, modelId] = await Promise.all([
       claim(c, query, 'ideas', 'write'),
       repository.treeOf(query, parentId),
-      admit(c, query),
       pictureModelOf(c, brainstorm),
     ])
     if (claimed === 'stored') return storedIdeas(c, query)
@@ -290,7 +281,6 @@ export const partRoutes = new Hono<BrainstormApp>()
       query,
       { call: 'ideas', direction: `${query.title}: ${query.text}` },
       contextOf(tree, tree.baseText),
-      admission,
     )
     if (!written.ok) return failPart(c, query, 'ideas', written.violation, false)
     const ideas = ideasWritten(written.value)
@@ -381,12 +371,11 @@ export const galleryRoutes = new Hono<BrainstormApp>().post('/queries/:id/angles
   if ((await claim(c, query, 'gallery', 'grow')) !== 'won')
     return c.json({ state: 'writing' as const, pictures: [] }, 202)
   // Under the claim no other request writes takes, so the ones read now stay true.
-  const [takes, modelId, room, tree, admission] = await Promise.all([
+  const [takes, modelId, room, tree] = await Promise.all([
     repository.pictures.takeRowsOf(query.uid, query.id),
     pictureModelOf(c, brainstorm),
     pictureRoomFor(repository, query.uid, ANGLES_PER_CALL * TAKES_PER_ANGLE),
     repository.treeOf(query, query.id),
-    admit(c, query),
   ])
   const settleWith = (code: string | null) =>
     repository.settlePart(query, 'gallery', takes.length > 0 ? 'done' : 'failed', code)
@@ -404,7 +393,6 @@ export const galleryRoutes = new Hono<BrainstormApp>().post('/queries/:id/angles
     query,
     { call: 'angles', taken: taken.map((take) => take.direction) },
     contextOf(tree, query.text),
-    admission,
   )
   if (!written.ok) {
     await settleWith(written.violation.code)

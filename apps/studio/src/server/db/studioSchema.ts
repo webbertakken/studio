@@ -50,6 +50,8 @@ export const studioAgentLogins = sqliteTable(
     deviceCodeHash: text('deviceCodeHash').notNull(),
     userCode: text('userCode').notNull(),
     label: text('label').notNull(),
+    /** The town and country the request came from; never its IP address. */
+    askedFrom: text('askedFrom'),
     /** pending | approved | denied | spent; expired is derived from `expiresAt`. */
     status: text('status').notNull(),
     /** The approving (or denying) operator. */
@@ -59,7 +61,10 @@ export const studioAgentLogins = sqliteTable(
     expiresAt: text('expiresAt').notNull(),
     decidedAt: text('decidedAt'),
   },
-  (table) => [index('idx_studioAgentLogins_userCode').on(table.userCode)],
+  (table) => [
+    index('idx_studioAgentLogins_userCode').on(table.userCode),
+    index('idx_studioAgentLogins_status_expiresAt').on(table.status, table.expiresAt),
+  ],
 )
 
 /** The studio audit log (migration 0045): one row per audited change. */

@@ -56,6 +56,7 @@ import {
 import { CAPABILITY_REGISTRY, isSubset, missingFrom } from '../../../../shared/types/capabilities'
 import { isTextOnlyLlmModel } from '../../../../shared/types/languageModels'
 import { MusicLimits } from '../../../../shared/types/music'
+import { SoundLimits } from '../../../../shared/types/sound'
 import { resolveHuggingFaceModel } from '../huggingFace'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import type { GraphicsApp } from '../types'
@@ -248,8 +249,10 @@ function sa3DefaultsErrors(model: ModelInput): string[] {
     errors.push(`an sa3-cpp model needs one file of each role: ${doubled.join(', ')} doubled`)
   }
   const maxSeconds = model.cliDefaults?.maxSeconds
-  if (typeof maxSeconds !== 'number' || !(maxSeconds > 0)) {
-    errors.push('cliDefaults.maxSeconds (the longest sound) is required for engine sa3-cpp')
+  if (typeof maxSeconds !== 'number' || !(maxSeconds > 0) || maxSeconds > SoundLimits.maxSeconds) {
+    errors.push(
+      `cliDefaults.maxSeconds (the longest sound, at most ${SoundLimits.maxSeconds}) is required for engine sa3-cpp`,
+    )
   }
   return errors
 }
@@ -537,7 +540,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
     const kind = memberOf(WORKER_TASK_KINDS, row.kind)
     if (kind === null) return c.json({ error: `model "${id}" has an unknown kind` }, 400)
     const verification = buildVerificationTask(kind, id, new URL(c.req.url).origin)
-    const jobId = `verify-${id}-${Date.now()}`
+    const jobId = `verify-${id.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 100)}-${Date.now()}`
     // A verification job needs at least what the model itself needs (a mesh model's whole budget).
     const vramGbEstimate = Math.max(verification.vramGbEstimate, row.vramGbEstimate)
     await database
@@ -567,6 +570,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
             vramGbEstimate,
             kind,
             modelSource: JSON.stringify(modelSource),
+            taskInput: null,
           }),
         )
       } catch {
@@ -577,6 +581,7 @@ export const modelsRoutes = new Hono<GraphicsApp>()
           vramGbEstimate,
           kind,
           modelSource: JSON.stringify(modelSource),
+          taskInput: null,
         })
       }
     }

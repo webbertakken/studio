@@ -23,6 +23,8 @@ declare module '@tanstack/react-router' {
     titleHidden?: boolean
     /** The page fills the room edge to edge: a connected app's frame. */
     bleed?: boolean
+    /** The page fills the screen beside the navigation and brings its own heading. */
+    ownHead?: boolean
   }
 }
 
@@ -161,18 +163,23 @@ export const Shell = ({
 }) => {
   const { title, hidden } = usePageTitle()
   const bleed = useMatches({ select: (matches) => matches.some((match) => match.staticData.bleed) })
+  const ownHead = useMatches({
+    select: (matches) => matches.some((match) => match.staticData.ownHead),
+  })
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to the page
       </a>
       <Rail profile={profile} apps={apps} />
-      <PhoneBar title={title} />
+      {ownHead ? null : <PhoneBar title={title} />}
       <main className="main" id="main" tabIndex={-1}>
-        <header className="page-bar">
-          <h1 className={hidden ? 'visually-hidden' : 'type-headline'}>{title}</h1>
-        </header>
-        <div className="page" data-bleed={bleed || undefined}>
+        {ownHead ? null : (
+          <header className="page-bar">
+            <h1 className={hidden ? 'visually-hidden' : 'type-headline'}>{title}</h1>
+          </header>
+        )}
+        <div className="page" data-bleed={bleed || ownHead || undefined}>
           {children}
         </div>
         <NowPlayingBar />

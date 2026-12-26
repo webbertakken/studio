@@ -1,37 +1,18 @@
-// Rules: information-architecture.md (Jobs, Machines, Models; States).
+// Rules: information-architecture.md (Machines, Models; States).
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { GlobalJobView, PendingWorkerView, WorkerView } from '../../../shared/types/worker'
-import { Jobs, runStateOf, runTitleOf } from './Jobs'
+import type { WorkerView } from '../../../shared/types/worker'
+import type { GenerationApi } from './generationApi'
 import { Machines, machinesSentence, takesWork } from './Machines'
 import { candidatesFor, Models, routeWords } from './Models'
 
 const now = new Date('2026-12-12T12:00:00Z')
 const ok = { ok: true as const, value: null }
-
-const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
-  id: 'job-1',
-  gameId: 'adhoc',
-  kind: 'image',
-  model: 'z-image-turbo',
-  vramGbEstimate: 8,
-  status: 'done',
-  attempts: 1,
-  claimedBy: 'w1',
-  claimedAt: null,
-  startedAt: null,
-  completedAt: null,
-  updatedAt: '2026-12-12T11:56:00Z',
-  lastError: null,
-  prompt: 'A misty harbour',
-  progress: null,
-  resultPath: null,
-  resolvedAt: null,
-  resolvedBy: null,
-  resolution: null,
-  ...overrides,
-})
+const people = [
+  { id: 'u-webber', name: 'Webber', email: 'webber@studio.test' },
+  { id: 'u-ana', name: 'Ana', email: 'ana@studio.test' },
+]
 
 const machine = (overrides: Partial<WorkerView>): WorkerView => ({
   id: 'w1',
@@ -52,148 +33,6 @@ const machine = (overrides: Partial<WorkerView>): WorkerView => ({
   ...overrides,
 })
 
-describe('Jobs', () => {
-  it('reads every queue status as a run state', () => {
-    expect(runStateOf('claimed')).toBe('running')
-    expect(runStateOf('pending')).toBe('waiting')
-    expect(runStateOf('queued')).toBe('waiting')
-    expect(runStateOf('done')).toBe('done')
-    expect(runStateOf('failed')).toBe('failed')
-  })
-
-  it('names a run by its prompt, else its kind', () => {
-    expect(runTitleOf({ prompt: '  ', kind: 'sound' })).toBe('Sound')
-    expect(runTitleOf({ prompt: 'A fox', kind: 'image' })).toBe('A fox')
-  })
-
-  it('names a failed run’s reason and runs it again', async () => {
-    const api = { retry: vi.fn(async () => ok), cancel: vi.fn(async () => ok) }
-    const onChanged = vi.fn(async () => undefined)
-    render(
-      <Jobs
-        jobs={[job({ status: 'failed', lastError: 'Out of memory' })]}
-        machines={[machine({})]}
-        api={api}
-        onChanged={onChanged}
-        now={now}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-    expect(screen.getByText('Out of memory')).toBeDefined()
-    expect(screen.getByText(/Ad hoc · z-image-turbo · on PCWebber · 4 min ago/)).toBeDefined()
-    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
-    expect(api.retry).toHaveBeenCalledWith('job-1')
-    expect(onChanged).toHaveBeenCalled()
-  })
-
-  it('filters by state and teaches when nothing matches', async () => {
-    render(
-      <Jobs
-        jobs={[
-          job({ id: 'a', status: 'done' }),
-          job({ id: 'b', status: 'queued', prompt: 'Waits' }),
-        ]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn(async () => ok) }}
-        onChanged={vi.fn(async () => undefined)}
-        now={now}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-    await userEvent.click(screen.getByRole('radio', { name: /Waiting/ }))
-    const rows = within(screen.getByRole('list', { name: 'Runs' })).getAllByRole('listitem')
-    expect(rows).toHaveLength(1)
-    expect(within(rows[0]!).getByRole('button', { name: 'Cancel' })).toBeDefined()
-    await userEvent.click(screen.getByRole('radio', { name: /Failed/ }))
-    expect(screen.getByText(/No runs match/)).toBeDefined()
-  })
-
-  it('hides resolved failures behind a switch', async () => {
-    const onShowResolved = vi.fn()
-    render(
-      <Jobs
-        jobs={[]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        showResolved={false}
-        onShowResolved={onShowResolved}
-      />,
-    )
-    const toggle = screen.getByRole('switch', { name: 'Show resolved failures' })
-    expect(toggle).toHaveProperty('checked', false)
-    await userEvent.click(toggle)
-    expect(onShowResolved).toHaveBeenCalledWith(true)
-  })
-
-  it('says who resolved a shown failure, when and why', () => {
-    render(
-      <Jobs
-        jobs={[
-          job({
-            status: 'failed',
-            lastError: 'no SVG in the output',
-            resolvedAt: '2026-12-12T10:00:00Z',
-            resolvedBy: 'Webber',
-            resolution: 'Fixed: sampled again',
-          }),
-        ]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        now={now}
-        showResolved
-        onShowResolved={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('switch', { name: 'Show resolved failures' })).toHaveProperty(
-      'checked',
-      true,
-    )
-    expect(screen.getByText('Resolved by Webber 2 h ago: Fixed: sampled again')).toBeDefined()
-  })
-
-  // generation-queue.md, "A job's stage".
-  it('says the stage a running job is in', () => {
-    render(
-      <Jobs
-        jobs={[
-          job({
-            status: 'claimed',
-            kind: 'mesh',
-            model: 'trellis2-ultrashape',
-            progress: { stage: 'refine', step: 2, steps: 3, at: '2026-12-12T11:55:00Z' },
-          }),
-        ]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        now={now}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-
-    expect(screen.getByText(/Refine, 2 of 3/u)).toBeDefined()
-  })
-
-  it('teaches the next step when there are no runs', () => {
-    render(
-      <Jobs
-        jobs={[]}
-        machines={[]}
-        api={{ retry: vi.fn(), cancel: vi.fn() }}
-        onChanged={vi.fn()}
-        showResolved={false}
-        onShowResolved={vi.fn()}
-      />,
-    )
-    expect(screen.getByText(/No runs yet/)).toBeDefined()
-  })
-})
-
 describe('Machines', () => {
   it('opens on one sentence of how many machines take work', () => {
     expect(machinesSentence([])).toMatch(/^No machines yet/)
@@ -206,63 +45,217 @@ describe('Machines', () => {
         machine({ status: 'idle' }),
       ]),
     ).toBe('Two of four machines are taking work.')
-    expect(takesWork(machine({ status: 'disabled' }))).toBe(false)
-  })
-
-  it('lets the owner let a machine join', async () => {
-    const join: PendingWorkerView = {
-      id: 'p1',
-      installId: 'i1',
-      machineName: 'UT180461',
-      username: 'ana',
-      label: null,
-      agentVersion: '0.4.46',
-      engine: 'torch',
-      vramTotalGb: 12,
-      vramThresholdGb: 10,
-      supportedModels: [],
-      sourceIp: '1.2.3.4',
-      userAgent: 'studio-worker',
-      status: 'pending',
-      requestedAt: '2026-12-12T11:00:00Z',
-      decidedAt: null,
-      decidedBy: null,
-      rejectionReason: null,
-      machineId: null,
-      sameMachineAs: [],
-    }
-    const api = {
-      approveJoin: vi.fn(async () => ok),
-      rejectJoin: vi.fn(async () => ok),
-      setPaused: vi.fn(async () => ok),
-    }
-    render(
-      <Machines
-        owner
-        machines={[machine({})]}
-        joins={[join]}
-        api={api}
-        onChanged={vi.fn(async () => undefined)}
-        now={now}
-      />,
+    expect(machinesSentence([machine({ paused: true }), machine({ status: 'offline' })])).toBe(
+      'None of two machines is taking work.',
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Let it join' }))
-    expect(api.approveJoin).toHaveBeenCalledWith('p1')
+    expect(takesWork(machine({ status: 'disabled' }))).toBe(false)
   })
 
   it('shows members the machines without controls', () => {
     render(
       <Machines
         owner={false}
-        machines={[machine({ currentJobId: 'job-1' })]}
+        machines={[machine({ currentJobId: 'job-1' }), machine({ id: 'w2', status: 'offline' })]}
         joins={[]}
-        api={{ approveJoin: vi.fn(), rejectJoin: vi.fn(), setPaused: vi.fn() }}
+        people={people}
+        api={{
+          approveJoin: vi.fn(),
+          rejectJoin: vi.fn(),
+          setPaused: vi.fn(),
+          setOwner: vi.fn(),
+          remove: vi.fn(),
+        }}
         onChanged={vi.fn()}
         now={now}
       />,
     )
     expect(screen.getByText('Running a job now.')).toBeDefined()
+    expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+// worker-pool.md, `DELETE /workers/:id`; information-architecture.md, Machines.
+describe('removing a machine', () => {
+  const gone = machine({ id: 'w9', machineName: 'bb-c9', status: 'offline' })
+
+  const renderMachines = (
+    machines: ReadonlyArray<WorkerView>,
+    remove: GenerationApi['remove'] = vi.fn(async () => ok),
+  ) => {
+    const onChanged = vi.fn(async () => undefined)
+    render(
+      <Machines
+        owner
+        machines={machines}
+        joins={[]}
+        people={people}
+        api={{
+          approveJoin: vi.fn(),
+          rejectJoin: vi.fn(),
+          setPaused: vi.fn(),
+          setOwner: vi.fn(),
+          remove,
+        }}
+        onChanged={onChanged}
+        now={now}
+      />,
+    )
+    return { remove, onChanged }
+  }
+
+  it.each([
+    ['takes work', machine({})],
+    ['is between jobs', machine({ status: 'idle' })],
+    ['has sharing switched off', machine({ status: 'disabled' })],
+    ['went offline with a job in its hands', machine({ status: 'offline', currentJobId: 'job-1' })],
+  ])('is not offered on a machine that %s', (_, present) => {
+    renderMachines([present])
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  })
+
+  it('is offered on an offline machine, a paused one too', () => {
+    renderMachines([gone, machine({ id: 'w2', status: 'offline', paused: true })])
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2)
+  })
+
+  it('asks once, says what happens, and changes nothing when the machine is kept', async () => {
+    const { remove, onChanged } = renderMachines([gone])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    const question = screen.getByRole('group', { name: 'Remove bb-c9' })
+    expect(question.textContent).toContain(
+      'Remove bb-c9? It leaves the studio. If it comes back, it asks to join again.',
+    )
+    expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Keep' }))
+    expect(remove).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove' }))
+    expect(remove).not.toHaveBeenCalled()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('removes that machine once the owner says so, and reads the machines again', async () => {
+    const { remove, onChanged } = renderMachines([machine({}), gone])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    const question = screen.getByRole('group', { name: 'Remove bb-c9' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+
+    expect(remove).toHaveBeenCalledExactlyOnceWith('w9')
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('says why when the studio refuses', async () => {
+    const { onChanged } = renderMachines(
+      [gone],
+      vi.fn(async () => ({
+        ok: false as const,
+        status: 403,
+        error: { error: 'Only the owner may do this', code: 'refused' as const },
+      })),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    const question = screen.getByRole('group', { name: 'Remove bb-c9' })
+    await userEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+
+    expect(screen.getByRole('alert').textContent).toBe('Only the owner may do this')
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('takes the question back when the machine returns while it is asked', async () => {
+    const props = {
+      owner: true,
+      joins: [],
+      people,
+      api: {
+        approveJoin: vi.fn(),
+        rejectJoin: vi.fn(),
+        setPaused: vi.fn(),
+        setOwner: vi.fn(),
+        remove: vi.fn(),
+      },
+      onChanged: vi.fn(async () => undefined),
+      now,
+    }
+    const { rerender } = render(<Machines {...props} machines={[gone]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    rerender(<Machines {...props} machines={[{ ...gone, status: 'online' }]} />)
+
+    expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined()
+
+    rerender(<Machines {...props} machines={[gone]} />)
+
+    expect(screen.queryByRole('group', { name: 'Remove bb-c9' })).toBeNull()
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+// worker-pool.md, Shared machines; information-architecture.md, Machines.
+describe('whose a machine is', () => {
+  const renderCard = (ownerUid: string | undefined, setOwner: GenerationApi['setOwner']) => {
+    const props = {
+      owner: true,
+      joins: [],
+      people,
+      api: {
+        approveJoin: vi.fn(),
+        rejectJoin: vi.fn(),
+        setPaused: vi.fn(),
+        setOwner,
+        remove: vi.fn(),
+      },
+      onChanged: vi.fn(async () => undefined),
+      now,
+    }
+    const cardOf = (uid: string | undefined) => (
+      <Machines {...props} machines={[machine(uid === undefined ? {} : { ownerUid: uid })]} />
+    )
+    const { rerender } = render(cardOf(ownerUid))
+    const field = screen.getByRole<HTMLSelectElement>('combobox', { name: 'PCWebber belongs to' })
+    return {
+      field,
+      shown: () => field.selectedOptions[0]?.textContent,
+      onChanged: props.onChanged,
+      now: (uid?: string) => rerender(cardOf(uid)),
+    }
+  }
+
+  it('is nobody’s until the owner says so, and may be given back', async () => {
+    const setOwner = vi.fn(async () => ok)
+    const card = renderCard(undefined, setOwner)
+    expect(card.shown()).toBe('Nobody')
+
+    await userEvent.selectOptions(card.field, 'Webber')
+    expect(setOwner).toHaveBeenLastCalledWith('w1', 'u-webber')
+    expect(card.onChanged).toHaveBeenCalledOnce()
+    card.now('u-webber')
+    expect(card.shown()).toBe('Webber')
+    expect(document.activeElement).toBe(card.field)
+
+    await userEvent.selectOptions(card.field, 'Nobody')
+    expect(setOwner).toHaveBeenLastCalledWith('w1', null)
+  })
+
+  it('goes back to what it was when the studio refuses, and says why', async () => {
+    const card = renderCard('u-ana', async () => ({
+      ok: false as const,
+      status: 404,
+      error: { error: 'No such member', code: 'refused' as const },
+    }))
+    await userEvent.selectOptions(card.field, 'Webber')
+    expect(screen.getByRole('alert').textContent).toBe('No such member')
+    expect(card.shown()).toBe('Ana')
+    expect(card.onChanged).not.toHaveBeenCalled()
+  })
+
+  it('names an owner who left the team as such', () => {
+    expect(renderCard('u-gone', vi.fn()).shown()).toBe('Somebody who left')
   })
 })
 

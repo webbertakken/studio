@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { webpOf } from '../../../server/test/mediaBytes'
 import type { LibraryItem, LibraryPage } from '../../../shared/library'
 import type { LibraryBurstPage } from '../../../shared/libraryBursts'
 import {
@@ -374,7 +375,7 @@ describe('the library', () => {
       `UPDATE graphicsJobs SET status = 'claimed', claimedBy = 'worker-again' WHERE id = 'app-again'`,
     )
     const form = new FormData()
-    form.set('image', new Blob(['made again']), 'result.webp')
+    form.set('image', new Blob([webpOf('made again')]), 'result.webp')
     form.set('ext', 'webp')
     const completed = await worker.request(
       '/graphics/api/workers/worker-again/jobs/app-again/complete',
@@ -383,7 +384,7 @@ describe('the library', () => {
     expect(completed.status).toBe(200)
     expect(await read()).toMatchObject({ wantsPoster: true, face: `${path}/face` })
     const face = await worker.request(`${path}/face`, { cookie })
-    expect(await face.text()).toBe('made again')
+    expect(await face.arrayBuffer()).toEqual(webpOf('made again'))
     const { objects } = await worker.env.STUDIO_ASSETS.list({
       prefix: 'findTheDifferences/image/app-again/poster-',
     })

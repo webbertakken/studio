@@ -105,9 +105,9 @@ const withPicture = async (status: string, lastError: string | null = null) => {
   await repository.pictures.insertPictures([stored])
   await database
     .prepare(
-      "INSERT INTO graphicsJobs (id, gameId, status, lastError) VALUES ('p1', 'brainstorm', ?, ?)",
+      "INSERT INTO graphicsJobs (id, gameId, status, lastError, maker) VALUES ('p1', 'brainstorm', ?, ?, ?)",
     )
-    .bind(status, lastError)
+    .bind(status, lastError, `member:${WEBBER}`)
     .run()
   return { app, brainstormId: id, rootQueryId }
 }

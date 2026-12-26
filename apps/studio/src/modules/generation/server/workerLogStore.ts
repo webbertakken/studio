@@ -9,6 +9,9 @@ import { D1Statement } from '../../../shared/kernel'
 import { workerLog } from './logging'
 
 const MAX_BATCH = 200
+/** The longest message kept, in characters, and the longest of the short fields beside it. */
+export const LOG_MESSAGE_MOST = 4_000
+const LOG_FIELD_MOST = 200
 /** Parameters a log row binds: worker, job, time, level, category and message. */
 const WORKER_LOG_ROW_PARAMETERS = 6
 
@@ -26,11 +29,11 @@ export async function ingestLogs(
       .values(
         chunk.map((entry) => ({
           workerId,
-          jobId: entry.jobId ?? null,
-          ts: entry.ts,
-          level: entry.level,
-          category: entry.category,
-          message: entry.message,
+          jobId: entry.jobId?.slice(0, LOG_FIELD_MOST) ?? null,
+          ts: entry.ts.slice(0, LOG_FIELD_MOST),
+          level: entry.level.slice(0, LOG_FIELD_MOST),
+          category: entry.category.slice(0, LOG_FIELD_MOST),
+          message: entry.message.slice(0, LOG_MESSAGE_MOST),
         })),
       )
       .run()

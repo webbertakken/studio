@@ -14,11 +14,13 @@ import {
   explainEligibility,
   findQueuedJobForWorker,
   isAvailableForWork,
+  isLeftToOthers,
   pickWorkerForJob,
   releaseClaim,
   type ConnectedWorker,
   type QueuedJob,
 } from './candidateSelection'
+import { LEFT_TO_OTHERS_MS } from './failedOn'
 
 // ---------------------------------------------------------------------------
 // pickWorkerForJob — pure, no D1
@@ -86,6 +88,26 @@ describe('explainEligibility', () => {
       { workerId: 'llm', eligible: false, reason: 'does not take image jobs' },
       { workerId: 'ok', eligible: true, reason: 'eligible' },
     ])
+  })
+
+  // worker-pool.md, "Dispatch": an older worker ignores a start sound and makes another sound.
+  it('names a worker that does not read the start sound of a sound job', () => {
+    const takesSounds = { taskKinds: ['sound'] as const }
+    const varied: QueuedJob = { ...job, kind: 'sound', taskInput: 'initAudioUrl' }
+    const older = worker({ workerId: 'older', capabilities: capabilities(takesSounds) })
+    const newer = worker({
+      workerId: 'newer',
+      capabilities: capabilities({ ...takesSounds, taskInputs: { sound: ['initAudioUrl'] } }),
+    })
+    expect(explainEligibility([older, newer], varied)).toEqual([
+      {
+        workerId: 'older',
+        eligible: false,
+        reason: 'does not read the initAudioUrl of a sound job',
+      },
+      { workerId: 'newer', eligible: true, reason: 'eligible' },
+    ])
+    expect(pickWorkerForJob([older], { ...varied, taskInput: null })?.workerId).toBe('older')
   })
 
   // worker-pool.md, "Dispatch": a worker the studio holds is never eligible, and the log says why.
@@ -260,6 +282,8 @@ type FakeRow = {
   vramGbEstimate: number
   updatedAt: string
   modelSource?: string | null
+  kind?: string
+  task?: string
 }
 
 /**
@@ -373,6 +397,28 @@ describe('findQueuedJobForWorker', () => {
     expect(result?.id).toBe('image-job')
   })
 
+  it('skips a sound job with a start sound the worker does not read, for the next one', async () => {
+    const queued = (id: string, task: object, updatedAt: string): FakeRow => ({
+      id,
+      gameId: 'g',
+      status: 'queued',
+      claimedBy: null,
+      model: 'm',
+      vramGbEstimate: 0,
+      updatedAt,
+      kind: 'sound',
+      task: JSON.stringify({ kind: 'sound', prompt: 'a knock', ...task }),
+    })
+    const fake = makeFakeDatabase([
+      queued('varied', { initAudioUrl: 'https://studio.example/a.wav' }, '2026-12-01T10:00:00Z'),
+      queued('plain', {}, '2026-12-01T11:00:00Z'),
+    ])
+    const older = capabilities({ taskKinds: ['sound'] })
+    expect((await findQueuedJobForWorker(fake.db, older))?.id).toBe('plain')
+    const newer = { ...older, taskInputs: { sound: ['initAudioUrl'] } }
+    expect((await findQueuedJobForWorker(fake.db, newer))?.id).toBe('varied')
+  })
+
   // worker-pool.md "Outcomes": a refused model's job never blocks the jobs behind it.
   it('skips a queued job of a model the worker refused, for the next one', async () => {
     const queued = (id: string, model: string, updatedAt: string): FakeRow => ({
@@ -393,6 +439,30 @@ describe('findQueuedJobForWorker', () => {
       fake.db,
       capabilities({ taskKinds: ['sound'], modelEngines: ['sa3-cpp'] }),
       ['stable-audio-3-small-sfx'],
+    )
+    expect(result?.id).toBe('other-job')
+  })
+
+  // worker-pool.md "Dispatch": a job left to other workers never blocks the jobs behind it.
+  it('skips a queued job the caller leaves to other workers, for the next one', async () => {
+    const queued = (id: string, updatedAt: string): FakeRow => ({
+      id,
+      gameId: 'g',
+      status: 'queued',
+      claimedBy: null,
+      model: 'm',
+      vramGbEstimate: 0,
+      updatedAt,
+    })
+    const fake = makeFakeDatabase([
+      queued('failed-here', '2026-12-25T01:40:00Z'),
+      queued('other-job', '2026-12-25T01:41:00Z'),
+    ])
+    const result = await findQueuedJobForWorker(
+      fake.db,
+      capabilities(),
+      [],
+      (job) => job.id === 'failed-here',
     )
     expect(result?.id).toBe('other-job')
   })
@@ -436,6 +506,68 @@ describe('findQueuedJobForWorker', () => {
     ])
     const result = await findQueuedJobForWorker(fake.db, capabilities())
     expect(result?.id).toBe('job-odd')
+  })
+})
+
+// worker-pool.md, "Another try, another worker".
+describe('isLeftToOthers', () => {
+  const now = 1_000_000_000
+  const failedOn = (...workerIds: string[]) => ({
+    ...job,
+    task: null,
+    failedOn: JSON.stringify(Object.fromEntries(workerIds.map((id) => [id, now - 1000]))),
+  })
+  const first = worker()
+  const second = worker({ workerId: 'w-2' })
+  const third = worker({ workerId: 'w-3' })
+
+  it('leaves a job that failed on a worker to another that could take it', () => {
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1', now)).toBe(true)
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-2', now)).toBe(false)
+  })
+
+  it('leaves it to a worker that is only busy now', () => {
+    const busy = worker({ workerId: 'w-2', currentJobId: 'another' })
+    expect(isLeftToOthers([first, busy], failedOn('w-1'), 'w-1', now)).toBe(true)
+  })
+
+  it('leaves a job two workers failed to the third, not to each other', () => {
+    const job = failedOn('w-1', 'w-2')
+    expect(isLeftToOthers([first, second, third], job, 'w-1', now)).toBe(true)
+    expect(isLeftToOthers([first, second], job, 'w-1', now)).toBe(false)
+  })
+
+  it('gives it back when no other worker could ever take it', () => {
+    const small = worker({ workerId: 'w-2', capabilities: capabilities({ vramThresholdGb: 0.5 }) })
+    const held = worker({ workerId: 'w-3', paused: true })
+    expect(isLeftToOthers([first], failedOn('w-1'), 'w-1', now)).toBe(false)
+    expect(isLeftToOthers([first, small, held], failedOn('w-1'), 'w-1', now)).toBe(false)
+  })
+
+  it('gives it back when the others would ignore the start sound it has', () => {
+    const takesSounds = { taskKinds: ['sound'] as const }
+    const varied = {
+      ...failedOn('w-1'),
+      kind: 'sound',
+      task: JSON.stringify({ initAudioUrl: 'https://studio.test/a.wav' }),
+    }
+    const older = worker({ workerId: 'w-2', capabilities: capabilities(takesSounds) })
+    const newer = worker({
+      workerId: 'w-2',
+      capabilities: capabilities({ ...takesSounds, taskInputs: { sound: ['initAudioUrl'] } }),
+    })
+    expect(isLeftToOthers([first, older], varied, 'w-1', now)).toBe(false)
+    expect(isLeftToOthers([first, newer], varied, 'w-1', now)).toBe(true)
+  })
+
+  it('gives it back after half an hour, should the others only ever decline it', () => {
+    const later = now + LEFT_TO_OTHERS_MS
+    expect(isLeftToOthers([first, second], failedOn('w-1'), 'w-1', later)).toBe(false)
+  })
+
+  it.each([null, 'not json', '[]', '{"w-1":"yesterday"}'])('leaves nothing for %s', (stored) => {
+    const unknown = { ...job, task: null, failedOn: stored }
+    expect(isLeftToOthers([first, second], unknown, 'w-1', now)).toBe(false)
   })
 })
 
@@ -485,6 +617,7 @@ describe('releaseClaim', () => {
       previousAttempts: 1,
       maxAttempts: 3,
       reason: 'worker disconnected',
+      isLost: false,
     })
     const update = fake.getLastUpdate()
     expect(update?.set.status).toBe('queued')
@@ -493,7 +626,7 @@ describe('releaseClaim', () => {
     expect(update?.set.lastError).toBe('worker disconnected')
   })
 
-  it('marks the job failed once attempts hit the cap', async () => {
+  it('keeps the job for a later try once attempts in a row run out', async () => {
     const fake = makeFakeDatabase([])
     await releaseClaim(fake.db, {
       jobId: 'job-1',
@@ -502,9 +635,11 @@ describe('releaseClaim', () => {
       previousAttempts: 2,
       maxAttempts: 3,
       reason: 'too many failures',
+      isLost: false,
     })
     const update = fake.getLastUpdate()
-    expect(update?.set.status).toBe('failed')
+    expect(update?.set.status).toBe('queued')
+    expect(update?.set.retryAt).not.toBeNull()
     expect(update?.set.attempts).toBe(3)
     expect(update?.set.lastError).toBe('too many failures')
   })

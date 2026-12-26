@@ -2,7 +2,9 @@
 // drawings and 3D models, songs, sounds) and the queue's runs of apps and agents, so every finished asset shows once,
 // with its maker, newest first. Each source walks its own index from where the page starts and stops when the page is
 // full (migration 0021), so a page costs what it shows. Brainstorm's pictures are private to their maker
-// (brainstorming.md) and never join it.
+// (brainstorming.md) and never join it, as no run of a private project does. The owner's projects show to the owner.
+import { OwnersProjects } from '../../../server/storage/ownersProjects'
+import { PRIVATE_PROJECTS } from '../../../server/storage/privateAssets'
 import { BRAINSTORM_GAME_ID, WARM_UP_GAME_ID } from '../../../shared/brainstorm/limits'
 import {
   LIBRARY_KINDS,
@@ -10,6 +12,7 @@ import {
   type LibraryKind,
   takesPoster,
 } from '../../../shared/library'
+import type { Role } from '../../../shared/roles'
 import { personName } from '../../../shared/team'
 import { BENCH_JOB_GAME_ID } from '../../../shared/types/bench'
 import { PLAYGROUND_PROJECT_ID } from '../../../shared/types/playground'
@@ -97,6 +100,9 @@ type Source = {
   /** Whether a picture of it was kept (`assetPoster`), for a source with 3D models or pictures. */
   readonly hasPoster?: string
 }
+
+const sqlList = (words: ReadonlyArray<string>): string =>
+  words.map((word) => `'${word}'`).join(', ')
 
 const iso = (column: string) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column})`
 
@@ -252,7 +258,8 @@ const SOURCES: ReadonlyArray<Source> = [
     newestByMaker: null,
     joins: posterOf(jobAsset('r')),
     finished: `r.status = 'done' AND r.resultExt IS NOT NULL
-      AND r.gameId NOT IN (${UNLISTED_PROJECTS.map((project) => `'${project}'`).join(', ')})
+      AND r.gameId NOT IN (${sqlList(UNLISTED_PROJECTS)})
+      AND r.gameId NOT IN (${sqlList(PRIVATE_PROJECTS)})
       AND r.kind IN ('image', 'edit', 'svg', 'mesh', 'music', 'sound')
       AND NOT EXISTS (SELECT 1 FROM studioMusicJobs WHERE id = r.id)
       AND NOT EXISTS (SELECT 1 FROM studioSfxJobs WHERE id = r.id)
@@ -300,8 +307,15 @@ const read = (source: Source, table: string): string => `
   FROM ${table} ${source.joins} LEFT JOIN user u ON u.id = ${source.uid}
   WHERE ${source.finished}`
 
-/** What the Library is asked for: a kind, a maker, words, and where the page starts. */
+/** The same, of what a caller of `role` may see. */
+const readFor = (role: Role, source: Source, table: string): string =>
+  role === 'owner'
+    ? read(source, table)
+    : `${read(source, table)} AND ${OwnersProjects.leftOut(source.project)}`
+
+/** What the Library is asked for: by whom, a kind, a maker, words, and where the page starts. */
 export type LibraryQuery = {
+  readonly role: Role
   readonly kind: LibraryKind | null
   /** A member's id: only what they made; null for everyone's. */
   readonly maker: string | null
@@ -398,13 +412,13 @@ export class LibraryIndex {
     }
   }
 
-  /** One finished asset by its id, or null when there is none. */
-  async find(id: string): Promise<IndexedItem | null> {
+  /** One finished asset by its id, or null when there is none a caller of `role` may see. */
+  async find(id: string, role: Role): Promise<IndexedItem | null> {
     const dot = id.indexOf('.')
     const source = SOURCES.find((each) => each.name === id.slice(0, dot))
     if (!source) return null
     const row = await this.db
-      .prepare(`${read(source, source.table)} AND ${source.rowId} = ?`)
+      .prepare(`${readFor(role, source, source.table)} AND ${source.rowId} = ?`)
       .bind(id.slice(dot + 1))
       .first<Row>()
     return row ? indexedOf(row) : null
@@ -439,7 +453,7 @@ export class LibraryIndex {
     const index = (query.maker && source.newestByMaker) || source.newest
     return this.db
       .prepare(
-        `${read(source, `${source.table} INDEXED BY ${index}`)}${where} ORDER BY ${source.madeAt} DESC, ${source.rowId} DESC LIMIT ?`,
+        `${readFor(query.role, source, `${source.table} INDEXED BY ${index}`)}${where} ORDER BY ${source.madeAt} DESC, ${source.rowId} DESC LIMIT ?`,
       )
       .bind(...values, query.limit + 1)
   }

@@ -7,13 +7,15 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Navigation
 
-- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Library, Explore, Review (with its count),
-  Jobs.
+- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Audition, Library, Explore, Review (with
+  its count), Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
 - Phones have a top bar (page title, queue pill) and a bottom bar: Home, Make, Library, Review, More.
 - Brainstorm sits after Make in the rail and in More on phones (default).
+- Audition sits after Brainstorm, in More on phones too; its pages follow
+  [audition.md](../010-audition/audition.md) (The face).
 - Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
 - More holds Explore, Jobs, Machines, Models, Settings and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
@@ -71,7 +73,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
     `generate` model draws (local or hosted). Each take has a cover of its own: one world, but another subject, place or
     hour, so the takes are told apart at a glance.
   - The songs are queued before their covers, since a cover takes over a minute to draw. A song never waits on its cover,
-    and at most a few seconds on its title: past that the description names it, and a cover that does not draw leaves a
+    and at most a few seconds on its title: past that, or past the free neurons of the day
+    ([Budget](../008-brainstorm/brainstorming.md)), the description names it, and a cover that does not draw leaves a
     quiet note square.
   - A song without a picture (its own did not draw, or it is older than the drawn covers) offers Draw its picture, in
     its row and in its details in the Library and Explore; a song nobody named is named by the same call.
@@ -196,6 +199,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   keeps that one for the team. Until then, and when none can be made, the tile shows the picture itself.
 - Brainstorm's pictures are private to their maker and never listed; nor are the runs that check machines and models
   (`_bench`, `_warmup`, `_verification`) (default).
+- What lies in one of the [owner's projects](../003-system-architecture/public-api.md#the-owners-projects) is listed for
+  the studio's owner alone.
 - Each kind has a face: a picture or drawing itself, a 3D model a picture of itself, a song its cover, a
   sound a quiet glyph; a tile that is not a picture carries its kind as a word (SVG, 3D, Song, Sound) (default).
 - Under a tile: its title, else its kind, and when it was made.
@@ -241,21 +246,37 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 - Jobs lists runs newest first, filtered by state (a segmented control with counts) and by project; details (ids,
   memory, attempts) expand.
-- A run records no maker yet, so Jobs has no Mine filter until runs carry one (default).
+- Every count is of the whole queue, never of the page: All, each state, and "1 to 100 of 20,015 jobs" beneath, where
+  Newer and Older walk a hundred jobs at a time. The filter, the page and the view are in the address.
+- "By machine" shows the same page as a matrix: jobs down, machines across, and each job's state and how long it took in
+  the column of the machine that took it. A failed job stands under the machine its last attempt failed on.
+- A machine's column says what it does now (Running, Ready, Paused, Not sharing, Offline) and how many jobs it finished;
+  the one that finished most comes first. An offline machine has a column only while the page holds a job of it.
+- Jobs no machine took yet, and jobs of a removed machine, have a column of their own when there are any.
+- Jobs has no Mine filter (default).
+- Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
+  only while a machine is busy with it or about to be, as "Private run", with nothing to press.
 - A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
-- Resolved failures stay hidden until the "Show resolved failures" switch is on; each then says who resolved it, when
-  and why.
+- Resolved failures stay hidden until the "Show resolved failures" switch is on, which opens Failed with them among the
+  rest; each then says who resolved it, when and why.
 - Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per
   machine with what it does now, its GPU, warm models, runs today and whom it served today.
 - Models lists each role with its default model, price and speed; other models are disclosed per role.
 - Settings holds Team, Keys and caps (spend against each cap), Agents, Machines, Models and Apps, joined by one row of
   links: Team and apps (`/settings`), Keys and caps (`/settings/keys`), Agents (`/agents`), Models, Machines.
-- Agents lists the sign-ins waiting by their code (the CLI links to `/agents?code=`, shown first) with Let it in and
-  Turn away, then the signed-in agents with Revoke.
+- Agents lists the sign-ins waiting by their code (the CLI links to `/agents?code=`, shown first), each with the name it
+  gave itself, when and from which town and country it was asked, then the signed-in agents with Revoke.
+- Only the sign-in whose code the member brought, by the link or in the code field, has Let it in and Turn away, and it
+  says that it will act as them; a code in the address decides nothing by itself.
 - Once the linked code stops waiting, Agents says what became of it: let in, turned away, expired or unknown; only
   the last two ask for the sign-in again.
-- Machines asking to join are let in or turned away (with a reason their owner sees) by the owner; the owner pauses a
+- Machines asking to join are let in or turned away (with a reason their owner sees) by the owner, who compares the
+  code in the row with the one on that computer ([which computer asks](../009-generation/worker-pool.md)); the owner pauses a
   machine with an optional reason and resumes it.
+- The owner says on a machine's card whom it belongs to: nobody, until a member is chosen. It says whose
+  the machine is and changes no job's place ([shared machines](../009-generation/worker-pool.md)).
+- The owner removes a machine that is offline and holds no job (Webber, 23 December 2026). Remove asks once, in the
+  card, and says that the machine leaves the studio and asks to join again if it comes back (default).
 
 ## States
 

@@ -12,12 +12,14 @@ type SfxApp = { Bindings: SfxEnv; Variables: { database: SfxDatabase } }
 
 export default studioModule<SfxApp>({
   name: 'sfx',
-  scopes: { read: 'jobs:read', write: 'jobs:run' },
   provide: async (c, next) => {
     c.set('database', createSfxDatabase(c.env.STUDIO_DB))
     await next()
   },
   publicRoutes: (api) => api.route('/', assetDownloadRoutes),
-  routes: (api) =>
-    api.route('/', generateRoutes).route('/', favouriteRoutes).route('/', storageRoutes),
+  appRoutes: {
+    scopes: { read: 'jobs:read', write: 'jobs:run' },
+    routes: (api) => api.route('/', generateRoutes).route('/', storageRoutes),
+  },
+  routes: (api) => api.route('/', favouriteRoutes),
 })

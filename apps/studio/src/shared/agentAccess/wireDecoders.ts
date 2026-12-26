@@ -66,6 +66,7 @@ export const decodeAgentLoginStart: Decoder<AgentLoginStart> = Codec.object({
 export const decodeAgentLoginView: Decoder<AgentLoginView> = Codec.object({
   userCode: Codec.string,
   label: Codec.string,
+  askedFrom: nullableString,
   status: Codec.oneOf(AGENT_LOGIN_STATUSES),
   createdAt: Codec.string,
   expiresAt: Codec.string,

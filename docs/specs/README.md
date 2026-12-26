@@ -16,3 +16,4 @@ Follow the references below only as needed; never upfront.
 - ./009-generation/model-conversion.md - when touching `model_convert` jobs and their accuracy gate
 - ./009-generation/hosted-models.md - when touching hosted providers, their routes, calls, costs or monthly caps
 - ./009-generation/playground.md - when touching Make's Playground, its modes, iterations or the run-a-role service
+- ./010-audition/audition.md - when touching a game's cue sheet, its push, who may open it, or choosing its sounds

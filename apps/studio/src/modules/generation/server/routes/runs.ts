@@ -1,5 +1,9 @@
 import { Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
+import { defer } from '../../../../server/shared/defer'
+import { AssetFolder } from '../../../../server/storage/assetFolder'
+import { OwnersProjects } from '../../../../server/storage/ownersProjects'
+import { jobReaderOf, mayQueue, mayReadRun } from '../../../../server/storage/privateProjects'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import {
   Codec,
@@ -26,9 +30,8 @@ import { deliveryWorld } from '../../../apps/server/routes'
  */
 import { OverrideHolder } from '../modelParameterStore'
 import { runRoleDependenciesOf } from '../roles/dependencies'
-import { readRun, runRole } from '../roles/runRole'
+import { readRun, runRole, unknownRun } from '../roles/runRole'
 import type { GraphicsApp } from '../types'
-import { defer } from './queueTasks'
 
 /** A run's input file is at most 8 MiB. */
 export const RUN_INPUT_MAX_BYTES = 8 * 1024 * 1024
@@ -52,7 +55,6 @@ const decodeRun = Codec.object({
 /** A run as its caller asks for it. */
 type RunRequest = typeof decodeRun extends Decoder<infer Run> ? Run : never
 
-const PROJECT = /^[a-zA-Z0-9_-]{1,64}$/
 const RUN_ID = /^[a-zA-Z0-9_-]{1,128}$/
 
 const fileOf = async (value: File | string | null) => {
@@ -96,8 +98,8 @@ const readRunForm = async (form: FormData | null): Promise<RunForm> => {
   const decoded = decodeRun(typeof field === 'string' ? jsonOrNull(field, Codec.unknown) : null)
   if (!decoded.ok) return refused(400, 'the run field must be a run as JSON')
   const run = decoded.value
-  if (!PROJECT.test(run.project))
-    return refused(400, 'a project is 1 to 64 letters, digits, - or _')
+  const projectRefusal = AssetFolder.projectRefusal(run.project)
+  if (projectRefusal !== null) return refused(400, projectRefusal)
   if (run.parameters !== undefined && !isPlainObject(run.parameters))
     return refused(400, 'parameters are values by key')
   const runId = run.runId ?? crypto.randomUUID()
@@ -120,7 +122,12 @@ export const runRoutes = new Hono<GraphicsApp>()
     const read = await readRunForm(await c.req.formData().catch(() => null))
     if (!read.ok) return c.json({ error: read.error }, read.status)
     const { run, runId, size, picture, mask } = read
+    const closed = OwnersProjects.refusal(c.get('role'), run.project)
+    if (closed !== null) return c.json(closed, 403)
     const asset = `${run.project}/image/${runId}`
+    const { maker } = jobReaderOf(c)
+    if (!(await mayQueue(c.env.STUDIO_DB, { project: run.project, id: runId }, maker)))
+      return c.json({ error: 'Run not found' }, 404)
     if (run.deliverTo) {
       const checked = await checkDeliverTo(appDatabase(c.env.STUDIO_DB), run.deliverTo, asset)
       if (!checked.ok) return c.json({ error: checked.reason, code: 'bad_deliver_to' }, 400)
@@ -179,6 +186,8 @@ export const runRoutes = new Hono<GraphicsApp>()
     const route = memberOf(['local', 'hosted'] as const, c.req.query('route'))
     if (route === null) return c.json({ error: 'route must be local or hosted' }, 400)
     const runId = c.req.param('id')
+    if (!(await mayReadRun(c.env.STUDIO_DB, runId, jobReaderOf(c))))
+      return c.json({ run: unknownRun(route) })
     const state = await readRun(
       runRoleDependenciesOf(c.env, new URL(c.req.url).origin, () =>
         OverrideHolder.ownOf(c.get('uid'), c.get('app')),

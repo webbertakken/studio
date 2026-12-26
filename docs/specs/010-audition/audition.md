@@ -1,0 +1,220 @@
+# Audition
+
+Audition is where a person chooses what a game sounds like: its sounds, its narrator's lines and its music. A game
+publishes a sheet of its moments; the studio makes thirty sounds for each before anybody opens it.
+
+The examples are of "Harbour Lights", an invented game. This repository is public: nothing of a real game stands in
+it, neither a sheet, a line, a prompt nor a picture.
+
+## Words
+
+- A **sheet** is what a game publishes: its moments, in its own groups and order.
+- A **moment** is where in the game something is heard. It has a name in plain words, a group, `when`, a picture, and one
+  or more of `sound`, `narration` and `music`. What is chosen lives in those three, each with its own fields.
+- A **take** is one made sound, spoken line or song.
+- A **pool** is the 1 to 8 sounds a game plays in turn at a moment, each with its own pitch, length and loudness. The
+  sheet says how many the game would like; the person decides.
+- **More** is up to 30 sounds made from one in hand, shown under the thirty.
+- A moment is **settled** when the person says so. A settled moment is **in the game** once the game has taken it back.
+- A **scene** is a silent film of the game with the times and places at which its moments are heard.
+
+## The sheet
+
+- The schema is `apps/studio/src/shared/audition/cueSheet.ts`, one for a connected app and for a folder on a machine.
+- It is strict: an unknown field is refused by its name. What one more game needs becomes a named field and a new
+  version, never a free pair of key and value.
+- A moment that is renamed says what it was called in `was`; so its choice stays.
+- A game of hundreds of moments stands them under headings, and a heading may stand under one other.
+- What plays today is a pool too: up to 8 files, each with the gain, pitch and length the game gives it. `level` says how
+  loud a moment is in the game, so that a sound has its place where none plays yet.
+- A sound says in `heard` what a player should hear. The words the studio thinks up begin there.
+- A moment the game cannot play yet says in `waits` what it waits for. Nothing is made for it by itself.
+- A scene's hit has `at` in seconds, `until` for a held sound, its moment, `where` as parts of the picture from 0 to 1, a
+  spoken `line` when it is the narrator's, and the pitch and gain the game plays it with.
+- A line has an id of its own, never one made of its words: a reworded line keeps its recordings.
+- A line's direction, as `[whispers]`, is for the voice alone: it is sent and counted with the words and never shown.
+- A moment without a picture says so; the picture of another moment never stands in for it.
+
+## The push
+
+- The owner adds a game and gets its key, shown once. A new key ends the old one. Only its hash is kept.
+- A key writes that one game's sheet and reads that game's settled choices, nothing else.
+- The game makes the sheet out of its own code, by one command in its own repository, and sends it in three steps:
+  - `POST /audition/push/look` answers every fault, what a push would change, in words, and which files are missing;
+  - `PUT /audition/push/files/<hash>.<ext>` takes one missing file, and refuses one that is not what its name says;
+  - `POST /audition/push` takes the sheet, whole or not at all. A fault or a missing file leaves the old one in place.
+- A game that asks `look` and hears of no change is up to date. So its own check needs no file of its own.
+- `GET /audition/pull` answers what is settled: per moment its pool, and per sound its file, tuning, words, prompt, model
+  and licence. The game writes that into its repository as one change. It never loads from the studio while it is played.
+- `GET /audition/pull/sounds/<moment>/<id>` hands out one settled sound as it was heard when it was chosen: a WAV file at
+  its pitch, its length and its loudness, computed as the page does. Every sound stands at one loudness, which the pull
+  names as `heardDb`, times its own gain. So a game raises all sounds of a moment by one number: as loud as the sound
+  they replace. A file that says of itself what no recording has, ten samples a second for one, is no WAV here: `415`.
+- `GET /audition/pull/lines/<moment>/<line>/<language>` hands out a settled line as it was said again: the recording as
+  its voice made it. The pull names under `said` the languages a line has one in.
+- The first push names the game. A sheet of another game is refused.
+
+| The game                                  | The choice                                              |
+| ----------------------------------------- | ------------------------------------------------------- |
+| renames a moment                          | stays                                                   |
+| splits one in two                         | both begin with a copy of the pool, both are open again |
+| joins two                                 | both pools stand in the new one                         |
+| drops a moment                            | is set aside with its takes, and comes back with the id |
+| shortens a moment                         | stays, marked as longer than its moment                 |
+| changes `when` or the picture             | stays, marked once as changed since                     |
+| rewords a line that was reworded here too | both stand, the person chooses                          |
+| adds a language                           | the tab says how many lines lack it                     |
+
+## Who may open a game
+
+- The owner may open every game. Anybody else needs access, per game and per person, given by the owner. Nobody has it
+  by default, and a connected app never has.
+- A person `listens` or `chooses`. An agent may do what its person may, but only a person gives access or makes a key.
+- No access, no such game and a wrong id give the same answer: `404`, in the same words.
+- A game is addressed by a random id, in the API, in the browser's address and in every log. Its name stands in answers to
+  those who may open it, and nowhere else.
+- Pictures, takes and sheets are read through a signed-in route that checks every request. They are sent with
+  `Cache-Control: private, no-cache` and an `ETag`, so that a withdrawal holds at once.
+- The public download never serves them, and an app's public manifest does not say that a sheet exists.
+
+| Where a game could show                    | What a member without access sees                                |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| Jobs and the queue                         | "A private sound", without name or prompt; it counts in the wait |
+| A machine's page                           | the count alone                                                  |
+| A machine itself                           | the words of the job it makes, as any machine makes any job      |
+| Library, Explore, Home, search, projects   | nothing: a take is no library asset until somebody files it      |
+| The audit log                              | nothing, not even a gap                                          |
+| Spend                                      | the sum, without the game                                        |
+| Errors, page titles, addresses and notices | the `404`; a log names a game by a random key                    |
+
+## The face
+
+One moment stands on the screen: what happens on the left, what may be heard on the right.
+
+- The top holds the game, the tabs with how many are settled of how many (`Sounds 3 / 38`), and who may open it.
+- Under it the game runs as a strip of small pictures, under its headings, in its own order. A settled moment has a tick,
+  a moment without a picture has its name. The first place of the strip is the round.
+- The address names the game, the tab and the moment, so that a link opens what its sender saw.
+- The bar at the foot holds the name and the words of the sound in hand, what can be done now with its key, and the
+  sound's pitch, length and loudness.
+- On a phone the picture stands above the pads, five in a row, and the bar holds the four commands used most.
+
+### Sounds
+
+- The moment's film plays beside the thirty, and starts anew with each sound, so that the two meet at the instant it is
+  heard. A ring marks the place. A picture is cut to its row, and that place stays in sight.
+- The film is shown close by, or in the round it was filmed in. There each sound meets the next place the moment has.
+- The thirty stand in three rows of ten, each a pad with its key, its shape and its name. A press plays it at once and
+  takes it in hand. A pad not heard yet has a dot, one in the pool is filled and has a tick.
+- `Space` plays all thirty in reading order and holds again. What is heard is in hand, so one key keeps it.
+- Under them stands the pool, 1 to 8, each with a way out. A ninth is refused in words.
+- Then come three ways to more, each its own button with one slider from "a little" to "a lot":
+  - **Bent a little**: the same sound at other pitches and lengths, there at once;
+  - **Same words, another try**: the same words made again. Its slider has three places, which say what one gets: "Nearly
+    the same" and "A near relative" begin from the sound in hand, "New tries of the same words" from the words alone;
+  - **Other words**: new words for the same moment, from close to these to far from them.
+- "Ten more" says before it is pressed how long it takes. The ten stand under the thirty in a row of their own.
+- A sound is refined from any sound: ten more of one, ten more of one of those, and so on. There is no most.
+  - Each step goes on from the sound as it is in hand, with its pitch and its length. What a machine makes from a bent
+    sound is bent the same.
+  - The latest row stands first, right under the ways to more. Older rows move down.
+  - Before its ten, a row shows the sound it was made from, which a press plays, and how it was asked for: the way, how
+    far, and the pitch and length of that sound.
+  - On a desk the ways to more stay on the screen however far down a person scrolls.
+  - A name says the last step, never the whole way there: "Knot on wood, higher", "Knot on wood, try 12".
+  - A row's sounds are fetched when it comes near the screen, and only a pad that changed is drawn anew.
+- What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static or cut sound
+  is made anew, twice at most.
+- A row that is being made says what it waits for, goes on without the page, and stands there when the same browser opens
+  the game again. It is no step to undo.
+- "Clear" takes a row away. What the pool holds of it stays there.
+- `Enter` settles the moment and goes to the next one that is open. A change to a settled moment opens it again.
+
+| Key                                | What it does                                   |
+| ---------------------------------- | ---------------------------------------------- |
+| `1` to `0`, `Q` to `P`, `A` to `;` | plays that sound, by its place on the keyboard |
+| `Space`                            | plays all, or holds                            |
+| `Z`, `X`                           | back, on                                       |
+| `C`                                | today's sound                                  |
+| `V`                                | puts the sound in hand in, or takes it out     |
+| `Enter`                            | settles, and goes to the next moment           |
+| `B`                                | opens the round, or closes it                  |
+| `Backspace`                        | undoes                                         |
+
+In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sides, and `Enter` steps into the moment.
+
+- Every key has a button. A key does nothing while words are typed, nor with `Ctrl`, `Alt` or `Meta` held.
+
+### Narration
+
+- The moments that speak stand in the strip under their own headings. The film of the moment plays with each line.
+- Each line is a row. A press or its number says it, and its words are written where they stand, in every language the
+  game has. A moment may get lines the game does not have, and a line of the game may be left out for good.
+- What is written is kept as soon as the person stops. The game's own words are one press away, and a line the game wrote
+  anew meanwhile shows both.
+- A language that was not written along is marked, so that no translation tells the old line.
+- Beside a line stands how long it lasts, and by how much it passes the room its moment has. For a line written anew that
+  is a guess, by the pace of the voice.
+- "Say it again" has the voice say the words as they stand. The new recording stands above today's, each with its own
+  words. A press on one hears it, "Take this" takes it with its words.
+- Going back to words that were said before brings their recording back, and costs nothing.
+- The bar has every line of the game said that waits for a voice, one after the other, and stops at the first refusal.
+- `Enter` settles the moment, as in Sounds. The game takes back every settled moment whole: each line in every language,
+  with what was written anew, added or left out.
+
+`1` to `9` say a line, `Space` says them all or holds, `Z` and `X` go back and on, and `Backspace` undoes.
+
+### Music
+
+- The places with music stand in the strip. A place says how long a player hears it on end, how many songs the game would
+  like there, and what plays before it.
+- Each song is a row: its name, what a musician would say of it, its length and its shape. A press or its number plays it.
+  A press on the shape plays from that second. A held song goes on where it was held, and the next one follows at its end.
+- A song is heard under the game: a filmed round of that place plays over it again and again, with its sounds and its
+  narrator. One press plays the song alone, in the same second. A place that no round was filmed of is heard alone.
+- A song of minutes is judged in seconds, by itself:
+  - **All of it in 30 seconds**: six places from its first second to its last;
+  - **Where the loop closes**: its last six seconds and its first six, as the game's own player joins them;
+  - **Coming from** the place before: the song chosen there, or else its first, goes over into this one as the sheet says.
+- The game plays the songs that were put in in turn, in that order. `Enter` settles the place, with the song in hand when
+  nothing was put in.
+- A song made with ACE Music names it with a link wherever it is played, here and in the round, as its licence asks. The
+  game does the same.
+
+`1` to `0` play a song, `Space` plays or holds, `Z` and `X` go back and on, `C` changes between the game and the song
+alone, `V` puts the song in hand in or takes it out, and `Backspace` undoes.
+
+### The round
+
+- A round of the game is a place of its own, to judge everything together: its film, large, with a ring where each moment
+  happens, and every sound, line and song at the game's own levels.
+- It plays what is in the pools, each pool in turn. A moment without a choice has today's sound, and says so. One press
+  changes the whole round between today's sounds and the choice, at the same second.
+- Beside the film the moments stand as rows of ticks along the time. The row that is heard is lit. A press on a row plays
+  from there, and a press on its name takes that moment in hand.
+- The narrator says a line as it was said again, and is silent where a line is never said.
+- The sounds, the narrator and the music can each be shut by itself.
+- "One back" and "One on" play a single place of the round and hold after it.
+- From any second a person steps into the moment that bothers them. Coming back, the round stands at that second.
+
+## Loudness
+
+- Thirty sounds stand at one loudness, and today's sound beside them at the same one, so that louder never wins.
+- In a scene everything plays at the game's own levels: a chosen sound is as loud there as the one it replaces.
+- Music plays 10 dB under the narrator, however loud a song was made, and at 0.3 of that while he speaks. The song alone
+  plays at the same level.
+
+## Money
+
+- Sounds and songs are made on the team's own machines and cost nothing.
+- Other words come from the words model that Brainstorm asks, one call a press. The calls are counted with Brainstorm's
+  and stop with them (brainstorming.md, Budget), before the account's free neurons of the day are spent. By the model's
+  price and the length of a call, a press costs 35 to 50 neurons, so the budget holds about 200.
+- A spoken line is made by a hosted voice and counted in characters. The number stands on the button before it is
+  pressed, with how long the line will last and whether it fits its moment.
+- The studio has a ceiling of characters in all, in its code, which only its owner's word raises. What is left stands in
+  the bar. One statement checks and reserves before the call, and the provider's own count settles it.
+- A refused line gives its characters back. A line whose answer never came keeps them, as it may have been said.
+- One press is paid for once, however often it arrives. Only a new press on "Say it again" pays for the same words anew.
+- A person pays, signed in to the studio, never an agent. Without a key, development hums the line instead.
+- Whether the key may ask for a voice is learned by asking for a voice nobody has, which costs nothing.

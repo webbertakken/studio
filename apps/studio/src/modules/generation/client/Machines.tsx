@@ -1,20 +1,26 @@
 // Machines (information-architecture.md, Jobs, Machines, Models, Settings): one sentence first,
 // then the machines asking to join (the owner approves or turns them away), then a card per
-// machine: what it does now, its memory, its models, and Pause or Resume for the owner.
-import { useId, useState } from 'react'
+// machine: what it does now, its memory, its models, and for the owner whose it is, Pause or Resume, and
+// Remove once it is offline.
+import { type ReactNode, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, SectionHeading, StateWord } from '../../../design/controls'
+import { type Member, personName } from '../../../shared/team'
 import type { PendingWorkerView, WorkerView } from '../../../shared/types/worker'
 import type { GenerationApi } from './generationApi'
 
-const numberWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+const numberWords = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 
 const counted = (count: number) => numberWords[count] ?? String(count)
 
 /** Whether a machine takes work now: connected, switched on and not paused. */
 export const takesWork = (machine: Pick<WorkerView, 'status' | 'paused'>): boolean =>
   (machine.status === 'online' || machine.status === 'idle') && machine.paused !== true
+
+/** Whether a machine may be removed: gone, with no job in its hands (worker-pool.md). */
+const removable = (machine: Pick<WorkerView, 'status' | 'currentJobId'>): boolean =>
+  machine.status === 'offline' && machine.currentJobId === null
 
 /** The page's first sentence: how many machines take work. */
 export const machinesSentence = (
@@ -28,7 +34,7 @@ export const machinesSentence = (
   if (taking === machines.length) return `All ${machines.length} machines are taking work.`
   const total =
     machines.length < numberWords.length ? counted(machines.length).toLowerCase() : machines.length
-  return `${counted(taking)} of ${total} machines ${taking === 1 ? 'is' : 'are'} taking work.`
+  return `${counted(taking)} of ${total} machines ${taking > 1 ? 'are' : 'is'} taking work.`
 }
 
 const machineState = (machine: WorkerView): { state: RunState; words: string } => {
@@ -53,11 +59,18 @@ const nowWords = (machine: WorkerView, now: Date): string => {
   return 'Waiting for work.'
 }
 
+type Person = Pick<Member, 'id' | 'name' | 'email'>
+
 type MachinesProps = {
   readonly owner: boolean
   readonly machines: ReadonlyArray<WorkerView>
   readonly joins: ReadonlyArray<PendingWorkerView>
-  readonly api: Pick<GenerationApi, 'approveJoin' | 'rejectJoin' | 'setPaused'>
+  /** Whom a machine can belong to; only the owner is asked. */
+  readonly people: ReadonlyArray<Person>
+  readonly api: Pick<
+    GenerationApi,
+    'approveJoin' | 'rejectJoin' | 'setPaused' | 'setOwner' | 'remove'
+  >
   readonly onChanged: () => Promise<void>
   readonly now?: Date
 }
@@ -76,6 +89,40 @@ const useSettle = (onChanged: () => Promise<void>) => {
   return { refusal, busy, settle }
 }
 
+/** Which computer asks: every name in the row is its own word, so the code is what the owner compares. */
+const JoinCode = ({ join }: { join: PendingWorkerView }) => {
+  const code = <strong className="join-code tabular">{join.code}</strong>
+  return join.showsCode ? (
+    <span>Let it join only if the studio worker on that computer shows this code: {code}</span>
+  ) : (
+    <span>
+      It says it runs version {join.agentVersion}, which cannot show a code, so nothing here tells
+      it from another computer. Update the studio worker on yours, and it shows this one: {code}
+    </span>
+  )
+}
+
+const names = (machines: PendingWorkerView['sameNameAs']): string =>
+  machines.map((machine) => machine.machineName).join(', ')
+
+/** What the asker says of itself that a machine here says too, and how little that proves. */
+const JoinClaims = ({ join }: { join: PendingWorkerView }) => (
+  <>
+    {join.sameNameAs.length > 0 ? (
+      <span className="type-label">
+        <bdi>{names(join.sameNameAs)}</bdi> is already a machine here. Any computer can ask under
+        that name.
+      </span>
+    ) : null}
+    {join.sameMachineAs.length > 0 ? (
+      <span className="type-label">
+        It says it is the same machine as <bdi>{names(join.sameMachineAs)}</bdi>. The studio cannot
+        check that.
+      </span>
+    ) : null}
+  </>
+)
+
 const JoinRow = ({
   join,
   api,
@@ -83,36 +130,67 @@ const JoinRow = ({
   now,
 }: { join: PendingWorkerView; now: Date } & Pick<MachinesProps, 'api' | 'onChanged'>) => {
   const { refusal, busy, settle } = useSettle(onChanged)
-  const [rejecting, setRejecting] = useState(false)
+  const [asked, setAsked] = useState<'nothing' | 'why' | 'without a code'>('nothing')
   const [reason, setReason] = useState('')
   const reasonId = useId()
-  const again = join.sameMachineAs.map((machine) => machine.machineName)
+  const approve = () => void settle(() => api.approveJoin(join.id))
+  const shownName = join.label ?? join.machineName
   return (
     <li>
-      <span className="row-text">
+      <span className="row-text join-text">
         <span>
-          {join.label ?? join.machineName} <span className="quiet">({join.username})</span>
+          <bdi>{shownName}</bdi>{' '}
+          <span className="quiet">
+            (
+            {shownName === join.machineName ? null : (
+              <>
+                <bdi>{join.machineName}</bdi>,{' '}
+              </>
+            )}
+            <bdi>{join.username}</bdi>)
+          </span>
         </span>
         <span className="quiet type-label">
-          {join.vramTotalGb} GB · version {join.agentVersion} · asked {ago(join.requestedAt, now)}
-          {again.length > 0 ? ` · same machine as ${again.join(', ')}` : ''}
+          {join.vramTotalGb} GB · version {join.agentVersion} · asked {ago(join.requestedAt, now)}{' '}
+          from {join.askedFrom ?? 'an unknown place'}
         </span>
+        <JoinClaims join={join} />
+        <JoinCode join={join} />
       </span>
-      <span className="row-actions">
-        <Pill
-          variant="primary"
-          disabled={busy}
-          onClick={() => void settle(() => api.approveJoin(join.id))}
-        >
-          Let it join
-        </Pill>
-        {rejecting ? null : (
-          <Pill variant="quiet" disabled={busy} onClick={() => setRejecting(true)}>
-            Turn away
+      {asked === 'without a code' ? (
+        <fieldset className="row-confirm">
+          <legend className="visually-hidden">Let {shownName} join without comparing a code</legend>
+          <span>
+            Let it join without comparing a code? Only if you are setting that computer up right
+            now.
+          </span>
+          <span className="row-actions">
+            <Pill variant="primary" disabled={busy} onClick={approve}>
+              Let it join
+            </Pill>
+            {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
+            <Pill variant="quiet" autoFocus onClick={() => setAsked('nothing')}>
+              Not yet
+            </Pill>
+          </span>
+        </fieldset>
+      ) : (
+        <span className="row-actions">
+          <Pill
+            variant={join.showsCode ? 'primary' : 'secondary'}
+            disabled={busy}
+            onClick={() => (join.showsCode ? approve() : setAsked('without a code'))}
+          >
+            Let it join
           </Pill>
-        )}
-      </span>
-      {rejecting ? (
+          {asked === 'why' ? null : (
+            <Pill variant="quiet" disabled={busy} onClick={() => setAsked('why')}>
+              Turn away
+            </Pill>
+          )}
+        </span>
+      )}
+      {asked === 'why' ? (
         <form
           className="row-confirm"
           onSubmit={(event) => {
@@ -134,7 +212,7 @@ const JoinRow = ({
           <Pill variant="primary" type="submit" disabled={busy}>
             Turn away
           </Pill>
-          <Pill variant="quiet" onClick={() => setRejecting(false)}>
+          <Pill variant="quiet" onClick={() => setAsked('nothing')}>
             Keep asking
           </Pill>
         </form>
@@ -148,15 +226,103 @@ const JoinRow = ({
   )
 }
 
+/** A machine's controls with Remove among them; pressed, it asks its one question in their place. */
+const Removable = ({
+  machineName,
+  busy,
+  onRemove,
+  children,
+}: {
+  readonly machineName: string
+  readonly busy: boolean
+  readonly onRemove: () => void
+  readonly children: ReactNode
+}) => {
+  const [question, setQuestion] = useState<'not asked' | 'open' | 'answered'>('not asked')
+  // Each press replaces the button it was made on, so focus goes on to what took its place.
+  return question === 'open' ? (
+    <fieldset className="row-confirm">
+      <legend className="visually-hidden">Remove {machineName}</legend>
+      <span>
+        Remove {machineName}? It leaves the studio. If it comes back, it asks to join again.
+      </span>
+      <span className="row-actions">
+        <Pill variant="primary" disabled={busy} onClick={onRemove}>
+          Remove
+        </Pill>
+        {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
+        <Pill variant="quiet" autoFocus onClick={() => setQuestion('answered')}>
+          Keep
+        </Pill>
+      </span>
+    </fieldset>
+  ) : (
+    <span className="row-actions">
+      {children}
+      <Pill
+        variant="quiet"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus={question === 'answered'}
+        onClick={() => setQuestion('open')}
+      >
+        Remove
+      </Pill>
+    </span>
+  )
+}
+
+/**
+ * Whose a machine is (worker-pool.md, Shared machines). The choice stands while it is saved, and goes back when it is
+ * refused; the field keeps the focus throughout.
+ */
+const BelongsTo = ({
+  machine,
+  people,
+  onChosen,
+}: {
+  readonly machine: Pick<WorkerView, 'machineName' | 'ownerUid'>
+  readonly people: ReadonlyArray<Person>
+  readonly onChosen: (uid: string | null) => Promise<unknown>
+}) => {
+  const [chosen, setChosen] = useState<string | undefined>()
+  const id = useId()
+  const uid = chosen ?? machine.ownerUid ?? ''
+  const isKnown = uid === '' || people.some((person) => person.id === uid)
+  return (
+    <span className="machine-owner">
+      <label htmlFor={id}>Belongs to</label>
+      <select
+        id={id}
+        className="field"
+        aria-label={`${machine.machineName} belongs to`}
+        value={uid}
+        onChange={(event) => {
+          setChosen(event.target.value)
+          void onChosen(event.target.value || null).then(() => setChosen(undefined))
+        }}
+      >
+        <option value="">Nobody</option>
+        {isKnown ? null : <option value={uid}>Somebody who left</option>}
+        {people.map((person) => (
+          <option key={person.id} value={person.id}>
+            {personName(person)}
+          </option>
+        ))}
+      </select>
+    </span>
+  )
+}
+
 const MachineCard = ({
   machine,
   owner,
+  people,
   api,
   onChanged,
   now,
 }: { machine: WorkerView; owner: boolean; now: Date } & Pick<
   MachinesProps,
-  'api' | 'onChanged'
+  'api' | 'onChanged' | 'people'
 >) => {
   const { refusal, busy, settle } = useSettle(onChanged)
   const [pausing, setPausing] = useState(false)
@@ -166,6 +332,19 @@ const MachineCard = ({
   const pause = async () => {
     if (await settle(() => api.setPaused(machine.id, true, reason.trim()))) setPausing(false)
   }
+  const hold = machine.paused ? (
+    <Pill
+      variant="secondary"
+      disabled={busy}
+      onClick={() => void settle(() => api.setPaused(machine.id, false, ''))}
+    >
+      Resume
+    </Pill>
+  ) : (
+    <Pill variant="quiet" onClick={() => setPausing(true)}>
+      Pause
+    </Pill>
+  )
   return (
     <li className="machine-card surface">
       <div className="machine-card-head">
@@ -178,17 +357,14 @@ const MachineCard = ({
         version {machine.agentVersion}
       </p>
       {owner ? (
-        machine.paused ? (
-          <span className="row-actions">
-            <Pill
-              variant="secondary"
-              disabled={busy}
-              onClick={() => void settle(() => api.setPaused(machine.id, false, ''))}
-            >
-              Resume
-            </Pill>
-          </span>
-        ) : pausing ? (
+        <BelongsTo
+          machine={machine}
+          people={people}
+          onChosen={(uid) => settle(() => api.setOwner(machine.id, uid))}
+        />
+      ) : null}
+      {owner ? (
+        pausing && !machine.paused ? (
           <form
             className="machine-pause"
             onSubmit={(event) => {
@@ -214,12 +390,16 @@ const MachineCard = ({
               Keep running
             </Pill>
           </form>
+        ) : removable(machine) ? (
+          <Removable
+            machineName={machine.machineName}
+            busy={busy}
+            onRemove={() => void settle(() => api.remove(machine.id))}
+          >
+            {hold}
+          </Removable>
         ) : (
-          <span className="row-actions">
-            <Pill variant="quiet" onClick={() => setPausing(true)}>
-              Pause
-            </Pill>
-          </span>
+          <span className="row-actions">{hold}</span>
         )
       ) : null}
       {refusal ? (
@@ -235,6 +415,7 @@ export const Machines = ({
   owner,
   machines,
   joins,
+  people,
   api,
   onChanged,
   now: givenNow,
@@ -262,6 +443,7 @@ export const Machines = ({
                 key={machine.id}
                 machine={machine}
                 owner={owner}
+                people={people}
                 api={api}
                 onChanged={onChanged}
                 now={now}

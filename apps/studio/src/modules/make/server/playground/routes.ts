@@ -7,7 +7,8 @@
 import { Hono, type Context } from 'hono'
 import { readLatestAsset } from '../../../../server/shared/readLatestAsset'
 import { uploadAsset } from '../../../../server/storage'
-import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
+import { ownerCacheHeaders } from '../../../../server/storage/cacheHeaders'
+import { serveLatest, serveObject } from '../../../../server/storage/serveObject'
 import { microUsdOf } from '../../../../shared/hosted/providers'
 import { jsonOrNull } from '../../../../shared/jsonText'
 import {
@@ -28,6 +29,7 @@ import { EditShape } from '../../../../shared/types/editShape'
 import { JobSeed } from '../../../../shared/types/jobSeed'
 import type { ModelRole } from '../../../../shared/types/modelRoles'
 import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
+import { RunInputs } from '../../../generation/server/roles/runInputs'
 import { readRun, runRole, type RoleRunResult } from '../../../generation/server/roles/runRole'
 import { viewOf, type StoredPlaygroundImage } from './repository'
 import type { PlaygroundApp } from './types'
@@ -225,7 +227,6 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       type: 'playground',
       name: id,
       data: bytes.slice().buffer,
-      contentType: PictureFormat.contentTypeOf(format),
       ext: extension,
       createdBy: `studio:${c.get('uid')}`,
     })
@@ -422,7 +423,6 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       type: 'playground',
       name: image.id,
       data: bytes.slice().buffer,
-      contentType: PictureFormat.contentTypeOf(format),
       ext: extension,
       createdBy: `studio:${c.get('uid')}`,
     })
@@ -438,44 +438,34 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
   .get('/images/:id/picture', async (c) => {
     const image = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
     if (!image?.assetKey) return c.json({ error: 'not found' }, 404)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, image.assetKey)
-    if (!object) return c.json({ error: 'the picture is missing from storage' }, 404)
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': object.httpMetadata?.contentType ?? 'image/webp',
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
+    const picture = await serveLatest(c.env.STUDIO_ASSETS, image.assetKey, {
+      cacheHeaders: ownerCacheHeaders,
     })
+    return picture ?? c.json({ error: 'the picture is missing from storage' }, 404)
   })
 
 /**
- * A local run's input for the worker that runs it (no studio credentials): the run id is the
+ * A local run's input for the worker that runs it (no studio credentials): the key in its address is the
  * capability, served only while its job is queued or running.
  */
 export const runInputRoutes = new Hono<PlaygroundApp>().get(
   '/run-input/:runId/:input',
   async (c) => {
     const { runId, input } = c.req.param()
-    if (input !== 'picture' && input !== 'mask') return c.notFound()
     const job = await c.get('runRoleDeps').readLocalJob(runId)
-    if (!job || (job.status !== 'queued' && job.status !== 'claimed')) {
+    const inFlight = job?.status === 'queued' || job?.status === 'claimed'
+    const key = job && inFlight ? RunInputs.storageKey(job, runId, input) : null
+    if (key === null) {
       telemetry.trace('roles', 'run input refused', {
         runId,
-        input,
+        input: input.split('-')[0],
         status: job?.status ?? null,
       })
       return c.notFound()
     }
-    const key = `${job.gameId}/run-inputs/${runId}-${input}`
-    const object = await retryTransientR2Op(() => c.env.STUDIO_ASSETS.get(key), {
-      label: `get ${key}`,
+    const served = await serveObject(c.env.STUDIO_ASSETS, key, {
+      cacheHeaders: () => ({ 'Cache-Control': 'private, no-store' }),
     })
-    if (!object) return c.notFound()
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
-        'Cache-Control': 'private, no-store',
-      },
-    })
+    return served ?? c.notFound()
   },
 )

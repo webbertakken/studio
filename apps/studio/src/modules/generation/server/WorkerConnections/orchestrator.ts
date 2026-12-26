@@ -83,7 +83,7 @@ export class WorkerConnectionsOrchestrator {
     })
     this.endings = new SessionEndings({
       store: () => this.getStore(),
-      releaseHeldJob: (session, reason) => this.dispatch.releaseHeldJob(session, reason),
+      releaseHeldJob: (session, how) => this.dispatch.releaseHeldJob(session, how),
       persistLastSeen: (workerId, at) => this.repo.persistLastSeen(workerId, at),
     })
   }
@@ -183,11 +183,11 @@ export class WorkerConnectionsOrchestrator {
     ws: WebSocket,
     _code: number,
     reason: string,
-    _wasClean: boolean,
+    wasClean: boolean,
   ): Promise<void> {
     const session = this.getStore().findByWs(ws)
     if (!session) return
-    await this.endings.end(session, reason || 'worker disconnected')
+    await this.endings.end(session, { reason: reason || 'worker disconnected', isLost: !wasClean })
     broadcastToClients(this.state, { type: 'workersChanged' })
   }
 
@@ -212,7 +212,7 @@ export class WorkerConnectionsOrchestrator {
     for (const session of store.list()) {
       if (now - session.lastHeartbeatAt > this.staleHeartbeatMs) {
         // The session leaves the store here, so its close event will find nothing to release.
-        await this.endings.end(session, 'heartbeat timeout')
+        await this.endings.end(session, { reason: 'heartbeat timeout', isLost: true })
         session.ws.close(closeCodeForError.internal_error, 'heartbeat timeout')
         swept = true
         continue
@@ -521,6 +521,7 @@ export class WorkerConnectionsOrchestrator {
       previousAttempts: session.currentJob.attempts,
       maxAttempts: this.maxAttempts,
       reason,
+      isLost: false,
     })
     const current = await this.dispatch.endJob(session.workerId, jobId)
     if (current) await this.dispatch.offerNextFor(current)
@@ -588,6 +589,7 @@ export class WorkerConnectionsOrchestrator {
     await this.repo.failJob({
       jobId,
       gameId: session.currentJob.gameId,
+      workerId: session.workerId,
       error,
       retryable,
       previousAttempts: session.currentJob.attempts,

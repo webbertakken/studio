@@ -15,13 +15,16 @@ const SECOND = '860174c2-1888-44e8-8c72-d2dee39793e6'
 
 const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   id: FIRST,
+  isPrivate: false,
   gameId: '__prototype__',
   kind: 'svg',
   model: 'unlimited-svg',
   vramGbEstimate: 14,
   status: 'failed',
   attempts: 1,
+  retryAt: null,
   claimedBy: null,
+  lastWorkerId: null,
   claimedAt: null,
   startedAt: null,
   completedAt: null,
@@ -37,10 +40,14 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
 })
 
 let jobs: GlobalJobView[]
+let total: number
 let sent: { method: string; path: string; body: unknown }[]
 let out: string[]
 let error: string[]
 let tokenFile: TokenFile
+
+/** The addresses that were asked, by name: a list and its count go out together, in either order. */
+const asked = (): string[] => sent.map(({ path }) => path).toSorted()
 
 const run = (...argv: string[]) =>
   runCli([...argv, '--studio', STUDIO], {
@@ -52,6 +59,10 @@ const run = (...argv: string[]) =>
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null
       sent.push({ method, path, body })
       if (method === 'GET' && path.startsWith(`${JOBS}/all`)) return Response.json({ jobs })
+      if (method === 'GET' && path.startsWith(`${JOBS}/counts`)) {
+        const { gameId, status, lastWorkerId } = job({})
+        return Response.json({ counts: [{ gameId, status, lastWorkerId, jobs: total }] })
+      }
       if (method === 'POST' && path === `${JOBS}/resolve`) {
         const { ids } = body as { ids: string[] }
         return Response.json({ resolved: ids, unchanged: [] })
@@ -75,6 +86,7 @@ beforeEach(async () => {
     refreshExpiresAt: '2999-01-01T00:00:00.000Z',
   })
   jobs = [job({ id: FIRST }), job({ id: SECOND, lastError: 'no SVG in the output' })]
+  total = jobs.length
   sent = []
   out = []
   error = []
@@ -84,7 +96,15 @@ describe('jobs list', () => {
   it('asks for open jobs only by default', async () => {
     expect(await run('jobs', 'list', '--status', 'failed')).toBe(0)
 
-    expect(sent.map((request) => request.path)).toEqual([`${JOBS}/all?status=failed`])
+    expect(asked()).toEqual([`${JOBS}/all?status=failed`, `${JOBS}/counts?status=failed`])
+  })
+
+  it('says how many jobs there are, not how many it read', async () => {
+    total = 20_015
+
+    expect(await run('jobs', 'list')).toBe(0)
+
+    expect(out.join('\n')).toContain('… 20013 more of 20015')
   })
 
   it('lists resolved failures with who resolved them and why', async () => {
@@ -98,7 +118,7 @@ describe('jobs list', () => {
 
     expect(await run('jobs', 'list', '--resolved', 'only')).toBe(0)
 
-    expect(sent[0]?.path).toBe(`${JOBS}/all?resolved=only`)
+    expect(asked()[0]).toBe(`${JOBS}/all?resolved=only`)
     expect(out.join('\n')).toContain(
       'resolved 2026-12-14 05:00 by agent-cli (on behalf of 7d3e91ab): fixed in studio-worker 0.4.49',
     )
@@ -119,7 +139,7 @@ describe('jobs show', () => {
 
     expect(await run('jobs', 'show', '0696')).toBe(0)
 
-    expect(sent[0]?.path).toBe(`${JOBS}/all?resolved=include`)
+    expect(asked()[0]).toBe(`${JOBS}/all?resolved=include`)
     expect(out.join('\n')).toContain('resolved  2026-12-14 05:00 by Webber: no fault')
   })
 })
@@ -140,7 +160,7 @@ describe('jobs resolve', () => {
       await run('jobs', 'resolve', '0696', '--project', '__prototype__', '--reason', 'r'),
     ).toBe(0)
 
-    expect(sent[0]?.path).toBe(`${JOBS}/all?project=__prototype__&status=failed`)
+    expect(asked()[0]).toBe(`${JOBS}/all?project=__prototype__&status=failed`)
   })
 
   it('requires a reason, and sends nothing without one', async () => {

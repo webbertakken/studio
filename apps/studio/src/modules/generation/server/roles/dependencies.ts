@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioModels } from '../../../../server/db/graphicsSchema'
 import { retryableD1 } from '../../../../server/db/withD1Retry'
+import { JobMaker } from '../../../../server/storage/privateProjects'
 import { hostedGatewayOf } from '../../../hosted/server'
 import type { HostedEnv } from '../../../hosted/server/clients'
 import { enqueueGraphicsJob } from '../enqueue'
@@ -28,19 +29,24 @@ export const runRoleDependenciesOf = (
   own: () => OwnHolder,
 ): RunRoleDependencies => {
   const roles = new ModelRoleRepository(retryableD1(env.STUDIO_DB))
+  const gateway = hostedGatewayOf(env)
   return {
     roles: { defaults: () => roles.defaults(), overrides: (gameId) => roles.overrides(gameId) },
     enqueueLocal: (input) => enqueueGraphicsJob(env, input, own()),
     putInput: async (key, bytes, contentType) => {
       await env.STUDIO_ASSETS.put(key, bytes, { httpMetadata: { contentType } })
     },
-    gateway: hostedGatewayOf(env),
+    gateway: {
+      submit: (input) => gateway.submit({ ...input, maker: JobMaker.stored(own()) }),
+      advance: gateway.advance,
+    },
     readLocalJob: async (jobId) => {
       const row = await createGraphicsDatabase(env.STUDIO_DB)
         .select({
           status: graphicsJobs.status,
           lastError: graphicsJobs.lastError,
           gameId: graphicsJobs.gameId,
+          maker: graphicsJobs.maker,
         })
         .from(graphicsJobs)
         .where(eq(graphicsJobs.id, jobId))

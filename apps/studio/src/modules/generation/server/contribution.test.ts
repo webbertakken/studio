@@ -55,6 +55,7 @@ describe('contribution ledger (worker-pool.md#contribution)', () => {
     expect(await readContribution(ledger, 'w1', undefined)).toEqual({
       total: { image: 2, llm: 1 },
       since: today(),
+      days: { [today()]: { image: 2, llm: 1 } },
     })
   })
 
@@ -73,7 +74,11 @@ describe('contribution ledger (worker-pool.md#contribution)', () => {
     await addWorker(ledger, 'w1', null)
     await complete(ledger, 'w1', 'missing')
 
-    expect(await readContribution(ledger, 'w1', undefined)).toEqual({ total: {}, since: null })
+    expect(await readContribution(ledger, 'w1', undefined)).toEqual({
+      total: {},
+      since: null,
+      days: {},
+    })
   })
 
   it('keeps a machine together across reinstalls', async () => {
@@ -108,13 +113,35 @@ describe('contribution ledger (worker-pool.md#contribution)', () => {
 })
 
 describe('Contribution.of', () => {
-  it('sums kinds and takes the earliest day', () => {
+  const may2 = CalendarDate.fromEpochMs(Date.UTC(2026, 4, 2))
+
+  it('sums kinds, takes the earliest day and lists each day', () => {
     expect(
-      Contribution.of([
-        { kind: 'image', jobs: 3, since: '2026-05-02' },
-        { kind: 'llm', jobs: 1, since: '2026-04-30' },
-        { kind: 'mesh', jobs: 0, since: '2026-01-01' },
-      ]),
-    ).toEqual({ total: { image: 3, llm: 1 }, since: '2026-04-30' })
+      Contribution.of(
+        [
+          { kind: 'mesh', jobs: 0, day: '2026-01-01' },
+          { kind: 'llm', jobs: 1, day: '2026-04-30' },
+          { kind: 'image', jobs: 3, day: '2026-05-02' },
+          { kind: 'llm', jobs: 4, day: '2026-05-02' },
+        ],
+        may2,
+      ),
+    ).toEqual({
+      total: { image: 3, llm: 5 },
+      since: '2026-04-30',
+      days: { '2026-04-30': { llm: 1 }, '2026-05-02': { image: 3, llm: 4 } },
+    })
+  })
+
+  it('lists the last 371 days and still counts what came before', () => {
+    expect(
+      Contribution.of(
+        [
+          { kind: 'image', jobs: 5, day: '2025-04-26' },
+          { kind: 'image', jobs: 2, day: '2025-04-27' },
+        ],
+        may2,
+      ),
+    ).toEqual({ total: { image: 7 }, since: '2025-04-26', days: { '2025-04-27': { image: 2 } } })
   })
 })

@@ -19,10 +19,15 @@
  * the studio auth, mounted in `index.ts`.
  */
 
-import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
 import { requireStudioAdmin } from '../../../../server/auth/adminAccess'
+import { requestPlace } from '../../../../server/auth/requestPlace'
+import { user } from '../../../../server/auth/schema'
+import { database as studioDatabase } from '../../../../server/db/database'
 import { studioWorkers, workerRegistrationRequests } from '../../../../server/db/graphicsSchema'
+import { networkOf, withinNetworkRate } from '../../../../server/network'
+import { jobReaderOf, jobsClosedTo } from '../../../../server/storage/privateProjects'
 import {
   PENDING_WORKER_STATUSES,
   type AutoRegisterRequestResponse,
@@ -31,11 +36,18 @@ import {
   type WorkerCapabilities,
   type WorkerView,
 } from '../../../../shared'
-import { Reason, Withdrawal } from '../../../../shared/agentAccess'
-import { bodyFields, decodedBody, memberOf, WholeSeconds } from '../../../../shared/kernel'
+import { Reason, UserCode, Withdrawal } from '../../../../shared/agentAccess'
+import {
+  bodyFields,
+  boundedJson,
+  describeDecodeFailure,
+  memberOf,
+  WholeSeconds,
+} from '../../../../shared/kernel'
 import { storedStrings } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import { decodeAutoRegisterRequest } from '../../../../shared/types/workerDecoders'
+import { machinesNamedIn, showsCode } from '../joinIdentity'
 import type { GraphicsApp, WorkerApp } from '../types'
 import {
   deriveWorkerAuthToken,
@@ -79,7 +91,13 @@ function freshnessSeconds(lastHeartbeatAt: number | null, now: number): number |
   return WholeSeconds.elapsed(now - lastHeartbeatAt)
 }
 
+/** The largest request to join, in bytes: a machine with every model asks in a few KB. */
+const REGISTRATION_BODY_MOST = 32 * 1024
+
 /** A stored request's status; one this build does not know is an error naming it. */
+/** What a machine is said to be running when that is another member's private job. */
+const PRIVATE_JOB_ID = 'private'
+
 const pendingStatusOf = (status: string): PendingWorkerView['status'] => {
   const known = memberOf(PENDING_WORKER_STATUSES, status)
   if (known === null) throw new Error(`stored registration status ${status} is unknown`)
@@ -97,17 +115,16 @@ function refuseDecision(
   return c.json({ error: `request already ${refusal.status}` }, 409)
 }
 
-/** A registered worker on some machine, for a request's `sameMachineAs`. */
-type MachineWorker = {
-  readonly id: string
-  readonly machineName: string
-  readonly machineId: string
-}
+/** A registered worker, for a request's `sameNameAs` and `sameMachineAs`. */
+type MachineWorker = Pick<typeof studioWorkers.$inferSelect, 'id' | 'machineName' | 'machineId'>
 
-function rowToPendingView(
+async function rowToPendingView(
   row: typeof workerRegistrationRequests.$inferSelect,
   machineWorkers: readonly MachineWorker[],
-): PendingWorkerView {
+): Promise<PendingWorkerView> {
+  // The worker this request itself issued is not "another".
+  const others = machineWorkers.filter((worker) => worker.id !== row.issuedWorkerId)
+  const named = ({ id, machineName }: MachineWorker) => ({ id, machineName })
   return {
     id: row.id,
     installId: row.installId,
@@ -127,10 +144,14 @@ function rowToPendingView(
     decidedBy: row.decidedBy,
     rejectionReason: row.rejectionReason,
     machineId: row.machineId,
-    // A reinstall reads as such; the worker this request itself issued is not "another".
-    sameMachineAs: machineWorkers
-      .filter((worker) => worker.machineId === row.machineId && worker.id !== row.issuedWorkerId)
-      .map(({ id, machineName }) => ({ id, machineName })),
+    code: await UserCode.of(row.id),
+    showsCode: showsCode(row.agentVersion),
+    askedFrom: row.askedFrom,
+    sameNameAs: machinesNamedIn(row, others).map(named),
+    // A reinstall reads as such, by the machine's own word.
+    sameMachineAs: others
+      .filter((worker) => worker.machineId !== null && worker.machineId === row.machineId)
+      .map(named),
   }
 }
 
@@ -197,8 +218,18 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     }
     const rows = await database.select().from(studioWorkers)
     const now = Date.now()
+    const jobIdOf = (row: (typeof rows)[number]): string | null => {
+      const session = live.get(row.id)
+      return session ? session.currentJobId : row.currentJobId
+    }
+    const hidden = await jobsClosedTo(
+      c.env.STUDIO_DB,
+      rows.map(jobIdOf).filter((id) => id !== null),
+      jobReaderOf(c),
+    )
 
     const workers: WorkerView[] = rows.map((row) => {
+      const currentJobId = jobIdOf(row)
       const session = live.get(row.id)
       const settings = session ? reportedSettings(session.capabilities) : storedSettings(row)
       const lastHeartbeatAt = session
@@ -210,12 +241,14 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
         id: row.id,
         ...settings,
         paused: row.paused === 1,
+        ...(row.ownerUid === null ? {} : { ownerUid: row.ownerUid }),
         ...(row.pausedAt === null ? {} : { pausedAt: normaliseTimestamp(row.pausedAt) }),
         ...(row.paused === 1 ? { pauseReason: row.pauseReason, pausedBy: row.pausedBy } : {}),
         status: deriveStatus(session, settings.autoEnabled, now),
         lastHeartbeatAt: lastHeartbeatAt === null ? null : new Date(lastHeartbeatAt).toISOString(),
         registeredAt: normaliseTimestamp(row.registeredAt),
-        currentJobId: session ? session.currentJobId : row.currentJobId,
+        currentJobId:
+          currentJobId !== null && hidden.has(currentJobId) ? PRIVATE_JOB_ID : currentJobId,
         freshnessSeconds: freshnessSeconds(lastHeartbeatAt, now),
       }
     })
@@ -281,11 +314,49 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     return c.json({ ok: true, paused, ...hold })
   })
 
+  // PUT /workers/:id/owner — whose machine it is (worker-pool.md, Shared machines): the studio's owner says it, no agent.
+  .put('/workers/:id/owner', requireStudioAdmin, async (c) => {
+    const id = c.req.param('id')
+    const { uid } = await bodyFields(c.req)
+    if (uid !== null && typeof uid !== 'string') {
+      return c.json({ error: 'uid is a member, or null for nobody' }, 400)
+    }
+    if (uid !== null) {
+      const member = await studioDatabase(c.env.STUDIO_DB)
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, uid))
+        .get()
+      if (!member?.role) return c.json({ error: 'No such member' }, 404)
+    }
+    const changed = await c
+      .get('database')
+      .update(studioWorkers)
+      .set({ ownerUid: uid })
+      .where(eq(studioWorkers.id, id))
+      .returning({ machineName: studioWorkers.machineName })
+      .get()
+    if (!changed) return c.json({ error: 'worker not found' }, 404)
+    await c.get('auditLog').record({
+      actor: c.get('actor'),
+      action: 'workerOwned',
+      target: `worker:${id}`,
+      detail: { machineName: changed.machineName, isOwned: uid !== null },
+    })
+    c.set('audited', true)
+    telemetry.trace('workers', 'a machine has an owner', { workerId: id, isOwned: uid !== null })
+    return c.json({ ok: true, ownerUid: uid })
+  })
+
   .delete('/workers/:id', requireStudioAdmin, async (c) => {
     const id = c.req.param('id')
     const database = c.get('database')
-    const result = await database.delete(studioWorkers).where(eq(studioWorkers.id, id)).run()
-    if (!result.meta.changes) return c.json({ error: 'worker not found' }, 404)
+    const removed = await database
+      .delete(studioWorkers)
+      .where(eq(studioWorkers.id, id))
+      .returning({ machineName: studioWorkers.machineName })
+      .get()
+    if (!removed) return c.json({ error: 'worker not found' }, 404)
     // Close any live WS session immediately (4004 worker_deleted) so the
     // deleted worker's already-open socket stops receiving offers. The DB
     // delete already invalidates future token auth; this closes the gap for
@@ -296,6 +367,13 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     for (const job of released) {
       await notifyJobCreated(c.env.WORKER_CONNECTIONS, job)
     }
+    await c.get('auditLog').record({
+      actor: c.get('actor'),
+      action: 'workerRemoved',
+      target: `worker:${id}`,
+      detail: { machineName: removed.machineName, releasedJobs: released.length },
+    })
+    c.set('audited', true)
     return c.json({ ok: true, releasedJobIds: released.map((job) => job.jobId) })
   })
 
@@ -303,16 +381,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
   // requests so the operator can approve / reject from the dashboard.
   .get('/workers/pending', requireStudioAdmin, async (c) => {
     const database = c.get('database')
-    const rows = await database
-      .select()
-      .from(workerRegistrationRequests)
-      .orderBy(
-        asc(
-          sql`CASE ${workerRegistrationRequests.status} WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END`,
-        ),
-        desc(workerRegistrationRequests.requestedAt),
-      )
-      .all()
+    const rows = await new WorkerRegistrationStore(database).list()
     const machineWorkers = await database
       .select({
         id: studioWorkers.id,
@@ -320,12 +389,9 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
         machineId: studioWorkers.machineId,
       })
       .from(studioWorkers)
-      .where(isNotNull(studioWorkers.machineId))
       .all()
-    const known = machineWorkers.flatMap((worker) =>
-      worker.machineId === null ? [] : [{ ...worker, machineId: worker.machineId }],
-    )
-    return c.json({ pending: rows.map((row) => rowToPendingView(row, known)) })
+    const pending = await Promise.all(rows.map((row) => rowToPendingView(row, machineWorkers)))
+    return c.json({ pending })
   })
 
   // POST /workers/pending/:id/approve — issues the worker with an unguessable placeholder token hash
@@ -366,86 +432,45 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
 /** Worker-authenticated routes, mounted without the studio auth in `index.ts`. */
 export const workerAgentRoutes = new Hono<WorkerApp>()
 
-  // POST /workers/register-request — anyone, rate-limited by source IP.
-  // Creates a pending row that the operator approves / rejects from the
-  // studio dashboard.  Idempotent on `(sourceIp, installId)` —
-  // re-submitting from the same install just returns the existing
-  // requestId so the worker doesn't pile up duplicates while waiting.
+  // POST /workers/register-request — anyone, so the pace of a network, the body and every field of it have a
+  // ceiling, and so has the number that wait (worker-pool.md, Joining the pool). Sent again by an install that
+  // waits already, it answers the same request.
   .post('/workers/register-request', async (c) => {
-    const sourceIp = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? ''
-    if (c.env.REGISTER_REQUEST_RATE_LIMIT) {
-      const decision = await c.env.REGISTER_REQUEST_RATE_LIMIT.limit({
-        key: sourceIp || 'unknown-ip',
-      })
-      if (!decision.success) {
-        return c.json({ error: 'rate limit exceeded; try again later' }, 429)
-      }
-    }
+    const request = c.req.raw
+    if (!(await withinNetworkRate(c.env.REGISTER_REQUEST_RATE_LIMIT, 'join', request)))
+      return c.json({ error: 'rate limit exceeded; try again later' }, 429)
 
-    const decoded = await decodedBody(c.req, decodeAutoRegisterRequest)
-    if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
-    const body = decoded.value
-    if (body.installId === '' || body.registrationSecretHash === '') {
-      return c.json(
-        { error: 'installId, registrationSecretHash and capabilities are required' },
-        400,
-      )
-    }
-    const cap = body.capabilities
-    if (!cap.machineName || !cap.username) {
-      return c.json(
-        { error: 'capabilities.machineName and capabilities.username are required' },
-        400,
-      )
-    }
+    const body = await boundedJson(request, REGISTRATION_BODY_MOST)
+    if (!body.ok)
+      return body.refusal === 'tooLarge'
+        ? c.json({ error: 'That is more than a computer needs to join' }, 413)
+        : c.json({ error: 'The body is not JSON' }, 400)
+    const decoded = decodeAutoRegisterRequest(body.value)
+    if (!decoded.ok) return c.json({ error: describeDecodeFailure(decoded.violation) }, 400)
+    const { installId, registrationSecretHash, label, userAgent, capabilities } = decoded.value
 
-    const database = c.get('database')
-
-    // Idempotent dedup: if the same install already has a pending row
-    // from this IP, return its id instead of creating a duplicate.
-    const existing = await database
-      .select({ id: workerRegistrationRequests.id })
-      .from(workerRegistrationRequests)
-      .where(
-        and(
-          eq(workerRegistrationRequests.installId, body.installId),
-          eq(workerRegistrationRequests.status, 'pending'),
-        ),
-      )
-      .get()
-    if (existing) {
-      const response: AutoRegisterRequestResponse = {
-        requestId: existing.id,
-        status: 'pending',
-      }
-      return c.json(response)
+    const asked = await new WorkerRegistrationStore(c.get('database')).ask({
+      installId,
+      registrationSecretHash,
+      machineName: capabilities.machineName,
+      username: capabilities.username,
+      label: label ?? null,
+      agentVersion: capabilities.agentVersion,
+      engine: capabilities.engine,
+      vramTotalGb: capabilities.vramTotalGb,
+      vramThresholdGb: capabilities.vramThresholdGb,
+      supportedModels: JSON.stringify(capabilities.supportedModels),
+      sourceIp: request.headers.get('cf-connecting-ip') ?? '',
+      sourceNetwork: networkOf(request),
+      askedFrom: requestPlace(request),
+      userAgent,
+      machineId: capabilities.machineId ?? null,
+    })
+    if (asked.outcome === 'full') {
+      telemetry.degraded('workers', 'a computer may not ask to join: too many wait already')
+      return c.json({ error: 'too many computers wait to join; try again later' }, 429)
     }
-
-    const requestId = `rr-${crypto.randomUUID()}`
-    await database
-      .insert(workerRegistrationRequests)
-      .values({
-        id: requestId,
-        installId: body.installId,
-        registrationSecretHash: body.registrationSecretHash,
-        machineName: cap.machineName,
-        username: cap.username,
-        label: body.label ?? null,
-        agentVersion: cap.agentVersion,
-        engine: cap.engine,
-        vramTotalGb: cap.vramTotalGb,
-        vramThresholdGb: cap.vramThresholdGb,
-        supportedModels: JSON.stringify([...cap.supportedModels]),
-        sourceIp,
-        userAgent: body.userAgent,
-        machineId: cap.machineId ?? null,
-      })
-      .run()
-
-    const response: AutoRegisterRequestResponse = {
-      requestId,
-      status: 'pending',
-    }
+    const response: AutoRegisterRequestResponse = { requestId: asked.requestId, status: 'pending' }
     return c.json(response)
   })
 

@@ -3,10 +3,12 @@
 import { and, asc, count, eq } from 'drizzle-orm'
 import { user } from '../../../server/auth/schema'
 import type { Database } from '../../../server/db/database'
-import { moduleApi } from '../../../shared/apiPaths'
+import { AssetFolder } from '../../../server/storage/assetFolder'
+import { OpenAsset } from '../../../server/storage/openAsset'
+import { isPrivateAssetKey } from '../../../server/storage/privateAssets'
 import type { ReviewItem, ReviewQueue, Verdict } from '../../../shared/review'
 import { telemetry } from '../../../shared/telemetry'
-import { ASSET_FOLDER, latestFileOf } from '../../apps/server/deliveries'
+import { latestFileOf } from '../../apps/server/deliveries'
 import { recordAudit } from '../../team/server/team'
 import { type ReviewStatus, reviewItem } from './schema'
 
@@ -41,7 +43,7 @@ const viewOf = async (db: Database, bucket: R2Bucket, row: Row): Promise<ReviewI
     sentAt: row.sentAt.getTime(),
     decidedAt: row.decidedAt?.getTime() ?? null,
     reason: row.reason,
-    url: latest ? `${moduleApi('generation')}/assets/${latest.key}` : null,
+    url: latest ? OpenAsset.pathOf(latest.key) : null,
   }
 }
 
@@ -55,9 +57,9 @@ export const sendToReview = async (
   },
   now: Date,
 ): Promise<ReviewOutcome<ReviewItem>> => {
-  if (!ASSET_FOLDER.test(input.asset))
+  if (!AssetFolder.isOne(input.asset))
     return refused('bad_asset', 'An asset is named <project>/<kind>/<name>')
-  if (!(await latestFileOf(world.bucket, input.asset)))
+  if (isPrivateAssetKey(input.asset) || !(await latestFileOf(world.bucket, input.asset)))
     return refused('asset_not_found', `No asset ${input.asset}`)
   // An asset waits in its queue once; sending it again answers the waiting item.
   const waiting = await world.db

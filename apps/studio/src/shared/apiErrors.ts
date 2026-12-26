@@ -4,6 +4,10 @@ export const apiErrorCodes = [
   'already_member',
   'asset_not_found',
   'bad_asset',
+  'bad_key',
+  'conflict',
+  'files_missing',
+  'invalid_sheet',
   'delivery_not_found',
   'destination_not_found',
   'kind_not_accepted',
@@ -21,6 +25,7 @@ export const apiErrorCodes = [
   'invite_not_found',
   'last_owner',
   'member_not_found',
+  'members_only',
   'not_found',
   // A ported module's refusal without a stable code: its words are in `error`.
   'refused',

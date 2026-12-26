@@ -1,21 +1,5 @@
-import type { Context } from 'hono'
 import type { WorkerTaskPayload } from '../../../../shared'
 import { unreachable } from '../../../../shared/kernel'
-
-/**
- * Fire-and-forget DO RPC.  Uses `executionCtx.waitUntil` in production
- * so the response doesn't block on the round-trip; in tests where the
- * ctx isn't present, falls back to awaiting (still cheap).
- */
-export function defer<T>(c: Context, promise: Promise<T>): void {
-  try {
-    c.executionCtx.waitUntil(promise)
-  } catch {
-    // No execution context (e.g. vitest) — await on the next tick so
-    // we don't dangle.
-    void promise
-  }
-}
 
 export function extractPromptFromTask(task: WorkerTaskPayload): string {
   switch (task.kind) {

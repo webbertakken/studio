@@ -1,10 +1,12 @@
 // Rules: information-architecture.md (Make: Music); models-and-profiles.md ("Music model").
 import { and, eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { uploadAsset } from '../../../../server/storage'
 import { putLatestAsset } from '../../../../server/storage/putLatestAsset'
+import { mp3Of, wavOf, webpOf } from '../../../../server/test/mediaBytes'
+import { DAILY_NEURON_BUDGET } from '../../../../shared/brainstorm/limits'
 import type { SongRecord } from '../../../../shared/music/songs'
 import {
   OWNER_EMAIL,
@@ -162,8 +164,7 @@ describe('a song from a music model', () => {
       game: PROJECT,
       type: 'music',
       name: landed,
-      data: new ArrayBuffer(3),
-      contentType: 'audio/mpeg',
+      data: mp3Of(),
       ext: 'mp3',
       createdBy: 'worker:w1',
     })
@@ -231,8 +232,7 @@ describe('a song from a music model', () => {
       game: PROJECT,
       type: 'music',
       name: id,
-      data: new ArrayBuffer(3),
-      contentType: 'audio/wav',
+      data: wavOf(),
       ext: 'wav',
       createdBy: 'worker:w1',
     })
@@ -321,6 +321,51 @@ describe('Suno, when its key is set and no model is named', () => {
   })
 })
 
+describe('a song named by the studio\u2019s words model', () => {
+  it('counts its neurons with Brainstorm\u2019s, and is still made once the free ones are spent', async () => {
+    const run = vi.fn(async () => ({
+      response: '{"title": "Neon Coast Drive", "imagePrompt": "a coast at night"}',
+      usage: { neurons: 40 },
+    }))
+    const studio = await startStudioWorker({ AI: { run } as unknown as Ai })
+    try {
+      const signedIn = await studio.signIn(OWNER_EMAIL)
+      const titleOfNewSong = async () => {
+        const response = await studio.request('/api/v1/music/generate', {
+          method: 'POST',
+          cookie: signedIn,
+          body: JSON.stringify({ project: PROJECT, prompt: 'Dreamy synthwave, warm pads' }),
+        })
+        expect(response.status).toBe(202)
+        const { id } = await response.json<{ id: string }>()
+        const row = await studio.env.STUDIO_DB.prepare(
+          'SELECT title FROM studioMusicJobs WHERE id = ?',
+        )
+          .bind(id)
+          .first<{ title: string }>()
+        return row?.title
+      }
+      const spent = async () => {
+        const response = await studio.request('/api/v1/brainstorm/words/budget', {
+          cookie: signedIn,
+        })
+        return (await response.json<{ spentNeurons: number }>()).spentNeurons
+      }
+
+      expect(await titleOfNewSong()).toBe('Neon Coast Drive')
+      expect(await spent()).toBe(40)
+
+      await studio.env.STUDIO_DB.prepare('UPDATE brainstormWordCalls SET neurons = ?')
+        .bind(DAILY_NEURON_BUDGET)
+        .run()
+      expect(await titleOfNewSong()).toBe('Dreamy Synthwave Warm')
+      expect(run).toHaveBeenCalledTimes(1)
+    } finally {
+      await studio.dispose()
+    }
+  })
+})
+
 describe('a song\u2019s title and cover', () => {
   const rowOf = (id: string) =>
     worker.env.STUDIO_DB.prepare(
@@ -393,8 +438,7 @@ describe('a song\u2019s title and cover', () => {
       game: PROJECT,
       type: 'image',
       name: runId,
-      data: new ArrayBuffer(4),
-      contentType: 'image/webp',
+      data: webpOf(),
       ext: 'webp',
     })
     await createGraphicsDatabase(worker.env.STUDIO_DB)

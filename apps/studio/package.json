@@ -14,6 +14,7 @@
     "db:migrate:local": "yarn db:migrate --local",
     "e2e": "playwright test",
     "scan:build": "node scripts/scan-build.ts",
+    "failures": "node scripts/failures.ts",
     "fake-worker": "node scripts/fake-worker.ts",
     "studio": "tsx cli/main.ts"
   },

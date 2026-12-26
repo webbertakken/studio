@@ -18,8 +18,11 @@ import type { MusicDatabase } from '../../../../../server/db/musicClient'
 import { studioMusicJobs, type StudioMusicJob } from '../../../../../server/db/musicSchema'
 import { foundRow } from '../../../../../server/shared/foundRow'
 import { logProviderFailure } from '../../../../../server/shared/ProviderApiError'
-import { readLatestAsset } from '../../../../../server/shared/readLatestAsset'
 import { uploadAsset } from '../../../../../server/storage'
+import { AssetFolder } from '../../../../../server/storage/assetFolder'
+import { ownerCacheHeaders } from '../../../../../server/storage/cacheHeaders'
+import { OwnersProjects } from '../../../../../server/storage/ownersProjects'
+import { serveLatest } from '../../../../../server/storage/serveObject'
 import { Codec, decodedBody, messageOf, type Decoded } from '../../../../../shared/kernel'
 import { SongWords } from '../../../../../shared/music/songWords'
 import { ModelParameters } from '../../../../../shared/types/modelParameters'
@@ -34,7 +37,7 @@ import {
   songSettingsFields,
   type SongSettings,
 } from '../../../../../shared/types/music'
-import { wordsModelOf } from '../../../../brainstorm/server/wordsModel'
+import { wordsDependenciesOf } from '../../../../brainstorm/server/askWords'
 import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
 import {
   runRoleDependenciesOf,
@@ -73,17 +76,16 @@ type MusicRouteEnv = {
 type MusicContext = Context<MusicRouteEnv>
 
 /** The job `:id` names, or the answer to send. */
-const jobOf = async (c: MusicContext) =>
-  foundRow(
-    c,
-    await c
-      .get('database')
-      .select()
-      .from(studioMusicJobs)
-      .where(eq(studioMusicJobs.id, c.req.param('id') ?? ''))
-      .get(),
-    'Job not found',
-  )
+const jobOf = async (c: MusicContext) => {
+  const row = await c
+    .get('database')
+    .select()
+    .from(studioMusicJobs)
+    .where(eq(studioMusicJobs.id, c.req.param('id') ?? ''))
+    .get()
+  const isOpen = row !== undefined && OwnersProjects.areOpenTo(c.get('role'), row.game)
+  return foundRow(c, isOpen ? row : null, 'Job not found')
+}
 
 const decodeGenerate = Codec.object({
   project: Codec.optional(Codec.string),
@@ -194,18 +196,15 @@ const artOf = (
   title: string | undefined,
   take: number | null = null,
 ) =>
-  songArtFor(
-    { words: wordsModelOf(c.env), roles: rolesOf(c) },
-    {
-      project,
-      caption,
-      lyrics,
-      title: SongWords.givenTitle(title),
-      take,
-      coverRunId: crypto.randomUUID(),
-      requestedBy: c.get('actor').label,
-    },
-  )
+  songArtFor({ words: wordsDependenciesOf(c.env), roles: rolesOf(c) }, c.get('uid'), {
+    project,
+    caption,
+    lyrics,
+    title: SongWords.givenTitle(title),
+    take,
+    coverRunId: crypto.randomUUID(),
+    requestedBy: c.get('actor').label,
+  })
 
 /** Songs a music model makes: a pending row and a queued `music` job per variation. */
 async function generateWithModel(
@@ -225,7 +224,8 @@ async function generateWithModel(
   const takes = songTakesOf(model, caption, request)
   if (typeof takes === 'string') return c.json({ error: takes }, 400)
   const wording = await songWordsFor(
-    { words: wordsModelOf(c.env) },
+    wordsDependenciesOf(c.env),
+    c.get('uid'),
     {
       caption,
       lyrics: takes[0]?.settings.lyrics ?? '',
@@ -371,7 +371,6 @@ async function saveSuno(c: MusicContext, job: StudioMusicJob) {
     type: 'music',
     name: job.id,
     data: await audioResponse.arrayBuffer(),
-    contentType: 'audio/mpeg',
     ext: 'mp3',
     createdBy: c.get('uid'),
   })
@@ -393,6 +392,10 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     const project = request.project?.trim()
     if (!prompt) return c.json({ error: 'Prompt is required' }, 400)
     if (!project) return c.json({ error: 'Project is required' }, 400)
+    const refusal = AssetFolder.projectRefusal(project)
+    if (refusal !== null) return c.json({ error: refusal }, 400)
+    const closed = OwnersProjects.refusal(c.get('role'), project)
+    if (closed !== null) return c.json(closed, 403)
 
     // No model named: Suno when its key is set, else the first enabled music model (IA, Make: Music).
     const chosen =
@@ -410,6 +413,7 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (!game) {
       return c.json({ error: 'project query parameter is required' }, 400)
     }
+    if (!OwnersProjects.areOpenTo(c.get('role'), game)) return c.json({ jobs: [] })
     const database = c.get('database')
     const rows = await database
       .select()
@@ -435,14 +439,8 @@ export const generateRoutes = new Hono<MusicRouteEnv>()
     if (found.refusal) return found.refusal
     const key = found.row.coverKey
     if (key === null) return c.json({ error: 'the song has no cover yet' }, 404)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, key)
-    if (!object) return c.json({ error: 'the cover is missing from storage' }, 404)
-    return new Response(object.body, {
-      headers: {
-        'Content-Type': object.httpMetadata?.contentType ?? 'image/webp',
-        'Cache-Control': 'private, max-age=31536000, immutable',
-      },
-    })
+    const cover = await serveLatest(c.env.STUDIO_ASSETS, key, { cacheHeaders: ownerCacheHeaders })
+    return cover ?? c.json({ error: 'the cover is missing from storage' }, 404)
   })
 
   // A picture for a song that has none: it is older than the drawn covers, or its own did not draw.

@@ -9,6 +9,7 @@ import { decodeModelConvertTask } from './modelConversion'
 import { decodeMusicTask } from './music'
 import { decodeSoundTask } from './sound'
 import { optionalSvgTemperature } from './svgDrawing'
+import { TaskInputs } from './taskInputs'
 import {
   PENDING_WORKER_STATUSES,
   WORKER_TASK_KINDS,
@@ -66,6 +67,9 @@ const capabilityFields = {
   supportedModels: Codec.array(Codec.string),
   taskKinds: Codec.optional(knownTaskKinds),
   modelEngines: Codec.optional(Codec.array(Codec.string)),
+  taskInputs: Codec.optional(
+    Codec.parsed((value) => TaskInputs.parse(value) ?? null, 'a list of input names per task kind'),
+  ),
 }
 
 /** A worker's capabilities, as it reports them. */
@@ -79,6 +83,7 @@ const decodeWorkerView: Decoder<WorkerView> = Codec.object({
   lastHeartbeatAt: Codec.nullable(Codec.string),
   pauseReason: Codec.optional(Codec.nullable(Codec.string)),
   pausedBy: Codec.optional(Codec.nullable(Codec.string)),
+  ownerUid: Codec.optional(Codec.string),
   registeredAt: Codec.string,
   currentJobId: Codec.nullable(Codec.string),
   freshnessSeconds: Codec.nullable(Codec.number),
@@ -88,6 +93,8 @@ const decodeWorkerView: Decoder<WorkerView> = Codec.object({
 
 /** `GET /workers`: every registered worker. */
 export const decodeWorkerList = Codec.object({ workers: Codec.array(decodeWorkerView) })
+
+const decodeNamedMachine = Codec.object({ id: Codec.string, machineName: Codec.string })
 
 const decodePendingWorkerView: Decoder<PendingWorkerView> = Codec.object({
   id: Codec.string,
@@ -108,7 +115,11 @@ const decodePendingWorkerView: Decoder<PendingWorkerView> = Codec.object({
   decidedBy: Codec.nullable(Codec.string),
   rejectionReason: Codec.nullable(Codec.string),
   machineId: Codec.nullable(Codec.string),
-  sameMachineAs: Codec.array(Codec.object({ id: Codec.string, machineName: Codec.string })),
+  code: Codec.string,
+  showsCode: Codec.boolean,
+  askedFrom: Codec.nullable(Codec.string),
+  sameNameAs: Codec.array(decodeNamedMachine),
+  sameMachineAs: Codec.array(decodeNamedMachine),
 })
 
 /** `GET /workers/pending`: the registration requests, waiting ones first. */
@@ -116,13 +127,46 @@ export const decodePendingWorkers = Codec.object({
   pending: Codec.array(decodePendingWorkerView),
 })
 
-/** A worker asking to be registered. */
+/** Text of 1 to `most` characters; the refusal never repeats what was sent. */
+const shortText = (most: number): Decoder<string> =>
+  Codec.parsed(
+    (value) => (typeof value === 'string' && value !== '' && value.length <= most ? value : null),
+    `text of 1 to ${most} characters`,
+  )
+
+/** The longest name a computer or a person on it has: a host name's 253, and a little. */
+const NAME_MOST = 255
+const VERSION_MOST = 64
+const MODELS_MOST = 200
+const MODEL_ID_MOST = 200
+
+const shortModelList: Decoder<readonly string[]> = (value) => {
+  const models = Codec.array(shortText(MODEL_ID_MOST))(value)
+  return !models.ok || models.value.length <= MODELS_MOST
+    ? models
+    : { ok: false, violation: { message: `Expected at most ${MODELS_MOST} models` } }
+}
+
+/**
+ * A computer asking to join. Anyone may send this, and the studio keeps it until the owner has looked, so every
+ * field that is kept has a length (worker-pool.md, Joining the pool).
+ */
 export const decodeAutoRegisterRequest: Decoder<AutoRegisterRequest> = Codec.object({
-  installId: Codec.string,
-  registrationSecretHash: Codec.string,
-  label: optionalString,
-  capabilities: decodeWorkerCapabilities,
-  userAgent: Codec.string,
+  installId: shortText(VERSION_MOST),
+  registrationSecretHash: Codec.parsed(
+    (value) => (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value) ? value : null),
+    'a SHA-256 in hex',
+  ),
+  label: Codec.optional(shortText(NAME_MOST)),
+  capabilities: Codec.object({
+    ...capabilityFields,
+    machineName: shortText(NAME_MOST),
+    username: shortText(NAME_MOST),
+    agentVersion: shortText(VERSION_MOST),
+    engine: shortText(VERSION_MOST),
+    supportedModels: shortModelList,
+  }),
+  userAgent: shortText(NAME_MOST),
 })
 
 /** A queued task, by its kind. */

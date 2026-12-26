@@ -22,6 +22,8 @@ export const STUDIO_AUDIT_ACTIONS = [
   'modelParameterDefaultChanged',
   'workerPaused',
   'workerResumed',
+  'workerRemoved',
+  'workerOwned',
 ] as const
 export type StudioAuditAction = (typeof STUDIO_AUDIT_ACTIONS)[number]
 
@@ -56,7 +58,10 @@ export type AgentLoginStatus = (typeof AGENT_LOGIN_STATUSES)[number]
 /** A sign-in request, as the Agents page shows it. */
 export type AgentLoginView = {
   readonly userCode: string
+  /** What the asker calls itself: its own words, vouched for by nobody. */
   readonly label: string
+  /** The town and country the request came from, as Cloudflare places it; null when it does not. */
+  readonly askedFrom: string | null
   readonly status: AgentLoginStatus
   readonly createdAt: string
   readonly expiresAt: string

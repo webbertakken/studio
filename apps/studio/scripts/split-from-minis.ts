@@ -122,7 +122,7 @@ for (const [index, table] of MOVING_TABLES.entries()) {
   } else {
     if (inFile.length > 0)
       execFileSync(
-        'npx',
+        'yarn',
         ['wrangler', 'd1', 'execute', 'studio', '--remote', '--yes', '--file', file],
         {
           cwd: appRoot,

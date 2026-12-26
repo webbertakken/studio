@@ -12,6 +12,7 @@ import type { JobProgress } from './jobProgress'
 import type { WorkerModelConvertTaskPayload } from './modelConversion'
 import type { WorkerMusicTaskPayload } from './music'
 import type { WorkerSoundTaskPayload } from './sound'
+import type { TaskInputs } from './taskInputs'
 
 /** Status of a generation job in the queue. */
 export type JobQueueStatus =
@@ -92,6 +93,11 @@ export type WorkerCapabilities = {
    * synthetic engine is no promise it can run the real engine. Absent on older workers.
    */
   readonly modelEngines?: readonly string[]
+  /**
+   * The optional inputs of each kind this worker reads, by their wire names. An older worker
+   * ignores such an input without a word, so a job that has one goes only to a worker naming it.
+   */
+  readonly taskInputs?: TaskInputs
 }
 
 /** Public view of a worker (no auth tokens). */
@@ -103,6 +109,8 @@ export type WorkerView = WorkerCapabilities & {
   readonly pauseReason?: string | null
   /** The label of the actor that held it; absent while it is not held. */
   readonly pausedBy?: string | null
+  /** The member whose machine it is, once the studio's owner said so (worker-pool.md, Shared machines). */
+  readonly ownerUid?: string
   readonly registeredAt: string
   readonly currentJobId: string | null
   /** Seconds since last heartbeat — null if never seen. */
@@ -145,13 +153,19 @@ export type QueueJobView = {
  */
 export type GlobalJobView = {
   readonly id: string
+  /** Another member's private job: it shows that a machine is busy, without its words, its id or its file. */
+  readonly isPrivate: boolean
   readonly gameId: string
   readonly kind: string
   readonly model: string | null
   readonly vramGbEstimate: number
   readonly status: JobQueueStatus
   readonly attempts: number
+  /** When a queued job that ran out of attempts is tried again (generation-queue.md, "Trying again"). */
+  readonly retryAt: string | null
   readonly claimedBy: string | null
+  /** The machine that last took it; kept when an attempt fails, which clears `claimedBy`. */
+  readonly lastWorkerId: string | null
   readonly claimedAt: string | null
   readonly startedAt: string | null
   readonly completedAt: string | null
@@ -166,6 +180,14 @@ export type GlobalJobView = {
   readonly resolvedAt: string | null
   readonly resolvedBy: string | null
   readonly resolution: string | null
+}
+
+/** How many jobs of one project are in one state and were last taken by one machine (`GET /jobs/counts`). */
+export type JobCount = {
+  readonly gameId: string
+  readonly status: JobQueueStatus
+  readonly lastWorkerId: string | null
+  readonly jobs: number
 }
 
 // ---------------------------------------------------------------------------
@@ -220,17 +242,27 @@ export type PendingWorkerView = {
   readonly rejectionReason: string | null
   /** The requesting machine, when it said (worker-pool.md#machine-id). */
   readonly machineId: string | null
-  /** Registered workers on the same machine: a reinstall. */
+  /** What the studio-worker on that computer shows while it waits, for the owner to compare. */
+  readonly code: string
+  /** Whether a studio-worker of the version it says it runs shows that code. */
+  readonly showsCode: boolean
+  /** The town and country it asked from; null where that is not known. */
+  readonly askedFrom: string | null
+  /** Registered workers whose name it gives as its own. */
+  readonly sameNameAs: readonly { readonly id: string; readonly machineName: string }[]
+  /** Registered workers on the same machine, by the asker's own word: a reinstall, or a pretence of one. */
   readonly sameMachineAs: readonly { readonly id: string; readonly machineName: string }[]
 }
 
 /**
  * The jobs a worker, and every worker on its machine, completed for the studio, per kind; `since`
- * is the earliest UTC day counted (worker-pool.md#contribution).
+ * is the earliest UTC day counted and `days` the past year's, each per kind
+ * (worker-pool.md#contribution).
  */
 export type WorkerContribution = {
   readonly total: Readonly<Record<string, number>>
   readonly since: string | null
+  readonly days: Readonly<Record<string, Readonly<Record<string, number>>>>
 }
 
 /** A single chat message)| null

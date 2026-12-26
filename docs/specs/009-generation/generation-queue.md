@@ -20,6 +20,7 @@ A job row is keyed by `(gameId, id)` and carries:
 | `vramGbEstimate`                                                    | VRAM the job needs; workers with a lower threshold never get it     |
 | `attempts`, `lastError`, `lastWorkerId`                             | Failure bookkeeping                                                 |
 | `resolvedAt`, `resolvedBy`, `resolution`                            | A failed job marked resolved: when, by whom, why (below)            |
+| `maker`                                                             | Who queued it: `member:<id>`, or `app:<id>` for an app's token      |
 | `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                |
 | `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results            |
 | `progressJson`                                                      | The stage its worker last named, while it is `claimed` (below)      |
@@ -37,21 +38,21 @@ Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 | `queued`  | Visible to workers, unclaimed                              |
 | `claimed` | Reserved by one worker and generating (`startedAt` is set) |
 | `done`    | Output stored (R2 asset or `resultJson`)                   |
-| `failed`  | Out of attempts, cancelled, or unrunnable                  |
+| `failed`  | Out of tries, cancelled, or unrunnable                     |
 
-| From                | Trigger                                                                                              | To        |
-| ------------------- | ---------------------------------------------------------------------------------------------------- | --------- |
-| (manifest job)      | `POST /jobs/promote`                                                                                 | `queued`  |
-| (none)              | `POST /jobs/create`                                                                                  | `queued`  |
-| any                 | `POST /regenerate`                                                                                   | `pending` |
-| any                 | `POST /jobs/:id/retry` (attempts reset to 0)                                                         | `queued`  |
-| `pending`, `queued` | `POST /jobs/:id/cancel` (`lastError: Cancelled by user`)                                             | `failed`  |
-| `queued`            | The Durable Object's CAS claim for a worker                                                          | `claimed` |
-| `claimed`           | Multipart `/complete` or a `completeJson` frame                                                      | `done`    |
-| `claimed`           | Retryable `fail`, permanent reject, or socket drop, attempts remain                                  | `queued`  |
-| `claimed`           | The same with `attempts` reaching 3, or a non-retryable `fail`                                       | `failed`  |
-| `claimed`           | Transient reject (`busy`, `paused`, `insufficient_memory`, `model_switched_off`); no attempt counted | `queued`  |
-| `queued`            | Offer attempted without `model`, `task` or `modelSource`                                             | `failed`  |
+| From                | Trigger                                                                                                           | To        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
+| (manifest job)      | `POST /jobs/promote`                                                                                              | `queued`  |
+| (none)              | `POST /jobs/create`                                                                                               | `queued`  |
+| any                 | `POST /regenerate`                                                                                                | `pending` |
+| any                 | `POST /jobs/:id/retry` (attempts reset to 0)                                                                      | `queued`  |
+| `pending`, `queued` | `POST /jobs/:id/cancel` (`lastError: Cancelled by user`)                                                          | `failed`  |
+| `queued`            | The Durable Object's CAS claim for a worker                                                                       | `claimed` |
+| `claimed`           | Multipart `/complete` or a `completeJson` frame                                                                   | `done`    |
+| `claimed`           | Retryable `fail`, permanent reject, or socket drop, attempts remain                                               | `queued`  |
+| `claimed`           | The same, its last try used or its second machine lost ([Trying again](#trying-again)), or a non-retryable `fail` | `failed`  |
+| `claimed`           | Transient reject (`busy`, `paused`, `insufficient_memory`, `model_switched_off`); no attempt counted              | `queued`  |
+| `queued`            | Offer attempted without `model`, `task` or `modelSource`                                                          | `failed`  |
 
 Claiming, offering and failure handling are specified in [worker-pool.md](./worker-pool.md).
 
@@ -62,6 +63,21 @@ Claiming, offering and failure handling are specified in [worker-pool.md](./work
 - `JobProgress.read` answers it for a `claimed` job only, so a job that waits, ended or failed names no stage.
 - Claiming a job clears it, so a second attempt never shows the stage of the first.
 - `GET /jobs/all` answers it as `progress` on each row; Jobs says it beside a running job ("Refine, 2 of 3").
+
+### Trying again
+
+- A job whose attempt failed goes back to `queued` at once, twice. The third failure in a row makes it wait:
+  `retryAt` says until when, and no machine is offered it before then.
+- It waits 10 minutes, then an hour, then 6 hours (`RETRY_WAITS_MS`), three attempts each time. The twelfth failure
+  is the last: `failed`. `attempts` counts on through the waits.
+- While it waits it is `queued`, so whoever asked for it sees a job that waits, never a failure that later succeeds.
+- A machine that frees or heartbeats idle takes it once it is due; nothing has to wake it.
+- Jobs says when it is tried again, why it failed and on which machine; "Try now" queues it at once, Cancel ends it.
+- A failure no other try could change (`fail` without `retryable`) is `failed` at once.
+- So is a job whose machine went away without a word for the second time: it may be
+  [what took the machine down](./worker-pool.md#a-job-that-takes-its-machine-down).
+- Warm-up, verification and benchmark jobs never wait: a later answer is of no use to them.
+- Failures of either kind are for an agent to mend: [mending failures](../../instructions/mending-failures.md).
 
 ## Ways in
 
@@ -74,8 +90,8 @@ All routes are under `/graphics/api` behind the studio auth (`routes/queue.ts`).
   persists the row as `queued`. `game` defaults to `game-of-elements`.
 - **Ad-hoc jobs.** `POST /jobs/create` accepts `model` plus a structured `task` of any kind and
   queues it directly (`gameId` defaults to `adhoc`). An unknown or disabled model answers `400`.
-- **Retry and regenerate.** Retry points a run's input URLs (`imageUrl`, `maskUrl`, `initImageUrl` on the
-  run-input route) at the studio's current origin (`withRunInputsAt`), so a job queued before the studio moved
+- **Retry and regenerate.** Retry points a run's input URLs ([Run inputs](#run-inputs)) at the studio's current
+  origin (`RunInputs.at`), so a job queued before the studio moved
   fetches its picture from where it lives now. Retry re-bakes the task with the current per-game settings before
   queuing, so operators see their latest overrides. Regenerate returns jobs to `pending` for a new
   promote. Retry, cancel and regenerate look jobs up in a game's manifest job store (`game` defaults
@@ -103,6 +119,23 @@ All routes are under `/graphics/api` behind the studio auth (`routes/queue.ts`).
 Every route that queues work pings the Durable Object (`notifyJobCreated`) after persisting, via
 `executionCtx.waitUntil`, so a free worker is offered the job within milliseconds.
 
+### The most a job may ask
+
+A machine reserves memory by the numbers of its task, so one absurd number takes a whole worker down. `POST /jobs/create`
+holds a task to these (`taskSizes.ts`) and answers `400` with the reason. Every other way in fills the numbers in itself,
+or keeps them within these. A worker refuses the same, for good.
+
+| What                           | At most                                           |
+| ------------------------------ | ------------------------------------------------- |
+| A side of a picture or a video | 8,192 pixels                                      |
+| A video                        | 60 seconds                                        |
+| Text said in one speech job    | 10,000 characters                                 |
+| A sound                        | what its model says, and never beyond 120 seconds |
+| A song                         | what its model says, and never beyond 600 seconds |
+
+A sound that comes with a job (`initAudioUrl`) is held to what a machine reads (`WavHeader`): 8,000 to 192,000 samples a
+second, 1 to 8 channels, and no more sound than the file holds.
+
 ## Task composition
 
 For manifest jobs, `buildResolvedImageTask` (`imageTaskResolver.ts`) starts from the manifest's
@@ -112,11 +145,21 @@ top, and may switch the model to the binding's. `initImageAsset` resolves to the
 `latest.<ext>` URL of a sibling asset, which becomes `task.initImageUrl` for image-to-image. The
 composed `task` and its `modelSource` are stored on the row, so an offer never recomputes them.
 
+## Run inputs
+
+- A run's own files, the picture its maker put in, an edit's mask and the sound another one is varied from, are private: they lie at
+  `<project>/run-inputs/<run id>-<input>-<key>`, the key random and each input's own (`RunInputs`).
+- Its worker fetches one, without a credential, from `/api/v1/playground/run-input/<run id>/<input>-<key>`, while the job
+  is `queued` or `claimed`. No other route serves it to anybody but its maker.
+- Only the worker is told that address. The run's id does not lead to it, a job's `task` is read without it, and a
+  worker's error is stored without it.
+- An input stored without a key is served only to a job whose row keeps no maker; queuing its id anew never opens it.
+
 ## Completion
 
 - **Binary results** (image, audio, video, a mesh's GLB, an SVG run's drawing, a conversion's ONNX file) arrive at
-  `POST /workers/:id/jobs/:jobId/complete` as multipart. The route checks ownership, extension and
-  size (see [studio-access.md](../007-team/team.md)), uploads through `uploadAsset` to the manifest's
+  `POST /workers/:id/jobs/:jobId/complete` as multipart. The route checks ownership, size and
+  what the file is ([Asset files](../003-system-architecture/public-api.md#asset-files)), uploads through `uploadAsset` to the manifest's
   `assetName` (or `<gameId>/<kind>/<jobId>` for ad-hoc jobs; a game in `UNVERSIONED_ASSET_GAMES`,
   `brainstorm`, is written with one R2 put to its `latest` key, `putLatestAsset`, with no versions), a
   warm-up job (game id `_warmup`, [brainstorming](../008-brainstorm/brainstorming.md#speed)) stores nothing, stores the form's `generationMeta`
@@ -140,7 +183,12 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   global activity strip).
 - `GET /jobs/all` reads `graphicsJobs` raw across every game, so ad-hoc, verification and
   differences jobs are visible in the global Jobs section. It leaves resolved failures out;
-  `resolved=include` lists them too and `resolved=only` lists them alone.
+  `resolved=include` lists them too and `resolved=only` lists them alone. It answers the newest first, `limit` of them
+  (1 to 500, the default) from `offset` on; `status` takes several states, separated by commas. Each row names the
+  machine that last took it (`lastWorkerId`), which a failed attempt keeps.
+- `GET /jobs/counts` counts the whole queue, with the filters of `/jobs/all`: one count for each project, state and last
+  machine. A list never says how many jobs there are; this does. It counts what the caller may list, so another's
+  [private job](../003-system-architecture/public-api.md#private-projects) counts only while a machine is busy with it.
 
 ## Resolved failures
 
@@ -155,8 +203,8 @@ left in the lists are the ones still to look at.
 - Resolving is not a state: `status` still says `failed`. Every way a job is queued again (retry,
   `POST /jobs/create` or a run with the same id) clears the three fields, so its next failure shows.
 - Nothing is deleted. `GET /jobs/all` leaves resolved failures out unless asked: Home never shows them;
-  the Jobs page shows them behind its "Show resolved failures" switch (`/jobs?resolved=true`), read with
-  `resolved=only` beside the newest runs (they are older as a rule), each with who resolved it, when and why; `yarn studio jobs list --resolved include|only` lists them, `yarn studio jobs show` finds
+  the Jobs page shows them behind its "Show resolved failures" switch, which opens Failed (`/jobs?state=failed&resolved=true`),
+  read with `resolved=include`, each with who resolved it, when and why; `yarn studio jobs list --resolved include|only` lists them, `yarn studio jobs show` finds
   them, and `yarn studio jobs resolve <id>... --reason <why>` marks them.
 
 ## Decisions

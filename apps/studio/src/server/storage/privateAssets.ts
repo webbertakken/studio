@@ -1,3 +1,4 @@
+import { AUDITION_FOLDER } from '../../shared/audition/auditionApi'
 import { BRAINSTORM_GAME_ID } from '../../shared/brainstorm/limits'
 /**
  * Asset keys the public download routes never serve (docs/specs/015-studio/content-sets.md#private-and-public-assets).
@@ -7,6 +8,7 @@ import { BRAINSTORM_GAME_ID } from '../../shared/brainstorm/limits'
  */
 import { PrivateAssetPolicy } from '../../shared/kernel'
 import { BENCH_PRIVATE_ASSETS } from '../../shared/types/bench'
+import { OwnersProjects } from './ownersProjects'
 
 /** The policies whose keys an editor reads through its game's `/source/*` route. */
 const SOURCE_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [BENCH_PRIVATE_ASSETS]
@@ -20,14 +22,32 @@ const BRAINSTORM_PRIVATE_ASSETS: PrivateAssetPolicy = {
   publicTypePrefixes: [],
 }
 
-/** Every private-asset policy the studio enforces: its games' content types', the bench's and Brainstorming's. */
+/**
+ * A game's pictures, films, recordings and takes are for those who may open that game: Audition's own route reads them
+ * (docs/specs/010-audition/audition.md, Who may open a game).
+ */
+const AUDITION_PRIVATE_ASSETS: PrivateAssetPolicy = {
+  keyPrefix: AUDITION_FOLDER,
+  publicTypePrefixes: [],
+}
+
+/** Every private-asset policy the studio enforces: the bench's, Brainstorming's and Audition's. */
 export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   ...SOURCE_POLICIES,
   BRAINSTORM_PRIVATE_ASSETS,
+  AUDITION_PRIVATE_ASSETS,
 ]
 
+/** Whether `project`'s jobs and files belong to their maker alone (public-api.md, Private projects). */
+export const PRIVATE_PROJECTS: ReadonlyArray<string> = PRIVATE_ASSET_POLICIES.map(
+  (policy) => policy.keyPrefix,
+)
+
+export const isPrivateProject = (project: string): boolean => PRIVATE_PROJECTS.includes(project)
+
 export const isPrivateAssetKey = (key: string): boolean =>
-  PrivateAssetPolicy.isPrivateIn(PRIVATE_ASSET_POLICIES, key)
+  PrivateAssetPolicy.isPrivateIn(PRIVATE_ASSET_POLICIES, key) ||
+  OwnersProjects.has(key.slice(0, key.indexOf('/')))
 
 /**
  * The keys a game's authenticated `/source/*` route reads: every key a policy governs, private or

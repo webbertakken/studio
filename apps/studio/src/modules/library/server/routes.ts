@@ -2,8 +2,7 @@
 import { type Context, Hono } from 'hono'
 import type { StudioAuthContext, StudioAuthEnv } from '../../../server/auth'
 import { refuse } from '../../../server/errors'
-import { retryTransientR2Op } from '../../../server/storage/retryTransientR2Op'
-import { SANDBOX_HEADERS, SVG_CONTENT_TYPE } from '../../../server/storage/sandboxHeaders'
+import { latestKeyOf } from '../../../server/storage/latestKeyOf'
 import { serveObject } from '../../../server/storage/serveObject'
 import { moduleApi } from '../../../shared/apiPaths'
 import {
@@ -47,13 +46,8 @@ const limitOf = (text: string | undefined): number => {
 }
 
 /** The key that holds a stored file's bytes: the key itself, or the asset's `latest.*`. */
-const keyOf = async (bucket: R2Bucket, file: StoredFile): Promise<string | null> => {
-  if (!file.latest) return file.key
-  const listed = await retryTransientR2Op(() => bucket.list({ prefix: `${file.key}/latest.` }), {
-    label: `list ${file.key}`,
-  })
-  return listed.objects[0]?.key ?? null
-}
+const keyOf = async (bucket: R2Bucket, file: StoredFile): Promise<string | null> =>
+  file.latest ? latestKeyOf(bucket, file.key) : file.key
 
 const KIND_WORDS = {
   picture: 'picture',
@@ -90,13 +84,15 @@ const serveStored = async (
     })
     return null
   }
-  const served = await serveObject(bucket, key, range, cacheHeaders)
+  const served = await serveObject(bucket, key, {
+    range,
+    cacheHeaders,
+    drawing: item.kind === 'drawing',
+  })
   if (!served) {
     telemetry.incident('library', 'an asset’s file is missing from storage', { id: item.id, key })
     return null
   }
-  for (const [name, value] of Object.entries(SANDBOX_HEADERS)) served.headers.set(name, value)
-  if (item.kind === 'drawing' && served.ok) served.headers.set('Content-Type', SVG_CONTENT_TYPE)
   served.headers.set('Content-Disposition', `inline; filename="${fileNameOf(item, key)}"`)
   return served
 }
@@ -127,6 +123,7 @@ const queryOf = (c: Context<LibraryApp>): LibraryQuery => {
     return refuse(400, 'bad_request', 'cursor is the next of an earlier page')
   const maker = c.req.query('maker') ?? null
   return {
+    role: c.get('role'),
     kind: kind ?? null,
     maker: maker === 'me' ? c.get('uid') : maker,
     words: c.req.query('words') ?? '',
@@ -153,7 +150,7 @@ export const libraryRoutes = new Hono<LibraryApp>()
   })
 
   .get('/items/:id', async (c) => {
-    const found = await c.get('libraryIndex').find(c.req.param('id'))
+    const found = await c.get('libraryIndex').find(c.req.param('id'), c.get('role'))
     return found ? c.json(answerFor(c, found)) : refuse(404, 'not_found', 'No such asset')
   })
 
@@ -161,7 +158,7 @@ export const libraryRoutes = new Hono<LibraryApp>()
   // first is kept.
   .put('/items/:id/poster', async (c) => {
     const id = c.req.param('id')
-    const found = await c.get('libraryIndex').find(id)
+    const found = await c.get('libraryIndex').find(id, c.get('role'))
     if (!found) return refuse(404, 'not_found', 'No such asset')
     if (!takesPoster(found.item.kind))
       return refuse(400, 'bad_request', 'Only a 3D model or a picture takes one')
@@ -179,14 +176,14 @@ export const libraryRoutes = new Hono<LibraryApp>()
       bytes: poster.bytes.byteLength,
       ...poster.size,
     })
-    const pictured = await c.get('libraryIndex').find(id)
+    const pictured = await c.get('libraryIndex').find(id, c.get('role'))
     return pictured
       ? c.json(answerFor(c, pictured), 201)
       : refuse(404, 'not_found', 'No such asset')
   })
 
   .get('/items/:id/:part{file|face}', async (c) => {
-    const found = await c.get('libraryIndex').find(c.req.param('id'))
+    const found = await c.get('libraryIndex').find(c.req.param('id'), c.get('role'))
     const stored = found && (c.req.param('part') === 'file' ? found.file : faceFor(c, found))
     if (!found || !stored) return refuse(404, 'not_found', 'No such asset')
     const served = await serveStored(

@@ -11,6 +11,7 @@ import {
   type NewQuery,
   type StoredPicture,
 } from './rows'
+import { recordWordCall } from './wordCall.fixture'
 
 const WEBBER = aPlayerUid('webber')
 const OTHER = aPlayerUid('other')
@@ -359,7 +360,7 @@ describe('BrainstormRepository', () => {
       completionTokens: 1,
       ms: 900,
     }
-    await repository.wordCalls.recordWordCall({
+    await recordWordCall(repository.wordCalls, {
       ...call,
       id: 'w1',
       uid: WEBBER,
@@ -367,7 +368,7 @@ describe('BrainstormRepository', () => {
       neurons: 5.5,
       createdAt: NOW,
     })
-    await repository.wordCalls.recordWordCall({
+    await recordWordCall(repository.wordCalls, {
       ...call,
       id: 'w2',
       uid: OTHER,
@@ -375,7 +376,7 @@ describe('BrainstormRepository', () => {
       neurons: 4,
       createdAt: NOW,
     })
-    await repository.wordCalls.recordWordCall({
+    await recordWordCall(repository.wordCalls, {
       ...call,
       id: 'w3',
       uid: WEBBER,

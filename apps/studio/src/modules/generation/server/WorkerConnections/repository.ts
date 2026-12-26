@@ -11,6 +11,8 @@ import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerContribution, WorkerLogEntry } from '../../../../shared'
 import { countCompletion, readContribution, tagContributions } from '../contribution'
+import { nextTry } from '../retryPlan'
+import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
 import { ingestLogs } from '../workerLogStore'
 import {
@@ -22,6 +24,7 @@ import {
   type QueuedJobNotice,
   type QueuedJobRow,
 } from './candidateSelection'
+import { FailedOn } from './failedOn'
 import { heartbeatColumns } from './liveness'
 import type { CurrentJob } from './sessionStore'
 
@@ -43,10 +46,14 @@ export type WorkerConnectionsRepository = {
 
   setWorkerCurrentJob(workerId: string, jobId: string | null): Promise<void>
 
-  /** The oldest queued job the worker fits, skipping the models it refused (`model_switched_off`). */
+  /**
+   * The oldest queued job the worker fits, skipping the models it refused (`model_switched_off`) and
+   * the jobs it leaves to others.
+   */
   findQueuedJobForWorker(
     capabilities: WorkerCapabilities,
     refusedModels: readonly string[],
+    isLeftToOthers: (job: QueuedJobRow) => boolean,
   ): Promise<QueuedJobRow | null>
 
   claimJobForWorker(args: { jobId: string; gameId: string; workerId: string }): Promise<boolean>
@@ -64,6 +71,7 @@ export type WorkerConnectionsRepository = {
     previousAttempts: number
     maxAttempts: number
     reason: string
+    isLost: boolean
   }): Promise<void>
 
   /**
@@ -95,6 +103,8 @@ export type WorkerConnectionsRepository = {
   failJob(args: {
     jobId: string
     gameId: string
+    /** The worker it failed on; absent when no worker ran it. */
+    workerId?: string
     error: string
     retryable: boolean
     previousAttempts: number
@@ -181,8 +191,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .run()
     },
 
-    findQueuedJobForWorker(capabilities, refusedModels) {
-      return findQueuedJobForWorker(database, capabilities, refusedModels)
+    findQueuedJobForWorker(capabilities, refusedModels, isLeftToOthers) {
+      return findQueuedJobForWorker(database, capabilities, refusedModels, isLeftToOthers)
     },
 
     claimJobForWorker(args) {
@@ -232,15 +242,14 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
       ])
     },
 
-    async failJob({ jobId, gameId, error, retryable, previousAttempts, maxAttempts }) {
-      const nextAttempts = previousAttempts + 1
-      const goesBack = retryable && nextAttempts < maxAttempts
+    async failJob({ jobId, gameId, workerId, error, retryable, previousAttempts, maxAttempts }) {
+      const now = Date.now()
       await database
         .update(graphicsJobs)
         .set({
-          status: goesBack ? 'queued' : 'failed',
-          attempts: nextAttempts,
-          lastError: error,
+          ...nextTry({ gameId, previousAttempts, maxAttempts, retryable, now }),
+          ...(workerId === undefined ? {} : { failedOn: FailedOn.with(workerId, now) }),
+          lastError: RunInputs.unsaid(error),
           claimedBy: null,
           claimedAt: null,
           startedAt: null,

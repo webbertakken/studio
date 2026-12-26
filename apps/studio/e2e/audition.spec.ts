@@ -1,0 +1,250 @@
+// Audition (docs/specs/010-audition/audition.md). Sounds: ten more of one sound, ten more of one of those, and so on; the
+// latest ten stand first, each row behind the sound it came from, past any number of rows. Narration: a line is written
+// anew where it stands, one is added, and both are there again after a reload and after a look at the other tab. A line is
+// said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
+// Music: a song is really heard, from any second, and is there again once its place is settled.
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
+import { Wav } from '../src/shared/audition/ear/wav'
+import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
+import { probePage } from './probes'
+
+const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
+const API = '/api/v1/audition'
+const RATE = 16_000
+
+/** A struck tone of half a second, another for each pitch; a longer one is struck twice a second. */
+const struck = (pitch: number, seconds = 0.5): Buffer =>
+  Buffer.from(
+    Wav.write({
+      rate: RATE,
+      samples: Float32Array.from(
+        { length: RATE * seconds },
+        (_, index) =>
+          Math.exp(-(index % (RATE / 2)) / (600 + pitch * 60)) *
+          Math.sin((index / RATE) * 2 * Math.PI * (180 + pitch * 25)) *
+          0.6,
+      ),
+    }),
+  )
+
+/** The invented game, without its pictures; answers its id. */
+const pushedGame = async (request: APIRequestContext, change: object = {}): Promise<string> => {
+  const added = await request.post(`${API}/games`, { data: { name: 'Harbour Lights' } })
+  const { game, key } = (await added.json()) as { game: { id: string }; key: string }
+  const { moments, ...sheet } = sheetOf(change)
+  const unpictured = moments.map((moment) => {
+    const { picture: _, ...rest } = { picture: undefined, ...moment }
+    return rest
+  })
+  const pushed = await request.post(`${API}/push`, {
+    headers: { authorization: `Bearer ${key}` },
+    data: { sheet: { ...sheet, moments: unpictured }, files: {} },
+  })
+  expect(pushed.ok(), await pushed.text()).toBe(true)
+  return game.id
+}
+
+/** A game with thirty sounds at its first moment; answers its id. */
+const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
+  const game = await pushedGame(request)
+  await Promise.all(
+    Array.from({ length: 30 }, async (_, place) => {
+      const filed = await request.post(`${API}/games/${game}/takes`, {
+        multipart: {
+          take: JSON.stringify({
+            moment: 'boat.docks',
+            place,
+            name: `Rope on wood ${place + 1}`,
+            prompt: 'A wet rope thrown on planks, close by.',
+            model: 'stable-audio-3-small-sfx',
+            seed: place,
+          }),
+          file: { name: 'rope.wav', mimeType: 'audio/wav', buffer: struck(place) },
+        },
+      })
+      expect(filed.ok(), await filed.text()).toBe(true)
+    }),
+  )
+  return game
+}
+
+/** Files a song of eight seconds for the harbour. */
+const composed = async (request: APIRequestContext, game: string, title: string, pitch: number) => {
+  const filed = await request.post(`${API}/games/${game}/songs`, {
+    multipart: {
+      song: JSON.stringify({
+        moment: 'harbour',
+        title,
+        about: '120 beats a minute',
+        prompt: 'Low water and a slow bell.',
+        model: 'ace-music-v1-flash',
+        seed: pitch,
+        seconds: 8,
+        level: -24,
+        shape: Array.from({ length: 80 }, (_, bar) => (bar % 5 === 0 ? 100 : 40)),
+      }),
+      file: { name: 'song.wav', mimeType: 'audio/wav', buffer: struck(pitch, 8) },
+    },
+  })
+  expect(filed.ok(), await filed.text()).toBe(true)
+}
+
+const signIn = async (page: Page) => {
+  const signedIn = await page.request.post('/api/v1/development/sign-in', {
+    data: { email: OWNER_EMAIL },
+  })
+  expect(signedIn.ok()).toBe(true)
+}
+
+const check = async (page: Page, name: string, testInfo: TestInfo) => {
+  await page.waitForLoadState('networkidle')
+  const touch = testInfo.project.use.hasTouch ?? false
+  await page.screenshot({ path: testInfo.outputPath(`${name}.png`) })
+  // The middle scrolls under the head and the foot, so what lies there is covered until it is scrolled to.
+  const findings = (await probePage(page, touch, page.viewportSize()?.width ?? 0)).filter(
+    (one) => one.check !== 'covered',
+  )
+  expect(findings, `${name} probes`).toEqual([])
+}
+
+test('a sound is refined from ten to ten, and the latest ten stand first', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000)
+  await signIn(page)
+  const game = await gameWithSounds(page.request)
+  await page.goto(`/audition/${game}`)
+
+  const rows = page.locator('.more-row')
+  const more = page.getByRole('button', { name: /^Ten more/ })
+  await page.getByRole('button', { name: /^Rope on wood 1,/ }).click()
+  for (let step = 1; step <= 6; step += 1) {
+    await more.click()
+    await expect(rows).toHaveCount(step)
+    await expect(rows.first()).toBeInViewport()
+    await expect(rows.first().locator('.more-source')).toBeVisible()
+    await rows
+      .first()
+      .locator('.thirty-one .aud-pad')
+      .nth(step % 2)
+      .click()
+  }
+  await expect(rows.first()).toContainText('Bent a little, 20 %')
+  await check(page, 'refined', testInfo)
+
+  await page.getByRole('button', { name: 'Same words, another try' }).click()
+  await more.click()
+  await expect(rows).toHaveCount(7)
+  await expect(rows.first()).toContainText('Nearly the same')
+  await expect(rows.first()).toContainText('Waits for a free machine.', { timeout: 15_000 })
+  await check(page, 'waiting', testInfo)
+
+  await rows.last().scrollIntoViewIfNeeded()
+  await rows.last().locator('.more-source .aud-pad').click()
+  if (testInfo.project.name === 'desktop') await expect(more).toBeInViewport({ ratio: 1 })
+  await check(page, 'older', testInfo)
+
+  await page.reload()
+  await expect(rows).toHaveCount(7)
+  await expect(rows.first()).toContainText('Nearly the same')
+  await rows
+    .first()
+    .getByRole('button', { name: /^Clear the row/ })
+    .click()
+  await expect(rows).toHaveCount(6)
+})
+
+test('a line is said again, and the one before it can be taken back', async ({
+  page,
+}, testInfo) => {
+  await signIn(page)
+  const keeper = {
+    id: 'keeper',
+    name: 'The keeper',
+    maker: 'elevenlabs',
+    voice: 'keeper-1',
+    model: 'eleven_v4',
+    speaks: ['en'],
+  }
+  const game = await pushedGame(page.request, { voices: [keeper] })
+  await page.goto(`/audition/${game}?tab=narration&moment=boat.docks`)
+  const said = page.getByRole('list', { name: 'How it was said' }).getByRole('listitem')
+  const field = page.getByRole('textbox', { name: 'Line 1, in English' })
+  await field.click()
+
+  await page.getByRole('button', { name: 'Say it 26 characters' }).click()
+  await expect(said).toHaveCount(1)
+  await field.fill('Home at last.')
+  await field.press('Enter')
+  await page.getByRole('button', { name: 'Say it again 13 characters' }).click()
+  await expect(said).toHaveCount(2)
+  await expect(said.first()).toContainText('Home at last.')
+  await expect(said.first().getByLabel('The line is said like this')).toBeVisible()
+  await check(page, 'said', testInfo)
+
+  await page.getByRole('button', { name: 'Take earlier: Home, and dry. Mostly dry.' }).click()
+  await expect(field).toHaveValue('Home, and dry. Mostly dry.')
+  await page.reload()
+  await expect(field).toHaveValue('Home, and dry. Mostly dry.')
+  await field.click()
+  await expect(said).toHaveCount(2)
+})
+
+test('a line is written anew and another is added, and both stay', async ({ page }, testInfo) => {
+  await signIn(page)
+  const game = await pushedGame(page.request, { languages: ['en', 'nl'] })
+  await page.goto(`/audition/${game}?moment=boat.docks`)
+  const field = (line: number, language: string) =>
+    page.getByRole('textbox', { name: `Line ${line}, in ${language}` })
+  await page.getByRole('tab', { name: /^Narration/ }).click()
+  await expect(field(1, 'English')).toHaveValue('Home, and dry. Mostly dry.')
+
+  await field(1, 'English').fill('Home at last, and the soup is still warm.')
+  await expect(page.getByText('still the old line')).toBeHidden()
+  await field(1, 'Dutch').fill('Eindelijk thuis, en de soep is nog warm.')
+  await field(1, 'Dutch').press('Enter')
+  await check(page, 'written', testInfo)
+  await page.getByRole('button', { name: 'Another line for this moment' }).click()
+  await page.keyboard.type('Mind the step!')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('new, no voice yet')).toBeVisible()
+  await check(page, 'added', testInfo)
+
+  await page.getByRole('tab', { name: /^Sounds/ }).click()
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(/^Sounds/)
+  await page.getByRole('tab', { name: /^Narration/ }).click()
+  await expect(field(1, 'English')).toHaveValue('Home at last, and the soup is still warm.')
+  await expect(field(3, 'English')).toHaveValue('Mind the step!')
+  await page.getByRole('button', { name: /^Next moment/ }).click()
+  await expect(page.getByRole('tab', { name: /^Narration/ })).toHaveText('Narration 1 / 1')
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /^Narration/ })).toHaveText('Narration 1 / 1')
+  await expect(field(3, 'English')).toHaveValue('Mind the step!')
+})
+
+test('a song is heard, put in and settled, and stays', async ({ page }, testInfo) => {
+  await signIn(page)
+  const game = await pushedGame(page.request)
+  await composed(page.request, game, 'Low Tide', 2)
+  await composed(page.request, game, 'The Last Ferry', 9)
+  await page.goto(`/audition/${game}?tab=music&moment=harbour`)
+  const second = page.getByRole('slider', { name: 'Low Tide, from any second' })
+  const seconds = async () => Number(await second.inputValue())
+
+  await page.getByRole('button', { name: 'Play Low Tide' }).click()
+  await expect(page.getByRole('button', { name: 'Hold Low Tide' })).toBeVisible()
+  await expect.poll(seconds).toBeGreaterThan(0)
+  await second.fill('5')
+  await expect.poll(seconds).toBeGreaterThan(5)
+  await expect(page.getByRole('link', { name: 'ACE Music' }).first()).toBeVisible()
+  await check(page, 'heard', testInfo)
+
+  await page.getByRole('button', { name: 'Put The Last Ferry in the game' }).click()
+  await page.getByRole('button', { name: 'Put Low Tide in the game' }).click()
+  await expect(page.getByRole('button', { name: 'Put Low Tide in the game' })).toHaveText(/2nd/)
+  await page.getByRole('button', { name: /^Next place/ }).click()
+  await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
+  await check(page, 'settled', testInfo)
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
+})

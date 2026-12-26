@@ -48,7 +48,6 @@ describe('createHostedResultStore', () => {
       game: 'findTheDifferences',
       type: 'image',
       name: 'job-1',
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: 'hosted:bfl',
     })

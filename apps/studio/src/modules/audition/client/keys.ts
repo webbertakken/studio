@@ -1,0 +1,44 @@
+/**
+ * The keyboard is the thirty: its three upper rows are the three rows of ten (audition.md, Sounds). Keys are read by
+ * where they lie, never by their letter, so that every keyboard layout plays alike.
+ */
+
+const ROWS: readonly (readonly string[])[] = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((digit) => `Digit${digit}`),
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'].map((letter) => `Key${letter}`),
+  [...['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'].map((letter) => `Key${letter}`), 'Semicolon'],
+]
+
+const CODES = ROWS.flat()
+const LABELS: Readonly<Record<string, string>> = { Semicolon: ';' }
+
+/** What a key asks for besides a sound. */
+export type Command = 'all' | 'back' | 'on' | 'today' | 'pool' | 'settle' | 'undo' | 'round'
+
+const COMMANDS: Readonly<Record<string, Command>> = {
+  Space: 'all',
+  KeyZ: 'back',
+  KeyX: 'on',
+  KeyC: 'today',
+  KeyV: 'pool',
+  Enter: 'settle',
+  Backspace: 'undo',
+  KeyB: 'round',
+}
+
+type Press = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>
+
+export const Keys = {
+  /** What stands on the key of a place: the letter of an American keyboard, or null past the thirty. */
+  labelOf: (place: number): string | null => {
+    const code = CODES[place]
+    return code === undefined ? null : (LABELS[code] ?? code.replace(/^(Digit|Key)/, ''))
+  },
+
+  /** The place or the command a press asks for; null when it means something else to the browser. */
+  read: ({ code, ctrlKey, altKey, metaKey }: Press): number | Command | null => {
+    if (ctrlKey || altKey || metaKey) return null
+    const place = CODES.indexOf(code)
+    return place === -1 ? (COMMANDS[code] ?? null) : place
+  },
+} as const

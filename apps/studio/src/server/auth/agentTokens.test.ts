@@ -14,6 +14,7 @@ import { createStudioDatabase } from '../db/studioClient'
 import {
   AgentLoginStore,
   AgentTokenStore,
+  LOGINS_WAITING_MOST,
   agentLoginStatus,
   agentTokenView,
   REFRESH_REUSE_REVOKER,
@@ -106,6 +107,8 @@ describe('AgentTokenStore', () => {
     })
     if (first.ok)
       expect(await tokens.refresh(first.grant.refreshToken)).toEqual({ ok: false, reused: null })
+    // Sent again, the copy is told of no second time, so it adds nothing to the audit log.
+    expect(await tokens.refresh(grant.refreshToken)).toEqual({ ok: false, reused: null })
   })
 
   it('refuses an unknown or expired refresh token', async () => {
@@ -149,7 +152,7 @@ describe('AgentTokenStore', () => {
 describe('AgentLoginStore', () => {
   it('creates a pending request found by its code and its device code', async () => {
     const { logins } = setup()
-    const created = await logins.create('agent-cli')
+    const created = await logins.create({ label: 'agent-cli', askedFrom: null })
     if (!created) throw new Error('no request')
 
     expect(created.row.userCode).toMatch(/^[A-Z]{4}-[A-Z]{4}$/)
@@ -159,9 +162,18 @@ describe('AgentLoginStore', () => {
     expect((await logins.pending()).map((row) => row.id)).toEqual([created.row.id])
   })
 
+  it('takes no more once the most wait, and goes on when those have expired', async () => {
+    const { logins, clock } = setup()
+    const ask = () => logins.create({ label: 'agent-cli', askedFrom: null })
+    for (let index = 0; index < LOGINS_WAITING_MOST; index += 1) await ask()
+    expect(await ask()).toBeNull()
+    clock.now += AGENT_LOGIN_TTL_MS
+    expect(await ask()).not.toBeNull()
+  })
+
   it('expires a request after ten minutes', async () => {
     const { logins, clock } = setup()
-    const created = await logins.create('agent-cli')
+    const created = await logins.create({ label: 'agent-cli', askedFrom: null })
     if (!created) throw new Error('no request')
 
     clock.now = T0 + AGENT_LOGIN_TTL_MS
@@ -171,7 +183,7 @@ describe('AgentLoginStore', () => {
 
   it('decides a pending request once', async () => {
     const { logins } = setup()
-    const created = await logins.create('agent-cli')
+    const created = await logins.create({ label: 'agent-cli', askedFrom: null })
     if (!created) throw new Error('no request')
 
     expect(await logins.decide(created.row.id, aPlayerUid('u1'), 'approved')).toBe(true)
@@ -181,7 +193,7 @@ describe('AgentLoginStore', () => {
 
   it('spends an approved request once', async () => {
     const { logins } = setup()
-    const created = await logins.create('agent-cli')
+    const created = await logins.create({ label: 'agent-cli', askedFrom: null })
     if (!created) throw new Error('no request')
     await logins.decide(created.row.id, aPlayerUid('u1'), 'approved')
 
@@ -196,7 +208,7 @@ describe('AgentLoginStore', () => {
 
   it('never spends a pending or denied request', async () => {
     const { logins } = setup()
-    const created = await logins.create('agent-cli')
+    const created = await logins.create({ label: 'agent-cli', askedFrom: null })
     if (!created) throw new Error('no request')
 
     expect(await logins.spend(created.row.id)).toBe(false)
@@ -206,9 +218,9 @@ describe('AgentLoginStore', () => {
 
   it('deletes requests older than a day when creating one', async () => {
     const { logins, clock } = setup()
-    const old = await logins.create('old')
+    const old = await logins.create({ label: 'old', askedFrom: null })
     clock.now = T0 + DAY_MS + 1
-    await logins.create('new')
+    await logins.create({ label: 'new', askedFrom: null })
 
     expect(await logins.byCode(old?.row.userCode ?? '')).toBeNull()
   })

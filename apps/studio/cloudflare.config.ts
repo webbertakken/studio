@@ -33,7 +33,7 @@ export const worker = defineWorker({
     STUDIO_DB: bindings.d1({ name: 'studio', id: 'd513ca5a-e4da-4bfd-a109-016294bac307' }),
     STUDIO_ASSETS: bindings.r2({ name: 'studio-assets' }),
     WORKER_CONNECTIONS: bindings.durableObject({ worker: NAME, exportName: 'WorkerConnections' }),
-    // Workers AI writes Brainstorming's words in production; development and tests run without remote bindings.
+    // Workers AI writes the words of Brainstorming and Audition in production alone.
     AI: bindings.ai({ dev: { remote: true } }),
     // Sign-in links, from the sending subdomain studio.takken.io (Cloudflare Email Service).
     SIGN_IN_EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['sign-in@studio.takken.io'] }),
@@ -46,19 +46,22 @@ export const worker = defineWorker({
       namespace: '3002',
       simple: { limit: 30, period: 60 },
     }),
-    // Sign-in links for one e-mail (architecture.md, Sign-in link by e-mail).
-    SIGN_IN_RATE_LIMIT: bindings.rateLimit({
-      namespace: '3003',
-      simple: { limit: 3, period: 60 },
+    // Whatever anyone posts under /api/auth, by network (architecture.md, What a stranger may write).
+    AUTH_RATE_LIMIT: bindings.rateLimit({
+      namespace: '3004',
+      simple: { limit: 20, period: 60 },
     }),
   },
 })
+
+/** What development binds: Workers AI runs only remotely, so without it the words are the studio's fixed ones. */
+const { AI: _, ...localEnv } = worker.env
 
 /** Development runs the same Worker with the settings in .dev.vars; every other mode is production's. */
 export const configFor = (mode: string | undefined, settingsFile: string) => ({
   worker:
     mode === 'development'
-      ? { ...worker, env: { ...worker.env, ...localSettings(settingsFile) } }
+      ? { ...worker, env: { ...localEnv, ...localSettings(settingsFile) } }
       : worker,
 })
 

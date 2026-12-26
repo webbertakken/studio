@@ -4,7 +4,7 @@
  * handed out once.
  */
 
-import { and, desc, eq, lt } from 'drizzle-orm'
+import { and, desc, eq, lt, sql } from 'drizzle-orm'
 import {
   AGENT_ACCESS_TOKEN_PREFIX,
   AGENT_ACCESS_TTL_MS,
@@ -33,6 +33,9 @@ import {
   type StudioAgentLoginRow,
   type StudioAgentTokenRow,
 } from '../db/studioSchema'
+
+/** Sign-in requests that may wait for a member at once: anyone may ask, and each is a row. */
+export const LOGINS_WAITING_MOST = 500
 
 /** Attempts at a user code that no pending request holds before giving up. */
 const USER_CODE_DRAWS = 5
@@ -120,7 +123,8 @@ export class AgentTokenStore {
         .from(studioAgentTokens)
         .where(eq(studioAgentTokens.previousRefreshHash, hash))
         .get()
-      if (!reused) return { ok: false, reused: null }
+      // Told once: a copy sent again after its token was revoked is no news, and writes nothing.
+      if (!reused || reused.revokedAt !== null) return { ok: false, reused: null }
       const revoked = (await this.revoke(reused.id, REFRESH_REUSE_REVOKER)) ?? reused
       return { ok: false, reused: revoked }
     }
@@ -219,6 +223,7 @@ export const agentLoginStatus = (row: StudioAgentLoginRow, nowMs: number): Agent
 export const agentLoginView = (row: StudioAgentLoginRow, nowMs: number): AgentLoginView => ({
   userCode: row.userCode,
   label: row.label,
+  askedFrom: row.askedFrom,
   status: agentLoginStatus(row, nowMs),
   createdAt: row.createdAt,
   expiresAt: row.expiresAt,
@@ -233,8 +238,11 @@ export class AgentLoginStore {
     this.now = now
   }
 
-  /** A new pending request and its device code (handed out once); null when no code was free. */
-  async create(label: string): Promise<{ row: StudioAgentLoginRow; deviceCode: string } | null> {
+  /** A new pending request and its device code (handed out once); null when no code was free or too many wait. */
+  async create({ label, askedFrom }: Pick<StudioAgentLoginRow, 'label' | 'askedFrom'>): Promise<{
+    row: StudioAgentLoginRow
+    deviceCode: string
+  } | null> {
     const now = this.now()
     await this.database
       .delete(studioAgentLogins)
@@ -249,6 +257,7 @@ export class AgentLoginStore {
         deviceCodeHash: await sha256Hex(deviceCode),
         userCode,
         label,
+        askedFrom,
         status: 'pending',
         uid: null,
         tokenId: null,
@@ -256,8 +265,19 @@ export class AgentLoginStore {
         expiresAt: iso(now + AGENT_LOGIN_TTL_MS),
         decidedAt: null,
       }
-      await this.database.insert(studioAgentLogins).values(row).run()
-      return { row, deviceCode }
+      const written = await this.database.run(sql`
+        INSERT INTO studioAgentLogins
+          (id, deviceCodeHash, userCode, label, askedFrom, status, createdAt, expiresAt)
+        SELECT ${row.id}, ${row.deviceCodeHash}, ${userCode}, ${label}, ${askedFrom}, ${row.status},
+          ${row.createdAt}, ${row.expiresAt}
+        WHERE (SELECT COUNT(*) FROM studioAgentLogins WHERE status = 'pending' AND expiresAt > ${iso(now)})
+          < ${LOGINS_WAITING_MOST}
+      `)
+      if (written.meta.changes === 1) return { row, deviceCode }
+      telemetry.degraded('agentAccess', 'too many sign-in requests wait already', {
+        most: LOGINS_WAITING_MOST,
+      })
+      return null
     }
     telemetry.degraded('agentAccess', 'no free user code', { draws: USER_CODE_DRAWS })
     return null

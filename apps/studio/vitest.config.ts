@@ -8,6 +8,10 @@ import { wasmModulePlugin } from './build/wasmModulePlugin.ts'
 export default defineConfig({
   plugins: [developmentSignInPlugin(), react(), roomTokensPlugin(), wasmModulePlugin()],
   test: {
+    // A test that starts the real worker takes seconds on a busy machine. Projects do not inherit
+    // these from the root config.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     projects: [
       {
         extends: true,

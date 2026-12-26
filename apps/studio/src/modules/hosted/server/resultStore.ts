@@ -19,7 +19,7 @@ export type PictureCodec = {
 /** Store a picture for a call; answers the stored version's R2 key. */
 export type HostedResultStore = (call: HostedCall, bytes: Uint8Array) => Promise<string>
 
-/** Split a `{game}/{type}/{name}` asset name; the game may itself hold slashes. */
+/** Split a `{game}/{type}/{name}` asset name. */
 export const splitAssetName = (assetName: string): { game: string; type: string; name: string } => {
   const parts = assetName.split('/')
   const name = parts.pop() ?? ''
@@ -44,7 +44,6 @@ export const createHostedResultStore =
       type,
       name,
       data: webp.slice().buffer,
-      contentType: 'image/webp',
       ext: 'webp',
       createdBy: `hosted:${call.provider}`,
     })
