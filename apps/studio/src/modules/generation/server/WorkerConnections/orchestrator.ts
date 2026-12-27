@@ -32,6 +32,7 @@ import {
 import { ModelRefusals } from './modelRefusals'
 import { parseInbound, type ParseFailure } from './parseInbound'
 import { isTransientReject } from './rejects'
+import { RememberedRefusals } from './rememberedRefusals'
 import { MAX_ATTEMPTS_DEFAULT, type WorkerConnectionsRepository } from './repository'
 import { SessionEndings } from './sessionEndings'
 import type { SessionStore } from './sessionStore'
@@ -484,7 +485,8 @@ export class WorkerConnectionsOrchestrator {
       this.fatal(session.ws, 'protocol_violation', `accept for unknown jobId ${jobId}`)
       return
     }
-    // currentJob already set when the offer was sent.  No further work.
+    // The claim stands since the offer was sent.
+    RememberedRefusals.accepted(this.getStore(), session.workerId)
   }
 
   private async onReject(
@@ -503,7 +505,8 @@ export class WorkerConnectionsOrchestrator {
     }
     const gameId = session.currentJob.gameId
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })
-    if (code === 'model_switched_off') this.rememberRefusal(session.workerId, jobId)
+    const refusal = { workerId: session.workerId, jobId, code }
+    RememberedRefusals.refused(this.getStore(), refusal, this.clock())
     if (isTransientReject(reason, code)) {
       // The worker declined because it is busy / paused (often a job we lost track of across a DO
       // restart) — not the job's fault. Put it straight back on the queue WITHOUT counting an
@@ -525,31 +528,6 @@ export class WorkerConnectionsOrchestrator {
     })
     const current = await this.dispatch.endJob(session.workerId, jobId)
     if (current) await this.dispatch.offerNextFor(current)
-  }
-
-  /**
-   * The worker's operator has not switched the job's model on: offer that worker no job of it until
-   * it announces anew, reconnects or the refusal ages out (worker-pool.md, "Outcomes").
-   */
-  private rememberRefusal(workerId: string, jobId: string): void {
-    const current = this.getStore().get(workerId)
-    const model = current?.currentJob?.jobId === jobId ? current.currentJob.model : undefined
-    if (!current || model === undefined) {
-      telemetry.degraded('workerConnections', 'a switched-off model could not be remembered', {
-        workerId,
-        jobId,
-      })
-      return
-    }
-    telemetry.trace('workerConnections', 'worker refused a switched-off model', {
-      workerId,
-      jobId,
-      model,
-    })
-    this.getStore().upsert({
-      ...current,
-      refusedModels: ModelRefusals.refuse(current.refusedModels, model, this.clock()),
-    })
   }
 
   private async onCompleteJson(

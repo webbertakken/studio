@@ -478,3 +478,31 @@ describe('the refused models in the attachment', () => {
     expect(rebuildSessions([socket.ws]).get('w')?.refusedModels).toBeUndefined()
   })
 })
+
+// worker-pool.md, "Outcomes": the models a worker has no memory for (`insufficient_memory`).
+describe('memory shortages in the attachment', () => {
+  const attachment: SessionAttachment = {
+    workerId: 'w',
+    capabilities: capabilities(),
+    currentJob: null,
+    connectedAt: 1,
+    lastHeartbeatAt: 5,
+    authenticated: true,
+    paused: false,
+  }
+
+  it('survive hibernation, so a woken session still waits', () => {
+    const memoryShortages = { 'ace-music-v1-flash': { since: 1000, refusedAt: 2000 } }
+    const socket = makeFakeSocket()
+    socket.raw.serializeAttachment({ ...attachment, memoryShortages } satisfies SessionAttachment)
+
+    expect(rebuildSessions([socket.ws]).get('w')?.memoryShortages).toEqual(memoryShortages)
+  })
+
+  it('read as none when malformed', () => {
+    const socket = makeFakeSocket()
+    socket.raw.serializeAttachment({ ...attachment, memoryShortages: ['ace-music-v1-flash'] })
+
+    expect(rebuildSessions([socket.ws]).get('w')?.memoryShortages).toBeUndefined()
+  })
+})

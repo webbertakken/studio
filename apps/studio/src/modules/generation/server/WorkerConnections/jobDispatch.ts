@@ -7,6 +7,7 @@ import {
   type ConnectedWorker,
   type QueuedJob,
 } from './candidateSelection'
+import { MemoryShortages } from './memoryShortages'
 import { ModelRefusals } from './modelRefusals'
 import { parseModelSourceJson } from './parseModelSource'
 import { readTaskJson } from './parseTask'
@@ -103,7 +104,7 @@ export class JobDispatch {
       if (fresh.paused) return
       const candidate = (await this.repo.findQueuedJobForWorker(
         fresh.capabilities,
-        ModelRefusals.active(fresh.refusedModels, this.clock()),
+        withheldModels(fresh, this.clock()),
         (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId, this.clock()),
       )) as StoredJob | null
       if (!candidate) return
@@ -325,8 +326,15 @@ export class JobDispatch {
   }
 }
 
+/** The models the worker is offered no job of at `now`: switched off there, or no memory for them. */
+const withheldModels = (session: SessionRecord, now: number): string[] => [
+  ...ModelRefusals.active(session.refusedModels, now),
+  ...MemoryShortages.waiting(session.memoryShortages, now),
+]
+
 function toConnectedWorker(session: SessionRecord, now: number): ConnectedWorker {
   const refusedModels = ModelRefusals.active(session.refusedModels, now)
+  const shortOfMemoryFor = MemoryShortages.waiting(session.memoryShortages, now)
   return {
     workerId: session.workerId,
     capabilities: session.capabilities,
@@ -335,5 +343,6 @@ function toConnectedWorker(session: SessionRecord, now: number): ConnectedWorker
     connectedAt: session.connectedAt,
     ...(session.lastOfferedAt === undefined ? {} : { lastOfferedAt: session.lastOfferedAt }),
     ...(refusedModels.length === 0 ? {} : { refusedModels }),
+    ...(shortOfMemoryFor.length === 0 ? {} : { shortOfMemoryFor }),
   }
 }

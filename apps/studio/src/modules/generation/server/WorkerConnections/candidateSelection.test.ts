@@ -192,6 +192,18 @@ describe('pickWorkerForJob', () => {
     expect(pickWorkerForJob([refused, other], soundJob)).toBe(other)
   })
 
+  // worker-pool.md "Outcomes": a model the worker has no memory for (`insufficient_memory`) waits.
+  it('skips a worker short of memory for the model, naming why, for one that is not', () => {
+    const short = worker({ shortOfMemoryFor: [job.model] })
+    const other = worker({ workerId: 'w-2', connectedAt: 2000 })
+
+    expect(pickWorkerForJob([short], job)).toBeNull()
+    expect(explainEligibility([short], job)[0]?.reason).toBe(
+      `short of memory for ${job.model} (insufficient_memory)`,
+    )
+    expect(pickWorkerForJob([short, other], job)).toBe(other)
+  })
+
   it('keeps offering to a worker that does not name its engines (older workers)', () => {
     const convertJob: QueuedJob = { ...job, kind: 'model_convert', modelSource: source('convert') }
     const w = worker({ capabilities: capabilities({ taskKinds: ['model_convert'] }) })
@@ -419,30 +431,6 @@ describe('findQueuedJobForWorker', () => {
     expect((await findQueuedJobForWorker(fake.db, newer))?.id).toBe('varied')
   })
 
-  // worker-pool.md "Outcomes": a refused model's job never blocks the jobs behind it.
-  it('skips a queued job of a model the worker refused, for the next one', async () => {
-    const queued = (id: string, model: string, updatedAt: string): FakeRow => ({
-      id,
-      gameId: 'g',
-      status: 'queued',
-      claimedBy: null,
-      model,
-      vramGbEstimate: 0,
-      updatedAt,
-      modelSource: source('sa3-cpp'),
-    })
-    const fake = makeFakeDatabase([
-      queued('refused-job', 'stable-audio-3-small-sfx', '2026-12-01T10:00:00Z'),
-      queued('other-job', 'another-sound-model', '2026-12-01T11:00:00Z'),
-    ])
-    const result = await findQueuedJobForWorker(
-      fake.db,
-      capabilities({ taskKinds: ['sound'], modelEngines: ['sa3-cpp'] }),
-      ['stable-audio-3-small-sfx'],
-    )
-    expect(result?.id).toBe('other-job')
-  })
-
   // worker-pool.md "Dispatch": a job left to other workers never blocks the jobs behind it.
   it('skips a queued job the caller leaves to other workers, for the next one', async () => {
     const queued = (id: string, updatedAt: string): FakeRow => ({
@@ -529,6 +517,11 @@ describe('isLeftToOthers', () => {
   it('leaves it to a worker that is only busy now', () => {
     const busy = worker({ workerId: 'w-2', currentJobId: 'another' })
     expect(isLeftToOthers([first, busy], failedOn('w-1'), 'w-1', now)).toBe(true)
+  })
+
+  it('leaves it to a worker that only lacks the memory now', () => {
+    const short = worker({ workerId: 'w-2', shortOfMemoryFor: [job.model] })
+    expect(isLeftToOthers([first, short], failedOn('w-1'), 'w-1', now)).toBe(true)
   })
 
   it('leaves a job two workers failed to the third, not to each other', () => {

@@ -52,7 +52,7 @@ export type WorkerConnectionsRepository = {
    */
   findQueuedJobForWorker(
     capabilities: WorkerCapabilities,
-    refusedModels: readonly string[],
+    withheldModels: readonly string[],
     isLeftToOthers: (job: QueuedJobRow) => boolean,
   ): Promise<QueuedJobRow | null>
 
@@ -191,8 +191,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .run()
     },
 
-    findQueuedJobForWorker(capabilities, refusedModels, isLeftToOthers) {
-      return findQueuedJobForWorker(database, capabilities, refusedModels, isLeftToOthers)
+    findQueuedJobForWorker(capabilities, withheldModels, isLeftToOthers) {
+      return findQueuedJobForWorker(database, capabilities, withheldModels, isLeftToOthers)
     },
 
     claimJobForWorker(args) {

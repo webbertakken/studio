@@ -6,7 +6,7 @@
  * The DO is the only authoritative caller; the helpers stay pure so
  * they can be exercised without the wrangler runtime.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import {
   graphicsJobs,
@@ -41,6 +41,8 @@ export type ConnectedWorker = {
   readonly lastOfferedAt?: number
   /** Models the worker refused with `model_switched_off`, still held (worker-pool.md, "Outcomes"). */
   readonly refusedModels?: readonly string[]
+  /** Models it has no memory for and is not asked for yet (`insufficient_memory`, the same section). */
+  readonly shortOfMemoryFor?: readonly string[]
 }
 
 /** The fields of a queued job the matcher needs (no D1 row required). */
@@ -191,6 +193,9 @@ function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean;
   if (w.refusedModels?.includes(job.model ?? '')) {
     return { eligible: false, reason: `refused model ${job.model} (model_switched_off)` }
   }
+  if (w.shortOfMemoryFor?.includes(job.model ?? '')) {
+    return { eligible: false, reason: `short of memory for ${job.model} (insufficient_memory)` }
+  }
   return { eligible: true, reason: 'eligible' }
 }
 
@@ -217,7 +222,7 @@ export function isLeftToOthers(
   return workers.some(
     (other) =>
       !FailedOn.isRecent(failedOn, other.workerId, now) &&
-      eligibilityOf({ ...other, currentJobId: null }, asked).eligible,
+      eligibilityOf({ ...other, currentJobId: null, shortOfMemoryFor: [] }, asked).eligible,
   )
 }
 
@@ -248,7 +253,7 @@ export type QueuedJobRow = GraphicsJobRow
 export async function findQueuedJobForWorker(
   database: GraphicsDatabase,
   capabilities: WorkerCapabilities,
-  refusedModels: readonly string[] = [],
+  withheldModels: readonly string[] = [],
   isLeftToOthersHere: (job: QueuedJobRow) => boolean = () => false,
 ): Promise<QueuedJobRow | null> {
   if (!isAvailableForWork(capabilities)) return null
@@ -267,6 +272,10 @@ export async function findQueuedJobForWorker(
         // SQLite `IN` with an empty array errors out; we already
         // returned above when kinds is empty.
         sqlInKinds(kinds),
+        // In the query, so jobs of a withheld model never fill the scan and hide the ones behind them.
+        withheldModels.length === 0
+          ? undefined
+          : or(isNull(graphicsJobs.model), notInArray(graphicsJobs.model, [...withheldModels])),
       ),
     )
     .orderBy(asc(graphicsJobs.updatedAt))
@@ -277,7 +286,6 @@ export async function findQueuedJobForWorker(
       (job) =>
         workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
         readsInput(capabilities, job.kind, taskInputOf(job.task)) &&
-        !refusedModels.includes(job.model ?? '') &&
         !isLeftToOthersHere(job),
     ) ?? null
   )
