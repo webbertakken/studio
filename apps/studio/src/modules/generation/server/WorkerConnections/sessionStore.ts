@@ -11,6 +11,7 @@ import type { WorkerCapabilities } from '../../../../shared'
  */
 import { isPlainObject } from '../../../../shared/kernel'
 import type { LiveStatus, PersistedHeartbeat } from './liveness'
+import { MemoryShortages } from './memoryShortages'
 import { ModelRefusals } from './modelRefusals'
 
 /**
@@ -59,6 +60,8 @@ export type SessionRecord = {
   idleWhileHolding?: number
   /** The models this worker refused with `model_switched_off` (worker-pool.md, "Outcomes"). */
   refusedModels?: ModelRefusals
+  /** The models this worker refused with `insufficient_memory` (the same section). */
+  memoryShortages?: MemoryShortages
 }
 
 /**
@@ -78,6 +81,7 @@ export type SessionAttachment = {
   readonly paused?: boolean
   readonly claimsSettled?: boolean
   readonly refusedModels?: ModelRefusals
+  readonly memoryShortages?: MemoryShortages
 }
 
 function isCurrentJob(value: unknown): value is CurrentJob {
@@ -159,6 +163,7 @@ export class SessionStore {
       paused: record.paused,
       ...(record.claimsSettled ? { claimsSettled: true } : {}),
       ...(record.refusedModels ? { refusedModels: record.refusedModels } : {}),
+      ...(record.memoryShortages ? { memoryShortages: record.memoryShortages } : {}),
     } satisfies SessionAttachment)
   }
 
@@ -193,6 +198,9 @@ export function rebuildSessions(webSockets: readonly WebSocket[]): SessionStore 
       ...(attachment.claimsSettled === true ? { claimsSettled: true } : {}),
       ...(ModelRefusals.isWellFormed(attachment.refusedModels)
         ? { refusedModels: attachment.refusedModels }
+        : {}),
+      ...(MemoryShortages.isWellFormed(attachment.memoryShortages)
+        ? { memoryShortages: attachment.memoryShortages }
         : {}),
     })
   }

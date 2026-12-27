@@ -1650,3 +1650,100 @@ describe('a model the worker has not switched on', () => {
     sink.uninstall()
   })
 })
+
+// worker-pool.md, "Outcomes": `insufficient_memory` requeues with no attempt, and the longer the machine
+// is short of memory for a model, the longer it is before it is asked again.
+describe('a model the worker has no memory for', () => {
+  const SONG = 'ace-music-v1-flash'
+  const MINUTE_MS = 60_000
+
+  /** A machine that refused `song-1` for memory now and, still short, once more ten minutes later. */
+  async function shortForTenMinutes() {
+    const clock = { now: 1_000_000 }
+    const ctx = makeOrchestrator({ now: () => clock.now })
+    ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    const ws = makeFakeWs()
+    const says = (frame: string) => ctx.orchestrator.handleWebSocketMessage(ws.ws, frame)
+    const offerSong = () =>
+      ctx.fake.findQueuedJobForWorker
+        .mockResolvedValueOnce(makeStubJob({ id: 'song-1', model: SONG }))
+        .mockResolvedValue(null)
+    const refuse = () =>
+      says(rejectFrame('song-1', 'insufficient device memory', 'insufficient_memory'))
+
+    offerSong()
+    await ctx.orchestrator.connect(ws.ws, 'w-1')
+    await says(helloFrame(VALID_TOKEN))
+    await refuse()
+    for (let minute = 1; minute <= 10; minute++) {
+      clock.now += MINUTE_MS
+      offerSong()
+      await says(heartbeatFrame(capabilities(), null))
+      await refuse()
+    }
+    activeContext = { ...ctx, ws }
+    /** The models kept from the worker when it next heartbeats idle, `ms` after its last refusal. */
+    const withheldAfter = async (ms: number): Promise<unknown> => {
+      clock.now += ms
+      await says(heartbeatFrame(capabilities(), null))
+      return ctx.fake.findQueuedJobForWorker.mock.lastCall?.[1]
+    }
+    return { ...ctx, ws, clock, says, offerSong, withheldAfter }
+  }
+
+  it('requeues the job without counting an attempt', async () => {
+    const ctx = await shortForTenMinutes()
+
+    expect(ctx.fake.requeueJob).toHaveBeenLastCalledWith(objectContaining({ jobId: 'song-1' }))
+    expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
+  })
+
+  it('waits before that worker is asked again, then asks', async () => {
+    const ctx = await shortForTenMinutes()
+
+    expect(await ctx.withheldAfter(MINUTE_MS - 1)).toEqual([SONG])
+    expect(await ctx.withheldAfter(1)).toEqual([])
+  })
+
+  it('does not dispatch a new job of the model to that worker meanwhile', async () => {
+    const ctx = await shortForTenMinutes()
+    ctx.fake.claimJobForWorker.mockClear()
+
+    await ctx.orchestrator.notifyJobCreated({
+      jobId: 'song-2',
+      gameId: 'g',
+      model: SONG,
+      vramGbEstimate: 1,
+      kind: 'image',
+      modelSource: null,
+    })
+
+    expect(ctx.fake.claimJobForWorker).not.toHaveBeenCalled()
+  })
+
+  it('forgets the shortage once the worker takes a job of the model', async () => {
+    const ctx = await shortForTenMinutes()
+    ctx.clock.now += MINUTE_MS
+    ctx.offerSong()
+    await ctx.says(heartbeatFrame(capabilities(), null))
+
+    await ctx.says(acceptFrame('song-1'))
+
+    expect(ctx.ws.getAttachment()?.memoryShortages).toEqual({})
+  })
+
+  it('logs how long the worker has been short, with the model', async () => {
+    const sink = installTelemetrySink()
+
+    await shortForTenMinutes()
+
+    sink.expectTelemetry({
+      channel: 'trace',
+      scope: 'workerConnections',
+      message: 'worker is short of memory for a model',
+      fieldsContaining: { jobId: 'song-1', model: SONG, shortForMs: 10 * MINUTE_MS },
+    })
+    sink.uninstall()
+  })
+})

@@ -198,21 +198,22 @@ runtime answers `ping` with `pong` without waking the object.
 
 ## Outcomes
 
-| Worker says, or event                                        | Effect on the job                                                                                                 |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `accept`                                                     | None (the claim already stands)                                                                                   |
-| Multipart `/complete`, then the HTTP route                   | `done`; `notifyJobCompleted` offers the next job                                                                  |
-| `completeJson`                                               | `done` with `resultJson`; `completeAck`                                                                           |
-| `fail` with `retryable`                                      | Attempt counted; [tried again](./generation-queue.md#trying-again), at once or later; `failAck`                   |
-| `fail` without `retryable`                                   | `failed`; `failAck`                                                                                               |
-| `reject` with code `busy`, `paused` or `insufficient_memory` | Back to `queued` with no attempt counted, and no immediate re-offer                                               |
-| `reject` with code `model_switched_off`                      | The same, and the worker is offered no job of that model for a while                                              |
-| `reject` for any other reason                                | Attempt counted, as a retryable failure; the next job is offered                                                  |
-| Socket closes while holding a job                            | Attempt counted, as a retryable failure, or [the job's end](#a-job-that-takes-its-machine-down); `workersChanged` |
-| `hello` names the job it still holds                         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted                                        |
-| Socket already closed when the offer is sent                 | Same release at once (`transient` log), since its close may be past                                               |
-| Operator deletes the worker                                  | Back to `queued` with no attempt counted, and offered to other workers                                            |
-| Worker idle, D1 still holds its claim                        | See [stale claims](#stale-claims): back to `queued`, or failed after a day                                        |
+| Worker says, or event                        | Effect on the job                                                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `accept`                                     | None (the claim already stands)                                                                                   |
+| Multipart `/complete`, then the HTTP route   | `done`; `notifyJobCompleted` offers the next job                                                                  |
+| `completeJson`                               | `done` with `resultJson`; `completeAck`                                                                           |
+| `fail` with `retryable`                      | Attempt counted; [tried again](./generation-queue.md#trying-again), at once or later; `failAck`                   |
+| `fail` without `retryable`                   | `failed`; `failAck`                                                                                               |
+| `reject` with code `busy` or `paused`        | Back to `queued` with no attempt counted, and no immediate re-offer                                               |
+| `reject` with code `insufficient_memory`     | The same, and the worker is [asked again later](#a-worker-short-of-memory), the longer it lasts                   |
+| `reject` with code `model_switched_off`      | The same, and the worker is offered no job of that model for a while                                              |
+| `reject` for any other reason                | Attempt counted, as a retryable failure; the next job is offered                                                  |
+| Socket closes while holding a job            | Attempt counted, as a retryable failure, or [the job's end](#a-job-that-takes-its-machine-down); `workersChanged` |
+| `hello` names the job it still holds         | Claim [given back](#a-job-in-flight-across-a-reconnect), attempt uncounted                                        |
+| Socket already closed when the offer is sent | Same release at once (`transient` log), since its close may be past                                               |
+| Operator deletes the worker                  | Back to `queued` with no attempt counted, and offered to other workers                                            |
+| Worker idle, D1 still holds its claim        | See [stale claims](#stale-claims): back to `queued`, or failed after a day                                        |
 
 A handler acts on the session as it is after its awaits, never on the copy it began with. A job's
 end (`endJob`) frees the worker's slot only while the slot still holds that job. An offer
@@ -242,7 +243,8 @@ is ignored with a `degraded` log ("late reject ignored"); the socket and the slo
 stay. Any other frame naming a job the session does not hold stays a protocol violation.
 
 `insufficient_memory` is a worker refusing a job that does not fit next to the models it holds
-loaded (the worker's memory admission). The job is not at fault, so it waits for a worker with room.
+loaded (the worker's memory admission). The job is not at fault, so it waits for a worker with room
+([a worker short of memory](#a-worker-short-of-memory)).
 
 `model_switched_off` is a worker refusing a model its operator has not switched on (a sound or music model is
 where that operator accepts its licence; any other model only when switched off). The worker stops
@@ -261,6 +263,20 @@ read their stage) reads the stored `task`, which nothing rewrites.
 Workers without a reject `code` are classified by their reason text. Every state change broadcasts
 `jobsChanged` for the job's game. The job states themselves are specified in
 [generation-queue.md](./generation-queue.md).
+
+### A worker short of memory
+
+- The session remembers each model its worker refused with `insufficient_memory`: since when, and when last
+  (`memoryShortages`, kept in its attachment).
+- The worker is offered no job of that model for a tenth of the time it has been short, one minute at most
+  (`WAIT_SHARE`, `MOST_WAIT_MS`). So a job starts late by at most a tenth of its wait, and at first by nothing.
+- Meanwhile it is offered jobs of other models, however many of the short one stand before them.
+- The shortage ends when the worker accepts a job of the model, reconnects, or refuses none for two minutes.
+- Each dispatch log names it ("short of memory for <model>"), and each refusal is traced with how long it has lasted.
+- A job another worker failed is still left to it: memory comes free, as a busy worker does.
+- Evidence: on 24 December 2026 four waiting jobs were offered on every heartbeat of two machines, 17,285 times, and
+  refused for memory 17,257 times. Replayed under this rule, the 45,652 such refusals of 13 to 26 December come to
+  4,539. Of the 15 jobs that found room again, 9 start as soon as before and the latest 55 s later.
 
 ### A job that takes its machine down
 
