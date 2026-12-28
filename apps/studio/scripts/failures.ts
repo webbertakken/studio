@@ -1,47 +1,14 @@
 /**
- * Prints production's open failures by cause: `yarn workspace @studio/app failures`. It only reads, with the
- * Cloudflare token in `~/.secrets/cloudflare-api-token`, so an agent needs no sign-in to the studio.
+ * Prints production's open failures by cause: `yarn workspace @studio/app failures`.
  */
-import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { type FailedJob, groupFailures, reportLines } from './failureReport.ts'
+import { openProduction } from './productionDatabase.ts'
 
-const DATABASE_ID = 'd513ca5a-e4da-4bfd-a109-016294bac307'
-const CLOUDFLARE = 'https://api.cloudflare.com/client/v4'
 const LOG_LINES = 12
 /** A machine checks for an update every 30 minutes; two hours leave room for a restart. Safe range 1 to 6 hours. */
 const UPDATE_CHECK_WITHIN = '+2 hours'
 
-type Answer<Result> = {
-  readonly success: boolean
-  readonly errors: unknown
-  readonly result: Result
-}
-
-const token = (await readFile(join(homedir(), '.secrets', 'cloudflare-api-token'), 'utf8')).trim()
-
-const ask = async <Result>(path: string, init: RequestInit = {}): Promise<Result> => {
-  const response = await fetch(`${CLOUDFLARE}${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-  })
-  const answer: Answer<Result> = await response.json()
-  if (!answer.success)
-    throw new Error(`Cloudflare ${response.status}: ${JSON.stringify(answer.errors)}`)
-  return answer.result
-}
-
-const [account] = await ask<{ readonly id: string }[]>('/accounts')
-if (!account) throw new Error('The Cloudflare token reads no account')
-
-const read = async <Row>(sql: string, params: readonly string[] = []): Promise<Row[]> =>
-  (
-    await ask<{ readonly results: Row[] }[]>(
-      `/accounts/${account.id}/d1/database/${DATABASE_ID}/query`,
-      { method: 'POST', body: JSON.stringify({ sql, params }) },
-    )
-  )[0]?.results ?? []
+const read = await openProduction()
 
 const failures = await read<FailedJob>(
   `SELECT j.id, j.gameId, j.kind, j.model, j.status, j.attempts, j.lastError, j.updatedAt,

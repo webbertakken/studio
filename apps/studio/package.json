@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "scan:build": "node scripts/scan-build.ts",
     "failures": "node scripts/failures.ts",
+    "worker-logs": "node scripts/worker-logs.ts",
     "fake-worker": "node scripts/fake-worker.ts",
     "studio": "tsx cli/main.ts"
   },

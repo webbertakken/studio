@@ -18,4 +18,8 @@ How an agent keeps the job queue free of failures, unattended. The queue tries a
    thing its owner must do.
 6. A job that fails the same way on the mended version is a new cause: start at 1.
 
+`yarn workspace @studio/app worker-logs` counts what every machine warned of in the last three days, alike lines together:
+`--since 2026-12-26T12:30` goes back a week at most, `--level info` shows all but debug, `--text "reading song"` finds words.
+Never search `workerLogs` by time in SQL of your own: that reads every line ever logged, and D1 then refuses the queue's queries.
+
 Never print or commit a job's words, and never mark a failure resolved to make the list shorter.
