@@ -7,8 +7,16 @@ import { MakeModes, PlaygroundAnswer } from '../../../shared/types/playground'
 
 const BASE = '/playground'
 
-export const loadThread = async () => {
-  const result = await callDecoded(`${BASE}/images`, PlaygroundAnswer.images)
+/** How many of the newest pictures Home and Make read: room for a dozen works, a thread holds thousands. */
+const NEWEST_READ = 60
+
+/** The newest works of the member's thread, with whatever is not done and the work of the picture `chosenId` names. */
+export const loadThread = async (chosenId?: string) => {
+  const part = new URLSearchParams({
+    newest: String(NEWEST_READ),
+    ...(chosenId === undefined ? {} : { with: chosenId }),
+  })
+  const result = await callDecoded(`${BASE}/images?${part}`, PlaygroundAnswer.images)
   if (!result.ok) throw new Error(result.error.error)
   return result.value.images
 }

@@ -59,6 +59,11 @@ it is free. A refused call (no key, cap reached, an impossible request) says why
 - **States**: a run in flight shows as a placeholder with its model and elapsed time; a failed or
   refused run shows its reason and keeps the shown picture. A failed run on the workers follows its job when the job
   is run again (Jobs, Run again): pending while it runs, then done or failed anew; a hosted call is never run again.
+- **Reading**: `GET /playground/api/images` lists the whole thread, oldest first; `?newest=<n>` (1 to 500) answers the
+  part a page shows: the `n` newest pictures, every picture that is not done and the one `with` names, each with its
+  whole work (the picture it began with and every change made of it).
+  `GET /playground/api/images/:id` answers one picture; whoever waits for a picture reads that one.
+  Home and Make read the newest 60, so a refresh costs what they show, however long the thread is.
 
 ## Edit image
 

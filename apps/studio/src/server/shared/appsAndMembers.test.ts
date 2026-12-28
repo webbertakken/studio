@@ -135,6 +135,8 @@ const HERS = [
   '/brainstorm/brainstorms/bs',
   '/brainstorm/queries/q',
   '/playground/images',
+  '/playground/images?newest=1',
+  '/playground/images/image',
   '/playground/meshes',
   '/playground/meshes/mesh/picture',
   '/playground/svgs',

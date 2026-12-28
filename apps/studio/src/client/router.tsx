@@ -116,17 +116,21 @@ const homeRoute = createRoute({
   },
 })
 
+const makeSearch = z.object({
+  v: z.string().max(64).optional(),
+  mode: z.string().max(16).optional(),
+  like: z.string().max(120).optional(),
+})
+
 const makeRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/make',
   staticData: { title: 'Make' },
-  validateSearch: z.object({
-    v: z.string().max(64).optional(),
-    mode: z.string().max(16).optional(),
-    like: z.string().max(120).optional(),
-  }),
+  validateSearch: makeSearch,
   loaderDeps: ({ search }) => ({ mode: search.mode, like: search.like }),
-  loader: ({ deps }) => loadMake(deps.mode, deps.like),
+  // The chosen version is no dependency: a step to one already read shows at once, and is read again behind it.
+  loader: ({ deps, location }) =>
+    loadMake({ ...deps, chosenId: makeSearch.parse(location.search).v }),
   component: function MakeRoute() {
     const navigate = useNavigate()
     const search = makeRoute.useSearch()

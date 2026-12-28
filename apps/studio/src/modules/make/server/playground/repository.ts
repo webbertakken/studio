@@ -73,6 +73,44 @@ export class PlaygroundRepository {
     return results
   }
 
+  /**
+   * The part of an account's thread a page shows, oldest first: its `newest` pictures, every picture that is not done
+   * and the one `holding` names, each with its whole work (the picture it began with and every change made of it).
+   */
+  async newestWorks(
+    uid: PlayerUid,
+    { newest, holding }: { readonly newest: number; readonly holding: string | null },
+  ): Promise<StoredPlaygroundImage[]> {
+    const { results } = await this.database
+      .prepare(
+        `WITH RECURSIVE
+          asked (id, parentId) AS (
+            SELECT * FROM (
+              SELECT id, parentId FROM studioPlaygroundImages WHERE uid = ?1 ORDER BY createdAt DESC, id DESC LIMIT ?2
+            )
+            UNION SELECT id, parentId FROM studioPlaygroundImages WHERE uid = ?1 AND status <> 'done'
+            UNION SELECT id, parentId FROM studioPlaygroundImages WHERE id = ?3 AND uid = ?1
+          ),
+          origins (id, parentId) AS (
+            SELECT id, parentId FROM asked
+            UNION SELECT parent.id, parent.parentId
+              FROM origins CROSS JOIN studioPlaygroundImages parent ON parent.id = origins.parentId
+              WHERE parent.uid = ?1
+          ),
+          works (id) AS (
+            SELECT id FROM origins
+            UNION SELECT change.id
+              FROM works CROSS JOIN studioPlaygroundImages change ON change.parentId = works.id
+              WHERE change.uid = ?1
+          )
+        SELECT ${COLUMNS} FROM studioPlaygroundImages WHERE id IN (SELECT id FROM works)
+        ORDER BY createdAt ASC, id ASC`,
+      )
+      .bind(uid, newest, holding)
+      .all<StoredPlaygroundImage>()
+    return results
+  }
+
   async get(uid: PlayerUid, id: string): Promise<StoredPlaygroundImage | null> {
     return this.database
       .prepare(`SELECT ${COLUMNS} FROM studioPlaygroundImages WHERE uid = ? AND id = ?`)
