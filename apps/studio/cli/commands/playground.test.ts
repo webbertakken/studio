@@ -24,15 +24,21 @@ const DONE: PlaygroundImage = {
   createdAt: '2026-10-04T12:00:00.000Z',
 }
 
-/** Runs `playground generate` against a studio whose picture is done at once; returns the posts. */
-const run = async (argv: ReadonlyArray<string>) => {
-  const posted: unknown[] = []
-  const fetchImpl: typeof fetch = async (_url, init) => {
-    if (init?.method === 'POST') {
-      posted.push(typeof init.body === 'string' ? JSON.parse(init.body) : null)
-      return Response.json({ image: DONE })
-    }
-    return Response.json({ images: [DONE] })
+type Call = { readonly method: string; readonly path: string; readonly body: unknown }
+
+/** Runs a command against a studio whose picture is done at once; returns its calls. */
+const callsOf = async (argv: ReadonlyArray<string>): Promise<Call[]> => {
+  const calls: Call[] = []
+  const fetchImpl: typeof fetch = async (url, init) => {
+    const { pathname: path } = new URL(url instanceof Request ? url.url : url)
+    const method = init?.method ?? 'GET'
+    calls.push({
+      method,
+      path,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+    })
+    const thread = method === 'GET' && path === '/api/v1/playground/images'
+    return Response.json(thread ? { images: [DONE] } : { image: DONE })
   }
   const args = parseArgs(argv)
   const found = findCommand(playgroundCommands, args.positionals)
@@ -48,8 +54,16 @@ const run = async (argv: ReadonlyArray<string>) => {
     openBrowser: async () => false,
   }
   await found.command.run(context)
-  return posted
+  return calls
 }
+
+/** What a command posts: each path and body. */
+const runPosts = async (argv: ReadonlyArray<string>) =>
+  (await callsOf(argv))
+    .filter((call) => call.method === 'POST')
+    .map(({ path, body }) => ({ path, body }))
+
+const run = async (argv: ReadonlyArray<string>) => (await runPosts(argv)).map((post) => post.body)
 
 describe('playground generate', () => {
   it('asks for a square picture with --size square', async () => {
@@ -81,35 +95,6 @@ describe('playground generate', () => {
     ).rejects.toThrow('the size is landscape, square or small-square')
   })
 })
-
-/** Runs a playground command and returns each POST's path and body. */
-const runPosts = async (argv: ReadonlyArray<string>) => {
-  const posts: Array<{ path: string; body: unknown }> = []
-  const fetchImpl: typeof fetch = async (url, init) => {
-    if (init?.method === 'POST') {
-      posts.push({
-        path: new URL(url instanceof Request ? url.url : url).pathname,
-        body: typeof init.body === 'string' ? JSON.parse(init.body) : null,
-      })
-      return Response.json({ image: DONE })
-    }
-    return Response.json({ images: [DONE] })
-  }
-  const args = parseArgs(argv)
-  const found = findCommand(playgroundCommands, args.positionals)
-  if (found === null) throw new Error(`no command ${argv.join(' ')}`)
-  await found.command.run({
-    args,
-    operands: found.operands,
-    studio: 'https://studio.test',
-    client: () => new StudioClient('https://studio.test', { get: async () => 'token' }, fetchImpl),
-    tokenFile: new TokenFile(),
-    fetchImpl,
-    say: () => undefined,
-    openBrowser: async () => false,
-  })
-  return posts
-}
 
 describe('playground iterate', () => {
   it('asks the studio to change a whole picture by its id', async () => {
@@ -154,5 +139,13 @@ describe('playground save', () => {
 
   it('refuses without a picture id', async () => {
     await expect(runPosts(['playground', 'save'])).rejects.toThrow('Missing picture id')
+  })
+})
+
+describe('a wait for a picture', () => {
+  it('reads that picture alone, however long the thread is', async () => {
+    const calls = await callsOf(['playground', 'generate', '--prompt', 'an owl'])
+    const reads = calls.filter((call) => call.method === 'GET').map((call) => call.path)
+    expect(reads).toEqual(['/api/v1/playground/images/pic-1'])
   })
 })

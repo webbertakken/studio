@@ -13,7 +13,7 @@ import { StudioError, type StudioClient } from '../client/index'
 import { operand, textFlag, usage, type Command, type CommandContext } from '../registry'
 
 const API = '/api/v1/playground'
-/** How often a wait reads the Playground. */
+/** How often a wait reads its picture. */
 const POLL_MS = 3_000
 /** How long a generation is waited for. */
 const WAIT_SECONDS = 600
@@ -33,8 +33,8 @@ const settlePicture = async (
   const until = Date.now() + WAIT_SECONDS * 1000
   let current = image
   for (;;) {
-    const { images } = await client.getJson(`${API}/images`, PlaygroundAnswer.images)
-    current = images.find((entry) => entry.id === image.id) ?? current
+    const path = `${API}/images/${encodeURIComponent(image.id)}`
+    current = (await client.getJson(path, PlaygroundAnswer.image)).image
     if (current.status === 'failed')
       throw new StudioError(
         'unexpected',

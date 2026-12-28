@@ -38,10 +38,17 @@ const wordsLike = async (id: string | undefined): Promise<string | undefined> =>
   return work.ok ? (work.value.prompt ?? undefined) : undefined
 }
 
+type MakeAsked = {
+  readonly mode: string | undefined
+  readonly like: string | undefined
+  /** The picture in focus; the newest one without. */
+  readonly chosenId: string | undefined
+}
+
 /** What Make shows for the asked mode: the mode shown and what it lists, and the words it starts with. */
-export const loadMake = async (asked: string | undefined, like?: string) => {
+export const loadMake = async ({ mode: asked, like, chosenId }: MakeAsked) => {
   const [images, defaults, modes, startWith] = await Promise.all([
-    loadThread(),
+    loadThread(chosenId),
     loadModelRoles().then((roles) => roles.defaults),
     loadModes(),
     wordsLike(like),

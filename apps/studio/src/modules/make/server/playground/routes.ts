@@ -38,6 +38,8 @@ const GAME = PLAYGROUND_PROJECT_ID
 /** The largest picture the Playground takes, as a studio upload. */
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 const PROMPT_MAX = 2000
+/** The most pictures `newest` asks for; the whole thread is asked for without it. */
+const NEWEST_MAX = 500
 
 /** A stored picture's own size; null when it cannot be read (the recorded size then stands). */
 const sizeOf = async (
@@ -48,6 +50,13 @@ const sizeOf = async (
   const size = object ? PictureSize.ofHeader(new Uint8Array(await object.arrayBuffer())) : null
   if (!size) telemetry.degraded('playground', 'landed picture size unread', { assetKey })
   return size ? { width: size.width, height: size.height } : null
+}
+
+/** How many of the newest pictures are asked for: absent, or null when it is no number the thread answers. */
+const newestOf = (text: string | undefined): number | undefined | null => {
+  if (text === undefined) return undefined
+  const newest = Number(text)
+  return /^\d+$/u.test(text) && newest >= 1 && newest <= NEWEST_MAX ? newest : null
 }
 
 const promptOf = (value: unknown): string | null => {
@@ -202,9 +211,19 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
   .use('/images')
   .use('/images/*')
 
-  // The account's thread, oldest first; pending pictures whose run landed are settled first.
+  // The account's thread, oldest first; pending pictures whose run landed are settled first. `newest` answers the part
+  // a page shows: that many of the newest, those not done and the one `with` names, each with its whole work.
   .get('/images', async (c) => {
-    const stored = await c.get('playgroundRepository').list(c.get('uid'))
+    const newest = newestOf(c.req.query('newest'))
+    if (newest === null) return c.json({ error: `newest is 1 to ${NEWEST_MAX} pictures` }, 400)
+    const repository = c.get('playgroundRepository')
+    const stored =
+      newest === undefined
+        ? await repository.list(c.get('uid'))
+        : await repository.newestWorks(c.get('uid'), {
+            newest,
+            holding: c.req.query('with') ?? null,
+          })
     const images = await Promise.all(stored.map((image) => settle(c, image)))
     return c.json({ images: images.map(viewOf) })
   })
@@ -432,6 +451,13 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     return c.json({
       image: viewOf({ ...image, status: 'done', assetKey: `${GAME}/playground/${image.id}` }),
     })
+  })
+
+  // One picture, settled when its run ended.
+  .get('/images/:id', async (c) => {
+    const stored = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
+    if (!stored) return c.json({ error: 'not found' }, 404)
+    return c.json({ image: viewOf(await settle(c, stored)) })
   })
 
   // A picture's file, for its owner.

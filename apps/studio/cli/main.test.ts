@@ -445,7 +445,7 @@ describe('playground generate', () => {
     const dir = await mkdtemp(join(tmpdir(), 'studio-generate-'))
     routes['POST /api/v1/playground/images/generate'] = () =>
       Response.json({ image: image('pending') }, { status: 202 })
-    routes['GET /api/v1/playground/images'] = () => Response.json({ images: [image('done')] })
+    routes['GET /api/v1/playground/images/img-1'] = () => Response.json({ image: image('done') })
     routes['GET /api/v1/playground/images/img-1/picture'] = () =>
       new Response(new Uint8Array([1, 2, 3]))
 
@@ -472,7 +472,7 @@ describe('playground generate', () => {
   it('fails with the worker error when the picture fails, and needs a prompt', async () => {
     routes['POST /api/v1/playground/images/generate'] = () =>
       Response.json({ image: image('pending') }, { status: 202 })
-    routes['GET /api/v1/playground/images'] = () => Response.json({ images: [image('failed')] })
+    routes['GET /api/v1/playground/images/img-1'] = () => Response.json({ image: image('failed') })
     expect(await run('playground', 'generate', '--prompt', 'a cat')).toBe(1)
     expect(error.join('\n')).toContain('the worker gave up')
     expect(await run('playground', 'generate')).toBe(2)

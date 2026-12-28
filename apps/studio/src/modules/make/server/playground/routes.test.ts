@@ -44,7 +44,7 @@ import type { Role } from '../../../../shared/roles'
 import { PlaygroundAnswer } from '../../../../shared/types/playground'
 import { PICTURE_SCHEMA } from '../../../../test/pictureParameters'
 import type { LocalJob, RunRoleDependencies } from '../../../generation/server/roles/runRole'
-import { PlaygroundRepository } from './repository'
+import { PlaygroundRepository, type StoredPlaygroundImage } from './repository'
 import { playgroundRoutes, runInputRoutes } from './routes'
 import type { PlaygroundApp } from './types'
 
@@ -369,6 +369,109 @@ describe('the Playground thread', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ reason: 'wrong-mode' })
     expect(await thread(app)).toEqual([])
+  })
+})
+
+describe('a part of the thread', () => {
+  /** A picture made at minute `minute`, in `webber`'s thread unless told otherwise. */
+  const made = (id: string, minute: number, as: Partial<StoredPlaygroundImage> = {}) =>
+    repository.add({
+      id,
+      uid: WEBBER.uid,
+      parentId: null,
+      origin: 'generate',
+      prompt: id,
+      role: 'generate',
+      modelId: 'z-image-turbo',
+      route: 'local',
+      runId: id,
+      status: 'done',
+      error: null,
+      assetKey: `${PLAYGROUND_PROJECT_ID}/image/${id}`,
+      width: 1184,
+      height: 880,
+      estimateMicroUsd: 0,
+      shape: null,
+      createdAt: `2026-10-07T12:${String(minute).padStart(2, '0')}:00.000Z`,
+      ...as,
+    })
+  const part = async (query: string) => {
+    const response = await makeApp().request(`/images?${query}`, {}, env())
+    const { images } = decodeValue(PlaygroundAnswer.images, await response.json())
+    return images.map((image) => image.id)
+  }
+
+  it('answers one picture, settled when its run ended', async () => {
+    const app = makeApp()
+    const started = await post(app, '/images/generate', { prompt: 'an owl' })
+    const { image } = decodeValue(PlaygroundAnswer.image, await started.json())
+    vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
+      status: 'done',
+      lastError: null,
+      gameId: PLAYGROUND_PROJECT_ID,
+      maker: 'member:webber',
+    })
+    const response = await app.request(`/images/${image.id}`, {}, env())
+    expect(decodeValue(PlaygroundAnswer.image, await response.json()).image).toMatchObject({
+      id: image.id,
+      status: 'done',
+    })
+  })
+
+  it("says not found for a picture that is none, or another member's", async () => {
+    await made('hers', 1, { uid: aPlayerUid('ada') })
+    const app = makeApp()
+    expect((await app.request('/images/none', {}, env())).status).toBe(404)
+    expect((await app.request('/images/hers', {}, env())).status).toBe(404)
+  })
+
+  it('answers the newest pictures, each with its whole work, oldest first', async () => {
+    await made('root', 1)
+    await made('old', 2)
+    await made('first-change', 3, { parentId: 'root' })
+    await made('other-change', 4, { parentId: 'root' })
+    await made('new', 5)
+    await made('last-change', 6, { parentId: 'first-change' })
+    expect(await part('newest=1')).toEqual(['root', 'first-change', 'other-change', 'last-change'])
+    expect(await part('newest=2')).toEqual([
+      'root',
+      'first-change',
+      'other-change',
+      'new',
+      'last-change',
+    ])
+  })
+
+  it('always holds what is not done, and the picture asked for, with their works', async () => {
+    await made('parent', 1)
+    await made('failed', 2, { parentId: 'parent', status: 'failed', route: 'hosted' })
+    await made('landed', 3, { status: 'landed', origin: 'edit' })
+    await made('chosen', 4)
+    await made('version', 5, { parentId: 'chosen' })
+    await made('old', 6)
+    await made('new', 7)
+    expect(await part('newest=1')).toEqual(['parent', 'failed', 'landed', 'new'])
+    expect(await part('newest=1&with=chosen')).toEqual([
+      'parent',
+      'failed',
+      'landed',
+      'chosen',
+      'version',
+      'new',
+    ])
+    expect(await part('newest=1&with=gone')).toEqual(['parent', 'failed', 'landed', 'new'])
+  })
+
+  it("never holds another member's picture, asked for or not", async () => {
+    await made('mine', 1)
+    await made('hers', 2, { uid: aPlayerUid('ada') })
+    await made('her-run', 3, { uid: aPlayerUid('ada'), status: 'pending' })
+    expect(await part('newest=5&with=hers')).toEqual(['mine'])
+  })
+
+  it('refuses a number of pictures it cannot answer', async () => {
+    for (const newest of ['0', '-1', '1.5', 'all', '501'])
+      expect((await makeApp().request(`/images?newest=${newest}`, {}, env())).status).toBe(400)
   })
 })
 
