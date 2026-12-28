@@ -5,10 +5,10 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@fontsource-variable/archivo@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/archivo@npm:5.3.1"
-  checksum: 10c0/1e1a996bf90f06bdf207bf5c40fb4aae839445403481787c1324f2be5abec407845ebcf62cdb767edfe08ba9d5abfe3e8778f581746c20f5375858cb5a139142
+"@fontsource-variable/archivo@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/archivo@npm:6.0.0"
+  checksum: 10c0/84ff0b57ae44bc24e1adeb70cbcd45c0bb4e1410231d2e22b68aa095dea501190db1357bfe5017b65703d43eecb7607db020675ee63882aec2ed8f451ce6840a
   languageName: node
   linkType: hard
 
@@ -61,10 +61,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource/barlow-semi-condensed@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource/barlow-semi-condensed@npm:5.3.1"
-  checksum: 10c0/ef487451e886c0e7211e46d2daa22d90c63873ca60140ef782003c4fa89f90af40136693a39d645cc18a3b3d0baf15949585e326f4f5ff879c45385b37b22a01
+"@fontsource/barlow-semi-condensed@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/barlow-semi-condensed@npm:6.0.0"
+  checksum: 10c0/ce6a9f0da9590116d269ff3a3e2efae88ccba9836906c24fa1e316beaff33f41c2befe369ff468f042882a79d836a2d3f73a2ec99f937c01a585c0533ac73bc8
   languageName: node
   linkType: hard
 
@@ -807,7 +807,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "studio-directions-prototype@workspace:."
   dependencies:
-    "@fontsource-variable/archivo": "npm:^5.3.0"
+    "@fontsource-variable/archivo": "npm:^6.0.0"
     "@fontsource-variable/figtree": "npm:^5.3.0"
     "@fontsource-variable/geist": "npm:^5.3.0"
     "@fontsource-variable/geist-mono": "npm:^5.3.0"
@@ -815,7 +815,7 @@ __metadata:
     "@fontsource-variable/inter": "npm:^5.3.0"
     "@fontsource-variable/libre-franklin": "npm:^5.3.0"
     "@fontsource-variable/mona-sans": "npm:^5.3.1"
-    "@fontsource/barlow-semi-condensed": "npm:^5.3.0"
+    "@fontsource/barlow-semi-condensed": "npm:^6.0.0"
     "@fontsource/instrument-serif": "npm:^5.3.0"
     "@types/react": "npm:19.3.4"
     "@types/react-dom": "npm:19.3.0"
