@@ -72,6 +72,11 @@ export type WorkerCapabilities = {
   readonly userPresence?: WorkerUserPresence
   /** Experimental: take work only while the person is not using the machine. */
   readonly onlyWhenIdle?: boolean
+  /**
+   * Other work on the machine holds its GPU, so it would turn every job down
+   * (worker-pool.md, "A worker whose GPU is held"); absent when an older worker does not say.
+   */
+  readonly gpuHeldByOthers?: boolean
   /** The computer it runs on, the same across reinstalls (worker-pool.md#machine-id); absent when unknown. */
   readonly machineId?: string
   /**

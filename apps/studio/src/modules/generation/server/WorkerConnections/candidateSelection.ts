@@ -128,8 +128,8 @@ function workerRunsEngine(capabilities: WorkerCapabilities, engine: string | und
  *
  * Rules:
  *  - Must not be paused by the studio.
- *  - Must be available for work (`isAvailableForWork`: `autoEnabled`, and idle at the
- *    machine when it asks for `onlyWhenIdle`).
+ *  - Must be available for work (`isAvailableForWork`: `autoEnabled`, its GPU not held by
+ *    other work, and idle at the machine when it asks for `onlyWhenIdle`).
  *  - Must be idle (no `currentJobId`).
  *  - Must advertise the job's `kind` in `taskKinds`.
  *  - Must have a `vramThresholdGb` at least as large as
@@ -145,12 +145,13 @@ function workerRunsEngine(capabilities: WorkerCapabilities, engine: string | und
  * for any task kind it advertises.
  */
 /**
- * Whether a worker takes work at all: `autoEnabled`, and, when it asks to be used only while its
- * person is away (`onlyWhenIdle`, experimental), only while it reports `userPresence: 'idle'`.
+ * Whether a worker takes work at all: `autoEnabled`, no other work holding its GPU, and, when it
+ * asks to be used only while its person is away (`onlyWhenIdle`, experimental), only while it
+ * reports `userPresence: 'idle'`.
  * An unknown presence counts as in use (docs/specs/015-studio/worker-pool.md, "Worker settings").
  */
 export function isAvailableForWork(capabilities: WorkerCapabilities): boolean {
-  if (!capabilities.autoEnabled) return false
+  if (!capabilities.autoEnabled || capabilities.gpuHeldByOthers === true) return false
   if (capabilities.onlyWhenIdle === true && capabilities.userPresence !== 'idle') return false
   return true
 }
@@ -169,8 +170,18 @@ export function explainEligibility(
   return workers.map((w) => ({ workerId: w.workerId, ...eligibilityOf(w, job) }))
 }
 
+/** The worker as it will be once what it does now is over: its job, other work on its GPU, its shortage. */
+const onceFree = (w: ConnectedWorker): ConnectedWorker => ({
+  ...w,
+  currentJobId: null,
+  shortOfMemoryFor: [],
+  capabilities: { ...w.capabilities, gpuHeldByOthers: false },
+})
+
 function eligibilityOf(w: ConnectedWorker, job: WorkAsked): { eligible: boolean; reason: string } {
   if (w.paused) return { eligible: false, reason: 'paused by the studio' }
+  if (w.capabilities.gpuHeldByOthers === true)
+    return { eligible: false, reason: 'its GPU is held by other work' }
   if (!isAvailableForWork(w.capabilities))
     return { eligible: false, reason: 'not available for work' }
   if (w.currentJobId) return { eligible: false, reason: `busy with ${w.currentJobId}` }
@@ -222,7 +233,7 @@ export function isLeftToOthers(
   return workers.some(
     (other) =>
       !FailedOn.isRecent(failedOn, other.workerId, now) &&
-      eligibilityOf({ ...other, currentJobId: null, shortOfMemoryFor: [] }, asked).eligible,
+      eligibilityOf(onceFree(other), asked).eligible,
   )
 }
 

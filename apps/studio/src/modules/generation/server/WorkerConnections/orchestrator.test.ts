@@ -15,6 +15,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WorkerCapabilities } from '../../../../shared'
 import { sha256Hex } from '../../../../shared/kernel'
 import {
   objectContaining,
@@ -22,6 +23,7 @@ import {
   stringMatching,
 } from '../../../../shared/kernel/testing'
 import { installTelemetrySink } from '../../../../test/telemetrySink'
+import { isAvailableForWork, type QueuedJob } from './candidateSelection'
 import { WorkerConnectionsOrchestrator } from './orchestrator'
 import {
   acceptFrame,
@@ -1648,6 +1650,55 @@ describe('a model the worker has not switched on', () => {
       fieldsContaining: { jobId: 'sound-1', model: SOUND },
     })
     sink.uninstall()
+  })
+})
+
+// worker-pool.md, "A worker whose GPU is held".
+describe('a worker whose GPU other work holds', () => {
+  const held = capabilities({ gpuHeldByOthers: true })
+  const waiting: QueuedJob = {
+    jobId: 'song-1',
+    gameId: 'g',
+    model: 'm',
+    vramGbEstimate: 1,
+    kind: 'image',
+    modelSource: null,
+  }
+
+  /** A connected worker that says other work holds its GPU, with a job waiting in the queue. */
+  async function heldWorker() {
+    const ctx = makeOrchestrator({ now: () => 1_000_000 })
+    ctx.fake.loadWorkerAuth.mockResolvedValue({ authTokenHash: await sha256Hex(VALID_TOKEN) })
+    ctx.fake.claimJobForWorker.mockResolvedValue(true)
+    const ws = makeFakeWs()
+    const says = (frame: string) => ctx.orchestrator.handleWebSocketMessage(ws.ws, frame)
+    await ctx.orchestrator.connect(ws.ws, 'w-1')
+    await says(helloFrame(VALID_TOKEN))
+    await says(heartbeatFrame(held, null))
+    ctx.fake.findQueuedJobForWorker.mockImplementation((asked: WorkerCapabilities) =>
+      Promise.resolve(isAvailableForWork(asked) ? makeStubJob({ id: 'song-1' }) : null),
+    )
+    activeContext = { ...ctx, ws }
+    return { ...ctx, says }
+  }
+
+  it('is offered nothing, by its heartbeats or as a job is created', async () => {
+    const ctx = await heldWorker()
+
+    await ctx.says(heartbeatFrame(held, null))
+    await ctx.orchestrator.notifyJobCreated(waiting)
+
+    expect(ctx.fake.claimJobForWorker).not.toHaveBeenCalled()
+  })
+
+  it('is offered the job on the first heartbeat after its GPU is free', async () => {
+    const ctx = await heldWorker()
+
+    await ctx.says(heartbeatFrame(capabilities({ gpuHeldByOthers: false }), null))
+
+    expect(ctx.fake.claimJobForWorker).toHaveBeenCalledExactlyOnceWith(
+      objectContaining({ jobId: 'song-1', workerId: 'w-1' }),
+    )
   })
 })
 
