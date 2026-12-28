@@ -63,6 +63,7 @@ const capabilityFields = {
   startMinimised: optionalBoolean,
   userPresence: Codec.optional(knownPresence),
   onlyWhenIdle: optionalBoolean,
+  gpuHeldByOthers: optionalBoolean,
   machineId: Codec.optional(knownMachineId),
   supportedModels: Codec.array(Codec.string),
   taskKinds: Codec.optional(knownTaskKinds),

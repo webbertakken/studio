@@ -204,6 +204,16 @@ describe('pickWorkerForJob', () => {
     expect(pickWorkerForJob([short, other], job)).toBe(other)
   })
 
+  // worker-pool.md, "A worker whose GPU is held".
+  it('skips a worker whose GPU other work holds, naming why, for one that is free', () => {
+    const held = worker({ capabilities: capabilities({ gpuHeldByOthers: true }) })
+    const free = worker({ workerId: 'w-2', connectedAt: 2000 })
+
+    expect(pickWorkerForJob([held], job)).toBeNull()
+    expect(explainEligibility([held], job)[0]?.reason).toBe('its GPU is held by other work')
+    expect(pickWorkerForJob([held, free], job)).toBe(free)
+  })
+
   it('keeps offering to a worker that does not name its engines (older workers)', () => {
     const convertJob: QueuedJob = { ...job, kind: 'model_convert', modelSource: source('convert') }
     const w = worker({ capabilities: capabilities({ taskKinds: ['model_convert'] }) })
@@ -524,6 +534,14 @@ describe('isLeftToOthers', () => {
     expect(isLeftToOthers([first, short], failedOn('w-1'), 'w-1', now)).toBe(true)
   })
 
+  it('leaves it to a worker whose GPU is only held now', () => {
+    const held = worker({
+      workerId: 'w-2',
+      capabilities: capabilities({ gpuHeldByOthers: true }),
+    })
+    expect(isLeftToOthers([first, held], failedOn('w-1'), 'w-1', now)).toBe(true)
+  })
+
   it('leaves a job two workers failed to the third, not to each other', () => {
     const job = failedOn('w-1', 'w-2')
     expect(isLeftToOthers([first, second, third], job, 'w-1', now)).toBe(true)
@@ -657,6 +675,11 @@ describe('isAvailableForWork', () => {
     expect(isAvailableForWork(capabilities({ onlyWhenIdle: true, userPresence: 'idle' }))).toBe(
       true,
     )
+  })
+
+  it('offers nothing to a worker while other work holds its GPU', () => {
+    expect(isAvailableForWork(capabilities({ gpuHeldByOthers: true }))).toBe(false)
+    expect(isAvailableForWork(capabilities({ gpuHeldByOthers: false }))).toBe(true)
   })
 
   it('never takes work from a worker whose own toggle is off', () => {

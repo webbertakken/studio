@@ -147,7 +147,8 @@ runtime answers `ping` with `pong` without waking the object.
 - **Eligibility** (`pickWorkerForJob`, `candidateSelection.ts`): a worker may take a job only if it
   is not held by the studio (`paused`), is available for work (`isAvailableForWork`), idle,
   advertises the job's `kind`, and has `vramThresholdGb` at least the job's `vramGbEstimate`.
-  Available for work means `autoEnabled`, and, for a worker that reports `onlyWhenIdle: true`, a
+  Available for work means `autoEnabled`, [no other work holding its GPU](#a-worker-whose-gpu-is-held),
+  and, for a worker that reports `onlyWhenIdle: true`, a
   `userPresence` of `idle`: while the person at the machine is `active` (or its presence is unknown)
   it is offered nothing, by either path below. The next heartbeat that reports `idle` offers it work
   again. A job it already holds is not taken back, whether the hold is the studio's (`paused`) or
@@ -277,6 +278,21 @@ Workers without a reject `code` are classified by their reason text. Every state
 - Evidence: on 24 December 2026 four waiting jobs were offered on every heartbeat of two machines, 17,285 times, and
   refused for memory 17,257 times. Replayed under this rule, the 45,652 such refusals of 13 to 26 December come to
   4,539. Of the 15 jobs that found room again, 9 start as soon as before and the latest 55 s later.
+
+### A worker whose GPU is held
+
+- On a machine that runs Spinner, agents and the worker take turns on the GPU
+  ([the gpu slot](https://github.com/webbertakken/studio-worker/blob/main/docs/runtime/gpu-slot.md)). While other work
+  holds it, the worker turns every offer down as `busy`.
+- It says so beforehand: `gpuHeldByOthers: true` in the `capabilities` of its `hello` and heartbeats. It is offered
+  nothing meanwhile, by a heartbeat or as a job is created.
+- The first heartbeat without it brings an offer, so a job starts as soon as when it was offered on every heartbeat.
+- Its own job is no other work: the worker says `false` then, and is offered the next job the moment that one ends.
+- It is never stored: a session knows it, the worker's row does not. An older worker that does not say is asked as before.
+- The dispatch log names it ("its GPU is held by other work").
+- A job another worker failed is still left to it, as to a busy worker.
+- Evidence: on 28 December 2026 PCWebber was offered 608 jobs in 95 minutes and turned 575 down for its held GPU. Each
+  cost a claim, a requeue and two stored log lines.
 
 ### A job that takes its machine down
 

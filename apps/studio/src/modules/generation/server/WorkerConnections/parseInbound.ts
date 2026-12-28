@@ -50,8 +50,8 @@ const isReportedJobId = (value: unknown): value is string | null | undefined =>
 
 /**
  * The capabilities as the studio keeps them: the optional worker settings (`autoUpdate`,
- * `startMinimised`, `onlyWhenIdle`, `userPresence`, `machineId`) only when they are well formed, so an older or odd worker reads as unknown and
- * never fails its frame (docs/specs/015-studio/worker-pool.md, "Worker settings").
+ * `startMinimised`, `onlyWhenIdle`, `gpuHeldByOthers`, `userPresence`, `machineId`) only when they are well
+ * formed, so an older or odd worker reads as unknown and never fails its frame (docs/specs/015-studio/worker-pool.md, "Worker settings").
  */
 function normaliseCapabilities(value: WorkerCapabilities): WorkerCapabilities {
   const {
@@ -59,6 +59,7 @@ function normaliseCapabilities(value: WorkerCapabilities): WorkerCapabilities {
     startMinimised,
     userPresence,
     onlyWhenIdle,
+    gpuHeldByOthers,
     machineId,
     taskInputs,
     ...required
@@ -71,6 +72,7 @@ function normaliseCapabilities(value: WorkerCapabilities): WorkerCapabilities {
     ...(typeof startMinimised === 'boolean' ? { startMinimised } : {}),
     ...(userPresence === 'idle' || userPresence === 'active' ? { userPresence } : {}),
     ...(typeof onlyWhenIdle === 'boolean' ? { onlyWhenIdle } : {}),
+    ...(typeof gpuHeldByOthers === 'boolean' ? { gpuHeldByOthers } : {}),
     ...(knownMachineId === undefined ? {} : { machineId: knownMachineId }),
     ...(knownInputs === undefined ? {} : { taskInputs: knownInputs }),
   }

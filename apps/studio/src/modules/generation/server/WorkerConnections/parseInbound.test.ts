@@ -429,6 +429,20 @@ describe('parseInbound worker settings', () => {
     }
   })
 
+  // worker-pool.md, "A worker whose GPU is held".
+  it('keeps whether other work holds the GPU, and reads anything but a boolean as unknown', () => {
+    const heldOf = (gpuHeldByOthers: unknown) => {
+      const result = parseInbound(
+        JSON.stringify({ type: 'heartbeat', capabilities: capabilities({ gpuHeldByOthers }) }),
+      )
+      if (!result.ok || result.frame.type !== 'heartbeat') throw new Error('not parsed')
+      return result.frame.capabilities.gpuHeldByOthers
+    }
+    expect(heldOf(true)).toBe(true)
+    expect(heldOf(false)).toBe(false)
+    for (const odd of ['yes', 1, null, undefined]) expect(heldOf(odd)).toBeUndefined()
+  })
+
   it('reads a non-boolean value as unknown and never fails the frame', () => {
     expect(
       heartbeatSettings({
