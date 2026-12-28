@@ -465,6 +465,9 @@ A `logBatch` frame carries up to 200 entries (`ingestLogs`, `workerLogStore.ts`)
 to the D1 `workerLogs` table in chunks of 50 and mirrored into the in-memory log buffer the
 dashboard's log viewer reads. A message is kept up to 4,000 characters.
 
+The table is indexed by machine and by job, each with the time. A query names one of the two, or goes machine by machine
+as `yarn workspace @studio/app worker-logs` does; one by time alone reads the whole table and holds up the queue.
+
 ## Relocation
 
 The studio moves to its standalone host (plan 0293); workers follow by a software update alone.
