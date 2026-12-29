@@ -376,10 +376,11 @@ forever: nothing else ever looks at it again.
   counted: losing its worker is not the job's fault. An older one, or one with no claim time, fails
   with the reason: a day-old job has nobody waiting on it, and reviving months-old jobs would spend
   the GPU on them.
-- It runs once per session (`claimsSettled`, kept through hibernation), not on every heartbeat, so
-  the sweep's D1 reads stay negligible. A failed settle is logged (`transient`) and tried again on
-  the next idle heartbeat. Each settle that changes a job is traced (`workerConnections`, "stale
-  claims settled") with the jobs it re-queued and failed.
+- It runs once per session (`claimsSettled`, kept through hibernation), not on every heartbeat, and
+  finds the claims by status among the jobs claimed now, so its cost does not grow with what the
+  worker has made. A failed settle is logged (`transient`) and tried again on the next idle
+  heartbeat. Each settle that changes a job is traced (`workerConnections`, "stale claims settled")
+  with the jobs it re-queued and failed.
 - A worker that never comes back keeps its claims until it reconnects, or the operator deletes it.
 
 ## Machine id
