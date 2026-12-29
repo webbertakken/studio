@@ -4,6 +4,7 @@ import { useRouter } from '@tanstack/react-router'
 import { type FormEvent, useId, useState } from 'react'
 import { Pill } from '../../design/controls'
 import { commandApi, jsonBody } from '../api'
+import { signedIn } from '../session'
 
 export const DevelopmentSignIn = ({ email: suggested = '' }: { email?: string }) => {
   const router = useRouter()
@@ -22,6 +23,7 @@ export const DevelopmentSignIn = ({ email: suggested = '' }: { email?: string })
       )
       return
     }
+    signedIn.forget()
     await router.invalidate()
     await router.navigate({ to: '/' })
   }

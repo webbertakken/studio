@@ -54,7 +54,7 @@ import { Invite } from './screens/Invite'
 import { More } from './screens/More'
 import { SettingsNav } from './screens/SettingsNav'
 import { SignIn } from './screens/SignIn'
-import { loadSignInMethods } from './session'
+import { loadSignInMethods, pageReads, signedIn } from './session'
 import { rootRoute, studioRoute } from './studioRoute'
 import { useNow } from './time'
 import { REFRESH_INTERVAL_MS, useRefresh } from './useRefresh'
@@ -468,31 +468,35 @@ const appRoute = createRoute({
   component: AppScreen,
 })
 
-const routeTree = rootRoute.addChildren([
-  signInRoute,
-  inviteRoute,
-  studioRoute.addChildren([
-    homeRoute,
-    makeRoute,
-    brainstormsRoute,
-    brainstormRoute,
-    ...auditionRoutes,
-    libraryRoute,
-    exploreRoute,
-    reviewRoute,
-    moreRoute,
-    settingsRoute,
-    keysRoute,
-    agentsRoute,
-    jobsRoute,
-    machinesRoute,
-    modelsRoute,
-    storeRoute,
-    appRoute,
-  ]),
+const studioPages = studioRoute.addChildren([
+  homeRoute,
+  makeRoute,
+  brainstormsRoute,
+  brainstormRoute,
+  ...auditionRoutes,
+  libraryRoute,
+  exploreRoute,
+  reviewRoute,
+  moreRoute,
+  settingsRoute,
+  keysRoute,
+  agentsRoute,
+  jobsRoute,
+  machinesRoute,
+  modelsRoute,
+  storeRoute,
+  appRoute,
 ])
 
-export const createStudioRouter = () => createRouter({ routeTree, defaultPreload: 'intent' })
+const routeTree = rootRoute.addChildren([signInRoute, inviteRoute, studioPages])
+
+pageReads.keepSteady(studioPages.children ?? [])
+
+export const createStudioRouter = () => {
+  const router = createRouter({ routeTree, defaultPreload: 'intent' })
+  signedIn.onChanged(() => void router.invalidate())
+  return router
+}
 
 declare module '@tanstack/react-router' {
   interface Register {

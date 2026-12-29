@@ -5,7 +5,13 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 
 export type ToastLevel = 'info' | 'success' | 'warning' | 'error'
 
-export type Toast = { readonly level: ToastLevel; readonly message: string; readonly from?: string }
+export type Toast = {
+  readonly level: ToastLevel
+  readonly message: string
+  readonly from?: string
+  /** It stays until it is taken back, for what goes on for as long as it is shown. */
+  readonly stays?: boolean
+}
 
 /** How long a toast stays; long enough to read twice. */
 export const TOAST_LIFETIME_MS = 6000
@@ -22,7 +28,10 @@ const levelWords: Record<ToastLevel, string> = {
 
 type Shown = Toast & { readonly id: number }
 
-const ToastContext = createContext<(toast: Toast) => void>(() => undefined)
+/** Shows a toast; what it answers takes the toast back. */
+type Notify = (toast: Toast) => () => void
+
+const ToastContext = createContext<Notify>(() => () => undefined)
 
 export const useToast = () => useContext(ToastContext)
 
@@ -39,7 +48,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
       nextId += 1
       const id = nextId
       setShown((current) => [...current, { ...toast, id }].slice(-TOASTS_SHOWN_MAX))
-      setTimeout(() => dismiss(id), TOAST_LIFETIME_MS)
+      if (!toast.stays) setTimeout(() => dismiss(id), TOAST_LIFETIME_MS)
+      return () => dismiss(id)
     },
     [dismiss],
   )

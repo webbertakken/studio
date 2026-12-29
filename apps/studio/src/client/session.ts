@@ -5,16 +5,23 @@ import { SIGN_IN_PAGE, SIGNED_IN_PAGE } from '../shared/signIn'
 import { type Me, meSchema, type SignInMethods, signInMethodsSchema } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
 import { callApi } from './api'
+import { createSignedIn } from './signedIn'
+import { createSteadyReads } from './steadyReads'
 
 export const authClient = createAuthClient({ basePath: '/api/auth', plugins: [magicLinkClient()] })
 
 /** The member signed in, or null when no one is; any other failure throws to the error screen. */
-export const loadMe = async (): Promise<Me | null> => {
+const loadMe = async (): Promise<Me | null> => {
   const result = await callApi('/me', meSchema)
   if (result.ok) return result.value
   if (result.status === 401) return null
   throw new Error(result.error.error)
 }
+
+export const signedIn = createSignedIn(loadMe)
+
+/** Every page's read, kept steady while the studio is away. */
+export const pageReads = createSteadyReads(signedIn.askAgain)
 
 /** Starts Google sign-in; a refusal comes back to /sign-in?error=… (architecture.md, Admission). */
 export const continueWithGoogle = async (): Promise<boolean> => {
@@ -48,4 +55,5 @@ export const emailSignInLink = async (email: string): Promise<boolean> => {
 
 export const signOut = async (): Promise<void> => {
   await authClient.signOut()
+  signedIn.forget()
 }

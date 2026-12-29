@@ -1,7 +1,7 @@
 // The connected apps' pages (connected-apps.md, App store; In the shell): the store, where a person installs or removes
 // the apps offered to them, and an installed app's entry, full height in the shell. Both read the apps the studio's
 // layout loaded.
-import { getRouteApi, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
+import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import { useToast } from '../../../shell/toasts'
 import { AppFrame } from './AppFrame'
 import { appsApi } from './appsApi'
@@ -26,9 +26,10 @@ export const StoreScreen = () => {
 
 export const AppScreen = () => {
   const { app, entry } = appEntry.useLoaderData()
-  const { _splat: rest = '' } = appEntry.useParams()
-  const search = useRouterState({ select: (state) => state.location.searchStr })
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // All of the page that is open: the address moves on before the next page opens.
+  const open = appEntry.useMatch()
+  const { _splat: rest = '' } = open.params
+  const search = useRouter().options.stringifySearch(open.search)
   const navigate = useNavigate()
   const notify = useToast()
   return (
@@ -38,7 +39,7 @@ export const AppScreen = () => {
       entry={entry}
       rest={rest}
       search={search}
-      studioPath={pathname + search}
+      studioPath={open.pathname + search}
       theme="dark"
       handToken={appsApi.handToken}
       onNavigate={(studioPath) => void navigate({ href: studioPath })}
