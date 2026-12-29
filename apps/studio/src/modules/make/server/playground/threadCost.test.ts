@@ -1,6 +1,7 @@
 // Rules: playground.md (Image, Reading): what Home and Make read costs what they show, however long the thread is.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { aPlayerUid } from '../../../../shared/kernel/testing'
+import { countedDatabase } from '../../../../test/worker/countedDatabase'
 import { type StudioWorker, startStudioWorker } from '../../../../test/worker/studioWorker'
 import { PlaygroundRepository } from './repository'
 
@@ -10,27 +11,6 @@ const NEWEST = 60
 const MOST_ROWS = 1000
 
 let worker: StudioWorker
-
-/** `STUDIO_DB`, counting the rows its reads cost. */
-const counted = (db: D1Database) => {
-  const cost = { rows: 0 }
-  const counting = (statement: D1PreparedStatement): D1PreparedStatement =>
-    new Proxy(statement, {
-      get: (target, name) => {
-        if (name === 'bind') return (...values: unknown[]) => counting(target.bind(...values))
-        if (name !== 'all') {
-          const own: unknown = Reflect.get(target, name)
-          return own
-        }
-        return async () => {
-          const result = await target.all()
-          cost.rows += result.meta.rows_read
-          return result
-        }
-      },
-    })
-  return { cost, db: { prepare: (sql: string) => counting(db.prepare(sql)) } }
-}
 
 beforeAll(async () => {
   worker = await startStudioWorker()
@@ -50,7 +30,7 @@ afterAll(async () => {
 
 describe('the cost of the newest works', () => {
   it('is that of the pictures it answers, not of the thread', async () => {
-    const { cost, db } = counted(worker.env.STUDIO_DB)
+    const { cost, db } = countedDatabase(worker.env.STUDIO_DB)
     const images = await new PlaygroundRepository(db).newestWorks(aPlayerUid('webber'), {
       newest: NEWEST,
       holding: 'pic-200',

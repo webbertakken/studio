@@ -1,6 +1,7 @@
 // Rules: information-architecture.md (Library): a page costs what it shows, however much the team has made. A page
 // that read every record overloaded the database for every other caller (DECISIONS.md, 2026-12-22).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { countedDatabase } from '../../../test/worker/countedDatabase'
 import {
   OWNER_EMAIL,
   type StudioWorker,
@@ -15,25 +16,8 @@ const MOST_ROWS = 400
 
 let worker: StudioWorker
 
-/** `STUDIO_DB`, counting the rows its reads cost. */
-const counted = (db: D1Database) => {
-  const cost = { rows: 0 }
-  const add = (result: D1Result) => {
-    cost.rows += result.meta.rows_read
-  }
-  const counting: Pick<D1Database, 'prepare' | 'batch'> = {
-    prepare: (sql) => db.prepare(sql),
-    batch: async <T>(statements: D1PreparedStatement[]) => {
-      const results = await db.batch<T>(statements)
-      results.forEach(add)
-      return results
-    },
-  }
-  return { cost, db: counting }
-}
-
 const read = async (query: Partial<LibraryQuery>) => {
-  const { cost, db } = counted(worker.env.STUDIO_DB)
+  const { cost, db } = countedDatabase(worker.env.STUDIO_DB)
   const page = await new LibraryIndex(db).page({
     role: 'member',
     kind: null,
