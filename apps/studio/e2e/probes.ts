@@ -1,7 +1,8 @@
 // Page probes (visual-language.md, Accessibility), from the prototype's capture harness: text
 // contrast measured on the painted colours (a canvas resolves OKLCH), a 12 px type floor, 44 px
 // targets on touch and 24 px with a pointer, covered and off-screen targets, clipped text, and
-// sideways scroll measured against the configured width.
+// sideways scroll measured against the configured width; and that the page says which one it is, by one level-one
+// heading a screen reader finds and a tab named after it.
 import type { Page } from '@playwright/test'
 
 export type Finding = { check: string; element: string; value: string; threshold: string }
@@ -79,6 +80,24 @@ export const probePage = (page: Page, touch: boolean, width: number): Promise<Fi
           element: 'document',
           value: `${overflow}px`,
           threshold: '0',
+        })
+
+      const headings = [...document.querySelectorAll('h1')].filter(
+        (heading) => heading.getClientRects().length > 0,
+      )
+      if (headings.length !== 1)
+        findings.push({
+          check: 'page-heading',
+          element: headings.map(describe).join(', '),
+          value: String(headings.length),
+          threshold: '1',
+        })
+      if (!/^\S.* · Studio$/u.test(document.title))
+        findings.push({
+          check: 'tab-name',
+          element: 'title',
+          value: document.title,
+          threshold: '<page> · Studio',
         })
 
       const textElements = new Set<Element>()
