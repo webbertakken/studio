@@ -19,13 +19,14 @@ import { studioVolume, type VolumeStore } from './volume'
 const IconButton = ({
   label,
   icon: Icon,
-  disabled,
+  isAtEnd = false,
   onClick,
   primary = false,
 }: {
   label: string
   icon: typeof Play
-  disabled?: boolean
+  /** Nothing further that way: it keeps the focus of whoever walked here by keyboard, and does nothing. */
+  isAtEnd?: boolean
   onClick: () => void
   primary?: boolean
 }) => (
@@ -34,8 +35,8 @@ const IconButton = ({
     className="player-icon"
     data-primary={primary || undefined}
     aria-label={label}
-    disabled={disabled}
-    onClick={onClick}
+    aria-disabled={isAtEnd || undefined}
+    onClick={isAtEnd ? undefined : onClick}
   >
     <Icon aria-hidden="true" />
   </button>
@@ -161,7 +162,7 @@ export const NowPlayingBar = ({
           <IconButton
             label="Previous song"
             icon={SkipBack}
-            disabled={!now.hasPrevious}
+            isAtEnd={!now.hasPrevious}
             onClick={store.previous}
           />
         </span>
@@ -174,7 +175,7 @@ export const NowPlayingBar = ({
         <IconButton
           label="Next song"
           icon={SkipForward}
-          disabled={!now.hasNext}
+          isAtEnd={!now.hasNext}
           onClick={store.next}
         />
       </div>

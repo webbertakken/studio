@@ -295,7 +295,7 @@ button.library-close {
   cursor: pointer;
 }
 
-button.library-close:disabled {
+button.library-close[aria-disabled='true'] {
   opacity: 0.35;
   cursor: default;
 }

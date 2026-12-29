@@ -52,7 +52,9 @@
   min-width: 0;
 }
 
-.main:focus {
+/* They take the focus for the words, and Enter does nothing there: no ring. */
+.main:focus,
+h1:focus {
   outline: none;
 }
 

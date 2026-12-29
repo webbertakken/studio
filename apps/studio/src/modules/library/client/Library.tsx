@@ -3,7 +3,7 @@
 // it. Everyone's work is in Explore.
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { useCallback, useId } from 'react'
+import { useCallback, useId, useRef } from 'react'
 import { ago } from '../../../client/time'
 import { useRoom } from '../../../design/useRoom'
 import type { LibraryPage } from '../../../shared/library'
@@ -60,6 +60,11 @@ export const Library = ({
   )
   useRoom(chosen?.face ?? null)
   const titleId = useId()
+  const tiles = useRef<HTMLUListElement>(null)
+  const focusTile = (id: string) =>
+    tiles.current?.children[items.findIndex((item) => item.id === id)]
+      ?.querySelector('a')
+      ?.focus({ preventScroll: true })
   return (
     <div className="library" data-open={chosen ? true : undefined}>
       <div className="library-main">
@@ -84,7 +89,7 @@ export const Library = ({
             )}
           </p>
         ) : (
-          <ul className="tiles" aria-label="Library">
+          <ul className="tiles" aria-label="Library" ref={tiles}>
             {items.map((item) => (
               <li key={item.id}>
                 <Link
@@ -119,6 +124,7 @@ export const Library = ({
             preload={false}
             resetScroll={false}
             aria-label="Close"
+            onClick={() => focusTile(chosen.id)}
           >
             <X aria-hidden="true" className="inline-icon" />
           </Link>

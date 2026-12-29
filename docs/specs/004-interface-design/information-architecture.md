@@ -295,6 +295,12 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   where a press can stand far from the top, a toast says it.
 - Sign out that fails keeps the page and says that the reader is still signed in.
 - Copy turns into "Copied"; when the browser refuses, it says to select the words and copy them by hand.
+- Whoever moves by keyboard keeps their place after a press; after a press with a pointer nothing moves.
+  - A button that is off while its press is on its way has the focus again after it, so Enter tries again.
+  - What leaves the page hands the focus to what stands there now: the next row, else the one before, else the words that
+    took its place. Never to a control: a second Enter must not press what nobody chose.
+  - Newer, Older, Previous song and Next song keep it where there is nothing further that way, and do nothing.
+  - A link to another page hands it to the heading of that page, so a screen reader says where the reader is.
 
 ### When the studio cannot be reached
 

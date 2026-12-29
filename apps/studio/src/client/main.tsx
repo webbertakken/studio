@@ -18,10 +18,13 @@ import '../modules/review/client/review.css'
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { keepFocus } from '../shell/focusKeeper'
 import { createStudioRouter } from './router'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
+
+keepFocus(document)
 
 createRoot(container).render(
   <StrictMode>
