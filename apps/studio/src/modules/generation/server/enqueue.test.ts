@@ -67,6 +67,38 @@ describe('enqueueGraphicsJob', () => {
     const { jobs } = await listed.json<{ jobs: { id: string; resolvedAt: string | null }[] }>()
     expect(jobs).toMatchObject([{ id, resolvedAt: null }])
   })
+
+  it('goes behind the jobs that wait when it is queued anew', async () => {
+    const image = (jobId: string) =>
+      enqueueGraphicsJob(
+        worker.env,
+        {
+          jobId,
+          gameId: 'line',
+          model: MODEL,
+          prompt: 'a',
+          task: { kind: 'image', prompt: 'a' },
+        },
+        { kind: 'member', id: ownerId },
+      )
+    const waitsSince = (id: string, queuedAt: string) =>
+      worker.env.STUDIO_DB.prepare('UPDATE graphicsJobs SET queuedAt = ? WHERE id = ?')
+        .bind(queuedAt, id)
+        .run()
+    await image('again')
+    await image('waiting')
+    await waitsSince('again', '2026-01-01T00:00:00.000Z')
+    await waitsSince('waiting', '2026-01-01T00:01:00.000Z')
+
+    await image('again')
+
+    const { results } = await worker.env.STUDIO_DB.prepare(
+      "SELECT id, updatedAt FROM graphicsJobs WHERE gameId = 'line' ORDER BY queuedAt",
+    ).all<{ id: string; updatedAt: string }>()
+    expect(results.map((job) => job.id)).toEqual(['waiting', 'again'])
+    // One way of writing time, so the lists that sort by it as text keep their order.
+    for (const { updatedAt } of results) expect(updatedAt).toBe(new Date(updatedAt).toISOString())
+  })
 })
 
 describe("a job's model options", () => {

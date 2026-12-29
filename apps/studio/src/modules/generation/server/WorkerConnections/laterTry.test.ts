@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { type StudioWorker, startStudioWorker } from '../../../../test/worker/studioWorker'
-import { isLeftToOthers } from './candidateSelection'
+import { ANY_MODEL, isLeftToOthers } from './candidateSelection'
 import { FailedOn } from './failedOn'
 import { createRepository, type WorkerConnectionsRepository } from './repository'
 import { capabilities } from './test/testHarness'
@@ -21,7 +21,7 @@ const stateOf = () =>
   studio.env.STUDIO_DB.prepare('SELECT status, retryAt FROM graphicsJobs').first()
 
 const offered = async () =>
-  (await repository.findQueuedJobForWorker(capabilities(), [], () => false))?.id ?? null
+  (await repository.findQueuedJobForWorker(capabilities(), ANY_MODEL, () => false))?.id ?? null
 
 const failedTimes = (attempts: number, retryable = true) =>
   repository.failJob({

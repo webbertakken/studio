@@ -497,7 +497,11 @@ describe('a job in flight across a reconnect', () => {
     await orchestrator.handleWebSocketMessage(ws.ws, heartbeatFrame(capabilities(), null))
     await orchestrator.handleWebSocketMessage(ws.ws, heartbeatFrame(capabilities(), null))
 
-    expect(fake.requeueJob).toHaveBeenCalledWith({ jobId: 'mesh-1', gameId: 'runs' })
+    expect(fake.requeueJob).toHaveBeenCalledWith({
+      jobId: 'mesh-1',
+      gameId: 'runs',
+      place: 'last',
+    })
   })
 
   it("waits for the old session's release before it gives the claim back", async () => {
@@ -586,6 +590,7 @@ describe('accept / reject', () => {
     expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
       jobId: ctx.job.id,
       gameId: ctx.job.gameId,
+      place: 'kept',
     })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
   })
@@ -602,7 +607,11 @@ describe('accept / reject', () => {
         'insufficient_memory',
       ),
     )
-    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({ jobId: ctx.job.id, gameId: ctx.job.gameId })
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
+      jobId: ctx.job.id,
+      gameId: ctx.job.gameId,
+      place: 'kept',
+    })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
   })
 
@@ -688,6 +697,7 @@ describe('accept / reject', () => {
     expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
       jobId: ctx.job.id,
       gameId: ctx.job.gameId,
+      place: 'kept',
     })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
     // No follow-on offer (would spin against the still-busy worker).
@@ -1572,7 +1582,11 @@ describe('a model the worker has not switched on', () => {
   it('requeues the job without counting an attempt', async () => {
     const ctx = await refusedAt({ now: 1_000_000 })
 
-    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({ jobId: 'sound-1', gameId: ctx.job.gameId })
+    expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
+      jobId: 'sound-1',
+      gameId: ctx.job.gameId,
+      place: 'kept',
+    })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
   })
 
@@ -1584,7 +1598,7 @@ describe('a model the worker has not switched on', () => {
       heartbeatFrame(soundCapabilities(), null),
     )
 
-    expect(lastRefused(ctx)).toEqual([SOUND])
+    expect(lastRefused(ctx)).toEqual({ notNow: [SOUND], last: [] })
   })
 
   it('does not dispatch a new job of the model to that worker', async () => {
@@ -1611,7 +1625,7 @@ describe('a model the worker has not switched on', () => {
       heartbeatFrame(soundCapabilities(['synthetic', SOUND]), null),
     )
 
-    expect(lastRefused(ctx)).toEqual([])
+    expect(lastRefused(ctx)).toEqual({ notNow: [], last: [] })
   })
 
   it('keeps the refusal through a heartbeat that announces nothing new', async () => {
@@ -1635,7 +1649,7 @@ describe('a model the worker has not switched on', () => {
       heartbeatFrame(soundCapabilities(), null),
     )
 
-    expect(lastRefused(ctx)).toEqual([])
+    expect(lastRefused(ctx)).toEqual({ notNow: [], last: [] })
   })
 
   it('logs the refusal with its model', async () => {
@@ -1734,27 +1748,29 @@ describe('a model the worker has no memory for', () => {
       await refuse()
     }
     activeContext = { ...ctx, ws }
-    /** The models kept from the worker when it next heartbeats idle, `ms` after its last refusal. */
-    const withheldAfter = async (ms: number): Promise<unknown> => {
+    /** The order the worker is asked in when it next heartbeats idle, `ms` later. */
+    const askedAfter = async (ms: number): Promise<unknown> => {
       clock.now += ms
       await says(heartbeatFrame(capabilities(), null))
       return ctx.fake.findQueuedJobForWorker.mock.lastCall?.[1]
     }
-    return { ...ctx, ws, clock, says, offerSong, withheldAfter }
+    return { ...ctx, ws, clock, says, offerSong, askedAfter }
   }
 
-  it('requeues the job without counting an attempt', async () => {
+  it('requeues the job in its place, without counting an attempt', async () => {
     const ctx = await shortForTenMinutes()
 
-    expect(ctx.fake.requeueJob).toHaveBeenLastCalledWith(objectContaining({ jobId: 'song-1' }))
+    expect(ctx.fake.requeueJob).toHaveBeenLastCalledWith(
+      objectContaining({ jobId: 'song-1', place: 'kept' }),
+    )
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
   })
 
   it('waits before that worker is asked again, then asks', async () => {
     const ctx = await shortForTenMinutes()
 
-    expect(await ctx.withheldAfter(MINUTE_MS - 1)).toEqual([SONG])
-    expect(await ctx.withheldAfter(1)).toEqual([])
+    expect(await ctx.askedAfter(MINUTE_MS - 1)).toEqual({ notNow: [SONG], last: [] })
+    expect(await ctx.askedAfter(1)).toEqual({ notNow: [], last: [SONG] })
   })
 
   it('does not dispatch a new job of the model to that worker meanwhile', async () => {

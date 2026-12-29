@@ -238,6 +238,20 @@ describe('retry', () => {
     expect(job).toEqual({ status: 'queued', losses: 0 })
   })
 
+  it('puts the job last in line, as anything asked for now', async () => {
+    const id = await failedJob('waited-long')
+    await worker.env.STUDIO_DB.prepare('UPDATE graphicsJobs SET queuedAt = ? WHERE id = ?')
+      .bind('2026-01-01T00:00:00.000Z', id)
+      .run()
+
+    await worker.request(`${JOBS}/${id}/retry`, { method: 'POST', cookie })
+
+    const job = await worker.env.STUDIO_DB.prepare('SELECT queuedAt FROM graphicsJobs WHERE id = ?')
+      .bind(id)
+      .first<{ queuedAt: string }>()
+    expect(job?.queuedAt).not.toBe('2026-01-01T00:00:00.000Z')
+  })
+
   it("points a run's inputs at the studio's current origin", async () => {
     const id = 'f3a78c01-2595-42a7-8c4b-650c2a4ba1ae'
     const stale = `https://studio.minis.gg/playground/api/run-input/${id}/picture`
