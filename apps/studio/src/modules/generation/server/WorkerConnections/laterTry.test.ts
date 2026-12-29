@@ -102,7 +102,7 @@ describe('a job one machine failed and another declines', () => {
       maxAttempts: 3,
     })
     await repository.claimJobForWorker({ ...JOB, workerId: 'w-2' })
-    await repository.requeueJob({ ...JOB, place: 'kept' })
+    await repository.requeueJob({ ...JOB, workerId: 'w-2', place: 'kept' })
 
     expect(await offeredTo('w-1')).toBeNull()
     expect(await offeredTo('w-2')).toBe(JOB.jobId)

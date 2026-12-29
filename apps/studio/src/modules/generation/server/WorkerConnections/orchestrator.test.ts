@@ -500,6 +500,7 @@ describe('a job in flight across a reconnect', () => {
     expect(fake.requeueJob).toHaveBeenCalledWith({
       jobId: 'mesh-1',
       gameId: 'runs',
+      workerId: 'w-1',
       place: 'last',
     })
   })
@@ -590,6 +591,7 @@ describe('accept / reject', () => {
     expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
       jobId: ctx.job.id,
       gameId: ctx.job.gameId,
+      workerId: 'w-1',
       place: 'kept',
     })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
@@ -610,6 +612,7 @@ describe('accept / reject', () => {
     expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
       jobId: ctx.job.id,
       gameId: ctx.job.gameId,
+      workerId: 'w-1',
       place: 'kept',
     })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
@@ -697,6 +700,7 @@ describe('accept / reject', () => {
     expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
       jobId: ctx.job.id,
       gameId: ctx.job.gameId,
+      workerId: 'w-1',
       place: 'kept',
     })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()
@@ -1585,6 +1589,7 @@ describe('a model the worker has not switched on', () => {
     expect(ctx.fake.requeueJob).toHaveBeenCalledWith({
       jobId: 'sound-1',
       gameId: ctx.job.gameId,
+      workerId: 'w-1',
       place: 'kept',
     })
     expect(ctx.fake.releaseClaim).not.toHaveBeenCalled()

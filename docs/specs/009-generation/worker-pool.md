@@ -327,6 +327,16 @@ every other job it runs. Handed on, it would do the same to the next machine, fo
   deploys and a network that blinks never add up.
 - A job queued anew has no losses.
 
+### A claim that is over
+
+A picture, a sound or a song arrives over HTTP, so for a moment the worker's session still holds a job whose result is
+stored. Whatever gives the job up in that moment changes nothing: the socket closes, the worker says that it is idle, or
+that the job failed because the answer to its upload got lost.
+
+- A worker gives up only a job that is `claimed` and claimed by it (`claimOn`, `candidateSelection.ts`).
+- A finished job stays finished, and one that another worker makes by now stays with that worker.
+- Neither counts an attempt or a loss. The log says so ("a claim given up was over already").
+
 ### A job in flight across a reconnect
 
 A socket can drop while its worker runs a job: a deploy restarts the Durable Object, a network blinks.
