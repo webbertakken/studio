@@ -292,8 +292,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   date for as long as that is so.
 - It reads itself again every five seconds while its tab is in view, and at once when the tab comes back into view or
   the machine back online.
-- A page that never opened says "The studio could not be reached." and opens by itself in the same way; "Try again"
-  does so at once.
+- A page that never opened says "The studio could not be reached.", stands still while that is so and opens by itself
+  once the studio answers. One that fails though the studio answers is tried every minute; "Try again" does so at once.
 - Who is signed in is asked before the first page only. Every later page opens at once, and the question goes out
   behind it when the last answer is older than 30 seconds.
 - A page whose reader is no longer signed in gives way to sign-in, never to a note.

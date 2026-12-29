@@ -4,16 +4,17 @@ import { RouterProvider } from '@tanstack/react-router'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AppView } from '../shared/apps'
 import type { Me } from '../shared/team'
 import { createStudioRouter } from './router'
 import { signedIn } from './session'
 
-const owner: Me = {
-  id: 'ada',
-  name: 'Ada',
-  email: 'ada@studio.test',
-  image: null,
-  role: 'owner',
+let visitors = 0
+/** Someone new on every call: a page keeps its last read for the person it was read for. */
+const newOwner = (): Me => {
+  visitors += 1
+  const name = `owner-${visitors}`
+  return { id: name, name, email: `${name}@studio.test`, image: null, role: 'owner' }
 }
 
 const json =
@@ -25,10 +26,26 @@ const SIGNED_OUT = json({ error: 'Sign in first', code: 'signed_out' }, 401)
 const BUSY = json({ error: 'Try again shortly', code: 'unavailable' }, 503)
 const NO_APPS = json({ items: [], nextCursor: null })
 
+const WORKBENCH: AppView = {
+  id: 'workbench',
+  name: 'Workbench',
+  origin: 'https://workbench.test',
+  icon: 'https://workbench.test/icon.svg',
+  status: 'approved',
+  entries: [{ id: 'bench', label: 'Bench', path: '/bench' }],
+  destinations: [],
+  approvedScopes: [],
+  pendingScopes: [],
+  readAt: '2026-12-12T00:00:00.000Z',
+  readErrors: null,
+  installed: true,
+  allowedMembers: null,
+}
+
 /** A studio whose answers a test sets by path, and that can be out of reach. */
 const studio = () => {
   const answers = new Map([
-    ['/me', json(owner)],
+    ['/me', json(newOwner())],
     ['/apps', NO_APPS],
     ['/generation/jobs/all', json({ jobs: [] })],
     ['/generation/jobs/counts', json({ counts: [] })],
@@ -65,7 +82,10 @@ const heading = (name: string) => screen.findAllByRole('heading', { level: 1, na
 const BEHIND = /this page may be out of date/u
 
 beforeEach(() => signedIn.forget())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('a page of the studio', () => {
   it('stays when reading it again fails, says so, and catches up by itself', async () => {
@@ -98,6 +118,39 @@ describe('a page of the studio', () => {
     await act(async () => window.dispatchEvent(new Event('online')))
 
     expect(await heading('Jobs')).not.toHaveLength(0)
+  })
+
+  it('that never opened stands still while the studio is away: its button keeps the focus', async () => {
+    const there = studio()
+    there.goAway()
+    await openAt('/jobs')
+    const button = await screen.findByRole('button', { name: 'Try again' })
+    button.focus()
+
+    await beat()
+    await beat()
+
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('that cannot be read though the studio answers is tried at once, then every minute', async () => {
+    const clock = vi.spyOn(Date, 'now')
+    const there = studio()
+    there.answer('/generation/jobs/all', BUSY)
+    await openAt('/jobs')
+    await heading('The studio could not be reached.')
+    const tries = () => there.asked.filter((path) => path === '/generation/jobs/all').length
+    expect(tries()).toBe(1)
+
+    await beat()
+    await waitFor(() => expect(tries()).toBe(2))
+    await beat()
+    await beat()
+    expect(tries()).toBe(2)
+
+    clock.mockReturnValue(performance.timeOrigin + performance.now() + 60_000)
+    await beat()
+    await waitFor(() => expect(tries()).toBe(3))
   })
 
   it('reads itself without asking who is signed in first', async () => {
@@ -149,6 +202,38 @@ describe('a page of the studio', () => {
     await beat()
 
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeDefined()
+  })
+})
+
+describe('a connected app', () => {
+  it('is told the page Back leads to, not the one it leaves', async () => {
+    const there = studio()
+    there.answer('/apps', json({ items: [WORKBENCH], nextCursor: null }))
+    there.answer(
+      '/apps/workbench/token',
+      json({
+        token: 'jwt',
+        expiresAt: '2030-03-17T17:46:40.000Z',
+        scopes: [],
+        member: { id: 'ada', name: 'Ada', role: 'owner' },
+      }),
+    )
+    const router = await openAt('/apps/workbench/bench?sort=new')
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Workbench: Bench')
+    const from = { origin: WORKBENCH.origin, source: frame.contentWindow }
+    const says = (data: unknown) =>
+      act(async () => window.dispatchEvent(new MessageEvent('message', { data, ...from })))
+    await says({ type: 'app:ready', version: '1' })
+    await says({ type: 'app:navigate', path: '/bench/pack-3' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/apps/workbench/bench/pack-3'))
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage')
+
+    act(() => router.history.back())
+
+    await waitFor(() => expect(posted).toHaveBeenCalled())
+    expect(posted.mock.calls).toEqual([
+      [{ type: 'studio:navigate', path: '/bench?sort=new' }, WORKBENCH.origin],
+    ])
   })
 })
 
