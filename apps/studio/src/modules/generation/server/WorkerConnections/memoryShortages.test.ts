@@ -68,6 +68,24 @@ describe('MemoryShortages (worker-pool.md, insufficient_memory)', () => {
 
   it('reads no shortages as none', () => {
     expect(MemoryShortages.waiting(undefined, 0)).toEqual([])
+    expect(MemoryShortages.askedLast(undefined, 0)).toEqual([])
+  })
+
+  it('asks last for the models refused lately, the one refused longest ago first', () => {
+    const svg = MemoryShortages.refuse(undefined, 'unlimited-svg', 0)
+    const both = MemoryShortages.refuse(svg, SONG, HEARTBEAT_MS)
+    const svgAgain = MemoryShortages.refuse(both, 'unlimited-svg', 2 * HEARTBEAT_MS)
+
+    expect(MemoryShortages.askedLast(both, HEARTBEAT_MS)).toEqual(['unlimited-svg', SONG])
+    expect(MemoryShortages.askedLast(svgAgain, 3 * HEARTBEAT_MS)).toEqual([SONG, 'unlimited-svg'])
+  })
+
+  it('asks last for no model that is not asked for at all, nor for one whose shortage is over', () => {
+    const first = MemoryShortages.refuse(undefined, SONG, 0)
+    const later = MemoryShortages.refuse(first, SONG, 100_000)
+
+    expect(MemoryShortages.askedLast(later, 109_999)).toEqual([])
+    expect(MemoryShortages.askedLast(later, 100_000 + 2 * MOST_WAIT_MS + 1)).toEqual([])
   })
 
   it.each([

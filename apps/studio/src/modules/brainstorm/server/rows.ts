@@ -119,7 +119,7 @@ export type StoredPicture = {
 export type PictureRow = StoredPicture & {
   readonly jobStatus: string | null
   readonly jobError: string | null
-  readonly jobUpdatedAt: string | null
+  readonly jobQueuedAt: string | null
 }
 
 export type WordCallRow = {
@@ -142,7 +142,7 @@ export const writtenPictureRowOf = (picture: StoredPicture, queued: boolean): Pi
   ...picture,
   jobStatus: queued ? 'queued' : null,
   jobError: null,
-  jobUpdatedAt: null,
+  jobQueuedAt: null,
 })
 
 /** The error of a picture whose job was never queued (spec, Pictures). */
@@ -203,7 +203,7 @@ export const pictureViewOf = (row: PictureRow, saved: boolean): BrainstormPictur
     error,
     imagePath: state === 'done' ? imagePathOf(row.id) : null,
     saved,
-    queuedAt: row.jobUpdatedAt === null ? row.createdAt : isoOf(row.jobUpdatedAt),
+    queuedAt: row.jobQueuedAt === null ? row.createdAt : isoOf(row.jobQueuedAt),
   }
 }
 
@@ -255,7 +255,7 @@ export const QUERY_COLUMNS =
   'id, brainstormId, uid, parentId, kind, title, text, setIndex, position, directionsState, directionsError, wideState, wideError, deepState, deepError, ideasState, ideasError, galleryState, galleryError, createdAt'
 
 export const PICTURE_COLUMNS =
-  'p.id, p.brainstormId, p.uid, p.queryId, p.slot, p.position, p.direction, p.prompt, p.fullPrompt, p.modelId, p.seed, p.createdAt, j.status AS jobStatus, j.lastError AS jobError, j.updatedAt AS jobUpdatedAt'
+  'p.id, p.brainstormId, p.uid, p.queryId, p.slot, p.position, p.direction, p.prompt, p.fullPrompt, p.modelId, p.seed, p.createdAt, j.status AS jobStatus, j.lastError AS jobError, coalesce(j.queuedAt, j.updatedAt) AS jobQueuedAt'
 
 export const PICTURE_JOIN = `FROM brainstormPictures p LEFT JOIN graphicsJobs j ON j.id = p.id AND j.gameId = '${BRAINSTORM_GAME_ID}'`
 

@@ -205,6 +205,14 @@ describe('BrainstormRepository', () => {
     expect(rootView.pictures.find((each) => each.id === 'p1')?.queuedAt).toBe(
       '2026-11-14T12:00:05.000Z',
     )
+    // A machine that turned p2 down wrote its row since; it has waited all the same.
+    await database
+      .prepare("UPDATE graphicsJobs SET queuedAt = '2026-11-14T11:59:00.000Z' WHERE id = 'p2'")
+      .run()
+    const waited = await repository.viewOf((await repository.getQuery(WEBBER, 'q1'))!)
+    expect(waited.pictures.find((each) => each.id === 'p2')?.queuedAt).toBe(
+      '2026-11-14T11:59:00.000Z',
+    )
     const statuses = await repository.pictureStatuses((await repository.getQuery(WEBBER, 'q1'))!)
     expect(statuses.map((status) => status.id).toSorted()).toEqual(['p1', 'p2', 'p3', 'pi1'])
   })

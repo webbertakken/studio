@@ -59,6 +59,13 @@ export const MemoryShortages = {
       .filter(([, shortage]) => isWaiting(shortage, now))
       .map(([model]) => model),
 
+  /** The models it may be asked for again at `now` but refused lately, the one refused longest ago first. */
+  askedLast: (shortages: MemoryShortages | undefined, now: number): string[] =>
+    Object.entries(shortages ?? {})
+      .filter(([, shortage]) => lasts(shortage, now) && !isWaiting(shortage, now))
+      .toSorted(([, first], [, second]) => first.refusedAt - second.refusedAt)
+      .map(([model]) => model),
+
   /** Whether a WebSocket attachment's value is a map of shortages. */
   isWellFormed: (value: unknown): value is MemoryShortages =>
     isPlainObject(value) && Object.values(value).every(isMemoryShortage),

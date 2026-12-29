@@ -21,6 +21,7 @@ import {
   giveClaimBack,
   releaseClaim,
   settleStaleClaimsHeldBy,
+  type AskingOrder,
   type QueuedJobNotice,
   type QueuedJobRow,
 } from './candidateSelection'
@@ -47,12 +48,12 @@ export type WorkerConnectionsRepository = {
   setWorkerCurrentJob(workerId: string, jobId: string | null): Promise<void>
 
   /**
-   * The oldest queued job the worker fits, skipping the models it refused (`model_switched_off`) and
-   * the jobs it leaves to others.
+   * The queued job the worker takes next: the one that waited longest, in the order its refusals ask
+   * for, skipping the jobs it leaves to others.
    */
   findQueuedJobForWorker(
     capabilities: WorkerCapabilities,
-    withheldModels: readonly string[],
+    asking: AskingOrder,
     isLeftToOthers: (job: QueuedJobRow) => boolean,
   ): Promise<QueuedJobRow | null>
 
@@ -87,9 +88,10 @@ export type WorkerConnectionsRepository = {
    * Put a claimed job straight back on the queue WITHOUT counting an attempt. Used when a worker
    * declines an offer for a transient reason (it is busy / paused), which is not the job's fault —
    * counting it as a failure would exhaust `maxAttempts` and fail healthy jobs whenever several are
-   * queued against one busy worker (e.g. "generate all" with a slow model).
+   * queued against one busy worker (e.g. "generate all" with a slow model). A job turned down keeps
+   * its place in line; one whose offer went unanswered goes last, so it never blocks the others.
    */
-  requeueJob(args: { jobId: string; gameId: string }): Promise<void>
+  requeueJob(args: { jobId: string; gameId: string; place: 'kept' | 'last' }): Promise<void>
 
   /** Mark the job `done` and count it in `workerId`'s contribution, in one batch. */
   markJobDoneJson(args: {
@@ -191,8 +193,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .run()
     },
 
-    findQueuedJobForWorker(capabilities, withheldModels, isLeftToOthers) {
-      return findQueuedJobForWorker(database, capabilities, withheldModels, isLeftToOthers)
+    findQueuedJobForWorker(capabilities, asking, isLeftToOthers) {
+      return findQueuedJobForWorker(database, capabilities, asking, isLeftToOthers)
     },
 
     claimJobForWorker(args) {
@@ -210,7 +212,7 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
       return releaseClaim(database, args)
     },
 
-    async requeueJob({ jobId, gameId }) {
+    async requeueJob({ jobId, gameId, place }) {
       await database
         .update(graphicsJobs)
         .set({
@@ -218,6 +220,7 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
           claimedBy: null,
           claimedAt: null,
           startedAt: null,
+          ...(place === 'last' ? { queuedAt: nowIso() } : {}),
           updatedAt: nowIso(),
         })
         .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))
@@ -253,6 +256,7 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
           claimedBy: null,
           claimedAt: null,
           startedAt: null,
+          queuedAt: nowIso(),
           updatedAt: nowIso(),
         })
         .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))

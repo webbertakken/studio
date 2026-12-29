@@ -4,6 +4,7 @@ import {
   explainEligibility,
   isLeftToOthers,
   pickWorkerForJob,
+  type AskingOrder,
   type ConnectedWorker,
   type QueuedJob,
 } from './candidateSelection'
@@ -87,8 +88,8 @@ export class JobDispatch {
   }
 
   /**
-   * Look for the oldest queued job that fits this worker's
-   * capabilities and CAS-claim it; on success, send an `offer`.
+   * Look for the queued job that is next for this worker and
+   * CAS-claim it; on success, send an `offer`.
    * Loops on CAS races up to a small bound so a flurry of new jobs
    * doesn't starve.
    */
@@ -104,7 +105,7 @@ export class JobDispatch {
       if (fresh.paused) return
       const candidate = (await this.repo.findQueuedJobForWorker(
         fresh.capabilities,
-        withheldModels(fresh, this.clock()),
+        askingOrder(fresh, this.clock()),
         (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId, this.clock()),
       )) as StoredJob | null
       if (!candidate) return
@@ -326,11 +327,14 @@ export class JobDispatch {
   }
 }
 
-/** The models the worker is offered no job of at `now`: switched off there, or no memory for them. */
-const withheldModels = (session: SessionRecord, now: number): string[] => [
-  ...ModelRefusals.active(session.refusedModels, now),
-  ...MemoryShortages.waiting(session.memoryShortages, now),
-]
+/** What the worker's refusals make of its next offer: a model switched off there, or no memory for it. */
+const askingOrder = (session: SessionRecord, now: number): AskingOrder => ({
+  notNow: [
+    ...ModelRefusals.active(session.refusedModels, now),
+    ...MemoryShortages.waiting(session.memoryShortages, now),
+  ],
+  last: MemoryShortages.askedLast(session.memoryShortages, now),
+})
 
 function toConnectedWorker(session: SessionRecord, now: number): ConnectedWorker {
   const refusedModels = ModelRefusals.active(session.refusedModels, now)

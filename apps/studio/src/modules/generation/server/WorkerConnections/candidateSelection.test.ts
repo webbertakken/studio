@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import type { WorkerCapabilities } from '../../../../shared'
 import {
+  ANY_MODEL,
   claimJobForWorker,
   explainEligibility,
   findQueuedJobForWorker,
@@ -302,7 +303,7 @@ type FakeRow = {
   claimedBy: string | null
   model: string | null
   vramGbEstimate: number
-  updatedAt: string
+  queuedAt: string
   modelSource?: string | null
   kind?: string
   task?: string
@@ -322,12 +323,12 @@ function makeFakeDatabase(rows: FakeRow[]) {
         orderBy: (orderByExpression: unknown) => ({
           limit: (n: number) => {
             // Apply a simple, manual filter that matches what the
-            // real SQL would return: oldest by updatedAt.
+            // real SQL would return: oldest by queuedAt.
             const candidates = () => {
               captured = { where: whereExpression, orderBy: orderByExpression, limit: n }
               return rows
                 .filter((r) => r.status === 'queued' && r.claimedBy === null)
-                .toSorted((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+                .toSorted((a, b) => a.queuedAt.localeCompare(b.queuedAt))
                 .slice(0, n)
             }
             return {
@@ -380,7 +381,7 @@ describe('findQueuedJobForWorker', () => {
         claimedBy: null,
         model: 'synthetic',
         vramGbEstimate: 4,
-        updatedAt: '2026-05-25T10:00:00Z',
+        queuedAt: '2026-05-25T10:00:00Z',
       },
       {
         id: 'job-new',
@@ -389,7 +390,7 @@ describe('findQueuedJobForWorker', () => {
         claimedBy: null,
         model: 'synthetic',
         vramGbEstimate: 4,
-        updatedAt: '2026-05-25T12:00:00Z',
+        queuedAt: '2026-05-25T12:00:00Z',
       },
     ])
     const result = await findQueuedJobForWorker(fake.db, capabilities())
@@ -398,14 +399,14 @@ describe('findQueuedJobForWorker', () => {
 
   // worker-pool.md "Dispatch": an older job for an engine the worker lacks never blocks a newer one.
   it('skips a queued job whose engine the worker cannot run, for the next one it can', async () => {
-    const queued = (id: string, engine: string, updatedAt: string): FakeRow => ({
+    const queued = (id: string, engine: string, queuedAt: string): FakeRow => ({
       id,
       gameId: 'g',
       status: 'queued',
       claimedBy: null,
       model: 'm',
       vramGbEstimate: 0,
-      updatedAt,
+      queuedAt,
       modelSource: source(engine),
     })
     const fake = makeFakeDatabase([
@@ -420,14 +421,14 @@ describe('findQueuedJobForWorker', () => {
   })
 
   it('skips a sound job with a start sound the worker does not read, for the next one', async () => {
-    const queued = (id: string, task: object, updatedAt: string): FakeRow => ({
+    const queued = (id: string, task: object, queuedAt: string): FakeRow => ({
       id,
       gameId: 'g',
       status: 'queued',
       claimedBy: null,
       model: 'm',
       vramGbEstimate: 0,
-      updatedAt,
+      queuedAt,
       kind: 'sound',
       task: JSON.stringify({ kind: 'sound', prompt: 'a knock', ...task }),
     })
@@ -443,14 +444,14 @@ describe('findQueuedJobForWorker', () => {
 
   // worker-pool.md "Dispatch": a job left to other workers never blocks the jobs behind it.
   it('skips a queued job the caller leaves to other workers, for the next one', async () => {
-    const queued = (id: string, updatedAt: string): FakeRow => ({
+    const queued = (id: string, queuedAt: string): FakeRow => ({
       id,
       gameId: 'g',
       status: 'queued',
       claimedBy: null,
       model: 'm',
       vramGbEstimate: 0,
-      updatedAt,
+      queuedAt,
     })
     const fake = makeFakeDatabase([
       queued('failed-here', '2026-12-25T01:40:00Z'),
@@ -459,7 +460,7 @@ describe('findQueuedJobForWorker', () => {
     const result = await findQueuedJobForWorker(
       fake.db,
       capabilities(),
-      [],
+      ANY_MODEL,
       (job) => job.id === 'failed-here',
     )
     expect(result?.id).toBe('other-job')
@@ -499,7 +500,7 @@ describe('findQueuedJobForWorker', () => {
         claimedBy: null,
         model: 'whatever-the-operator-typed.gguf',
         vramGbEstimate: 4,
-        updatedAt: '2026-05-25T10:00:00Z',
+        queuedAt: '2026-05-25T10:00:00Z',
       },
     ])
     const result = await findQueuedJobForWorker(fake.db, capabilities())

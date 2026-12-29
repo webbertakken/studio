@@ -16,6 +16,7 @@ import { ModelParameters, type ParameterValues } from '../../../shared/types/mod
 import { QUEUED_ANEW_SQL } from './jobResolution'
 import { type OwnHolder, readJobOverrides } from './modelParameterStore'
 import { resolveModelSourceFromDatabase } from './resolveModelSource'
+import { nowIso } from './routes/timestamps'
 import { taskInputOf } from './WorkerConnections/candidateSelection'
 import { notifyJobCreated } from './WorkerConnections/doClient'
 
@@ -158,7 +159,7 @@ export async function enqueueGraphicsJobs(
           completedAt: sql`NULL`,
           lastError: sql`NULL`,
           ...QUEUED_ANEW_SQL,
-          updatedAt: sql`datetime('now')`,
+          updatedAt: nowIso(),
         },
       })
   }

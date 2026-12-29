@@ -4,9 +4,11 @@
  * again clears its resolution, so its next failure shows.
  */
 import { sql } from 'drizzle-orm'
+import { nowIso } from './routes/timestamps'
 
-/** A job queued anew is no longer resolved, waits for no later try, and no machine failed or lost it. */
+/** A job queued anew is last in line, no longer resolved, waits for no later try, and no machine failed or lost it. */
 export const QUEUED_ANEW = {
+  queuedAt: nowIso(),
   resolvedAt: null,
   resolvedBy: null,
   resolution: null,
@@ -17,6 +19,7 @@ export const QUEUED_ANEW = {
 
 /** The same for an upsert's `set`, which writes SQL. */
 export const QUEUED_ANEW_SQL = {
+  queuedAt: nowIso(),
   resolvedAt: sql`NULL`,
   resolvedBy: sql`NULL`,
   resolution: sql`NULL`,

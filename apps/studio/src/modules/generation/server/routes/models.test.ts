@@ -121,6 +121,7 @@ function makeDatabase(): DB {
       attempts       INTEGER NOT NULL DEFAULT 0,
       lastError      TEXT,
       updatedAt      TEXT,
+      queuedAt       TEXT,
       prompt         TEXT,
       generationMeta TEXT,
       claimedBy      TEXT,

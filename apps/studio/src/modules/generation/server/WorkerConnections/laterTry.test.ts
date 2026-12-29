@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { type StudioWorker, startStudioWorker } from '../../../../test/worker/studioWorker'
-import { isLeftToOthers } from './candidateSelection'
+import { ANY_MODEL, isLeftToOthers } from './candidateSelection'
 import { FailedOn } from './failedOn'
 import { createRepository, type WorkerConnectionsRepository } from './repository'
 import { capabilities } from './test/testHarness'
@@ -21,7 +21,7 @@ const stateOf = () =>
   studio.env.STUDIO_DB.prepare('SELECT status, retryAt FROM graphicsJobs').first()
 
 const offered = async () =>
-  (await repository.findQueuedJobForWorker(capabilities(), [], () => false))?.id ?? null
+  (await repository.findQueuedJobForWorker(capabilities(), ANY_MODEL, () => false))?.id ?? null
 
 const failedTimes = (attempts: number, retryable = true) =>
   repository.failJob({
@@ -86,7 +86,7 @@ describe('a job one machine failed and another declines', () => {
 
   const offeredTo = async (workerId: string) =>
     (
-      await repository.findQueuedJobForWorker(capabilities(), [], (job) =>
+      await repository.findQueuedJobForWorker(capabilities(), ANY_MODEL, (job) =>
         isLeftToOthers([failing, declining], job, workerId, Date.now()),
       )
     )?.id ?? null
@@ -102,7 +102,7 @@ describe('a job one machine failed and another declines', () => {
       maxAttempts: 3,
     })
     await repository.claimJobForWorker({ ...JOB, workerId: 'w-2' })
-    await repository.requeueJob(JOB)
+    await repository.requeueJob({ ...JOB, place: 'kept' })
 
     expect(await offeredTo('w-1')).toBeNull()
     expect(await offeredTo('w-2')).toBe(JOB.jobId)

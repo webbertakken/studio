@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { type StudioWorker, startStudioWorker } from '../../../../test/worker/studioWorker'
+import { ANY_MODEL } from './candidateSelection'
 import { createRepository, type WorkerConnectionsRepository } from './repository'
 import { capabilities } from './test/testHarness'
 
@@ -33,7 +34,7 @@ const heldUntilClosed = async (workerId: string, isLost: boolean) => {
 }
 
 const offered = async () =>
-  (await repository.findQueuedJobForWorker(capabilities(), [], () => false))?.id ?? null
+  (await repository.findQueuedJobForWorker(capabilities(), ANY_MODEL, () => false))?.id ?? null
 
 beforeAll(async () => {
   studio = await startStudioWorker()

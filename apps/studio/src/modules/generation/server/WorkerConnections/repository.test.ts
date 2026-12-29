@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import type { WorkerCapabilities, WorkerLogEntry } from '../../../../shared'
+import { ANY_MODEL } from './candidateSelection'
 import { createRepository } from './repository'
 
 const AT = 1_800_000_000_000
@@ -228,7 +229,7 @@ describe('createRepository', () => {
     const repository = createRepository(fake.database)
     const result = await repository.findQueuedJobForWorker(
       capabilities({ taskKinds: [] }),
-      [],
+      ANY_MODEL,
       () => false,
     )
     expect(result).toBeNull()
