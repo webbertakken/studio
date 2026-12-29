@@ -927,10 +927,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource-variable/mona-sans@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/mona-sans@npm:5.3.1"
-  checksum: 10c0/4f492264c11eeb31f28a00863b6f0e474b8eae83a08c2067e72ea88719efacf5acd20eab89064bc4ffa2c23a7fc56bd12c9d7d4f6e8162f90ba3914c4fc09c8c
+"@fontsource-variable/mona-sans@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/mona-sans@npm:6.0.0"
+  checksum: 10c0/cfff5180702944c06c2ce2926e6ec1307e7ba0b6ea1c02fe1ec3b1fd92d77add932a0c0b1ed7c7a879dc939ca113a605686d6c213a565c8220ed0451e7d92a19
   languageName: node
   linkType: hard
 
@@ -1767,7 +1767,7 @@ __metadata:
   dependencies:
     "@cloudflare/vite-plugin": "npm:^2.0.0"
     "@cloudflare/workers-types": "npm:^5.20261201.0"
-    "@fontsource-variable/mona-sans": "npm:^5.3.0"
+    "@fontsource-variable/mona-sans": "npm:^6.0.0"
     "@jsquash/jpeg": "npm:1.6.0"
     "@jsquash/png": "npm:3.1.1"
     "@jsquash/webp": "npm:1.5.0"

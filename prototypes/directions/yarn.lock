@@ -12,52 +12,52 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource-variable/figtree@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/figtree@npm:5.3.1"
-  checksum: 10c0/1c7ed5fdba5a519aea2fed373e21ad04c19cf140dc325e07e58b1d9ddc5fdc9488779ddd954f79e4d132908a6808069b92fda2ac7acb8da3df7ec3f786d2cd54
+"@fontsource-variable/figtree@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/figtree@npm:6.0.0"
+  checksum: 10c0/dd0ebc60fc71d2e92cdf891b019206490f77f908c7a7d382bc58cdccfb066e2a292f4c329bf3e68ad613bc4f9aaba3550b2619dcade97c069b6d312e3ceed97c
   languageName: node
   linkType: hard
 
-"@fontsource-variable/geist-mono@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/geist-mono@npm:5.3.1"
-  checksum: 10c0/cba6ea25010edf12d17ca6a70470b1590589612042ba071d9af31e6af8be071279cdf3dbeaf290a46c0d220e8e31e7f8d6c6b952669abff3affdffa87c9d5ba0
+"@fontsource-variable/geist-mono@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/geist-mono@npm:6.0.0"
+  checksum: 10c0/f51eedd3d9ae12ed5bc3895a9993f46e6bc5fdc392bc436685bbf3d0fe2f66a03a538f0149b5729141ee31fc9f5980fc8d020ad3d0e9ac3d874d822c926e567d
   languageName: node
   linkType: hard
 
-"@fontsource-variable/geist@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/geist@npm:5.3.1"
-  checksum: 10c0/ece06014113901c9e8d2a7cbd6325459596647f1f2b69c824073591c38312ad18cac80d3bf3c57178931e1b90ce07e6b0dd72e72c80eb2edb5b73a8e3fa30147
+"@fontsource-variable/geist@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/geist@npm:6.0.0"
+  checksum: 10c0/b84206ab9096527df82de9266df3017f7d8563f887ca41347e2ab3976c3aaaf14bdee0476d2553d7d31005fcdb9f7e3115db8c3dfc8d234af8cc1c9cb0b5b957
   languageName: node
   linkType: hard
 
-"@fontsource-variable/hanken-grotesk@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/hanken-grotesk@npm:5.3.1"
-  checksum: 10c0/d25d976a21a1f946d56590253b728fe2c2a334566641667c65179c352e2a5c20ab3ae1dc86014951afc1d4dab59b5a52331c51af7674a57ea9e7f22b360ebf31
+"@fontsource-variable/hanken-grotesk@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/hanken-grotesk@npm:6.0.0"
+  checksum: 10c0/e07968c3cdafb685263c677cf1f7dbe4ecc430aa0f1b50538fc2aa4cea353c501adfcd8c303b68f913cc15ef305cfea87c53b770317a6fd8b99a9390625d3b15
   languageName: node
   linkType: hard
 
-"@fontsource-variable/inter@npm:^5.3.0":
-  version: 5.3.2
-  resolution: "@fontsource-variable/inter@npm:5.3.2"
-  checksum: 10c0/611eb8eb357bd8379c4ae65fa791876c22c1044c9516916a043bc1b99da1858b3b9082221c4bcbd8c186d6b88687f1cf93a0ed58c1216e5d145112995cf2e771
+"@fontsource-variable/inter@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/inter@npm:6.0.0"
+  checksum: 10c0/416730c2570e681b087e342d4ee2e33cc9e8c104d884e93955a55259cfbc702f3b8b89187056fadbfb57f5a62109ac6e557bec1131922abd041b2b3c8572ca04
   languageName: node
   linkType: hard
 
-"@fontsource-variable/libre-franklin@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource-variable/libre-franklin@npm:5.3.1"
-  checksum: 10c0/e0fa64089e345e9d299b80433ea3e138e28afd57fc009075ca5d62b011cc39591ea24571e32b3f3fac664aaf868ab6fe038b8247fb5d4af1135e45fb3ea1a71c
+"@fontsource-variable/libre-franklin@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/libre-franklin@npm:6.0.0"
+  checksum: 10c0/ea39493d71739ab77d31a09ebe2553757263088062b495ccb24534949cac053aa2ab663ba73f77445a418dc208753903eea8108e8d54b67ad244a943767cd337
   languageName: node
   linkType: hard
 
-"@fontsource-variable/mona-sans@npm:^5.3.1":
-  version: 5.3.1
-  resolution: "@fontsource-variable/mona-sans@npm:5.3.1"
-  checksum: 10c0/4f492264c11eeb31f28a00863b6f0e474b8eae83a08c2067e72ea88719efacf5acd20eab89064bc4ffa2c23a7fc56bd12c9d7d4f6e8162f90ba3914c4fc09c8c
+"@fontsource-variable/mona-sans@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/mona-sans@npm:6.0.0"
+  checksum: 10c0/cfff5180702944c06c2ce2926e6ec1307e7ba0b6ea1c02fe1ec3b1fd92d77add932a0c0b1ed7c7a879dc939ca113a605686d6c213a565c8220ed0451e7d92a19
   languageName: node
   linkType: hard
 
@@ -68,10 +68,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource/instrument-serif@npm:^5.3.0":
-  version: 5.3.1
-  resolution: "@fontsource/instrument-serif@npm:5.3.1"
-  checksum: 10c0/9db176db6c2fa174c84d07f5920bc349be4857446fab616c5435cde1e6a5b921a154ff3503c1032519fdc95c47e87345ec555e85681452aee86ffb23061074b7
+"@fontsource/instrument-serif@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/instrument-serif@npm:6.0.0"
+  checksum: 10c0/12eab91db577afcfa65cf7f4d5fe288bf7d0643dca01c62e34ff7d83434542fd0364185875169d214911903b1e3ad74c48e1190cf93d127ce8bee7a00d134b8e
   languageName: node
   linkType: hard
 
@@ -808,15 +808,15 @@ __metadata:
   resolution: "studio-directions-prototype@workspace:."
   dependencies:
     "@fontsource-variable/archivo": "npm:^6.0.0"
-    "@fontsource-variable/figtree": "npm:^5.3.0"
-    "@fontsource-variable/geist": "npm:^5.3.0"
-    "@fontsource-variable/geist-mono": "npm:^5.3.0"
-    "@fontsource-variable/hanken-grotesk": "npm:^5.3.0"
-    "@fontsource-variable/inter": "npm:^5.3.0"
-    "@fontsource-variable/libre-franklin": "npm:^5.3.0"
-    "@fontsource-variable/mona-sans": "npm:^5.3.1"
+    "@fontsource-variable/figtree": "npm:^6.0.0"
+    "@fontsource-variable/geist": "npm:^6.0.0"
+    "@fontsource-variable/geist-mono": "npm:^6.0.0"
+    "@fontsource-variable/hanken-grotesk": "npm:^6.0.0"
+    "@fontsource-variable/inter": "npm:^6.0.0"
+    "@fontsource-variable/libre-franklin": "npm:^6.0.0"
+    "@fontsource-variable/mona-sans": "npm:^6.0.0"
     "@fontsource/barlow-semi-condensed": "npm:^6.0.0"
-    "@fontsource/instrument-serif": "npm:^5.3.0"
+    "@fontsource/instrument-serif": "npm:^6.0.0"
     "@types/react": "npm:19.3.4"
     "@types/react-dom": "npm:19.3.0"
     "@vitejs/plugin-react": "npm:6.4.0"
