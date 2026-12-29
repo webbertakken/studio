@@ -3,7 +3,7 @@
 // model; three verdicts (R asks for a reason, → skips, A accepts) and U undoes the last, announced
 // in a status line with Undo. An accepted asset can go on to a connected app that takes its kind.
 import { Check, ChevronRight, X } from 'lucide-react'
-import { type FormEvent, useEffect, useId, useState } from 'react'
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import { Pill } from '../../../design/controls'
@@ -181,46 +181,62 @@ export const Review = ({ queues, queue, first, onQueue, apps, api, onChanged }: 
     if (result.ok) setAt(result.value)
   }
 
+  const running = useRef(false)
+  /** One press at a time, so none falls on a work not seen yet; it answers whether the queues' counts changed. */
+  const once = async (press: () => Promise<boolean>) => {
+    if (running.current) return
+    running.current = true
+    let changed = false
+    try {
+      changed = await press()
+    } finally {
+      running.current = false
+    }
+    if (changed) await onChanged()
+  }
+
   const decide = async (verdict: 'accept' | 'reject', why?: string) => {
-    if (!item) return
+    if (!item) return false
     const result = await api.verdict(item.id, verdict, why)
     setProblem(failure(result))
-    if (!result.ok) return
+    if (!result.ok) return false
     setLast({ item: result.value, verdict: verdict === 'accept' ? 'accepted' : 'rejected' })
     setRejecting(false)
     await read(skipped)
-    await onChanged()
+    return true
   }
 
   const skip = async () => {
-    if (!item) return
+    if (!item) return false
     const next = [...skipped, item.id]
     setSkipped(next)
     await read(next)
+    return false
   }
 
   const undo = async () => {
-    if (!last) return
+    if (!last) return false
     const result = await api.undo(last.item.id)
     setProblem(failure(result))
-    if (!result.ok) return
+    if (!result.ok) return false
     setLast(undefined)
     await read(skipped)
-    await onChanged()
+    return true
   }
 
   const deliver = async (appId: string, destinationId: string, label: string) => {
-    if (!last) return
+    if (!last) return false
     const result = await api.deliver(appId, destinationId, last.item.asset)
     setProblem(failure(result))
     if (result.ok) setLast({ ...last, delivered: label })
+    return false
   }
 
   const keys: Readonly<Record<string, () => void>> = {
-    a: () => void decide('accept'),
+    a: () => void once(() => decide('accept')),
     r: () => setRejecting(true),
-    arrowright: () => void skip(),
-    u: () => void undo(),
+    arrowright: () => void once(skip),
+    u: () => void once(undo),
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -229,7 +245,7 @@ export const Review = ({ queues, queue, first, onQueue, apps, api, onChanged }: 
       const action = keys[event.key.toLowerCase()]
       if (typing || event.metaKey || event.ctrlKey || event.altKey || !action) return
       event.preventDefault()
-      action()
+      if (!event.repeat) action()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -269,7 +285,7 @@ export const Review = ({ queues, queue, first, onQueue, apps, api, onChanged }: 
           </div>
           {rejecting ? (
             <RejectForm
-              onReject={(reason) => void decide('reject', reason)}
+              onReject={(reason) => void once(() => decide('reject', reason))}
               onKeep={() => setRejecting(false)}
             />
           ) : (
@@ -277,10 +293,14 @@ export const Review = ({ queues, queue, first, onQueue, apps, api, onChanged }: 
               <Pill icon={X} onClick={() => setRejecting(true)}>
                 Reject <kbd>R</kbd>
               </Pill>
-              <Pill icon={ChevronRight} variant="quiet" onClick={() => void skip()}>
+              <Pill icon={ChevronRight} variant="quiet" onClick={() => void once(skip)}>
                 Skip <kbd>→</kbd>
               </Pill>
-              <Pill icon={Check} variant="primary" onClick={() => void decide('accept')}>
+              <Pill
+                icon={Check}
+                variant="primary"
+                onClick={() => void once(() => decide('accept'))}
+              >
                 Accept <kbd>A</kbd>
               </Pill>
             </div>
@@ -301,8 +321,10 @@ export const Review = ({ queues, queue, first, onQueue, apps, api, onChanged }: 
       <LastLine
         last={last}
         apps={apps}
-        onUndo={() => void undo()}
-        onDeliver={(appId, destinationId, label) => void deliver(appId, destinationId, label)}
+        onUndo={() => void once(undo)}
+        onDeliver={(appId, destinationId, label) =>
+          void once(() => deliver(appId, destinationId, label))
+        }
       />
     </div>
   )

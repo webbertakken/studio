@@ -237,6 +237,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - One item at a time, large and centred, with its title, maker (or agent) and model beneath.
 - Verdicts are three pills: Reject (`R`, asks for a reason), Skip (`→`), Accept (`A`); `U` undoes the last verdict.
 - The last verdict is announced in a status line with its Undo.
+- A verdict falls on the work in sight only: from a press until the next work is there, the keys and pills do nothing.
 - A queue is a project; an asset waits in it once (sending it again answers the waiting item); Reject needs a reason
   its maker reads; the queue is chosen in the address (`/review?queue=`).
 - After an accept, the status line offers "Send to <app> · <destination>" for each approved app whose destination takes
@@ -285,6 +286,15 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Every run state reads as a word with a shape: Running (filled dot), Waiting (ring), Landed and Done (filled dot),
   Failed and Refused (square), each with its reason where it has one.
 - Lists that can be empty teach the next step in one sentence with one action (default).
+
+### What a press does
+
+- A press asks the studio once. While that is on its way another press asks for nothing more, and a held key counts as
+  one press.
+- A press that fails says so in words where it was made: in its row, its form or its dialog. On Brainstorm's canvas,
+  where a press can stand far from the top, a toast says it.
+- Sign out that fails keeps the page and says that the reader is still signed in.
+- Copy turns into "Copied"; when the browser refuses, it says to select the words and copy them by hand.
 
 ### When the studio cannot be reached
 

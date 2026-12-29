@@ -79,11 +79,14 @@ export const PictureTile = ({
 
 export const PictureDialog = ({
   picture,
+  refusal,
   onClose,
   onSave,
   onExplore,
 }: {
   picture: BrainstormPicture | null
+  /** Why it could not be saved, or taken from Kept. */
+  refusal?: string | undefined
   onClose: () => void
   onSave: (picture: BrainstormPicture) => void
   onExplore: (picture: BrainstormPicture) => void
@@ -122,6 +125,11 @@ export const PictureDialog = ({
             <Pill variant="quiet" onClick={onClose}>
               Close
             </Pill>
+            {refusal === undefined ? null : (
+              <span className="row-refusal" role="alert">
+                {refusal}
+              </span>
+            )}
           </div>
         </>
       ) : null}

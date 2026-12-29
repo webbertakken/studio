@@ -69,6 +69,15 @@ describe('createBrainstormApi', () => {
     expect((refused as Error).message).toBe("Today's words are used up")
   })
 
+  it('says in words that the studio is away (information-architecture.md, What a press does)', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    const api = createBrainstormApi()
+    await expect(api.unpin('p1')).rejects.toThrow('The studio could not be reached')
+    await expect(api.list()).rejects.toThrow('The studio could not be reached')
+  })
+
   it('names the status of a refusal with no body', async () => {
     respond(503, undefined)
     const refused = await createBrainstormApi()

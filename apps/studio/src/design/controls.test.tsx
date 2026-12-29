@@ -1,10 +1,48 @@
 // Rules: information-architecture.md (Make): the composer's primary pill names the action, the price
 // and the wait; a refusal is said in the composer with its recovery. DESIGN.md: state is a word and
 // a shape, never colour alone.
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { Composer, StateWord } from './controls'
+import { Composer, CopyPill, Pill, StateWord } from './controls'
+
+describe('Pill', () => {
+  it('counts a held Enter as one press (information-architecture.md, What a press does)', () => {
+    render(<Pill>Accept</Pill>)
+    const pill = screen.getByRole('button', { name: 'Accept' })
+    expect(fireEvent.keyDown(pill, { key: 'Enter' })).toBe(true)
+    expect(fireEvent.keyDown(pill, { key: 'Enter', repeat: true })).toBe(false)
+    expect(fireEvent.keyDown(pill, { key: 'Tab', repeat: true })).toBe(true)
+  })
+})
+
+describe('CopyPill', () => {
+  it('says that it copied', async () => {
+    const person = userEvent.setup()
+    render(<CopyPill text="a secret">Copy secret</CopyPill>)
+    await person.click(screen.getByRole('button', { name: 'Copy secret' }))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeDefined()
+    expect(await navigator.clipboard.readText()).toBe('a secret')
+  })
+
+  it('offers to copy again once the words are others', async () => {
+    const person = userEvent.setup()
+    const { rerender } = render(<CopyPill text="the first link">Copy link</CopyPill>)
+    await person.click(screen.getByRole('button', { name: 'Copy link' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    rerender(<CopyPill text="the second link">Copy link</CopyPill>)
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeDefined()
+  })
+
+  it('says to copy by hand when the browser refuses', async () => {
+    const person = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('not allowed'))
+    render(<CopyPill text="a secret">Copy</CopyPill>)
+    await person.click(screen.getByRole('button', { name: 'Copy' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('by hand')
+    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull()
+  })
+})
 
 describe('Composer', () => {
   it('names the action, the price and the wait in its primary pill', () => {

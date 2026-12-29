@@ -1,7 +1,14 @@
 // Controls of the lit room (DESIGN.md, Components). Every control is a pill; the primary pill is
 // the one action that runs work and carries its price and wait inside its label.
 import type { LucideIcon } from 'lucide-react'
-import { type ButtonHTMLAttributes, type FormEvent, type ReactNode, useId, useState } from 'react'
+import {
+  type ButtonHTMLAttributes,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useState,
+} from 'react'
 
 type PillVariant = 'primary' | 'secondary' | 'quiet'
 
@@ -9,6 +16,11 @@ type PillProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & {
   readonly variant?: PillVariant
   readonly icon?: LucideIcon
   readonly meta?: string
+}
+
+/** A browser presses a button again and again while Enter is held; a held key is one press. */
+const pressOnce = (event: KeyboardEvent) => {
+  if (event.repeat && event.key === 'Enter') event.preventDefault()
 }
 
 export const Pill = ({
@@ -19,7 +31,7 @@ export const Pill = ({
   type = 'button',
   ...rest
 }: PillProps) => (
-  <button {...rest} type={type} className="pill" data-variant={variant}>
+  <button onKeyDown={pressOnce} {...rest} type={type} className="pill" data-variant={variant}>
     {Icon ? <Icon className="pill-icon" aria-hidden="true" /> : null}
     <span>{children}</span>
     {meta ? (
@@ -30,6 +42,39 @@ export const Pill = ({
     ) : null}
   </button>
 )
+
+/** Copies `text`, and says that it did or that the browser refused. */
+export const CopyPill = ({
+  text,
+  variant,
+  children,
+}: {
+  readonly text: string
+  readonly variant?: PillVariant
+  readonly children: ReactNode
+}) => {
+  const [last, setLast] = useState<
+    { readonly text: string; readonly copied: boolean } | undefined
+  >()
+  const outcome = last?.text === text ? last : undefined
+  const copy = () =>
+    navigator.clipboard.writeText(text).then(
+      () => setLast({ text, copied: true }),
+      () => setLast({ text, copied: false }),
+    )
+  return (
+    <>
+      <Pill {...(variant ? { variant } : {})} onClick={() => void copy()}>
+        {outcome?.copied ? 'Copied' : children}
+      </Pill>
+      {outcome?.copied === false ? (
+        <span className="row-refusal" role="alert">
+          The browser did not let it be copied. Select it and copy it by hand.
+        </span>
+      ) : null}
+    </>
+  )
+}
 
 type ChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'type'> & {
   readonly icon?: LucideIcon

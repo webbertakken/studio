@@ -11,7 +11,6 @@ import type {
   Lens,
   QueryView,
 } from '../../../shared/types/brainstorm'
-import type { BrainstormApi } from './brainstormApi'
 import { DirectionRow, IdeaCard, PartRefusal, PictureTile } from './parts'
 
 /** The two views of a base query (information-architecture.md, Brainstorm). */
@@ -216,14 +215,14 @@ export const Gallery = ({
 
 export const Kept = ({
   detail,
-  api,
   onPin,
-  onChanged,
+  onUnpin,
+  onUnsave,
 }: {
   detail: BrainstormDetail
-  api: Pick<BrainstormApi, 'unpin' | 'unsave'>
   onPin: (queryId: string, view: ShownView) => void
-  onChanged: () => Promise<void>
+  onUnpin: (pinId: string) => void
+  onUnsave: (savedId: string) => void
 }) => (
   <aside className="brainstorm-kept" aria-labelledby="kept-title">
     <h3 className="type-label quiet" id="kept-title">
@@ -244,7 +243,7 @@ export const Kept = ({
               <span>{pin.text}</span>
               <span className="quiet type-label">{pin.directionTitles.join(' · ')}</span>
             </button>
-            <Pill variant="quiet" icon={X} onClick={() => void api.unpin(pin.id).then(onChanged)}>
+            <Pill variant="quiet" icon={X} onClick={() => onUnpin(pin.id)}>
               <span className="visually-hidden">Unpin {pin.text}</span>
             </Pill>
           </li>
@@ -266,11 +265,7 @@ export const Kept = ({
                 {saved.idea.title}
               </button>
             ) : null}
-            <Pill
-              variant="quiet"
-              icon={X}
-              onClick={() => void api.unsave(saved.id).then(onChanged)}
-            >
+            <Pill variant="quiet" icon={X} onClick={() => onUnsave(saved.id)}>
               <span className="visually-hidden">Remove from Kept</span>
             </Pill>
           </li>

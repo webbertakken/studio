@@ -10,6 +10,21 @@ import { createSteadyReads } from './steadyReads'
 
 export const authClient = createAuthClient({ basePath: '/api/auth', plugins: [magicLinkClient()] })
 
+/** Whether better-auth did as asked: a refusal is an `error` in its answer, and a studio that is away a throw. */
+const did = async (
+  what: string,
+  ask: () => Promise<{ readonly error: { readonly status: number } | null }>,
+): Promise<boolean> => {
+  try {
+    const { error } = await ask()
+    if (error) telemetry.transient('signIn', `${what} was refused`, { status: error.status })
+    return !error
+  } catch (error) {
+    telemetry.transient('signIn', `${what} never reached the studio`, { error })
+    return false
+  }
+}
+
 /** The member signed in, or null when no one is; any other failure throws to the error screen. */
 const loadMe = async (): Promise<Me | null> => {
   const result = await callApi('/me', meSchema)
@@ -24,14 +39,14 @@ export const signedIn = createSignedIn(loadMe)
 export const pageReads = createSteadyReads(signedIn.askAgain)
 
 /** Starts Google sign-in; a refusal comes back to /sign-in?error=… (architecture.md, Admission). */
-export const continueWithGoogle = async (): Promise<boolean> => {
-  const { error } = await authClient.signIn.social({
-    provider: 'google',
-    callbackURL: SIGNED_IN_PAGE,
-    errorCallbackURL: SIGN_IN_PAGE,
-  })
-  return !error
-}
+export const continueWithGoogle = (): Promise<boolean> =>
+  did('sign-in with Google', () =>
+    authClient.signIn.social({
+      provider: 'google',
+      callbackURL: SIGNED_IN_PAGE,
+      errorCallbackURL: SIGN_IN_PAGE,
+    }),
+  )
 
 /** The ways in this studio offers; unreadable, both are offered and the refusal tells. */
 export const loadSignInMethods = async (): Promise<SignInMethods> => {
@@ -44,16 +59,18 @@ export const loadSignInMethods = async (): Promise<SignInMethods> => {
 }
 
 /** Asks for a sign-in link by e-mail (architecture.md, Sign-in link by e-mail); false when the ask failed. */
-export const emailSignInLink = async (email: string): Promise<boolean> => {
-  const { error } = await authClient.signIn.magicLink({
-    email,
-    callbackURL: SIGNED_IN_PAGE,
-    errorCallbackURL: SIGN_IN_PAGE,
-  })
-  return !error
-}
+export const emailSignInLink = (email: string): Promise<boolean> =>
+  did('a sign-in link', () =>
+    authClient.signIn.magicLink({
+      email,
+      callbackURL: SIGNED_IN_PAGE,
+      errorCallbackURL: SIGN_IN_PAGE,
+    }),
+  )
 
-export const signOut = async (): Promise<void> => {
-  await authClient.signOut()
-  signedIn.forget()
+/** Ends the session; false when it failed, and the reader is still signed in. */
+export const signOut = async (): Promise<boolean> => {
+  const left = await did('sign-out', () => authClient.signOut())
+  if (left) signedIn.forget()
+  return left
 }

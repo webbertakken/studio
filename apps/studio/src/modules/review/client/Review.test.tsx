@@ -1,10 +1,11 @@
 // Rules: information-architecture.md (Review); connected-apps.md (Destinations).
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppView } from '../../../shared/apps'
 import type { ReviewItem } from '../../../shared/review'
 import { destinationsFor, Review } from './Review'
+import type { ReviewApi } from './reviewApi'
 
 const item = (id: string, title: string): ReviewItem => ({
   id,
@@ -44,7 +45,7 @@ const api = () => ({
     ok: true as const,
     value: { item: item('b', 'A hen'), position: 2, total: 2 },
   })),
-  verdict: vi.fn(async (itemId: string, verdict: 'accept' | 'reject') => ({
+  verdict: vi.fn<ReviewApi['verdict']>(async (itemId, verdict) => ({
     ok: true as const,
     value: {
       ...item(itemId, 'A fox'),
@@ -89,6 +90,46 @@ describe('Review', () => {
     expect(await screen.findByText(/sent to Minis · Games/)).toBeDefined()
     await userEvent.keyboard('u')
     expect(calls.undo).toHaveBeenCalledWith('a')
+  })
+
+  it('gives a verdict once while the next work is on its way', async () => {
+    const calls = api()
+    const { promise, resolve } = Promise.withResolvers<Awaited<ReturnType<typeof calls.next>>>()
+    calls.next.mockReturnValueOnce(promise)
+    renderReview(calls)
+    await userEvent.keyboard('a')
+    await screen.findByText(/Accepted “A fox”/)
+    await userEvent.keyboard('a')
+    await userEvent.click(screen.getByRole('button', { name: /Accept/ }))
+    await userEvent.keyboard('{ArrowRight}u')
+    expect(calls.verdict).toHaveBeenCalledOnce()
+    expect(calls.next).toHaveBeenCalledOnce()
+    expect(calls.undo).not.toHaveBeenCalled()
+    await act(async () =>
+      resolve({ ok: true, value: { item: item('b', 'A hen'), position: 2, total: 2 } }),
+    )
+    await userEvent.keyboard('a')
+    expect(calls.verdict).toHaveBeenLastCalledWith('b', 'accept', undefined)
+  })
+
+  it('counts a held key as one press', async () => {
+    const calls = renderReview()
+    fireEvent.keyDown(window, { key: 'a', repeat: true })
+    expect(calls.verdict).not.toHaveBeenCalled()
+  })
+
+  it('takes presses again after one that failed', async () => {
+    const calls = api()
+    calls.verdict.mockResolvedValueOnce({
+      ok: false,
+      status: 0,
+      error: { error: 'The studio could not be reached', code: 'unavailable' },
+    })
+    renderReview(calls)
+    await userEvent.keyboard('a')
+    expect((await screen.findByRole('alert')).textContent).toBe('The studio could not be reached')
+    await userEvent.keyboard('a')
+    expect(calls.verdict).toHaveBeenCalledTimes(2)
   })
 
   it('asks why before a rejection', async () => {

@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
-import { Pill } from '../../../design/controls'
+import { CopyPill, Pill } from '../../../design/controls'
 import { type GamePerson, MAY, type May } from '../../../shared/audition/auditionApi'
 import { type Member, personName } from '../../../shared/team'
 import type { AuditionClient } from './auditionClient'
@@ -14,23 +14,15 @@ const MAY_WORDS = { listens: 'May listen', chooses: 'May choose' } as const sati
 >
 
 /** A game's key, once: only its hash is kept. */
-export const ShownKey = ({ value }: { readonly value: string }) => {
-  const [isCopied, setCopied] = useState(false)
-  return (
-    <div className="aud-key">
-      <p>
-        <b>The game’s key.</b> It is shown this once. Keep it where the game’s own command reads it.
-      </p>
-      <code>{value}</code>
-      <Pill
-        variant="secondary"
-        onClick={() => void navigator.clipboard.writeText(value).then(() => setCopied(true))}
-      >
-        {isCopied ? 'Copied' : 'Copy'}
-      </Pill>
-    </div>
-  )
-}
+export const ShownKey = ({ value }: { readonly value: string }) => (
+  <div className="aud-key">
+    <p>
+      <b>The game’s key.</b> It is shown this once. Keep it where the game’s own command reads it.
+    </p>
+    <code>{value}</code>
+    <CopyPill text={value}>Copy</CopyPill>
+  </div>
+)
 
 type Props = {
   readonly game: string
@@ -50,6 +42,7 @@ export const Access = ({ game, given, client, team }: Props) => {
   const [refusal, setRefusal] = useState<string | null>(null)
   const [key, setKey] = useState<string | null>(null)
   const [isAsking, setAsking] = useState(false)
+  const [isMaking, setMaking] = useState(false)
 
   const load = async () => {
     const answer = await client.people(game)
@@ -67,7 +60,9 @@ export const Access = ({ game, given, client, team }: Props) => {
     void settle(chosen ? client.give(game, member, chosen) : client.withdraw(game, member))
   }
   const rekey = async () => {
+    setMaking(true)
     const answer = await client.rekey(game)
+    setMaking(false)
     setAsking(false)
     if (answer.ok) setKey(answer.value.key)
     else setRefusal(answer.error.error)
@@ -131,7 +126,7 @@ export const Access = ({ game, given, client, team }: Props) => {
         )}
         <div className="aud-dialog-foot">
           {isAsking ? (
-            <Pill variant="primary" onClick={() => void rekey()}>
+            <Pill variant="primary" disabled={isMaking} onClick={() => void rekey()}>
               Make a new key
             </Pill>
           ) : (

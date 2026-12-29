@@ -2,6 +2,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '../../../shell/toasts'
 import { BrainstormCanvas, BrainstormList } from './Brainstorm'
 import { BrainstormRefusalError } from './brainstormApi'
 import { exploreTextOf } from './parts'
@@ -25,14 +26,16 @@ const canvas = (
   const onMove = vi.fn()
   const onDetailChanged = vi.fn(async () => {})
   render(
-    <BrainstormCanvas
-      detail={over.detail ?? aDetail()}
-      queryId="q1"
-      view={over.view ?? 'list'}
-      api={api}
-      onMove={onMove}
-      onDetailChanged={onDetailChanged}
-    />,
+    <ToastProvider>
+      <BrainstormCanvas
+        detail={over.detail ?? aDetail()}
+        queryId="q1"
+        view={over.view ?? 'list'}
+        api={api}
+        onMove={onMove}
+        onDetailChanged={onDetailChanged}
+      />
+    </ToastProvider>,
   )
   return { api, onMove, onDetailChanged }
 }
@@ -92,6 +95,94 @@ describe('BrainstormList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove for good' }))
     expect(remove).toHaveBeenCalledWith('b1')
     await waitFor(() => expect(onRemoved).toHaveBeenCalled())
+  })
+})
+
+/** A write that the studio never heard. */
+const away = async () => {
+  throw new Error('The studio could not be reached')
+}
+
+describe('BrainstormList, when the studio is away', () => {
+  it('says in the row why a brainstorm could not be removed, and keeps the choice open', async () => {
+    const onRemoved = vi.fn(async () => {})
+    render(
+      <BrainstormList
+        brainstorms={[{ id: 'b1', title: 'High street', updatedAt: '2026-12-12T11:00:00Z' }]}
+        api={{ start: vi.fn(), remove: away }}
+        onOpen={vi.fn()}
+        onRemoved={onRemoved}
+        now={now}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Remove High street' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove for good' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('The studio could not be reached')
+    expect(screen.getByRole('button', { name: 'Remove for good' })).toHaveProperty(
+      'disabled',
+      false,
+    )
+    expect(onRemoved).not.toHaveBeenCalled()
+  })
+})
+
+describe('BrainstormCanvas, when the studio is away', () => {
+  const kept = () =>
+    aDetail({
+      pins: [{ id: 'p1', queryId: 'q1', view: 'list', text: 'High street', directionTitles: [] }],
+      saved: [
+        {
+          id: 's1',
+          queryId: 'q1',
+          kind: 'idea',
+          idea: anIdea({ id: 'i1', queryId: 'q1', title: 'Night market', body: 'Stalls.' }),
+        },
+      ],
+    })
+  const problem = () =>
+    within(screen.getByLabelText('Notifications')).findByText('The studio could not be reached')
+
+  it.each([
+    ['unpin', async () => userEvent.click(screen.getByRole('button', { name: /^Unpin/ }))],
+    [
+      'unsave',
+      async () => userEvent.click(screen.getByRole('button', { name: 'Remove from Kept' })),
+    ],
+    ['change', async () => userEvent.selectOptions(screen.getByLabelText('Style'), 'sketch')],
+    ['pin', async () => userEvent.click(screen.getByRole('button', { name: 'Pin this view' }))],
+  ] as const)('says in a toast that %s failed', async (call, press) => {
+    const api = fakeApi()
+    api[call].mockImplementation(away)
+    const { onDetailChanged } = canvas(api, { detail: kept() })
+    await press()
+    expect(await problem()).toBeTruthy()
+    expect(onDetailChanged).not.toHaveBeenCalled()
+  })
+
+  it('says in a toast that a picture could not be asked for again', async () => {
+    const [first, ...others] = aView().pictures
+    const failed = { ...first!, state: 'failed' as const, imagePath: null }
+    const api = fakeApi(aView({ pictures: [failed, ...others] }))
+    api.retryPicture.mockImplementation(away)
+    canvas(api)
+    await userEvent.click(await screen.findByRole('button', { name: /make it again/ }))
+    expect(await problem()).toBeTruthy()
+  })
+
+  it('says in the open picture that it could not be saved, and offers Save again', async () => {
+    const api = fakeApi()
+    api.save.mockImplementation(away)
+    canvas(api)
+    const pictures = await screen.findByRole('heading', { name: 'Pictures of answers' })
+    await userEvent.click(
+      within(pictures.closest('section')!).getByRole('button', { name: 'Wide 1' }),
+    )
+    const dialog = within(screen.getByRole('dialog', { hidden: true }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save', hidden: true }))
+    expect((await dialog.findByRole('alert', { hidden: true })).textContent).toBe(
+      'The studio could not be reached',
+    )
+    expect(dialog.getByRole('button', { name: 'Save', hidden: true })).toBeTruthy()
   })
 })
 
