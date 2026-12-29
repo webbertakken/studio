@@ -4,6 +4,7 @@ import { DevelopmentSignIn } from 'virtual:development-sign-in-form'
 import { Pill } from '../../design/controls'
 import { useRoom } from '../../design/useRoom'
 import type { SignInMethods } from '../../shared/team'
+import { useTabName } from '../../shell/useTabName'
 import { continueWithGoogle, emailSignInLink } from '../session'
 import { signInCopy, signInRefusal } from './signInCopy'
 
@@ -90,6 +91,7 @@ export const SignIn = ({
   methods: SignInMethods
 }) => {
   useRoom(null)
+  useTabName('Sign in')
   const refusal = signInRefusal(error)
   return (
     <main className="lone-page" id="main">

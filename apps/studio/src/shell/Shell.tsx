@@ -14,6 +14,7 @@ import {
   phoneBarEntries,
   railEntries,
 } from './navigation'
+import { useTabName } from './useTabName'
 
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
@@ -36,14 +37,14 @@ const loadedTitle = (data: unknown): string | undefined =>
     ? data.pageTitle
     : undefined
 
-const usePageTitle = (): { title: string; hidden: boolean } => {
+const usePageTitle = (): { title: string | undefined; hidden: boolean } => {
   const matches = useMatches()
   // A connected app's entry names its page from what its route loaded (connected-apps.md).
   const loaded = matches.map((match) => loadedTitle(match.loaderData)).findLast(Boolean)
   if (loaded) return { title: loaded, hidden: false }
   const titled = matches.findLast((match) => match.staticData.title !== undefined)
   return {
-    title: titled?.staticData.title ?? 'Studio',
+    title: titled?.staticData.title,
     hidden: titled?.staticData.titleHidden ?? false,
   }
 }
@@ -118,10 +119,11 @@ const Rail = ({ profile, apps }: { profile: ReactNode; apps: ReadonlyArray<AppVi
   </nav>
 )
 
+/** On a phone this bar stands in the place of the page bar, so it carries the page's heading. */
 const PhoneBar = ({ title }: { title: string }) => (
   <header className="phone-bar">
     <span className="brand-mark" aria-hidden="true" />
-    <p className="phone-bar-title">{title}</p>
+    <h1 className="phone-bar-title">{title}</h1>
   </header>
 )
 
@@ -161,7 +163,9 @@ export const Shell = ({
   profile?: ReactNode
   apps?: ReadonlyArray<AppView>
 }) => {
-  const { title, hidden } = usePageTitle()
+  const { title: named, hidden } = usePageTitle()
+  useTabName(named)
+  const title = named ?? 'Studio'
   const bleed = useMatches({ select: (matches) => matches.some((match) => match.staticData.bleed) })
   const ownHead = useMatches({
     select: (matches) => matches.some((match) => match.staticData.ownHead),

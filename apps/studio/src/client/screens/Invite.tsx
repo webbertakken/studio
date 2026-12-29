@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { DevelopmentSignIn } from 'virtual:development-sign-in-form'
 import { useRoom } from '../../design/useRoom'
 import type { InviteGreeting, InviteState, SignInMethods } from '../../shared/team'
+import { useTabName } from '../../shell/useTabName'
 import { EmailSignIn, GoogleSignIn, Wordmark } from './SignIn'
 import { signInCopy } from './signInCopy'
 
@@ -22,6 +23,7 @@ export const Invite = ({
   methods: SignInMethods
 }) => {
   useRoom(null)
+  useTabName('Invitation')
   if (!greeting || greeting.state !== 'open') {
     const words =
       greeting && greeting.state !== 'open' ? closedCopy[greeting.state] : UNKNOWN_INVITE

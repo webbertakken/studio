@@ -2,19 +2,11 @@
 // stack; a work opens beside the wall, which stays where it is; its words start a picture in Make; and the page passes
 // the probes at every viewport.
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
-import { fakeWorkerStudio, solidPng } from '../scripts/fakeWorkerWire.ts'
+import { fakeWorkerStudio } from '../scripts/fakeWorkerWire.ts'
 import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
 const MADE_TOGETHER = 3
-
-const PICTURE = { bytes: solidPng(64, [51, 170, 119]), contentType: 'image/png', ext: 'png' }
-
-/** How many works the library finds by `words`. */
-const listed = async (page: Page, words: string): Promise<number> => {
-  const answer = await page.request.get(`/api/v1/library/items?words=${encodeURIComponent(words)}`)
-  return ((await answer.json()) as { items: unknown[] }).items.length
-}
 
 const check = async (page: Page, name: string, testInfo: TestInfo) => {
   await page.waitForLoadState('networkidle')
@@ -56,13 +48,8 @@ test('a run of alike pictures is one stack, opened without moving the wall', asy
         data: { prompt },
       })
       expect(started.ok(), await started.text()).toBe(true)
-      // A local studio may still hold jobs queued before: each is completed in turn until this one is in the library.
-      while ((await listed(page, subject)) <= made) {
-        const jobId = await socket.nextOffer()
-        socket.send({ type: 'accept', jobId })
-        await studio.completeWith(worker, jobId, PICTURE, prompt)
-        socket.send({ type: 'readyForMore' })
-      }
+      const { image } = (await started.json()) as { image: { id: string } }
+      await studio.completeThrough(worker, socket, image.id, prompt)
     }
   } finally {
     socket.stop()

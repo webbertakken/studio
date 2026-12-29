@@ -21,6 +21,7 @@ describe('SignIn', () => {
     await renderInRouter(<SignIn error={undefined} methods={BOTH} />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(signInCopy.lede)
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeDefined()
+    expect(document.title).toBe('Sign in · Studio')
   })
 
   it('says a refusal plainly and offers another account', async () => {
@@ -90,5 +91,6 @@ describe('Invite', () => {
   it('says an unknown link is not valid', async () => {
     await renderInRouter(<Invite greeting={undefined} methods={BOTH} />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(UNKNOWN_INVITE)
+    expect(document.title).toBe('Invitation · Studio')
   })
 })

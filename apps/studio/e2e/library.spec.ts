@@ -64,14 +64,7 @@ test('a 3D model shows by its picture and turns in the viewer', async ({ page },
       contentType: 'model/gltf-binary',
       ext: 'glb',
     }
-    // A local studio may still hold mesh jobs queued before: each is completed in turn.
-    for (;;) {
-      const jobId = await socket.nextOffer()
-      socket.send({ type: 'accept', jobId })
-      await studio.completeWith(worker, jobId, glb, '')
-      socket.send({ type: 'readyForMore' })
-      if (jobId === mesh.id) break
-    }
+    await studio.completeThrough(worker, socket, mesh.id, '', glb)
 
     await page.goto('/library?kind=model')
     const tile = page.getByRole('list', { name: 'Library' }).getByRole('link').first()
@@ -121,18 +114,9 @@ test('a picture shows as a tile by its small version and opens whole', async ({
       data: { prompt },
     })
     expect(started.ok(), await started.text()).toBe(true)
-    // A local studio may still hold jobs queued before: each is completed in turn until this one is in the library.
-    while (!(await listed())) {
-      const jobId = await socket.nextOffer()
-      socket.send({ type: 'accept', jobId })
-      await studio.completeWith(
-        worker,
-        jobId,
-        { bytes, contentType: 'image/png', ext: 'png' },
-        prompt,
-      )
-      socket.send({ type: 'readyForMore' })
-    }
+    const { image } = (await started.json()) as { image: { id: string } }
+    const picture = { bytes, contentType: 'image/png', ext: 'png' }
+    await studio.completeThrough(worker, socket, image.id, prompt, picture)
   } finally {
     socket.stop()
   }

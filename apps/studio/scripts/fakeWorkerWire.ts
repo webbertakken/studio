@@ -93,6 +93,13 @@ export function solidPng(
   ])
 }
 
+/** What a job is completed with when a caller has no file of its own. */
+const TEAL_SQUARE: FakeUpload = {
+  bytes: solidPng(64, [51, 170, 119]),
+  contentType: 'image/png',
+  ext: 'png',
+}
+
 const withTimeout = <T>(promise: Promise<T>, what: string): Promise<T> =>
   Promise.race([
     promise,
@@ -255,23 +262,19 @@ export const fakeWorkerStudio = (
 
   /**
    * Accept and complete every offer until the job's own: a local studio may still hold jobs queued
-   * before, and they are offered first.
+   * before, and they are offered first. Those keep their own words, so no one takes them for the job.
    */
   const completeThrough = async (
     worker: { readonly workerId: string; readonly authToken: string },
     socket: { readonly send: (value: unknown) => void; readonly nextOffer: () => Promise<string> },
     jobId: string,
     prompt: string,
+    upload: FakeUpload = TEAL_SQUARE,
   ): Promise<void> => {
     for (;;) {
       const offeredId = await socket.nextOffer()
       socket.send({ type: 'accept', jobId: offeredId })
-      await completeWith(
-        worker,
-        offeredId,
-        { bytes: solidPng(64, [51, 170, 119]), contentType: 'image/png', ext: 'png' },
-        prompt,
-      )
+      await completeWith(worker, offeredId, upload, offeredId === jobId ? prompt : '')
       socket.send({ type: 'readyForMore' })
       log(offeredId === jobId ? `completed ${jobId}` : `completed ${offeredId}, queued before`)
       if (offeredId === jobId) return
