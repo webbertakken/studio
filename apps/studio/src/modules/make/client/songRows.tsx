@@ -237,7 +237,7 @@ export const SongRow = ({
   const name = songName(song)
   const words = planWords(song.plan)
   return (
-    <li className="take song" data-current={playing === null ? undefined : 'true'}>
+    <li className="take" data-current={playing === null ? undefined : 'true'}>
       <SongCover song={song} />
       <div className="take-words">
         <p className="take-prompt song-title">{name}</p>

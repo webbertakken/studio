@@ -137,55 +137,6 @@
   cursor: pointer;
 }
 
-.jobs-resolved-switch {
-  position: relative;
-  width: max(36px, var(--target-min));
-  height: max(24px, var(--target-min));
-  margin: 0;
-  appearance: none;
-  border-radius: var(--rounded-pill);
-  cursor: pointer;
-}
-
-/* The track and its thumb: the thumb's place says on or off, the colour only repeats it. */
-.jobs-resolved-switch::before,
-.jobs-resolved-switch::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  border-radius: var(--rounded-pill);
-  transform: translateY(-50%);
-}
-
-.jobs-resolved-switch::before {
-  left: 0;
-  width: 36px;
-  height: 20px;
-  border: 1px solid var(--room-text-quiet);
-}
-
-.jobs-resolved-switch::after {
-  left: 4px;
-  width: 12px;
-  height: 12px;
-  background: var(--room-text-quiet);
-}
-
-.jobs-resolved-switch:checked::before {
-  border-color: var(--work-light);
-  background: var(--work-light);
-}
-
-.jobs-resolved-switch:checked::after {
-  left: 20px;
-  background: var(--work-light-ink);
-}
-
-.jobs-resolved-switch:focus-visible {
-  outline: 2px solid var(--work-light);
-  outline-offset: 2px;
-}
-
 .job-details {
   flex-basis: 100%;
   padding-left: calc(92px + var(--space-sm));
