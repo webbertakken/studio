@@ -207,6 +207,24 @@ const Segmented = <Id extends string | undefined>({
   </div>
 )
 
+/** One page on. At the end it does nothing; turned off, it would drop the focus of whoever walked there by keyboard. */
+const Step = ({
+  to,
+  onPage,
+  children,
+}: {
+  to: number | null
+  onPage: (page: number) => void
+  children: string
+}) => (
+  <Pill
+    aria-disabled={to === null || undefined}
+    onClick={to === null ? undefined : () => onPage(to)}
+  >
+    {children}
+  </Pill>
+)
+
 /** Where this page stands in all the jobs the filter counts, and the way to newer and older ones. */
 const Pages = ({
   page,
@@ -229,12 +247,12 @@ const Pages = ({
       </span>
       {total > JOBS_PER_PAGE || page > 1 ? (
         <span className="row-actions">
-          <Pill disabled={page === 1} onClick={() => onPage(page - 1)}>
+          <Step to={page > 1 ? page - 1 : null} onPage={onPage}>
             Newer
-          </Pill>
-          <Pill disabled={before + shown >= total} onClick={() => onPage(page + 1)}>
+          </Step>
+          <Step to={before + shown < total ? page + 1 : null} onPage={onPage}>
             Older
-          </Pill>
+          </Step>
         </span>
       ) : null}
     </nav>

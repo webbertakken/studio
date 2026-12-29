@@ -114,6 +114,15 @@ describe('Library', () => {
     )
   })
 
+  it('gives the focus back to the tile of the asset it closes', async () => {
+    await show({ items: [harbour, model], next: null }, { selected: 'model.m' })
+
+    await userEvent.click(screen.getByRole('link', { name: 'Close' }))
+
+    const tiles = within(screen.getByRole('list', { name: 'Library' })).getAllByRole('link')
+    expect(document.activeElement).toBe(tiles[1])
+  })
+
   it('is called by the first clause of its words, with every word in its facts', async () => {
     const prompt = 'A paper boat, folded from a map. It drifts on a calm lake at sunrise'
     await show(

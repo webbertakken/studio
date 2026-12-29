@@ -231,6 +231,21 @@ describe('Jobs', () => {
     expect(scrollTo).toHaveBeenCalled()
   })
 
+  it('keeps the focus on Older at the oldest jobs, where it asks for nothing', async () => {
+    const { onSearch } = renderJobs({
+      jobs: [job({})],
+      counts: [count({ jobs: 101 })],
+      search: { page: 2 },
+    })
+    const older = screen.getByRole('button', { name: 'Older' })
+
+    await userEvent.click(older)
+
+    expect(older.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(older)
+    expect(onSearch).not.toHaveBeenCalled()
+  })
+
   it('names a failed run’s reason and machine, and runs it again', async () => {
     const { api, onChanged } = renderJobs({ jobs: [failed()], counts: longQueue })
 

@@ -17,7 +17,8 @@ const Step = ({
     type="button"
     className="library-close"
     aria-label={label}
-    disabled={onStep === null}
+    // Turned off, it would drop the focus of whoever walked here by keyboard.
+    aria-disabled={onStep === null || undefined}
     onClick={onStep ?? undefined}
   >
     <Icon aria-hidden="true" className="inline-icon" />

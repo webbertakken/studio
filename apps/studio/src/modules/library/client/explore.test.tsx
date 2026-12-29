@@ -164,8 +164,13 @@ describe('Explore', () => {
   })
 
   it('has nowhere newer to go from the first stack', async () => {
-    await show(pageOf([fox, song]), { selected: 'picture.fox' })
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Newer' }).disabled).toBe(true)
+    const onOpen = vi.fn()
+    await show(pageOf([fox, song]), { selected: 'picture.fox', onOpen })
+    const newer = screen.getByRole('button', { name: 'Newer' })
+    expect(newer.getAttribute('aria-disabled')).toBe('true')
+    await userEvent.click(newer)
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(newer)
   })
 
   it('keeps the picture of a 3D model the first time it is shown, and hangs it on the wall', async () => {
