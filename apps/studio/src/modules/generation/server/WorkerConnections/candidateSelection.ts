@@ -6,7 +6,20 @@
  * The DO is the only authoritative caller; the helpers stay pure so
  * they can be exercised without the wrangler runtime.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import {
   graphicsJobs,
@@ -250,21 +263,40 @@ export function pickWorkerForJob(
 }
 
 /**
- * Find the oldest queued job the given worker can take, or `null` if
- * there is nothing for it to do.  Mirrors the SQL the old
- * `POST /workers/:id/claim` route ran, minus the CAS — the caller is
- * responsible for `claimJobForWorker` afterwards.
- */
-/**
  * Re-exports the drizzle-inferred row type so callers don't need to
  * cross the schema boundary.
  */
 export type QueuedJobRow = GraphicsJobRow
 
+/** The models a worker refused, as they order what it is offered next (worker-pool.md, "A worker short of memory"). */
+export type AskingOrder = {
+  /** It is offered no job of these for now. */
+  readonly notNow: readonly string[]
+  /** Jobs of these come after every other job, in this order. */
+  readonly last: readonly string[]
+}
+
+/** The order for a worker that refused nothing. */
+export const ANY_MODEL: AskingOrder = { notNow: [], last: [] }
+
+/** Sorts the jobs of the models in `last` behind all others, in its order. */
+const behindOthers = (last: readonly string[]): SQL[] => {
+  if (last.length === 0) return []
+  const turns = last.map((model, index) => sql`WHEN ${model} THEN ${index + 1}`)
+  return [sql`CASE ${graphicsJobs.model} ${sql.join(turns, sql` `)} ELSE 0 END`]
+}
+
+/**
+ * Find the job the given worker takes next, or `null` if there is
+ * nothing for it to do: the one that waited longest, jobs of a model
+ * it has just refused after all others.  The caller is responsible
+ * for `claimJobForWorker` afterwards.
+ */
+
 export async function findQueuedJobForWorker(
   database: GraphicsDatabase,
   capabilities: WorkerCapabilities,
-  withheldModels: readonly string[] = [],
+  asking: AskingOrder = ANY_MODEL,
   isLeftToOthersHere: (job: QueuedJobRow) => boolean = () => false,
 ): Promise<QueuedJobRow | null> {
   if (!isAvailableForWork(capabilities)) return null
@@ -284,12 +316,13 @@ export async function findQueuedJobForWorker(
         // returned above when kinds is empty.
         sqlInKinds(kinds),
         // In the query, so jobs of a withheld model never fill the scan and hide the ones behind them.
-        withheldModels.length === 0
+        asking.notNow.length === 0
           ? undefined
-          : or(isNull(graphicsJobs.model), notInArray(graphicsJobs.model, [...withheldModels])),
+          : or(isNull(graphicsJobs.model), notInArray(graphicsJobs.model, [...asking.notNow])),
       ),
     )
-    .orderBy(asc(graphicsJobs.updatedAt))
+    // In the query too, for the same reason.
+    .orderBy(...behindOthers(asking.last), asc(graphicsJobs.queuedAt))
     .limit(OFFER_SCAN_LIMIT)
     .all()
   return (
@@ -454,6 +487,7 @@ export async function releaseClaim(
       claimedBy: null,
       claimedAt: null,
       startedAt: null,
+      queuedAt: nowIso(),
       updatedAt: nowIso(),
     })
     .where(and(eq(graphicsJobs.gameId, args.gameId), eq(graphicsJobs.id, args.jobId)))

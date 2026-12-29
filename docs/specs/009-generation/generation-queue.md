@@ -70,6 +70,7 @@ Claiming, offering and failure handling are specified in [worker-pool.md](./work
   `retryAt` says until when, and no machine is offered it before then.
 - It waits 10 minutes, then an hour, then 6 hours (`RETRY_WAITS_MS`), three attempts each time. The twelfth failure
   is the last: `failed`. `attempts` counts on through the waits.
+- Each failed attempt puts it last [in line](./worker-pool.md#a-jobs-place-in-line).
 - While it waits it is `queued`, so whoever asked for it sees a job that waits, never a failure that later succeeds.
 - A machine that frees or heartbeats idle takes it once it is due; nothing has to wake it.
 - Jobs says when it is tried again, why it failed and on which machine; "Try now" queues it at once, Cancel ends it.

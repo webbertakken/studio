@@ -86,7 +86,7 @@ describe('a job one machine failed and another declines', () => {
 
   const offeredTo = async (workerId: string) =>
     (
-      await repository.findQueuedJobForWorker(capabilities(), [], (job) =>
+      await repository.findQueuedJobForWorker(capabilities(), ANY_MODEL, (job) =>
         isLeftToOthers([failing, declining], job, workerId, Date.now()),
       )
     )?.id ?? null
@@ -102,7 +102,7 @@ describe('a job one machine failed and another declines', () => {
       maxAttempts: 3,
     })
     await repository.claimJobForWorker({ ...JOB, workerId: 'w-2' })
-    await repository.requeueJob(JOB)
+    await repository.requeueJob({ ...JOB, place: 'kept' })
 
     expect(await offeredTo('w-1')).toBeNull()
     expect(await offeredTo('w-2')).toBe(JOB.jobId)

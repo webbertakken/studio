@@ -17,8 +17,8 @@ const queue = (id: string, model: string | null, queuedAt: string) =>
     .run()
 
 const offered = async (notNow: readonly string[]) =>
-  (await repository.findQueuedJobForWorker(capabilities(), { notNow, last: [] }, () => false))?.id ??
-  null
+  (await repository.findQueuedJobForWorker(capabilities(), { notNow, last: [] }, () => false))
+    ?.id ?? null
 
 beforeAll(async () => {
   studio = await startStudioWorker()

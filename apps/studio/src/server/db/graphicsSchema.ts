@@ -19,6 +19,8 @@ export const graphicsJobs = sqliteTable(
     updatedAt: text('updatedAt')
       .notNull()
       .default(sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`),
+    /** Since when it waits for its turn, which is its place in line (worker-pool.md, "A job's place in line"). */
+    queuedAt: text('queuedAt').default(sql`strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`),
     prompt: text('prompt'),
     generationMeta: text('generationMeta'),
     claimedBy: text('claimedBy'),

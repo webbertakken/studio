@@ -175,7 +175,7 @@ runtime answers `ping` with `pong` without waking the object.
   as an incident), never dispatched as an image job any engine may take.
 - **Worker to job.** `offerNextFor` runs on a `hello` that names no job, after every completion, failure or permanent
   reject, on `readyForMore`, and on any heartbeat that reports the worker idle while it holds no
-  reservation. It takes the oldest queued job (by `updatedAt`) the worker fits.
+  reservation. It takes the job the worker fits that has [waited longest](#a-jobs-place-in-line).
 - **Another try, another worker** (`isLeftToOthers`): a job remembers each worker it failed on, and when (`failedOn`). A
   worker is not offered a job it failed in the last 30 minutes while another connected worker, one the job did not fail
   on, could take it, now or once it is free (held, unavailable, too small or without the engine does not count). The
@@ -272,12 +272,27 @@ Workers without a reject `code` are classified by their reason text. Every state
 - The worker is offered no job of that model for a tenth of the time it has been short, one minute at most
   (`WAIT_SHARE`, `MOST_WAIT_MS`). So a job starts late by at most a tenth of its wait, and at first by nothing.
 - Meanwhile it is offered jobs of other models, however many of the short one stand before them.
+- Once it may be asked again, jobs of other models still come first (`AskingOrder`). Of several models it is short of,
+  the one refused longest ago is asked first. So a job it has room for never waits behind one it has not.
 - The shortage ends when the worker accepts a job of the model, reconnects, or refuses none for two minutes.
 - Each dispatch log names it ("short of memory for <model>"), and each refusal is traced with how long it has lasted.
 - A job another worker failed is still left to it: memory comes free, as a busy worker does.
 - Evidence: on 24 December 2026 four waiting jobs were offered on every heartbeat of two machines, 17,285 times, and
   refused for memory 17,257 times. Replayed under this rule, the 45,652 such refusals of 13 to 26 December come to
   4,539. Of the 15 jobs that found room again, 9 start as soon as before and the latest 55 s later.
+
+### A job's place in line
+
+- `queuedAt` says since when a job waits for its turn. The job that waited longest is next.
+- A job keeps its place when a machine turns it down (any `reject` that counts no attempt), when its machine is deleted
+  and when a studio restart lost [its claim](#stale-claims): none of these is the job's fault.
+- A job goes last when it is queued, when an attempt of it failed, when somebody retries it, and when its offer went
+  unanswered. A job that no machine can read would otherwise stand before all others for good.
+- A row without `queuedAt` was queued before the studio kept it, and goes first.
+- Brainstorming counts its "Waiting for a worker" from the same time.
+- Evidence: a refusal once put a job last, for every machine. On the evening of 28 December 2026 two machines that could
+  not take on work turned 105 of 154 jobs down, 1,166 times in all. Later jobs overtook 53, one was turned down 54 times,
+  and the longest wait was 594 s. Replayed in line, no job is overtaken and the longest wait is 445 s.
 
 ### A worker whose GPU is held
 
