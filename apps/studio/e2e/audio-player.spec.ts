@@ -80,7 +80,7 @@ test('songs play in order in the player at the bottom', async ({ page }, testInf
   await page.goto('/make?mode=music', { waitUntil: 'networkidle' })
   const bar = page.getByRole('region', { name: 'Now playing' })
   await expect(bar).toHaveCount(0)
-  await expect(page.locator('li.song audio')).toHaveCount(0)
+  await expect(page.locator('li:has(.song-title) audio')).toHaveCount(0)
   await page.getByRole('button', { name: `Play ${songs[0]?.title}` }).click()
   await expect(bar).toBeVisible()
   await expect(bar.getByText(songs[0]?.title ?? '')).toBeVisible()

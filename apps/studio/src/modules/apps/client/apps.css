@@ -126,6 +126,29 @@
   margin: 0;
 }
 
+/* Who may install an app: each name with its switch before it, one target together. */
+.app-offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.app-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.app-offer > .switch {
+  flex: none;
+}
+
 .app-secret {
   display: flex;
   flex-direction: column;

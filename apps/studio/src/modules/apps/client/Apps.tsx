@@ -74,15 +74,18 @@ const WhoMayInstall = ({
   const people = members.filter((person) => person.role !== 'owner')
   const allowed = new Set(app.allowedMembers ?? [])
   return (
-    <fieldset className="app-people" aria-label={`Who may install ${app.name}`}>
+    <fieldset className="app-offers" aria-label={`Who may install ${app.name}`}>
       <legend className="type-label">Who may install it</legend>
       {people.length === 0 ? (
         <p className="quiet type-label">Invite people to the team to offer it to them.</p>
       ) : (
         people.map((person) => (
-          <label key={person.id} className="app-person">
+          <label key={person.id} className="app-offer">
             <input
+              className="switch"
               type="checkbox"
+              role="switch"
+              aria-checked={allowed.has(person.id)}
               checked={allowed.has(person.id)}
               disabled={busy}
               onChange={(event) => onChange(person.id, event.target.checked)}

@@ -134,7 +134,7 @@ describe('Apps', () => {
     )
     const who = screen.getByRole('group', { name: 'Who may install Minis' })
     expect(within(who).queryByLabelText('Webber')).toBeNull()
-    expect(within(who).getByLabelText<HTMLInputElement>('Kai').checked).toBe(true)
+    expect(within(who).getByRole<HTMLInputElement>('switch', { name: 'Kai' }).checked).toBe(true)
     await userEvent.click(within(who).getByLabelText('Fish'))
     expect(api.allow).toHaveBeenCalledWith('minis', 'u2')
     await userEvent.click(within(who).getByLabelText('Kai'))

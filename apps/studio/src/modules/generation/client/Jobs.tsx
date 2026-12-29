@@ -312,7 +312,7 @@ export const Jobs = ({
         <span className="jobs-resolved">
           <input
             id={resolvedId}
-            className="jobs-resolved-switch"
+            className="switch"
             type="checkbox"
             role="switch"
             aria-checked={showResolved}
