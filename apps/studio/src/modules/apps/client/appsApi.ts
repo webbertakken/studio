@@ -7,17 +7,12 @@ import {
   rotatedSecretSchema,
 } from '../../../shared/apps'
 import { pageSchema } from '../../../shared/team'
-import { telemetry } from '../../../shared/telemetry'
 
-/** The apps for the shell; the shell still draws when they cannot be read, without them. */
+/** The apps for the shell. */
 export const loadApps = async () => {
   const result = await callApi('/apps', pageSchema(appViewSchema))
-  if (result.ok) return result.value.items
-  telemetry.degraded('apps', 'connected apps could not be read; the shell shows none', {
-    status: result.status,
-    code: result.error.code,
-  })
-  return []
+  if (!result.ok) throw new Error(result.error.error)
+  return { apps: result.value.items }
 }
 
 export const appsApi = {

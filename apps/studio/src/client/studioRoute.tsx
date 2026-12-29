@@ -4,13 +4,14 @@ import { createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-
 import { loadApps } from '../modules/apps/client/appsApi'
 import { Shell } from '../shell/Shell'
 import { ToastProvider } from '../shell/toasts'
+import { BehindNotice } from './BehindNotice'
 import { Profile } from './Profile'
 import { NotFound } from './screens/NotFound'
 import { Unreachable } from './screens/Unreachable'
-import { loadMe } from './session'
+import { pageReads, signedIn } from './session'
 
 export const rootRoute = createRootRoute({
-  beforeLoad: async () => ({ me: await loadMe() }),
+  beforeLoad: async () => ({ me: await signedIn.me() }),
   component: Outlet,
   notFoundComponent: NotFound,
   errorComponent: Unreachable,
@@ -23,14 +24,15 @@ export const studioRoute = createRoute({
     if (!context.me) throw redirect({ to: '/sign-in', replace: location.pathname === '/' })
     return { me: context.me }
   },
-  // The apps the shell lists change rarely: read once, again after a change in Settings.
-  loader: async () => ({ apps: await loadApps() }),
+  // The apps the shell lists change rarely: read once, again after a change in Settings. The shell draws without them.
+  loader: pageReads.steady(loadApps, { of: () => 'apps', otherwise: { apps: [] } }),
   staleTime: Infinity,
   component: function StudioLayout() {
     const { me } = studioRoute.useRouteContext()
     const { apps } = studioRoute.useLoaderData()
     return (
       <ToastProvider>
+        <BehindNotice />
         <Shell profile={<Profile me={me} />} apps={apps}>
           <Outlet />
         </Shell>
