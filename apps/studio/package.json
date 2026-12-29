@@ -12,7 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "cf d1 migrations apply d513ca5a-e4da-4bfd-a109-016294bac307",
     "db:migrate:local": "yarn db:migrate --local",
-    "e2e": "playwright test",
+    "e2e": "playwright test --workers=1",
     "scan:build": "node scripts/scan-build.ts",
     "failures": "node scripts/failures.ts",
     "worker-logs": "node scripts/worker-logs.ts",
