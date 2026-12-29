@@ -17,8 +17,10 @@ import { nowIso } from '../routes/timestamps'
 import { ingestLogs } from '../workerLogStore'
 import {
   claimJobForWorker,
+  claimOn,
   findQueuedJobForWorker,
   giveClaimBack,
+  noteClaimOver,
   releaseClaim,
   settleStaleClaimsHeldBy,
   type AskingOrder,
@@ -91,7 +93,12 @@ export type WorkerConnectionsRepository = {
    * queued against one busy worker (e.g. "generate all" with a slow model). A job turned down keeps
    * its place in line; one whose offer went unanswered goes last, so it never blocks the others.
    */
-  requeueJob(args: { jobId: string; gameId: string; place: 'kept' | 'last' }): Promise<void>
+  requeueJob(args: {
+    jobId: string
+    gameId: string
+    workerId: string
+    place: 'kept' | 'last'
+  }): Promise<void>
 
   /** Mark the job `done` and count it in `workerId`'s contribution, in one batch. */
   markJobDoneJson(args: {
@@ -212,8 +219,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
       return releaseClaim(database, args)
     },
 
-    async requeueJob({ jobId, gameId, place }) {
-      await database
+    async requeueJob({ place, ...claim }) {
+      const requeued = await database
         .update(graphicsJobs)
         .set({
           status: 'queued',
@@ -223,8 +230,9 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
           ...(place === 'last' ? { queuedAt: nowIso() } : {}),
           updatedAt: nowIso(),
         })
-        .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))
+        .where(claimOn(claim))
         .run()
+      noteClaimOver(requeued, claim)
     },
 
     async markJobDoneJson({ workerId, jobId, gameId, resultJson, prompt }) {
@@ -247,7 +255,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
 
     async failJob({ jobId, gameId, workerId, error, retryable, previousAttempts, maxAttempts }) {
       const now = Date.now()
-      await database
+      const job = and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId))
+      const failed = await database
         .update(graphicsJobs)
         .set({
           ...nextTry({ gameId, previousAttempts, maxAttempts, retryable, now }),
@@ -259,8 +268,9 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
           queuedAt: nowIso(),
           updatedAt: nowIso(),
         })
-        .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId)))
+        .where(workerId === undefined ? job : claimOn({ jobId, gameId, workerId }))
         .run()
+      if (workerId !== undefined) noteClaimOver(failed, { jobId, workerId })
     },
 
     async recordJobProgress({ jobId, gameId, workerId, progressJson }) {

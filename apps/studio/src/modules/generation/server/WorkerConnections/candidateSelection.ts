@@ -27,6 +27,7 @@ import {
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
 import { storedRecord } from '../../../../shared/storedJson'
+import { telemetry } from '../../../../shared/telemetry'
 import { MOST_LOSSES, nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
@@ -374,6 +375,21 @@ export async function claimJobForWorker(
   return result.meta.changes === 1
 }
 
+/** The jobs `workerId` makes now; a finished job keeps the name of its worker and is none of them. */
+const heldBy = (workerId: string): SQL | undefined =>
+  and(eq(graphicsJobs.claimedBy, workerId), inArray(graphicsJobs.status, ['claimed', 'running']))
+
+/**
+ * The job while `workerId` makes it (worker-pool.md, "A claim that is over"). A worker's result arrives over HTTP, so
+ * its session may hold a job that is finished, or that another worker makes by now: neither is the session's to give up.
+ */
+export const claimOn = (claim: { jobId: string; gameId: string; workerId: string }) =>
+  and(
+    eq(graphicsJobs.id, claim.jobId),
+    eq(graphicsJobs.gameId, claim.gameId),
+    heldBy(claim.workerId),
+  )
+
 /**
  * Give `workerId` back its claim on a job it still runs after its socket dropped (worker-pool.md,
  * "A job in flight across a reconnect"): one the row still holds, or one the drop released and
@@ -394,13 +410,7 @@ export async function giveClaimBack(
   const [standing] = await database
     .select(held)
     .from(graphicsJobs)
-    .where(
-      and(
-        eq(graphicsJobs.id, jobId),
-        eq(graphicsJobs.claimedBy, workerId),
-        inArray(graphicsJobs.status, ['claimed', 'running']),
-      ),
-    )
+    .where(and(eq(graphicsJobs.id, jobId), heldBy(workerId)))
   const [claim] =
     standing === undefined
       ? await database
@@ -439,6 +449,16 @@ export async function giveClaimBack(
   return model === null ? rest : { ...rest, model }
 }
 
+/** Says in the log that a worker gave a job up that was no longer its; nothing was written then. */
+export const noteClaimOver = (
+  { meta }: { meta: { changes: number } },
+  claim: { jobId: string; workerId: string },
+): void => {
+  if (meta.changes > 0) return
+  const { jobId, workerId } = claim
+  telemetry.trace('queue', 'a claim given up was over already', { jobId, workerId })
+}
+
 /** What a job says that ended because machines went away with it. */
 const LOST_TOO_OFTEN =
   'Twice a machine went away while it made this, so no other machine gets it by itself. Retry starts it anew.'
@@ -457,7 +477,8 @@ const lossesOf = async (
 
 /**
  * Release a claim back to `queued` (so another worker can pick it up, at once or later), or to
- * `failed` when it had its last try, or cost a second machine its program (`nextTry`).
+ * `failed` when it had its last try, or cost a second machine its program (`nextTry`). A claim that
+ * is over stays as it is (`claimOn`).
  *
  * Used when a connected worker drops mid-job, rejects an offer, or
  * fails with `retryable=true`.
@@ -477,7 +498,7 @@ export async function releaseClaim(
 ): Promise<void> {
   const now = Date.now()
   const losses = args.isLost ? (await lossesOf(database, args)) + 1 : 0
-  await database
+  const released = await database
     .update(graphicsJobs)
     .set({
       ...nextTry({ ...args, retryable: true, losses, now }),
@@ -490,8 +511,9 @@ export async function releaseClaim(
       queuedAt: nowIso(),
       updatedAt: nowIso(),
     })
-    .where(and(eq(graphicsJobs.gameId, args.gameId), eq(graphicsJobs.id, args.jobId)))
+    .where(claimOn(args))
     .run()
+  noteClaimOver(released, args)
 }
 
 /**
@@ -512,12 +534,7 @@ export async function releaseClaimsHeldBy(
       startedAt: null,
       updatedAt: nowIso(),
     })
-    .where(
-      and(
-        eq(graphicsJobs.claimedBy, workerId),
-        inArray(graphicsJobs.status, ['claimed', 'running']),
-      ),
-    )
+    .where(heldBy(workerId))
     .returning({
       jobId: graphicsJobs.id,
       gameId: graphicsJobs.gameId,
@@ -555,17 +572,13 @@ export async function settleStaleClaimsHeldBy(
 ): Promise<{ requeued: QueuedJobNotice[]; failed: string[] }> {
   const graceCutoff = new Date(now - STALE_CLAIM_GRACE_MS).toISOString()
   const requeueCutoff = new Date(now - STALE_CLAIM_REQUEUE_MAX_AGE_MS).toISOString()
-  const heldBy = and(
-    eq(graphicsJobs.claimedBy, workerId),
-    inArray(graphicsJobs.status, ['claimed', 'running']),
-  )
   const unclaimed = { claimedBy: null, claimedAt: null, startedAt: null, updatedAt: nowIso() }
   const requeued = await database
     .update(graphicsJobs)
     .set({ ...unclaimed, status: 'queued' })
     .where(
       and(
-        heldBy,
+        heldBy(workerId),
         gte(graphicsJobs.claimedAt, requeueCutoff),
         lt(graphicsJobs.claimedAt, graceCutoff),
       ),
@@ -583,7 +596,10 @@ export async function settleStaleClaimsHeldBy(
     .update(graphicsJobs)
     .set({ ...unclaimed, status: 'failed', lastError: STALE_CLAIM_ERROR })
     .where(
-      and(heldBy, or(isNull(graphicsJobs.claimedAt), lt(graphicsJobs.claimedAt, requeueCutoff))),
+      and(
+        heldBy(workerId),
+        or(isNull(graphicsJobs.claimedAt), lt(graphicsJobs.claimedAt, requeueCutoff)),
+      ),
     )
     .returning({ jobId: graphicsJobs.id })
   return {

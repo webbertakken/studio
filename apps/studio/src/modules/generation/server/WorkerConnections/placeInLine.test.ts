@@ -47,15 +47,30 @@ describe('the place in line of a job that comes back', () => {
   })
 
   it('is kept when a machine turned it down, however often', async () => {
-    await repository.requeueJob({ jobId: 'first', gameId: GAME, place: 'kept' })
+    await repository.requeueJob({
+      jobId: 'first',
+      gameId: GAME,
+      workerId: 'small-machine',
+      place: 'kept',
+    })
     await claim('first')
-    await repository.requeueJob({ jobId: 'first', gameId: GAME, place: 'kept' })
+    await repository.requeueJob({
+      jobId: 'first',
+      gameId: GAME,
+      workerId: 'small-machine',
+      place: 'kept',
+    })
 
     expect(await offered()).toBe('first')
   })
 
   it('is lost when its offer went unanswered', async () => {
-    await repository.requeueJob({ jobId: 'first', gameId: GAME, place: 'last' })
+    await repository.requeueJob({
+      jobId: 'first',
+      gameId: GAME,
+      workerId: 'small-machine',
+      place: 'last',
+    })
 
     expect(await offered()).toBe('second')
   })

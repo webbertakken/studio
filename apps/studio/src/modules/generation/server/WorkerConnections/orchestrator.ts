@@ -432,6 +432,7 @@ export class WorkerConnectionsOrchestrator {
       await this.repo.requeueJob({
         jobId: holding.jobId,
         gameId: holding.gameId,
+        workerId: session.workerId,
         place: 'last',
       })
       const freed = await this.dispatch.endJob(session.workerId, holding.jobId)
@@ -517,7 +518,8 @@ export class WorkerConnectionsOrchestrator {
       // attempt, and do NOT immediately re-offer: re-offering would spin against the still-busy
       // worker and burn every queued job's attempts. The worker pulls the queue again when it goes
       // idle (notifyJobCompleted / the idle-heartbeat self-heal).
-      await this.repo.requeueJob({ jobId, gameId, place: 'kept' })
+      const { workerId } = session
+      await this.repo.requeueJob({ jobId, gameId, workerId, place: 'kept' })
       await this.dispatch.endJob(session.workerId, jobId)
       return
     }

@@ -96,15 +96,17 @@ describe('the machine that is back with the job it seemed to have lost', () => {
   it.each<[string, () => Promise<unknown>]>([
     [
       'failed for a reason of its own',
-      () =>
-        repository.failJob({
+      async () => {
+        await repository.claimJobForWorker({ ...JOB, workerId: 'w-1' })
+        await repository.failJob({
           ...JOB,
           workerId: 'w-1',
           error: 'no such model',
           retryable: false,
           previousAttempts: 1,
           maxAttempts: 3,
-        }),
+        })
+      },
     ],
     [
       'ended with another machine',
