@@ -10,9 +10,14 @@ import {
 import { act, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { NotFound } from '../client/screens/NotFound'
+import { Unreachable } from '../client/screens/Unreachable'
 import { Shell } from './Shell'
 
-const root = createRootRoute({ component: Outlet, notFoundComponent: NotFound })
+const root = createRootRoute({
+  component: Outlet,
+  notFoundComponent: NotFound,
+  errorComponent: Unreachable,
+})
 const studio = createRoute({
   getParentRoute: () => root,
   id: 'studio',
@@ -41,6 +46,12 @@ const routeTree = root.addChildren([
       loader: () => ({ pageTitle: 'Puzzles' }),
     }),
     createRoute({ getParentRoute: () => studio, path: '/untitled' }),
+    createRoute({
+      getParentRoute: () => studio,
+      path: '/jobs',
+      staticData: { title: 'Jobs' },
+      loader: () => Promise.reject(new Error('the studio is down')),
+    }),
   ]),
 ])
 
@@ -60,6 +71,7 @@ describe('Shell', () => {
     ['/library', 'Library · Studio'],
     ['/apps/minis/puzzles', 'Puzzles · Studio'],
     ['/untitled', 'Studio'],
+    ['/jobs', 'Not reached · Studio'],
   ])('names the tab at %s "%s"', async (path, name) => {
     await openAt(path)
 
