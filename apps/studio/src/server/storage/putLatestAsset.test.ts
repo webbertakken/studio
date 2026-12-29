@@ -4,7 +4,7 @@ import { webpOf } from '../test/mediaBytes'
 import { putLatestAsset } from './putLatestAsset'
 
 describe('putLatestAsset', () => {
-  it('writes the latest object only, once (asset-storage.md, Unversioned games)', async () => {
+  it('writes the latest object only, once (generation-queue.md, Completion)', async () => {
     const put = vi.fn(async () => ({}))
     const key = await putLatestAsset({ put } as unknown as R2Bucket, {
       game: 'brainstorm',

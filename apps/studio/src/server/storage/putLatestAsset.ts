@@ -1,8 +1,8 @@
 /**
- * One unversioned R2 write (docs/specs/015-studio/asset-storage.md, "Unversioned games"): the
+ * One unversioned R2 write (docs/specs/009-generation/generation-queue.md, "Completion"): the
  * asset's `latest` object and nothing else, no versions and no `_meta.json`. For games whose assets
  * are made once and never rolled back (Brainstorming's pictures), so a completion stores a picture
- * with one put instead of `uploadAsset`'s five calls in a row.
+ * with one put instead of `uploadAsset`'s three waits in a row.
  */
 import { admitAsset, type IncomingAsset } from './admitAsset'
 import { buildLatestKey } from './assetPath'

@@ -4,7 +4,7 @@
  * `currentVersion` back), updates `latest`, and records the version in _meta.json.
  */
 import { admitAsset, type IncomingAsset } from './admitAsset'
-import { getAssetMeta, nextUnusedVersion, recordVersion, updateAssetMeta } from './assetMeta'
+import { nextUnusedVersion, readAssetMeta, recordVersion, updateAssetMeta } from './assetMeta'
 import { buildVersionedKey, buildLatestKey } from './assetPath'
 import { retryTransientR2Op } from './retryTransientR2Op'
 
@@ -55,24 +55,27 @@ export const uploadAsset = async (
   const contentType = admitAsset(params)
   const { game, type, name, data, ext, createdBy } = params
 
-  // Write the versioned copy and the stable `latest` alias straight from the source bytes, avoiding
-  // the old copy-via-get path (put versioned -> get versioned -> put latest) that read a hot,
-  // just-written key and triggered R2 "simultaneous reads on the same object" (10058).
-  const existingMeta = await getAssetMeta(bucket, game, type, name)
-  const { version, versionedKey } = await claimVersion(
-    bucket,
-    params,
-    contentType,
-    nextUnusedVersion(existingMeta),
-  )
+  // A worker holds its next job until its last result is stored, so every wait here idles a GPU.
+  const read = await readAssetMeta(bucket, game, type, name)
 
+  // Both files come straight from the source bytes: reading a key that was just written makes R2
+  // refuse "simultaneous reads on the same object" (10058).
   const latestKey = buildLatestKey(game, type, name, ext)
-  await retryTransientR2Op(() => bucket.put(latestKey, data, { httpMetadata: { contentType } }), {
-    label: `put ${latestKey}`,
-  })
+  const [{ version, versionedKey }] = await Promise.all([
+    claimVersion(bucket, params, contentType, nextUnusedVersion(read.meta)),
+    retryTransientR2Op(() => bucket.put(latestKey, data, { httpMetadata: { contentType } }), {
+      label: `put ${latestKey}`,
+    }),
+  ])
 
-  await updateAssetMeta(bucket, game, type, name, (existing) =>
-    recordVersion(existing, version, createdBy),
+  // Last, so a recorded version always has its files.
+  await updateAssetMeta(
+    bucket,
+    game,
+    type,
+    name,
+    (existing) => recordVersion(existing, version, createdBy),
+    read,
   )
 
   return { version, versionedKey, latestKey }

@@ -84,7 +84,7 @@ async function generationMetaRefusal(
 /**
  * Store a finished job's file; answers how long the storage took. A game whose assets are made
  * once (Brainstorming) stores one `latest` object with one put; every other game keeps its
- * versions (asset-storage.md, "Unversioned games").
+ * versions (generation-queue.md, "Completion").
  */
 async function storeResult(
   bucket: R2Bucket,
