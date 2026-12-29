@@ -288,11 +288,13 @@ Workers without a reject `code` are classified by their reason text. Every state
   and when a studio restart lost [its claim](#stale-claims): none of these is the job's fault.
 - A job goes last when it is queued, when an attempt of it failed, when somebody retries it, and when its offer went
   unanswered. A job that no machine can read would otherwise stand before all others for good.
+- While one machine weighs a job, another that comes free takes the next one. The job then slips one turn, never to the
+  back.
 - A row without `queuedAt` was queued before the studio kept it, and goes first.
 - Brainstorming counts its "Waiting for a worker" from the same time.
-- Evidence: a refusal once put a job last, for every machine. On the evening of 28 December 2026 two machines that could
-  not take on work turned 105 of 154 jobs down, 1,166 times in all. Later jobs overtook 53, one was turned down 54 times,
-  and the longest wait was 594 s. Replayed in line, no job is overtaken and the longest wait is 445 s.
+- Evidence: a refusal once put a job last, for every machine. On the evening of 28 December 2026 machines without room
+  turned 105 of 154 jobs down, 1,166 times in all. Later jobs overtook 53, one was turned down 54 times, and the longest
+  wait was 594 s. Replayed in line, the longest wait is 445 s and 12 jobs instead of 17 wait over five minutes.
 
 ### A worker whose GPU is held
 
