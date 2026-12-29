@@ -8,7 +8,10 @@ export type ApiResult<Value> =
   | { readonly ok: true; readonly value: Value }
   | { readonly ok: false; readonly status: number; readonly error: ApiErrorBody }
 
-const UNREACHABLE: ApiErrorBody = { error: 'The studio could not be reached', code: 'unavailable' }
+export const UNREACHABLE: ApiErrorBody = {
+  error: 'The studio could not be reached',
+  code: 'unavailable',
+}
 const MALFORMED: ApiErrorBody = {
   error: 'The studio answered something unexpected',
   code: 'internal',

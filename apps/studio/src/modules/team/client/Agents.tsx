@@ -1,9 +1,10 @@
 // Agents, in Settings (information-architecture.md, Jobs, Machines, Models, Settings): an agent's
 // sign-in waits here by its code (the CLI links to /agents?code=) for a person to let it in or
 // turn it away; the tokens agents hold are rows a person revokes.
-import { useId, useState } from 'react'
-import { type ApiResult, callDecoded } from '../../../client/api'
+import { useId } from 'react'
+import { callDecoded } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
+import { useSettle } from '../../../client/useSettle'
 import { Pill, SectionHeading } from '../../../design/controls'
 import type {
   AgentLoginStatus,
@@ -66,19 +67,6 @@ type AgentsProps = {
   readonly api: AgentsApi
   readonly onChanged: () => Promise<void>
   readonly now?: Date
-}
-
-const useSettle = (onChanged: () => Promise<void>) => {
-  const [refusal, setRefusal] = useState<string | undefined>()
-  const [busy, setBusy] = useState(false)
-  const settle = async (call: () => Promise<ApiResult<unknown>>) => {
-    setBusy(true)
-    const result = await call()
-    setBusy(false)
-    setRefusal(result.ok ? undefined : result.error.error)
-    if (result.ok) await onChanged()
-  }
-  return { refusal, busy, settle }
 }
 
 const LoginRow = ({

@@ -2,7 +2,7 @@
 // read in order (Directions) or as angles (Gallery), with the pins and saved resources kept beside it.
 import { Link } from '@tanstack/react-router'
 import { Pin, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ago } from '../../../client/time'
 import { Composer, type ComposerRefusal, Pill, StateWord } from '../../../design/controls'
 import { REFUSAL_SENTENCES } from '../../../shared/brainstorm/refusals'
@@ -13,6 +13,7 @@ import {
   PICTURE_STYLE_IDS,
   type PictureStyle,
 } from '../../../shared/types/brainstorm'
+import { useToast } from '../../../shell/toasts'
 import { type BrainstormApi, refusalOf, sentenceOf } from './brainstormApi'
 import { exploreTextOf, PictureDialog } from './parts'
 import { useQueryView } from './useQueryView'
@@ -48,6 +49,19 @@ export const BrainstormList = ({
 }) => {
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
   const [removing, setRemoving] = useState<string | null>(null)
+  const [removal, setRemoval] = useState<{ readonly busy: boolean; readonly why?: string }>()
+  const remove = async (id: string) => {
+    setRemoval({ busy: true })
+    try {
+      await api.remove(id)
+    } catch (error) {
+      setRemoval({ busy: false, why: composerRefusalOf(error).message })
+      return
+    }
+    setRemoval(undefined)
+    setRemoving(null)
+    await onRemoved()
+  }
   return (
     <div className="brainstorm-list">
       <Composer
@@ -86,21 +100,29 @@ export const BrainstormList = ({
                   <Pill
                     variant="secondary"
                     icon={Trash2}
-                    onClick={() =>
-                      void api.remove(brainstorm.id).then(() => {
-                        setRemoving(null)
-                        return onRemoved()
-                      })
-                    }
+                    disabled={removal?.busy ?? false}
+                    onClick={() => void remove(brainstorm.id)}
                   >
                     Remove for good
                   </Pill>
                   <Pill variant="quiet" onClick={() => setRemoving(null)}>
                     Keep
                   </Pill>
+                  {removal?.why === undefined ? null : (
+                    <span className="row-refusal" role="alert">
+                      {removal.why}
+                    </span>
+                  )}
                 </span>
               ) : (
-                <Pill variant="quiet" icon={Trash2} onClick={() => setRemoving(brainstorm.id)}>
+                <Pill
+                  variant="quiet"
+                  icon={Trash2}
+                  onClick={() => {
+                    setRemoval(undefined)
+                    setRemoving(brainstorm.id)
+                  }}
+                >
                   <span className="visually-hidden">Remove {brainstorm.title}</span>
                 </Pill>
               )}
@@ -135,7 +157,12 @@ export const BrainstormCanvas = ({
   })
   const [opened, setOpened] = useState<BrainstormPicture | null>(null)
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
-  const [said, setSaid] = useState('')
+  const [unsaved, setUnsaved] = useState<string | undefined>()
+  const notify = useToast()
+  const openedNow = useRef(opened)
+  useEffect(() => {
+    openedNow.current = opened
+  }, [opened])
   const view = canvas.view
   const ask = async (parentId: string, text: string) => {
     try {
@@ -152,19 +179,42 @@ export const BrainstormCanvas = ({
     const existing = detail.saved.find((each) =>
       each.kind === 'picture' ? each.picture.id === id : each.idea.id === id,
     )
+    if (saved && existing) await api.unsave(existing.id)
+    else if (!saved) await api.save(detail.id, kind, id)
+    await Promise.all([onDetailChanged(), canvas.reread()])
+  }
+  const keepOpened = async (picture: BrainstormPicture) => {
+    setUnsaved(undefined)
+    setOpened({ ...picture, saved: !picture.saved })
     try {
-      if (saved && existing) await api.unsave(existing.id)
-      else if (!saved) await api.save(detail.id, kind, id)
-      await Promise.all([onDetailChanged(), canvas.reread()])
+      await keep('picture', picture.id, picture.saved)
     } catch (error) {
-      setSaid(composerRefusalOf(error).message)
+      if (openedNow.current?.id !== picture.id) throw error
+      setOpened(picture)
+      setUnsaved(composerRefusalOf(error).message)
     }
   }
+  /** A press on the canvas can stand far from the top, so a toast says that it failed. */
+  const attempt = async (press: () => Promise<unknown>) => {
+    try {
+      await press()
+    } catch (error) {
+      notify({ level: 'error', message: composerRefusalOf(error).message })
+    }
+  }
+  const change = (call: () => Promise<unknown>) =>
+    void attempt(async () => {
+      await call()
+      await onDetailChanged()
+    })
   const actions: CanvasActions = {
     onChoose: (id) => onMove({ q: id }),
-    onOpen: setOpened,
-    onMake: (id) => void canvas.makePicture(id),
-    onSaveIdea: (idea) => void keep('idea', idea.id, idea.saved),
+    onOpen: (picture) => {
+      setUnsaved(undefined)
+      setOpened(picture)
+    },
+    onMake: (id) => void attempt(() => canvas.makePicture(id)),
+    onSaveIdea: (idea) => void attempt(() => keep('idea', idea.id, idea.saved)),
     onExploreIdea: (idea) => void ask(idea.queryId, exploreTextOf(idea)),
   }
   return (
@@ -210,7 +260,7 @@ export const BrainstormCanvas = ({
               value={detail.pictureStyle}
               onChange={(event) => {
                 const style = PICTURE_STYLE_IDS.find((each) => each === event.target.value)
-                if (style) void api.change(detail.id, { pictureStyle: style }).then(onDetailChanged)
+                if (style) change(() => api.change(detail.id, { pictureStyle: style }))
               }}
             >
               {PICTURE_STYLE_IDS.map((style) => (
@@ -223,12 +273,7 @@ export const BrainstormCanvas = ({
           <Pill
             variant="quiet"
             icon={Pin}
-            onClick={() =>
-              void api
-                .pin(detail.id, queryId, shownView)
-                .then(onDetailChanged)
-                .catch((error: unknown) => setSaid(composerRefusalOf(error).message))
-            }
+            onClick={() => change(() => api.pin(detail.id, queryId, shownView))}
           >
             Pin this view
           </Pill>
@@ -241,7 +286,7 @@ export const BrainstormCanvas = ({
           onSubmit={(text) => ask(queryId, text)}
         />
         <output className="visually-hidden" aria-live="polite">
-          {said || canvas.announcement}
+          {canvas.announcement}
         </output>
         {canvas.waitingForWorker ? (
           <p className="quiet type-label">
@@ -259,9 +304,7 @@ export const BrainstormCanvas = ({
             actions={actions}
             refusal={canvas.refusalOf({ queryId, part: 'gallery' })}
             onRetry={() => void canvas.retry({ queryId, part: 'gallery' })}
-            onAngles={(count) =>
-              void api.change(detail.id, { galleryAngles: count }).then(onDetailChanged)
-            }
+            onAngles={(count) => change(() => api.change(detail.id, { galleryAngles: count }))}
           />
         ) : (
           <Directions
@@ -276,17 +319,15 @@ export const BrainstormCanvas = ({
       </div>
       <Kept
         detail={detail}
-        api={api}
         onPin={(q, each) => onMove({ q, view: each })}
-        onChanged={onDetailChanged}
+        onUnpin={(pinId) => change(() => api.unpin(pinId))}
+        onUnsave={(savedId) => change(() => api.unsave(savedId))}
       />
       <PictureDialog
         picture={opened}
+        refusal={unsaved}
         onClose={() => setOpened(null)}
-        onSave={(picture) => {
-          setOpened({ ...picture, saved: !picture.saved })
-          void keep('picture', picture.id, picture.saved)
-        }}
+        onSave={(picture) => void attempt(() => keepOpened(picture))}
         onExplore={(picture) => {
           setOpened(null)
           void ask(queryId, picture.direction)

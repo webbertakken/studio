@@ -9,7 +9,7 @@ test('an invite takes a new member from the link to Home', async ({ page, browse
   await page.goto('/settings')
   const email = `e2e-${Date.now()}@studio.test`
   await page.getByLabel('E-mail').fill(email)
-  await page.getByRole('button', { name: 'Invite' }).click()
+  await page.getByRole('button', { name: 'Invite', exact: true }).click()
   const link = (await page.locator('.invite-link-url').textContent()) ?? ''
   expect(link).toMatch(/\/invite\//)
   await expect(page.getByText(email).first()).toBeVisible()

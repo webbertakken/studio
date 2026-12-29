@@ -3,7 +3,7 @@
 // secret is shown once, with Copy. Members read the approved apps.
 import { type FormEvent, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
-import { Pill, SectionHeading } from '../../../design/controls'
+import { CopyPill, Pill, SectionHeading } from '../../../design/controls'
 import type { AppView } from '../../../shared/apps'
 import type { Me, Member } from '../../../shared/team'
 import type { AppsApi } from './appsApi'
@@ -41,34 +41,23 @@ type AppsProps = {
   readonly onChanged: () => Promise<void>
 }
 
-const SecretOnce = ({ secret, onDone }: { secret: string; onDone: () => void }) => {
-  const [copied, setCopied] = useState(false)
-  return (
-    <output className="app-secret" aria-label="Signing secret">
-      <p>
-        The app’s signing secret. It verifies the studio’s deliveries; store it in the app now, it
-        is shown only this once.
-      </p>
-      <code className="app-secret-value">{secret}</code>
-      <span className="row-actions">
-        <Pill
-          variant="primary"
-          onClick={() =>
-            void navigator.clipboard.writeText(secret).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }
-        >
-          {copied ? 'Copied' : 'Copy secret'}
-        </Pill>
-        <Pill variant="quiet" onClick={onDone}>
-          Done
-        </Pill>
-      </span>
-    </output>
-  )
-}
+const SecretOnce = ({ secret, onDone }: { secret: string; onDone: () => void }) => (
+  <output className="app-secret" aria-label="Signing secret">
+    <p>
+      The app’s signing secret. It verifies the studio’s deliveries; store it in the app now, it is
+      shown only this once.
+    </p>
+    <code className="app-secret-value">{secret}</code>
+    <span className="row-actions">
+      <CopyPill text={secret} variant="primary">
+        Copy secret
+      </CopyPill>
+      <Pill variant="quiet" onClick={onDone}>
+        Done
+      </Pill>
+    </span>
+  </output>
+)
 
 /** The owner offers an approved app to people, one switch each; the owner needs no offer. */
 const WhoMayInstall = ({

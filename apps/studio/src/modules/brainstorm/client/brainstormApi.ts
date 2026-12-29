@@ -4,11 +4,13 @@
  * code, so the page can name it in place.
  */
 
+import { UNREACHABLE } from '../../../client/api'
 import type { ExpansionApi } from '../../../shared/brainstorm/expansion'
 import type { GalleryApi } from '../../../shared/brainstorm/gallery'
 import type { GalleryAngleCount } from '../../../shared/brainstorm/limits'
 import { messageOf } from '../../../shared/kernel'
 import { type Decoder, describeDecodeFailure } from '../../../shared/kernel/fabric/codec/Decoder'
+import { telemetry } from '../../../shared/telemetry'
 import {
   BrainstormAnswer,
   readBrainstormRefusal,
@@ -115,14 +117,21 @@ export type BrainstormApi = ExpansionApi &
     readonly warm: () => Promise<number>
   }
 
+/** The studio's answer; one that never came is an error in the studio's words, not the browser's. */
+const reach = async (path: string, init: RequestInit = {}): Promise<Response> => {
+  try {
+    return await fetch(`${BRAINSTORM_API}${path}`, { ...init, credentials: 'same-origin' })
+  } catch (error) {
+    telemetry.transient('brainstorm', 'request failed', { path, error })
+    throw new Error(UNREACHABLE.error, { cause: error })
+  }
+}
+
 const get = <T>(path: string, decoder: Decoder<T>, what: string) =>
-  fetch(`${BRAINSTORM_API}${path}`, { credentials: 'same-origin' }).then((response) =>
-    answer(response, decoder, what),
-  )
+  reach(path).then((response) => answer(response, decoder, what))
 const send = <T>(method: string, path: string, body: unknown, decoder: Decoder<T>, what: string) =>
-  fetch(`${BRAINSTORM_API}${path}`, {
+  reach(path, {
     method,
-    credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   }).then((response) => answer(response, decoder, what))

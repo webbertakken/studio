@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { ago, useNow } from '../../../client/time'
+import { useSettle } from '../../../client/useSettle'
 import { Pill } from '../../../design/controls'
 import type { GameLine } from '../../../shared/audition/auditionApi'
 import { ShownKey } from './Access'
@@ -25,16 +26,16 @@ type Props = {
 const AddGame = ({ client, onChanged }: Pick<Props, 'client' | 'onChanged'>) => {
   const [name, setName] = useState('')
   const [key, setKey] = useState<string | null>(null)
-  const [refusal, setRefusal] = useState<string | null>(null)
+  const { refusal, busy, settle } = useSettle(onChanged)
   const id = useId()
-  const add = async () => {
-    const added = await client.add(name.trim())
-    setRefusal(added.ok ? null : added.error.error)
-    if (!added.ok) return
-    setKey(added.value.key)
-    setName('')
-    await onChanged()
-  }
+  const add = () =>
+    settle(
+      () => client.add(name.trim()),
+      (added) => {
+        setKey(added.key)
+        setName('')
+      },
+    )
   return (
     <section className="aud-add">
       <form
@@ -52,16 +53,16 @@ const AddGame = ({ client, onChanged }: Pick<Props, 'client' | 'onChanged'>) => 
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <Pill variant="primary" type="submit" disabled={name.trim() === ''}>
+        <Pill variant="primary" type="submit" disabled={busy || name.trim() === ''}>
           Add
         </Pill>
       </form>
       {key === null ? null : <ShownKey value={key} />}
-      {refusal === null ? null : (
+      {refusal ? (
         <p className="row-refusal" role="alert">
           {refusal}
         </p>
-      )}
+      ) : null}
     </section>
   )
 }

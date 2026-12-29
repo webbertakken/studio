@@ -72,6 +72,30 @@ describe('Team', () => {
     expect(onChanged).toHaveBeenCalled()
   })
 
+  it('says in the row why an invite could not be revoked', async () => {
+    const { onChanged } = renderTeam(
+      owner,
+      fakeApi({
+        revoke: async () => ({
+          ok: false,
+          status: 0,
+          error: { error: 'The studio could not be reached', code: 'unavailable' },
+        }),
+      }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Revoke the invite/ }))
+    expect((await screen.findByRole('alert')).textContent).toBe('The studio could not be reached')
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('invites once however often Invite is pressed', async () => {
+    const invite = vi.fn<TeamApi['invite']>(() => new Promise(() => undefined))
+    renderTeam(owner, fakeApi({ invite }))
+    await userEvent.type(screen.getByLabelText('E-mail'), 'cy@studio.test')
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Invite' }))
+    expect(invite).toHaveBeenCalledOnce()
+  })
+
   it('says the last-owner refusal in the row', async () => {
     const api = fakeApi({
       changeRole: vi.fn<TeamApi['changeRole']>(async () => ({

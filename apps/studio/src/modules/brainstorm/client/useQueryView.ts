@@ -241,15 +241,8 @@ export function useQueryView(
       queryId === null
         ? Promise.resolve()
         : rewrite({ queryId, part: lens }, () => api.shuffle(queryId, lens)),
-    makePicture: async (pictureId: string) => {
-      try {
-        await api.retryPicture(pictureId)
-      } catch (error) {
-        const code = refusalOf(error)
-        setAnnouncement(code === null ? sentenceOf(error) : REFUSAL_SENTENCES[code])
-      }
-      await readPictures()
-    },
+    /** Queue a picture again; a refusal is the caller's to say. */
+    makePicture: (pictureId: string) => api.retryPicture(pictureId).finally(readPictures),
     readPictures,
     /** Read the base query again (after a save, an unsave or a picture made again). */
     reread: async () => {

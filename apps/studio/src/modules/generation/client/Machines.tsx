@@ -3,8 +3,8 @@
 // machine: what it does now, its memory, its models, and for the owner whose it is, Pause or Resume, and
 // Remove once it is offline.
 import { type ReactNode, useId, useState } from 'react'
-import type { ApiResult } from '../../../client/api'
 import { ago, useNow } from '../../../client/time'
+import { useSettle } from '../../../client/useSettle'
 import { Pill, type RunState, SectionHeading, StateWord } from '../../../design/controls'
 import { type Member, personName } from '../../../shared/team'
 import type { PendingWorkerView, WorkerView } from '../../../shared/types/worker'
@@ -73,20 +73,6 @@ type MachinesProps = {
   >
   readonly onChanged: () => Promise<void>
   readonly now?: Date
-}
-
-const useSettle = (onChanged: () => Promise<void>) => {
-  const [refusal, setRefusal] = useState<string | undefined>()
-  const [busy, setBusy] = useState(false)
-  const settle = async (call: () => Promise<ApiResult<unknown>>) => {
-    setBusy(true)
-    const result = await call()
-    setBusy(false)
-    setRefusal(result.ok ? undefined : result.error.error)
-    if (result.ok) await onChanged()
-    return result.ok
-  }
-  return { refusal, busy, settle }
 }
 
 /** Which computer asks: every name in the row is its own word, so the code is what the owner compares. */

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ago } from '../../../client/time'
-import { Pill, type RunState, StateWord } from '../../../design/controls'
+import { CopyPill, Pill, type RunState, StateWord } from '../../../design/controls'
 import type { SongMeta } from '../../../shared/types/music'
 import { type Song, songPathOf } from './audioApi'
 import { lengthWords } from './songDraft'
@@ -61,9 +61,9 @@ const ScoreView = ({ score, name }: { score: string; name: string }) => (
   <div className="song-score">
     <pre aria-label={`Score of ${name}`}>{score}</pre>
     <span className="row-actions">
-      <Pill variant="quiet" onClick={() => void navigator.clipboard.writeText(score)}>
+      <CopyPill text={score} variant="quiet">
         Copy
-      </Pill>
+      </CopyPill>
       <a
         className="pill"
         data-variant="quiet"
