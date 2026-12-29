@@ -172,6 +172,9 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   how long the completion took (`durationMs`) and how long its storage took (`storageMs`).
   The same split reaches the Worker's logs as the trace `studioQueue` "job completed": `claimMs`,
   `formMs`, `storageMs`, `batchMs` and `totalMs`, with the job, worker, game and byte count.
+- **Storing a file waits three times.** `uploadAsset` reads the asset's `_meta.json`, writes the version and `latest` at once,
+  then records the version. The record comes last, so a recorded version always has its files. The worker's next job
+  waits for all of it, so each wait here idles a machine.
 - **JSON results** (LLM, speech-to-text) arrive as a `completeJson` frame on the worker socket and
   land in `resultJson`.
 

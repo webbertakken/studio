@@ -296,4 +296,58 @@ describe('uploadAsset', () => {
       'uid-c',
     ])
   })
+
+  describe('against a bucket that takes 100 ms to answer', () => {
+    /** Makes every call to the bucket take 100 ms. */
+    const answerSlowly = () => {
+      for (const call of [fake.get, fake.put]) {
+        const answer = call.getMockImplementation() as (...args: unknown[]) => Promise<unknown>
+        call.mockImplementation((async (...args: unknown[]) => {
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return answer(...args)
+        }) as never)
+      }
+    }
+    const millisecondsToUpload = async () => {
+      const started = Date.now()
+      const upload = uploadAsset(bucket, params('uid1', 'fresh'))
+      await vi.runAllTimersAsync()
+      await upload
+      return Date.now() - started
+    }
+
+    it('stores a new asset in three waits: the record read, both files, the record written', async () => {
+      answerSlowly()
+
+      expect(await millisecondsToUpload()).toBe(300)
+      expect(readMeta().currentVersion).toBe(1)
+    })
+
+    it('stores an asset made again in three waits too', async () => {
+      seed(
+        `${ASSET_DIR}/_meta.json`,
+        JSON.stringify({
+          currentVersion: 1,
+          versions: [{ version: 1, createdAt: '2026-01-01T00:00:00.000Z', createdBy: 'uid0' }],
+        }),
+      )
+      seed(`${ASSET_DIR}/v1.webp`, 'first')
+      answerSlowly()
+
+      expect(await millisecondsToUpload()).toBe(300)
+      expect(readMeta().versions.map((entry) => entry.createdBy)).toEqual(['uid0', 'uid1'])
+    })
+  })
+
+  it.each(['v1.webp', 'latest.webp'])('records no version when %s was not stored', async (file) => {
+    const storeIt = fake.put.getMockImplementation()!
+    fake.put.mockImplementation(async (key, value, options) => {
+      if (key.endsWith(file)) throw new Error('put: the bucket is gone')
+      return storeIt(key, value, options)
+    })
+
+    await expect(uploadAsset(bucket, params('uid1', 'fresh'))).rejects.toThrow('the bucket is gone')
+
+    expect(store.has(`${ASSET_DIR}/_meta.json`)).toBe(false)
+  })
 })
