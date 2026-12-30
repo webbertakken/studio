@@ -106,6 +106,13 @@ const Screen = ({ board, names, shown, asked, role }: ScreenProps) => {
       }
       onShow={show}
       onOpen={open}
+      onHear={({ game, tab, moment }) =>
+        void navigate({
+          to: '/audition/$game',
+          params: { game },
+          search: { tab, ...(moment !== undefined && { moment }) },
+        })
+      }
       onOlder={(game, line) => void askOlder(game, line)}
       onChanged={() => router.invalidate()}
     />

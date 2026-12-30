@@ -191,6 +191,8 @@ const shownLine = z.object({
   items: z.array(item),
   /** Behind what the older ones lie; null when these are all. */
   older: cursor.nullable(),
+  /** Set for sounds and music: the game in Audition that keeps them, where they are heard and chosen. */
+  audition: z.object({ game: z.string(), more: z.boolean() }).nullable(),
 })
 export type ShownLine = z.infer<typeof shownLine>
 

@@ -47,6 +47,8 @@ it, neither a sheet, a line, a prompt nor a picture.
   - `PUT /audition/push/files/<hash>.<ext>` takes one missing file, and refuses one that is not what its name says;
   - `POST /audition/push` takes the sheet, whole or not at all. A fault or a missing file leaves the old one in place.
 - A game that asks `look` and hears of no change is up to date. So its own check needs no file of its own.
+- The studio remembers when a game last pulled. What was settled before that counts as taken by the game
+  ([games.md](../011-games/games.md#sounds)).
 - `GET /audition/pull` answers what is settled: per moment its pool, and per sound its file, tuning, words, prompt, model
   and licence. The game writes that into its repository as one change. It never loads from the studio while it is played.
 - `GET /audition/pull/sounds/<moment>/<id>` hands out one settled sound as it was heard when it was chosen: a WAV file at

@@ -27,6 +27,8 @@ const agents = (count: number): string =>
   `${NUMBERS[count] ?? count} ${count === 1 ? 'agent is' : 'agents are'}`
 
 export const atWork = (game: GameCard, now: Date): string => {
+  // Its sounds are the studio's own to know: nothing was ever to be heard from such a game.
+  if (game.agents === 0 && game.lines.every((line) => line.audition !== null)) return 'At rest'
   if (!isHeard(game, now))
     return game.heardAt === null
       ? 'Nothing heard yet'

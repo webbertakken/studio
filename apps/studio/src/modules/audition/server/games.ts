@@ -73,10 +73,22 @@ const lineOf = ({ id, name, pushedAt }: GameRow, may: Standing): GameLine => ({
 })
 
 /** The games `caller` may open, by name; a connected app opens none. */
-const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> => {
+const seen = async (
+  db: Database,
+  caller: Caller,
+): Promise<readonly { readonly row: GameRow; readonly may: Standing }[]> => {
   if (caller.kind === 'app') return []
   const rows = await gamesFor(db, caller.userId).orderBy(asc(auditionGame.name))
-  return rows.flatMap(({ row, may }) => (may === null ? [] : [lineOf(row, may)]))
+  return rows.flatMap(({ row, may }) => (may === null ? [] : [{ row, may }]))
+}
+
+const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> =>
+  (await seen(db, caller)).map(({ row, may }) => lineOf(row, may))
+
+/** Remembers that the game took back what is settled now. */
+const pulled = async (db: Database, id: string, now: Date): Promise<void> => {
+  await db.update(auditionGame).set({ pulledAt: now }).where(eq(auditionGame.id, id))
+  telemetry.trace('audition', 'a game took what is settled', { game: id })
 }
 
 /** The game, when `caller` may do at least `need` with it; to anybody without access it does not exist. */
@@ -325,6 +337,8 @@ const withdraw = async (db: Database, gameId: string, userId: string): Promise<v
 }
 
 export const Games = {
+  seen,
+  pulled,
   list,
   open,
   add,

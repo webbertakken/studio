@@ -28,6 +28,8 @@ export const auditionGame = sqliteTable(
       .references(() => user.id),
     createdAt: integer('createdAt', { mode: 'timestamp_ms' }).notNull(),
     pushedAt: integer('pushedAt', { mode: 'timestamp_ms' }),
+    /** When the game last took back what was settled; null while it never did. */
+    pulledAt: integer('pulledAt', { mode: 'timestamp_ms' }),
   },
   (table) => [uniqueIndex('auditionGame_key_idx').on(table.keyHash)],
 )

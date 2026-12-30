@@ -47,7 +47,10 @@ describe('what the page says of agents', () => {
     const quiet = game({ heardAt: minutesAgo(30) })
     expect(lead([quiet], NOW)).toBe('Nobody is at work now.')
     expect(atWork(quiet, NOW)).toBe('Last heard 11:30')
-    expect(atWork(game({ heardAt: null }), NOW)).toBe('Nothing heard yet')
+    const view = { id: 'views', stops: [], items: [], older: null, audition: null }
+    expect(atWork(game({ heardAt: null, lines: [view] }), NOW)).toBe('Nothing heard yet')
+    const sounds = { ...view, audition: { game: 'a1', more: false } }
+    expect(atWork(game({ heardAt: null, agents: 0, lines: [sounds] }), NOW)).toBe('At rest')
     expect(atWork(game({ agents: 0 }), NOW)).toBe('At rest')
     expect(atWork(game({ agents: 1 }), NOW)).toBe('One agent is at it')
   })

@@ -86,6 +86,7 @@ const views = (change: Partial<ShownLine> = {}): ShownLine => ({
   wish: { says: 'A lane hears it.' },
   items: [ferry()],
   older: null,
+  audition: null,
   ...change,
 })
 
@@ -107,7 +108,12 @@ const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?:
     takeBack: vi.fn<GamesClient['takeBack']>(async () => ({ ok: true, value: null })),
     fileUrl: (_game: string, file: string) => `/files/${file}`,
   }
-  const calls = { onShow: vi.fn(), onOlder: vi.fn(), onChanged: vi.fn(async () => {}) }
+  const calls = {
+    onHear: vi.fn(),
+    onShow: vi.fn(),
+    onOlder: vi.fn(),
+    onChanged: vi.fn(async () => {}),
+  }
   const Held = () => {
     const [opened, setOpened] = useState<OpenedStop | null>(change.opened ?? null)
     return (
@@ -180,6 +186,30 @@ describe('the page of the games', () => {
     const one = page([game({ lines: [line] })], { shown: 'g1' })
     await press('Show older ones')
     expect(one.onOlder).toHaveBeenCalledWith('g1', line)
+  })
+})
+
+describe('sounds', () => {
+  const sounds = (more: boolean) =>
+    views({
+      id: 'sound',
+      audition: { game: 'a1', more },
+      items: [ferry({ results: [{ stop: 'photo', words: 'The ferry docks' }] })],
+    })
+
+  it('are heard and chosen in Audition, at their own moment', async () => {
+    const { onHear } = page([game({ lines: [sounds(false)] })])
+    const stop = screen.getByRole('link', { name: /The ferry docks/ })
+    expect(stop.getAttribute('href')).toBe('/audition/a1?tab=sounds&moment=ferry')
+    await userEvent.click(stop)
+    expect(onHear).toHaveBeenCalledExactlyOnceWith({ game: 'a1', tab: 'sounds', moment: 'ferry' })
+    expect(screen.queryByRole('button', { name: 'Show older ones' })).toBeNull()
+  })
+
+  it('have their older ones there too', async () => {
+    const { onHear } = page([game({ lines: [{ ...sounds(true), id: 'music' }] })])
+    await press('Show older ones')
+    expect(onHear).toHaveBeenCalledExactlyOnceWith({ game: 'a1', tab: 'music' })
   })
 })
 
