@@ -1,7 +1,7 @@
 // A 3D run on the stage (information-architecture.md, Make: 3D): waiting for a machine, in a stage, failed, or
 // landed in the viewer; and under it the run's model, time, seed and the settings it was made with.
 import { Download, SlidersHorizontal } from 'lucide-react'
-import { type ComponentType, Suspense } from 'react'
+import type { ComponentType } from 'react'
 import { ago, instantOf } from '../../../../client/time'
 import { Pill, StateWord } from '../../../../design/controls'
 import type { ParameterDefault } from '../../../../shared/types/modelParameters'
@@ -116,22 +116,12 @@ export const RunStage = ({
     return <RunningStage run={run} stages={stages} now={now} />
   }
   return (
-    <Suspense
-      fallback={
-        <div className="viewer">
-          <div className="stage-art create-frame viewer-frame" aria-busy="true">
-            <output className="viewer-note quiet">Loading the viewer</output>
-          </div>
-        </div>
-      }
-    >
-      <Viewer
-        modelPath={run.modelPath}
-        loadModel={loadGlb}
-        label={`3D model made with ${modelName}`}
-        onShown={(draw) => void keepPosterIfWanted(`model.${run.id}`, draw)}
-      />
-    </Suspense>
+    <Viewer
+      modelPath={run.modelPath}
+      loadModel={loadGlb}
+      label={`3D model made with ${modelName}`}
+      onShown={(draw) => void keepPosterIfWanted(`model.${run.id}`, draw)}
+    />
   )
 }
 
