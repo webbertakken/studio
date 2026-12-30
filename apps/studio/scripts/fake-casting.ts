@@ -1,20 +1,23 @@
 /**
  * A whole casting against a running studio (`yarn dev`): Harbour Lights, a game that does not exist, is pushed, a
- * casting is begun for one of its moments, and a fake worker makes every sound and hears it, until ten stand. It
- * speaks the protocol only: its sounds are plain strikes, some of them spoiled, and its judge hears nothing.
+ * casting is begun for one of its moments, and a fake worker makes every sound and hears it, until ten stand; or every
+ * song of a place with music, until eight do. It speaks the protocol only: its sounds are plain strikes, some of them
+ * spoiled, its songs hold no music, and its judge hears nothing.
  *
- * Usage: `yarn workspace @studio/app fake-casting [http://localhost:5400]`
+ * Usage: `yarn workspace @studio/app fake-casting [sound|music] [http://localhost:5400]`
  */
 import { z } from 'zod'
 import { Wav } from '../src/shared/audition/ear/wav.ts'
-import { docks, sheetOf } from '../src/shared/audition/harbourLights.fixture.ts'
+import { docks, harbour, sheetOf } from '../src/shared/audition/harbourLights.fixture.ts'
 import { type CastingLine, castingLine, wholeCasting } from '../src/shared/casting/castingApi.ts'
 import { FAKE_JUDGE, heardByNobody } from './fakeEar.ts'
 import { fakeWorkerStudio, log, readJson } from './fakeWorkerWire.ts'
 
-const studioBase = process.argv[2] ?? 'http://localhost:5400'
+const subject = process.argv[2] === 'music' ? 'music' : 'sound'
+const studioBase =
+  process.argv.slice(2).find((one) => one.startsWith('http')) ?? 'http://localhost:5400'
 const ownerEmail = process.env.STUDIO_OWNER_EMAIL ?? 'owner@studio.test'
-const studio = fakeWorkerStudio(studioBase, ['sound', 'audio_judge'], {
+const studio = fakeWorkerStudio(studioBase, ['sound', 'music', 'audio_judge'], {
   sound: ['initAudioUrl'],
 })
 const audition = `${studioBase}/api/v1/audition`
@@ -26,6 +29,32 @@ const soundTask = z.object({
   seed: z.number().default(1),
   seconds: z.number().default(1),
 })
+
+const musicTask = z.object({
+  kind: z.literal('music'),
+  caption: z.string(),
+  seed: z.number().default(1),
+})
+
+/** An MP3 by its first bytes, and no music. */
+const songOf = ({ seed, caption }: z.infer<typeof musicTask>): Uint8Array<ArrayBuffer> =>
+  new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...new TextEncoder().encode(`${seed} ${caption}`)])
+
+/** What a machine makes of a job, or null when it is to be heard. */
+const madeOf = (task: unknown) => {
+  const sound = soundTask.safeParse(task)
+  if (sound.success)
+    return {
+      bytes: strike(sound.data),
+      contentType: 'audio/wav',
+      ext: 'wav',
+      prompt: sound.data.prompt,
+    }
+  const song = musicTask.safeParse(task)
+  return song.success
+    ? { bytes: songOf(song.data), contentType: 'audio/mpeg', ext: 'mp3', prompt: song.data.caption }
+    : null
+}
 
 /** A strike in the tone of its seed; of each twenty one is silent, one is flat at full scale and one breaks off. */
 const strike = ({ seed, seconds, prompt }: z.infer<typeof soundTask>): Uint8Array<ArrayBuffer> => {
@@ -67,7 +96,7 @@ const main = async () => {
   )
   await send(
     'PUT',
-    `${studio.generationBase}/model-roles/defaults/judge_sound`,
+    `${studio.generationBase}/model-roles/defaults/judge_${subject}`,
     { modelId: FAKE_JUDGE.id, reason: 'a fake casting' },
     z.unknown(),
   )
@@ -78,7 +107,10 @@ const main = async () => {
     { name: 'Harbour Lights' },
     z.object({ game: z.object({ id: z.string() }), key: z.string() }),
   )
-  const { picture: _, ...moment } = { ...docks, picture: undefined }
+  const { picture: _, ...moment } = {
+    picture: undefined,
+    ...(subject === 'sound' ? docks : harbour),
+  }
   await send(
     'POST',
     `${audition}/push`,
@@ -93,7 +125,7 @@ const main = async () => {
   const { begun } = await send(
     'POST',
     `${audition}/games/${game.id}/castings`,
-    { moments: [moment.id] },
+    { subject, moments: [moment.id] },
     z.object({ begun: z.array(z.object({ id: z.string() })) }),
   )
   const casting = `${audition}/games/${game.id}/castings/${begun[0]?.id}`
@@ -114,14 +146,9 @@ const main = async () => {
     while (!over.signal.aborted) {
       const claim = await worker.nextClaim()
       worker.send({ type: 'accept', jobId: claim.jobId })
-      const task = soundTask.safeParse(claim.task)
-      if (task.success)
-        await studio.completeWith(
-          { workerId, authToken },
-          claim.jobId,
-          { bytes: strike(task.data), contentType: 'audio/wav', ext: 'wav' },
-          task.data.prompt,
-        )
+      const made = madeOf(claim.task)
+      if (made !== null)
+        await studio.completeWith({ workerId, authToken }, claim.jobId, made, made.prompt)
       else
         worker.send({
           type: 'completeJson',
@@ -131,12 +158,16 @@ const main = async () => {
       worker.send({ type: 'readyForMore' })
     }
   }
+  const faults: string[] = []
   const working = works()
-  working.catch((error: unknown) => log(`the worker stopped: ${String(error)}`))
+  working.catch((error: unknown) => {
+    faults.push(String(error))
+  })
   try {
     while (line.endedAt === null) {
       say()
       await new Promise((resolve) => setTimeout(resolve, 500))
+      if (faults.length > 0) throw new Error(`the worker stopped: ${faults.join()}`)
       line = await look()
     }
     say()
@@ -150,7 +181,7 @@ const main = async () => {
       log(
         `pass ${index + 1}: ${ideas.length} ideas, ${ready + gated + lost} takes, ${gated} turned away by the gate, ${lost} lost, ${ready} heard`,
       )
-    log('the ten:')
+    log(`the ${whole.shortlist.length}, ${whole.inFront} of them in front:`)
     for (const one of whole.shortlist)
       log(
         `  ${one.rank}. ${one.name} (${one.take}), fit ${one.fit}, best at ${inWords(one.best[0])}, worst at ${inWords(one.worst)}`,

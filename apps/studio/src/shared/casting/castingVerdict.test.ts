@@ -17,6 +17,7 @@ const QUESTIONS = [
 const begun = { ...CastingWork.none, questions: QUESTIONS, silence: { q1: 0, q2: 0, q3: 0 } }
 const eight = CastingWork.begin(
   begun,
+  'sound',
   ['Knot', 'Rope', 'Plank', 'Hook', 'Chain', 'Crate', 'Oar', 'Sail'].map((name) => idea(name)),
 )
 
@@ -44,6 +45,7 @@ const never = (): never => {
   throw new Error('no pass')
 }
 const heard = (takes: readonly StandingTake[], work = eight, pooled: readonly string[] = []) => ({
+  subject: 'sound' as const,
   work,
   takes,
   weights: JudgeWeights.even,
@@ -130,7 +132,10 @@ describe('what goes on', () => {
     })
   })
 
-  const second = CastingWork.begin(eight, [idea('Knot, wet', '1a'), idea('Rope, wet', '1b')])
+  const second = CastingWork.begin(eight, 'sound', [
+    idea('Knot, wet', '1a'),
+    idea('Rope, wet', '1b'),
+  ])
   const after = (fits: (id: string) => number) => {
     const before = all(eight, fits)
     const first = CastingVerdict.afterHearing(heard(before), none) ?? never()
@@ -169,7 +174,7 @@ describe('takes nobody judged', () => {
   }))
 
   it('stand in the order they were made: one of every idea first', () => {
-    const { shortlist, good, left } = CastingVerdict.unjudged(unheard, none)
+    const { shortlist, good, left } = CastingVerdict.unjudged('sound', unheard, none)
 
     expect(good).toBeNull()
     expect(shortlist.map((one) => one.take)).toEqual([
@@ -183,13 +188,15 @@ describe('takes nobody judged', () => {
   it('stand once when two are the same sound', () => {
     const twice = unheard.slice(0, 3).map((one) => ({ ...one, file: 'same.wav' }))
 
-    expect(CastingVerdict.unjudged(twice, none).shortlist.map((one) => one.take)).toEqual(['1a-1'])
+    expect(CastingVerdict.unjudged('sound', twice, none).shortlist.map((one) => one.take)).toEqual([
+      '1a-1',
+    ])
   })
 
   it('leave a shortlist that was judged before as it is', () => {
     const { result } = CastingVerdict.afterHearing(heard(all()), none) ?? never()
 
-    const kept = CastingVerdict.unjudged([{ ...take('2a-1', 0), heard: null }], result)
+    const kept = CastingVerdict.unjudged('sound', [{ ...take('2a-1', 0), heard: null }], result)
 
     expect(kept.shortlist).toEqual(result.shortlist)
     expect(kept.left['2a-1']).toBe('nobody judged it')
@@ -198,7 +205,7 @@ describe('takes nobody judged', () => {
 
 describe('the takes of a pass', () => {
   it('have a seed that a step taken again finds again, the same for an idea written anew', () => {
-    const work = CastingWork.begin(eight, [idea('Knot, wet', '1a')])
+    const work = CastingWork.begin(eight, 'sound', [idea('Knot, wet', '1a')])
     const seed = (id: string) => CastingWork.takeOf(work, 'a-casting', id)?.seed
 
     expect(seed('1a-2')).toBe(seed('1a-2'))

@@ -127,6 +127,10 @@ const music = z.strictObject({
     )
     .default([]),
   now: z.array(z.strictObject({ src: file, title: line })).optional(),
+  /** What its songs are of: "a small harbour at night, brass and rain". */
+  theme: words.optional(),
+  /** What goes on while it plays: "boats come in, and a narrator speaks over it". */
+  setting: words.optional(),
   hint: words.optional(),
 })
 

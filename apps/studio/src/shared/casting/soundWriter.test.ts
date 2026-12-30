@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { docks, lamp, readSheet } from '../audition/harbourLights.fixture'
 import { JudgeLimits } from '../types/audioJudge'
+import type { HeardIdea } from './castingWriter'
 import { SoundBrief } from './soundBrief'
-import { type HeardIdea, SoundWriter } from './soundWriter'
+import { SoundWriter } from './soundWriter'
 
 const briefOf = (since: Parameters<typeof SoundBrief.of>[2] = {}, sheet = readSheet()) => {
   const [moment] = sheet.moments

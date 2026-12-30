@@ -8,11 +8,12 @@ import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
 import { CastingWork } from '../../../../shared/casting/castingWork'
 import { messageOf, MINUTE_MS } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
-import { SOUND_EXTENSION } from '../../../../shared/types/sound'
+import { JUDGE_SUBJECTS, type JudgeSubject } from '../../../../shared/types/audioJudge'
 import { CastingJobs } from './castingJobs'
 import { type Casting, CastingStore } from './castingStore'
 import { type CastingWorld, castingWorldOf } from './castingWorld'
 import { hearTakes } from './hearTakes'
+import { makerOf } from './makers'
 import { makeTakes } from './makeTakes'
 import type { Move } from './move'
 import { writeWords } from './writeWords'
@@ -44,14 +45,19 @@ const moveOf = (world: CastingWorld, casting: Casting): Promise<Move> => {
 }
 
 /** The rows of jobs that were taken over, and the files they came with: a casting keeps its own of both. */
-const clear = async ({ db, env }: CastingWorld, jobs: readonly string[]): Promise<void> => {
+const clear = async (
+  { db, env }: CastingWorld,
+  subject: JudgeSubject,
+  jobs: readonly string[],
+): Promise<void> => {
   if (jobs.length === 0) return
+  const { kind, ext } = makerOf(subject)
   await CastingStore.clearJobs(db, jobs)
   await env.STUDIO_ASSETS.delete(
     jobs.flatMap((job) => [
-      buildLatestKey(AUDITION_FOLDER, 'sound', job, SOUND_EXTENSION),
-      buildVersionedKey(AUDITION_FOLDER, 'sound', job, 1, SOUND_EXTENSION),
-      buildMetaKey(AUDITION_FOLDER, 'sound', job),
+      buildLatestKey(AUDITION_FOLDER, kind, job, ext),
+      buildVersionedKey(AUDITION_FOLDER, kind, job, 1, ext),
+      buildMetaKey(AUDITION_FOLDER, kind, job),
     ]),
   )
 }
@@ -69,7 +75,7 @@ const turn = async (world: CastingWorld, id: string): Promise<boolean> => {
   if (!(await CastingStore.keep(db, casting, move, now))) return false
   await CastingStore.cancelJobs(db, move.cancel ?? [], 'given up by its casting', now)
   await move.queue?.()
-  await clear(world, move.takenOver ?? [])
+  await clear(world, casting.subject, move.takenOver ?? [])
   if (move.state !== casting.state)
     telemetry.trace('audition', 'a casting went on', {
       casting: id,
@@ -101,11 +107,17 @@ const steps = async (env: StudioEnv, id: string): Promise<void> => {
 /** Takes a casting as far as it goes by itself, and then the next that waited for its place in the queue. */
 const step = async (env: StudioEnv, id: string): Promise<void> => {
   await steps(env, id)
-  for (let count = 0; count < NEXT_MOST; count += 1) {
-    const next = await CastingStore.nextInLine(castingWorldOf(env).db)
-    if (next === null) return
-    await steps(env, next)
-  }
+  await othersInLine(env)
+}
+
+/** Sounds and songs stand in lines of their own. */
+const othersInLine = async (env: StudioEnv): Promise<void> => {
+  for (const subject of JUDGE_SUBJECTS)
+    for (let count = 0; count < NEXT_MOST; count += 1) {
+      const next = await CastingStore.nextInLine(castingWorldOf(env).db, subject)
+      if (next === null) break
+      await steps(env, next)
+    }
 }
 
 /** Ends one that runs. Its queued jobs leave the queue; one that a machine is at ends, and nobody listens to it. */
@@ -131,23 +143,24 @@ const stop = async (
 }
 
 /**
- * After a sheet came in: a casting whose moment is gone, or no longer has a sound, is stopped, and so is the older of
+ * After a sheet came in: a casting whose moment is gone, or no longer has its sound or its music, is stopped, and so is the older of
  * two that a joined moment brought together. The others go on with the brief they began with.
  */
 const afterPush = async (
   world: Pick<CastingWorld, 'db' | 'now'>,
   gameId: string,
-  moments: ReadonlySet<string>,
+  moments: Readonly<Record<JudgeSubject, ReadonlySet<string>>>,
 ): Promise<void> => {
   const held = new Set<string>()
-  for (const { id, momentId } of await CastingStore.running(world.db, gameId)) {
-    const isGone = !moments.has(momentId)
-    if (isGone || held.has(momentId))
+  for (const { id, momentId, subject } of await CastingStore.running(world.db, gameId)) {
+    const isGone = !moments[subject].has(momentId)
+    const place = `${subject} ${momentId}`
+    if (isGone || held.has(place))
       await stop(world, id, {
         state: 'stopped',
         why: isGone ? 'Its moment left the game.' : 'Its moment was joined with another.',
       })
-    held.add(momentId)
+    held.add(place)
   }
 }
 
@@ -175,8 +188,7 @@ const onTheClock = async (env: StudioEnv, now: Date): Promise<void> => {
   const before = new Date(now.getTime() - LEFT_ALONE.forMs)
   const left = await CastingStore.leftAlone(db, { before, now, most: LEFT_ALONE.most })
   for (const id of left) await steps(env, id)
-  const next = await CastingStore.nextInLine(db)
-  if (next !== null) await step(env, next)
+  await othersInLine(env)
   if (left.length > 0)
     telemetry.trace('audition', 'castings stepped by the clock', { castings: left.length })
 }

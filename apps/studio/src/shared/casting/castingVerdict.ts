@@ -1,20 +1,19 @@
 import { z } from 'zod'
+import { SongPrompt } from '../audition/songPrompt'
 import { SoundPrompt } from '../audition/soundPrompt'
 import { Differing } from '../listening/differing'
 import type { JudgeWeights } from '../listening/judgeWeights'
 import type { Taste } from '../listening/taste'
 import { type Weighed, type WeighedTake, Weighing } from '../listening/weighing'
-import type { HeardTake } from '../types/audioJudge'
-import { type CastIdea, type CastingWork, PASSES_MOST } from './castingWork'
-import type { HeardIdea } from './soundWriter'
+import type { HeardTake, JudgeSubject } from '../types/audioJudge'
+import { CASTING_PLANS } from './castingPlan'
+import type { CastIdea, CastingWork } from './castingWork'
+import type { HeardIdea } from './castingWriter'
 
 /**
- * What a casting makes of what was heard (docs/specs/010-audition/castings.md, Sounds): the shortlist, why every other
- * take is left out, and which ideas go on. Pure, so that the same takes always give the same ten.
+ * What a casting makes of what was heard (docs/specs/010-audition/castings.md): the shortlist, why every other take
+ * is left out, and which ideas go on. Pure, so that the same takes always give the same shortlist.
  */
-
-/** How many sounds a shortlist holds. */
-export const SHORTLIST = 10
 
 /** A take that passed the gate; `heard` is null until a judge heard it. */
 export type StandingTake = {
@@ -55,8 +54,12 @@ export type CastingResult = z.infer<typeof castingResult>
 
 const NOTHING_YET: CastingResult = { shortlist: [], left: {}, good: null, suggests: [] }
 
-/** Nobody judged them: the first ten in the order they were made, each sound once. */
-const unjudged = (takes: readonly StandingTake[], before: CastingResult): CastingResult => {
+/** Nobody judged them: the first ones in the order they were made, each file once. */
+const unjudged = (
+  subject: JudgeSubject,
+  takes: readonly StandingTake[],
+  before: CastingResult,
+): CastingResult => {
   if (before.good !== null) {
     const left = takes.filter(({ heard }) => heard === null)
     return {
@@ -65,7 +68,7 @@ const unjudged = (takes: readonly StandingTake[], before: CastingResult): Castin
     }
   }
   const apart = [...new Map(takes.toReversed().map((one) => [one.file, one])).values()].toReversed()
-  const first = new Set(apart.slice(0, SHORTLIST))
+  const first = new Set(apart.slice(0, CASTING_PLANS[subject].shortlist))
   return {
     shortlist: [...first].map(({ id, file }) => ({
       take: id,
@@ -107,6 +110,7 @@ const suggested = (notes: readonly string[]): string[] =>
     .flatMap(([, [first]]) => first ?? [])
 
 type Heard = {
+  readonly subject: JudgeSubject
   readonly work: CastingWork
   readonly takes: readonly StandingTake[]
   readonly weights: JudgeWeights
@@ -141,7 +145,8 @@ const judged = (
 ): { readonly result: CastingResult; readonly weighed: Weighed } | null => {
   const weighed = weigh(heard)
   if (weighed.counted.length === 0) return null
-  const { work, takes, weights, pooled, refused } = heard
+  const { work, takes, weights, pooled, refused, subject } = heard
+  const most = CASTING_PLANS[subject].shortlist
   const standing = new Map(heardOf(takes).map((one) => [one.id, one]))
   const contenders = weighed.takes.flatMap((take) => {
     const stands = standing.get(take.id)
@@ -149,12 +154,12 @@ const judged = (
       ? []
       : [{ ...take, idea: stands.idea, ...stands.heard, file: stands.file }]
   })
-  const held = contenders.filter(({ file }) => pooled.has(file)).slice(0, SHORTLIST)
+  const held = contenders.filter(({ file }) => pooled.has(file)).slice(0, most)
   const isRefused = ({ file }: { readonly file: string }) =>
     refused?.has(file) === true && !pooled.has(file)
   const good = contenders.filter((take) => isGood(take) && !isRefused(take))
   const { chosen, left } = Differing.choose(good, {
-    most: SHORTLIST,
+    most,
     tooAlike: weights.tooAlike,
     held,
   })
@@ -216,11 +221,14 @@ type WeighedIdea = {
   readonly weakest: number
 }
 
-/** So many ideas go on by their score, and as many by the questions they meet worst. */
-const GO_ON_EACH = 2
+/** The words of an idea without what only the model that makes it is told. */
+const BARE = { sound: SoundPrompt.bare, music: SongPrompt.bare } as const
 
-/** The ideas that are written anew: the two best, and the two best by their weakest questions, none of them twice. */
-const goingOn = ({ work, takes, weights }: Heard, weighed: Weighed): readonly HeardIdea[] => {
+/** The ideas that are written anew: the best ones, and the best by their weakest questions, none of them twice. */
+const goingOn = (
+  { subject, work, takes, weights }: Heard,
+  weighed: Weighed,
+): readonly HeardIdea[] => {
   const ideas = work.passes.flatMap((pass) => pass.ideas)
   const wereWritten = new Set(ideas.map(({ from }) => from))
   const ideaOf = new Map(takes.map(({ id, idea }) => [id, idea]))
@@ -238,11 +246,12 @@ const goingOn = ({ work, takes, weights }: Heard, weighed: Weighed): readonly He
           },
         ]
   })
-  const best = open.toSorted((one, other) => other.score - one.score).slice(0, GO_ON_EACH)
+  const each = CASTING_PLANS[subject].goOnEach
+  const best = open.toSorted((one, other) => other.score - one.score).slice(0, each)
   const byWeakest = open
     .filter((one) => !best.includes(one))
     .toSorted((one, other) => other.weakest - one.weakest)
-    .slice(0, GO_ON_EACH)
+    .slice(0, each)
   const said = new Map(heardOf(takes).map(({ id, heard }) => [id, heard.change]))
   return [...best, ...byWeakest].map(({ idea, takes: own }) => {
     const met = work.questions
@@ -251,7 +260,7 @@ const goingOn = ({ work, takes, weights }: Heard, weighed: Weighed): readonly He
     return {
       id: idea.id,
       name: idea.name,
-      prompt: SoundPrompt.bare(idea.prompt),
+      prompt: BARE[subject](idea.prompt),
       keep: met.filter((one) => one.mean >= weights.goodEnough).map(inWords),
       repair: met.filter((one) => one.mean < weights.goodEnough).map(inWords),
       notes: [...new Set(own.flatMap(({ id }) => said.get(id) ?? []))].slice(0, 3),
@@ -288,11 +297,12 @@ const afterHearing = (heard: Heard, before: CastingResult): Verdict | null => {
   const verdict = judged(heard)
   if (verdict === null) return null
   const { result, weighed } = verdict
+  const { tries, shortlist, isWhole } = CASTING_PLANS[heard.subject]
   const pass = heard.work.passes.length
   const counts = { now: result.shortlist.length, before: before.shortlist.length }
   const isOver =
-    pass >= PASSES_MOST ||
-    (pass > 1 && (counts.now >= SHORTLIST || !hasLifted(heard, weighed, counts)))
+    pass >= tries.length ||
+    (!isWhole && pass > 1 && (counts.now >= shortlist || !hasLifted(heard, weighed, counts)))
   return { result, goOn: isOver ? [] : goingOn(heard, weighed) }
 }
 

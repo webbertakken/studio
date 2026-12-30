@@ -2,7 +2,7 @@ import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import type { Database } from '../../../../server/db/database'
 import { refuse } from '../../../../server/errors'
-import type { SoundBrief } from '../../../../shared/casting/soundBrief'
+import type { Since } from '../../../../shared/casting/briefWords'
 import {
   type Refusal,
   REFUSED_FOR,
@@ -11,7 +11,8 @@ import {
   type Wish,
 } from '../../../../shared/casting/steering'
 import { telemetry } from '../../../../shared/telemetry'
-import { auditionTake } from '../schema'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
+import { auditionSong, auditionTake } from '../schema'
 import { auditionCasting, auditionRefusal, auditionWish } from './schema'
 
 /** Wishes and refusals of a game (docs/specs/010-audition/castings.md, Steering): what the next brief is told. */
@@ -25,23 +26,30 @@ const wishes = async (db: Database, gameId: string): Promise<readonly Wish[]> =>
       .from(auditionWish)
       .where(eq(auditionWish.gameId, gameId))
       .orderBy(asc(auditionWish.madeAt), asc(auditionWish.id))
-  ).map(({ id, words, momentId, madeAt }) => ({
+  ).map(({ id, words, momentId, subject, madeAt }) => ({
     id,
     words,
     moment: momentId,
+    subject,
     madeAt: madeAt.toISOString(),
   }))
 
 const addWish = async (
   db: Database,
   { gameId, madeBy }: { readonly gameId: string; readonly madeBy: string },
-  { words, moment }: Pick<Wish, 'words' | 'moment'>,
+  { words, moment, subject }: Pick<Wish, 'words' | 'moment' | 'subject'>,
   now: Date,
 ): Promise<Wish> => {
   const id = crypto.randomUUID()
-  await db.insert(auditionWish).values({ id, gameId, momentId: moment, words, madeBy, madeAt: now })
-  telemetry.trace('audition', 'a wish was made', { game: gameId, isOfGame: moment === null })
-  return { id, words, moment, madeAt: now.toISOString() }
+  await db
+    .insert(auditionWish)
+    .values({ id, gameId, momentId: moment, words, madeBy, madeAt: now, subject })
+  telemetry.trace('audition', 'a wish was made', {
+    game: gameId,
+    subject,
+    isOfGame: moment === null,
+  })
+  return { id, words, moment, subject, madeAt: now.toISOString() }
 }
 
 const takeBack = async (db: Database, gameId: string, id: string): Promise<boolean> => {
@@ -77,12 +85,44 @@ const refusals = async (
       .orderBy(asc(auditionRefusal.refusedAt), asc(auditionRefusal.id))
   ).map((row) => ({
     moment: row.momentId,
+    subject: row.subject,
     file: row.file,
     name: row.name,
     why: refusedFor.nullable().catch(null).parse(row.why),
   }))
 
-/** Turns a sound of a moment down; again, it only says why anew. */
+/** What a file at a place is called, and whether it is a sound or a song there. */
+const takeAt = async (
+  db: Database,
+  { gameId, momentId, file }: Place,
+): Promise<{ readonly name: string; readonly subject: JudgeSubject } | null> => {
+  const [[sound], [song]] = await db.batch([
+    db
+      .select({ name: auditionTake.name })
+      .from(auditionTake)
+      .where(
+        and(
+          eq(auditionTake.gameId, gameId),
+          eq(auditionTake.momentId, momentId),
+          eq(auditionTake.file, file),
+        ),
+      ),
+    db
+      .select({ name: auditionSong.title })
+      .from(auditionSong)
+      .where(
+        and(
+          eq(auditionSong.gameId, gameId),
+          eq(auditionSong.momentId, momentId),
+          eq(auditionSong.file, file),
+        ),
+      ),
+  ])
+  if (sound !== undefined) return { ...sound, subject: 'sound' }
+  return song === undefined ? null : { ...song, subject: 'music' }
+}
+
+/** Turns a sound or a song of a moment down; again, it only says why anew. */
 const refuseTake = async (
   db: Database,
   place: Place,
@@ -90,24 +130,15 @@ const refuseTake = async (
   now: Date,
 ): Promise<void> => {
   const { gameId, momentId, file } = place
-  const found = await db
-    .select({ name: auditionTake.name })
-    .from(auditionTake)
-    .where(
-      and(
-        eq(auditionTake.gameId, gameId),
-        eq(auditionTake.momentId, momentId),
-        eq(auditionTake.file, file),
-      ),
-    )
-    .get()
-  const made = found ?? refuse(404, 'not_found', 'This sound was never made for the moment')
-  const row = { gameId, momentId, file, name: made.name, why, refusedBy, refusedAt: now }
+  const made =
+    (await takeAt(db, place)) ??
+    refuse(404, 'not_found', 'This was never made for the moment, or it is gone')
+  const row = { gameId, momentId, file, ...made, why, refusedBy, refusedAt: now }
   await db.batch([
     db.delete(auditionRefusal).where(at(place)),
     db.insert(auditionRefusal).values({ id: crypto.randomUUID(), ...row }),
   ])
-  telemetry.trace('audition', 'a sound was refused', { game: gameId, why })
+  telemetry.trace('audition', 'a take was refused', { game: gameId, why, subject: made.subject })
 }
 
 const forgive = async (db: Database, place: Place): Promise<void> => {
@@ -116,15 +147,16 @@ const forgive = async (db: Database, place: Place): Promise<void> => {
 
 /** What the brief of a moment is told of them: the wishes of the game, then its own. */
 const sinceOf = (
-  momentId: string,
+  { momentId, subject }: { readonly momentId: string; readonly subject: JudgeSubject },
   said: { readonly wishes: readonly Wish[]; readonly refusals: readonly Refusal[] },
-): Pick<SoundBrief, 'wishes' | 'refused'> => ({
-  wishes: [
-    ...said.wishes.filter(({ moment }) => moment === null),
-    ...said.wishes.filter(({ moment }) => moment === momentId),
-  ].map(({ words }) => words),
+): Pick<Since, 'wishes' | 'refused'> => ({
+  wishes: [null, momentId].flatMap((place) =>
+    said.wishes
+      .filter((wish) => wish.subject === subject && wish.moment === place)
+      .map(({ words }) => words),
+  ),
   refused: said.refusals
-    .filter(({ moment }) => moment === momentId)
+    .filter((refusal) => refusal.subject === subject && refusal.moment === momentId)
     .map(({ name, why }) => ({ name, why: why === null ? 'not this one' : REFUSED_FOR[why] })),
 })
 
@@ -157,7 +189,7 @@ const follow = (db: Database, gameId: string, to: Readonly<Record<string, string
 /** The statements that give the wishes of a split moment to another of its halves as well. */
 const share = (db: Database, gameId: string, from: string, to: string) =>
   db.insert(auditionWish).select(
-    sql`SELECT lower(hex(randomblob(16))), gameId, ${to}, words, madeBy, madeAt FROM auditionWish
+    sql`SELECT lower(hex(randomblob(16))), gameId, ${to}, words, madeBy, madeAt, subject FROM auditionWish
       WHERE gameId = ${gameId} AND momentId = ${from}`,
   )
 
