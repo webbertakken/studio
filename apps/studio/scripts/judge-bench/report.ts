@@ -41,7 +41,7 @@ export const partsOfCase = (
     const questions = asked.get(key)
     if (answer === undefined || questions === undefined || 'failed' in answer.said) return []
     const centroid = centroids.get(file) ?? 0
-    return [partsOf({ take: answer.said, silence: answer.silence, asked: questions, centroid })]
+    return [partsOf({ take: answer.said, asked: questions, centroid })]
   })
   return parts.length === one.takes.length ? parts : null
 }

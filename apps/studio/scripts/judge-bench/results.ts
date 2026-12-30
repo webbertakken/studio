@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { type BenchCase, type Matter, readMatter } from './matter.ts'
+import { type BenchCase, isAside, type Matter, readMatter } from './matter.ts'
 import { heardBy, partsOfCase, resultOf, setsOf } from './report.ts'
 import { MIXES, outcomeOf, scoresOf } from './scoring.ts'
 
@@ -37,7 +37,9 @@ const findings = z.strictObject({
       label: z.string(),
       licences: z.array(licence),
       memoryGib: z.strictObject({ peak: z.number(), budget: z.number() }).nullable(),
-      downloadGb: z.number(),
+      /** `default` for a role, `heard` in full, on a `sample`, still `waiting`, or `dropped` before it was run. */
+      state: z.enum(['default', 'heard', 'sample', 'waiting', 'dropped']),
+      downloadGb: z.number().nullable(),
       loadSeconds: z.number().nullable(),
       timings: z.array(timing),
       /** Why it was not run, or what to keep in mind. */
@@ -54,6 +56,8 @@ const findings = z.strictObject({
     }),
   ),
   limits: z.array(z.string()),
+  /** What is not measured yet; empty once the benchmark is done. */
+  gaps: z.array(z.string()),
 })
 
 const score = z.strictObject({
@@ -86,7 +90,9 @@ export const resultsSchema = z.strictObject({
   ),
   choices: findings.shape.choices,
   limits: findings.shape.limits,
+  gaps: findings.shape.gaps,
   mixes: z.record(z.string(), z.record(z.string(), z.number())),
+  /** On the cases that were not kept aside to choose the way of asking and the weights on. */
   scores: z.array(score),
   /** Each case with the score every judge gave each take, in the order of its takes. */
   cases: z.array(
@@ -97,6 +103,7 @@ export const resultsSchema = z.strictObject({
       set: z.string(),
       sure: z.string(),
       brief: z.string(),
+      isAside: z.boolean(),
       takes: z.array(z.strictObject({ take: z.string(), file: z.string(), seconds: z.number() })),
       said: z.array(
         z.strictObject({
@@ -111,7 +118,7 @@ export const resultsSchema = z.strictObject({
 export type Results = z.infer<typeof resultsSchema>
 
 /** The mixes that hold nothing a judge said of the questions: they stand once, not once a judge. */
-const RIVALS = ['dullness', 'likeness', 'enjoyment', 'production', 'length'] as const
+const RIVALS = ['dullness', 'likeness', 'cosine', 'enjoyment', 'production', 'length'] as const
 const isRival = (mix: string): boolean => RIVALS.some((rival) => rival === mix)
 
 const rounded = <Value>(value: Value): Value =>
@@ -142,30 +149,31 @@ export const resultsOf = (
   const judges = matter.judges.map((judge) => ({ judge, heard: heardBy(folder, judge) }))
   const scores = (['sound', 'music'] as const).flatMap((of) => {
     const heardOf = judges.filter(({ judge, heard }) => judge.tasks.includes(of) && heard.size > 0)
-    return groupsOf(matter.cases.filter((one) => one.task === of)).flatMap(({ set, some }) =>
-      heardOf.flatMap(({ judge, heard }, index) =>
-        Object.entries(MIXES).flatMap(([mix, weights]) => {
-          if (isRival(mix) && index > 0) return []
-          const { right, fits, first, cases, unheard } = resultOf(matter, heard, some, weights)
-          const [example] = some
-          if (right === null || example === undefined) return []
-          return [
-            {
-              by: isRival(mix) ? 'rival' : judge.model,
-              mix,
-              task: of,
-              suite: example.suite,
-              set,
-              cases,
-              unheard,
-              measure: example.truth.kind === 'ratings' ? ('rank' as const) : ('pairs' as const),
-              right,
-              fits,
-              first,
-            },
-          ]
-        }),
-      ),
+    return groupsOf(matter.cases.filter((one) => one.task === of && !isAside(one))).flatMap(
+      ({ set, some }) =>
+        heardOf.flatMap(({ judge, heard }, index) =>
+          Object.entries(MIXES).flatMap(([mix, weights]) => {
+            if (isRival(mix) && index > 0) return []
+            const { right, fits, first, cases, unheard } = resultOf(matter, heard, some, weights)
+            const [example] = some
+            if (right === null || example === undefined) return []
+            return [
+              {
+                by: isRival(mix) ? 'rival' : judge.model,
+                mix,
+                task: of,
+                suite: example.suite,
+                set,
+                cases,
+                unheard,
+                measure: example.truth.kind === 'ratings' ? ('rank' as const) : ('pairs' as const),
+                right,
+                fits,
+                first,
+              },
+            ]
+          }),
+        ),
     )
   })
   const cases = matter.cases.map((one) => ({
@@ -175,6 +183,7 @@ export const resultsOf = (
     set: one.set,
     sure: one.sure,
     brief: one.brief,
+    isAside: isAside(one),
     takes: one.takes.map(({ take, file, seconds }) => ({ take, file, seconds })),
     said: judges.flatMap(({ judge, heard }) => {
       const parts = judge.tasks.includes(one.task) ? partsOfCase(matter, heard, one) : null
@@ -201,6 +210,7 @@ export const resultsOf = (
       }),
       choices: found.choices,
       limits: found.limits,
+      gaps: found.gaps,
       mixes: MIXES,
       scores,
       cases,
@@ -214,5 +224,7 @@ export const writeResults = (folder: string): Results => {
   const found = findings.parse(JSON.parse(readFileSync(file, 'utf8')))
   const results = resultsOf(folder, readMatter(folder), found)
   writeFileSync(join(folder, 'results.json'), `${JSON.stringify(results)}\n`)
+  const schema = z.toJSONSchema(resultsSchema)
+  writeFileSync(join(folder, 'results.schema.json'), `${JSON.stringify(schema, null, 2)}\n`)
   return results
 }

@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { JudgeWeights } from '../../src/shared/listening/judgeWeights'
-import { Weighing } from '../../src/shared/listening/weighing'
 import type { WholeTake } from './answers'
-import { MIXES, outcomeOf, partsOf, type Said, scoresOf } from './scoring'
+import { outcomeOf, partsOf, type Said, scoresOf } from './scoring'
 
 const questions = [
   { id: 'dry', ask: 'Is it dry?', wants: 'yes' },
   { id: 'voice', ask: 'Is there a voice?', wants: 'no' },
 ] as const
-const silence = { dry: 0.2, voice: 0.1 }
 
 const heard = (id: string, dry: number, likeness: number, enjoyment: number): WholeTake => ({
   id,
@@ -25,24 +22,23 @@ const heard = (id: string, dry: number, likeness: number, enjoyment: number): Wh
 const takes = ['a', 'b', 'c'].map((take) => ({ take, file: take, seconds: 1, sha256: take }))
 const said = (take: WholeTake): Said => ({
   take,
-  silence,
   asked: { questions: [...questions] },
   centroid: 1_000,
 })
 
 describe('scoring', () => {
-  it('weighs as the studio weighs', () => {
-    const all = [heard('a', 0.9, 0.1, 3), heard('b', 0.5, 0.3, 5), heard('c', 0.7, 0.2, 4)]
-    const studio = new Map(
-      Weighing.weigh({ silence, takes: all }, { questions, weights: JudgeWeights.even }).takes.map(
-        ({ id, score }) => [id, score],
-      ),
+  it('counts every question alike, whatever silence gave', () => {
+    const { fit, weakest } = partsOf(said(heard('a', 0.7, 0.1, 3)))
+    expect(fit).toBeCloseTo((0.7 + 0.9) / 2)
+    expect(weakest).toBeCloseTo(0.7)
+  })
+
+  it('weighs likeness by its place, and its cosine by itself', () => {
+    const parts = [heard('a', 0.5, 0.1, 3), heard('b', 0.5, 0.11, 3), heard('c', 0.5, 0.5, 3)].map(
+      (take) => partsOf(said(take)),
     )
-    const own = scoresOf(
-      all.map((take) => partsOf(said(take))),
-      MIXES.even,
-    )
-    for (const [index, { id }] of all.entries()) expect(own[index]).toBeCloseTo(studio.get(id) ?? 0)
+    expect(scoresOf(parts, { likeness: 1 })).toEqual([0, 0.5, 1])
+    expect(scoresOf(parts, { cosine: 2 })).toEqual([0.2, 0.22, 1])
   })
 
   it('counts the pairs across groups, and whether the best stood first', () => {

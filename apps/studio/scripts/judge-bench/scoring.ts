@@ -1,6 +1,4 @@
-import { JudgeWeights } from '../../src/shared/listening/judgeWeights.ts'
-import { Weighing } from '../../src/shared/listening/weighing.ts'
-import type { WholeResult, WholeTake } from './answers.ts'
+import type { WholeTake } from './answers.ts'
 import type { Asked, BenchCase, Truth } from './matter.ts'
 import { mean, pairsRight, spearman, wins } from './measures.ts'
 
@@ -9,18 +7,21 @@ import { mean, pairsRight, spearman, wins } from './measures.ts'
 /** What was said of one take, with the questions it was asked. */
 export type Said = {
   readonly take: WholeTake
-  readonly silence: WholeResult['silence']
   readonly asked: Pick<Asked, 'questions'>
   /** The centre of its spectrum in hertz, as the matter's maker measured it. */
   readonly centroid: number
 }
 
-/** What a score is made of. `likeness` and `enjoyment` count by their place in the case, as the studio counts them. */
+/**
+ * What a score is made of. `likeness` and `enjoyment` count by their place in the case, as the studio counts them;
+ * `cosine` is the likeness itself, which says how much nearer one take is.
+ */
 export type Mix = Readonly<Partial<Record<Part, number>>>
 const PARTS = [
   'fit',
   'weakest',
   'likeness',
+  'cosine',
   'enjoyment',
   'production',
   'seconds',
@@ -40,6 +41,8 @@ export const MIXES = {
   dullness: { dullness: 1 },
   even: { fit: 0.6, weakest: 0.25, likeness: 0.1, enjoyment: 0.05 },
   'judge+likeness': { fit: 0.5, weakest: 0.2, likeness: 0.3 },
+  // Fixed for the counting judge on the cases kept aside.
+  linear: { fit: 1, cosine: 2, production: 0.06 },
 } as const satisfies Readonly<Record<string, Mix>>
 
 const placesOf = (values: readonly number[]): readonly number[] =>
@@ -51,21 +54,28 @@ const placesOf = (values: readonly number[]): readonly number[] =>
         (values.length - 1),
   )
 
-/** The parts of one take's score. A take whose questions all fell away tells nothing: it stands in the middle. */
-export const partsOf = ({
-  take,
-  silence,
-  asked,
-  centroid,
-}: Said): Readonly<Record<Part, number>> => {
-  const [weighed] = Weighing.weigh(
-    { silence, takes: [take] },
-    { questions: asked.questions, weights: JudgeWeights.even },
-  ).takes
+/**
+ * How far each question is met: every one counts, and what silence gave is taken off nothing
+ * (docs/specs/009-generation/audio-judges.md, "How a judge is asked").
+ */
+const metOf = ({ take, asked }: Pick<Said, 'take' | 'asked'>): readonly number[] =>
+  asked.questions.map(({ id, wants }) => {
+    const yes = take.answers[id] ?? 0.5
+    return wants === 'yes' ? yes : 1 - yes
+  })
+
+const weakestOf = (met: readonly number[]): number =>
+  mean(met.toSorted((one, other) => one - other).slice(0, Math.ceil(met.length / 4)))
+
+/** The parts of one take's score. */
+export const partsOf = (said: Said): Readonly<Record<Part, number>> => {
+  const met = metOf(said)
+  const { take, centroid } = said
   return {
-    fit: weighed?.fit ?? 0.5,
-    weakest: weighed?.weakest ?? 0.5,
+    fit: mean(met),
+    weakest: weakestOf(met),
     likeness: take.likeness ?? 0,
+    cosine: take.likeness ?? 0,
     enjoyment: take.enjoyment,
     production: take.production,
     seconds: take.measured.seconds,
