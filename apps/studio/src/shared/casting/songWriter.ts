@@ -144,38 +144,32 @@ const ideas = (brief: MusicBrief): Asked<readonly SoundIdea[]> => {
   }
 }
 
-const rewriting = (
-  brief: MusicBrief,
-  heard: readonly HeardIdea[],
-): Asked<ReadonlyMap<string, SoundIdea>> => ({
+const rewriting = (brief: MusicBrief, heard: HeardIdea): Asked<SoundIdea> => ({
   messages: asking(COMPOSER, [
     MusicBrief.words(brief),
     '',
-    'Songs were made of these ideas, and a listener heard them:',
+    'A song was made of these words, and a listener heard it:',
     ...Writing.toldOf(heard),
     '',
-    'First write for each what you change so that what is not so yet becomes so, in at most 15 words: the pace, how low or',
-    'dark it is played, or one instrument for another. Begin each of these lines with CHANGE.',
-    'Then write each anew: one whole prompt with that change in it, no longer than it was. All else stays: an electronic song',
-    'stays electronic, a song without a beat gets none, and no two of them become alike.',
-    'name: one to three words, what the song could be called now.',
-    ...HOW_A_PROMPT_READS,
+    ...Writing.MENDING,
+    'Change the words that decide it: for slow or calm the beats a minute, or how long each chord is held; for dark or warm how',
+    'low and how muffled it is played; for a soft beginning how the notes come in; for the room how far back all of it is.',
+    'An instrument changes only when it is what is wrong. No instrument has a melody.',
+    Writing.NAMING,
     '',
-    `${FORM} id | name | prompt. After the lines with CHANGE write ${heard.length} lines, one for each of ${heard.map((one) => one.id).join(', ')}.`,
+    'For "Dark electronica at 72 beats a minute. A felt piano repeats two chords in a wide room. Warm pads fill the space behind.",',
+    'which was to be slow and dark, the answer would be:',
+    '1 | at 72 beats a minute | at 52 beats a minute, each chord held for two bars',
+    '2 | A felt piano repeats two chords | A felt piano, low and muffled, repeats two deep chords',
+    'NAME: Night Freight',
   ]),
-  maxTokens: 700,
+  maxTokens: 250,
   temperature: Writing.FREE.rewriting,
-  read: Writing.rewritten(heard, { ...wordingOf(brief), most: WORDS_MOST }),
-  fixed: () =>
-    new Map(
-      heard.map((one) => [
-        one.id,
-        {
-          name: one.name,
-          prompt: SongPrompt.tagged(`${one.prompt.replace(/\.$/u, '')}, softer`, brief.cue),
-        },
-      ]),
-    ),
+  read: Writing.mended(heard, { ...wordingOf(brief), most: WORDS_MOST }),
+  fixed: () => ({
+    name: heard.name,
+    prompt: SongPrompt.tagged(`${heard.prompt.replace(/\.$/u, '')}, softer`, brief.cue),
+  }),
 })
 
 /** The words of one song changed by a wish: the rest of them stays. */

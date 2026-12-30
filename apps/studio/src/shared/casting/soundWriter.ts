@@ -82,6 +82,20 @@ const WORDING = {
   tagged: SoundPrompt.tagged,
 } as const
 
+/** A small model writes the first of two things alone, however it is asked, so the second is put behind it here. */
+const wordingOf = (brief: SoundBrief) => {
+  const second = SoundBrief.secondPart(brief)
+  return {
+    ...WORDING,
+    tagged: (prompt: string) =>
+      SoundPrompt.tagged(
+        second === null || /\bthen\b/iu.test(prompt)
+          ? prompt
+          : `${prompt.replace(/[.\s]*$/u, '')}, then ${second}`,
+      ),
+  }
+}
+
 /** How ideas may differ (castings.md, Sounds): each has its own way, as a small model left to itself writes one eight times. */
 const WAYS = [
   'the THING itself, exactly as the brief has it heard',
@@ -106,12 +120,6 @@ const EXAMPLE = [
   'For a letter that is stamped in a post office, two lines would be:',
   '1 | Stamp on paper | A heavy rubber stamp pressed once onto a stack of paper, short and dull, close up in a small room.',
   '2 | Cork on leather | A thick cork knocked once on a leather book, soft and dead at once, close up on a wooden desk.',
-]
-
-const REWRITTEN = [
-  'For the letter, had it not been dull and had it rung on, the answer would be:',
-  'CHANGE 9a: dull: the wooden desk becomes a thick felt pad. Ringing on: the stamp stays pressed down instead of lifted.',
-  '9a | Stamp on felt | A heavy rubber stamp pressed onto a stack of paper on a thick felt pad and held there, short and dull, close up in a small room.',
 ]
 
 const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
@@ -145,7 +153,7 @@ const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
     ]),
     maxTokens: 1_000,
     temperature: Writing.FREE.ideas,
-    read: Writing.ideas(FIRST_IDEAS, WORDING),
+    read: Writing.ideas(FIRST_IDEAS, wordingOf(brief)),
     fixed: () =>
       Array.from({ length: FIRST_IDEAS }, (_, index) => ({
         name: `Way ${index + 1}`,
@@ -156,40 +164,31 @@ const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
   }
 }
 
-const rewriting = (
-  brief: SoundBrief,
-  heard: readonly HeardIdea[],
-): Asked<ReadonlyMap<string, SoundIdea>> => ({
+const rewriting = (brief: SoundBrief, heard: HeardIdea): Asked<SoundIdea> => ({
   messages: asking(FOLEY, [
     SoundBrief.words(brief),
     '',
-    'These ideas were recorded, and a listener heard them:',
+    'A sound was made of these words, and a listener heard it:',
     ...Writing.toldOf(heard),
     '',
-    'What must be so and is not yet is all that changes. First write for each a line that begins with CHANGE: what is missed,',
-    'and what in the words decides that, with what it was and what it becomes: the thing, its material, how it is moved, how',
-    'it ends, or the room. An adjective alone changes nothing.',
-    'Then write each anew: the same prompt with that change in it, no longer than it was. Every other word stays.',
-    'name: one to three words, what a person would call the sound now.',
-    ...howAPromptReads(brief),
+    ...Writing.MENDING,
+    'Change the words that decide it: the thing, its material, what it hits, how it is moved, how it ends, or the room. An',
+    'adjective alone changes nothing.',
+    Writing.NAMING,
     '',
-    ...REWRITTEN,
-    '',
-    `${FORM} id | name | prompt. After the lines with CHANGE write ${heard.length} lines, one for each of ${heard.map((one) => one.id).join(', ')}.`,
+    'For "A heavy rubber stamp pressed once onto a stack of paper on a wooden desk, close up in a small room.", which was to be',
+    'dull and not to ring on, the answer would be:',
+    '1 | on a wooden desk | on a thick felt pad',
+    '2 | pressed once onto | pressed onto and held down on',
+    'NAME: Stamp on felt',
   ]),
-  maxTokens: 600,
+  maxTokens: 200,
   temperature: Writing.FREE.rewriting,
-  read: Writing.rewritten(heard, { ...WORDING, most: WORDS_MOST }),
-  fixed: () =>
-    new Map(
-      heard.map((one) => [
-        one.id,
-        {
-          name: one.name,
-          prompt: SoundPrompt.tagged(`${SoundPrompt.bare(one.prompt).replace(/\.$/u, '')}, drier`),
-        },
-      ]),
-    ),
+  read: Writing.mended(heard, { ...wordingOf(brief), most: WORDS_MOST }),
+  fixed: () => ({
+    name: heard.name,
+    prompt: SoundPrompt.tagged(`${heard.prompt.replace(/\.$/u, '')}, drier`),
+  }),
 })
 
 /** The words of one sound changed by a wish: the rest of them stays. */

@@ -12,6 +12,8 @@ let answers: (words: string) => string
 const eight = (line: (nth: number) => string) =>
   Array.from({ length: 8 }, (_, index) => line(index + 1)).join('\n')
 
+const isAnew = (words: string): boolean => words.includes('Mend the words')
+
 /** A writer that does as it is told. */
 const writes = (words: string): string => {
   if (words.includes('Begin each with YES:'))
@@ -21,10 +23,7 @@ const writes = (words: string): string => {
       'NO: Is there music?',
       'SOUND: a dry knock on wood',
     ].join('\n')
-  if (words.includes('Then write each anew'))
-    return ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h']
-      .map((id) => `${id} | Drier ${id} | A drier knot hits a plank.`)
-      .join('\n')
+  if (isAnew(words)) return '1 | hits a wet plank | hits a dry plank\nNAME: Drier knot'
   return eight((nth) => `${nth} | Knot ${nth} | Knot ${nth} hits a wet plank, close by.`)
 }
 
@@ -51,20 +50,42 @@ beforeEach(async () => {
 })
 
 describe('the writer of a casting', () => {
-  it('is asked for questions once, for ideas once, and once after a hearing', async () => {
+  it('is asked for questions once, for ideas once, and once for each idea that goes on', async () => {
     const id = await begin()
     await harbour.doJob(await harbour.toHearing(id))
 
-    expect(asked).toHaveLength(3)
-    expect(asked[2]).toContain('What the listener would change: Make it drier.')
+    expect(asked).toHaveLength(6)
+    expect(asked.slice(2).every(isAnew)).toBe(true)
+    expect(asked[2]).toContain('Make it drier.')
     const { questions, passes } = await whole(id)
     expect(questions[0]).toEqual({ id: 'q1', ask: 'Is it dry 1?', wants: 'yes' })
     expect(passes[0]?.ideas[0]?.name).toBe('Knot 1')
     expect(passes[1]?.ideas).toHaveLength(4)
     expect(passes[1]?.ideas[0]).toMatchObject({
       id: '2a',
-      prompt: 'A drier knot hits a plank. TrackType: SFX',
+      name: 'Drier knot',
+      from: '1a',
+      prompt: expect.stringContaining('hits a dry plank') as string,
     })
+    await harbour.stop(game, id)
+  })
+
+  it('leaves out an idea it cannot write anew, and asks no more for it', async () => {
+    const id = await begin()
+    const hearing = await harbour.toHearing(id)
+    asked = []
+    let anew = 0
+    answers = (words) => {
+      if (isAnew(words)) anew += 1
+      // Each question is tried three times before it does not read.
+      return anew <= 3 ? 'I would rather not.' : writes(words)
+    }
+    await harbour.doJob(hearing)
+
+    const { passes, state } = await whole(id)
+    expect(state).toBe('making')
+    expect(passes[1]?.ideas).toHaveLength(3)
+    expect(asked).toHaveLength(3 + 3)
     await harbour.stop(game, id)
   })
 
@@ -114,14 +135,12 @@ describe('the writer of a casting', () => {
     const id = await begin()
     const hearing = await harbour.toHearing(id)
     answers = () => 'I would rather not.'
+    asked = []
     await harbour.doJob(hearing)
-    for (let times = 0; times < 2; times += 1) {
-      await wake()
-      await step(id)
-    }
 
     const { state, shortlist } = await whole(id)
     expect(state).toBe('done')
     expect(shortlist).toHaveLength(10)
+    expect(asked).toHaveLength(4 * 3)
   })
 })

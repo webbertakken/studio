@@ -102,7 +102,7 @@ const main = async () => {
   await mkdir(OUT, { recursive: true })
   const file = join(OUT, `${new Date().toISOString().replaceAll(':', '-')}.jsonl`)
   const known = await knownFrom(values.from)
-  let neurons = 0
+  let [calls, neurons] = [0, 0]
 
   const ask = async <Answer>(id: string, call: string, asked: Asked<Answer>): Promise<Answer> => {
     const started = Date.now()
@@ -110,6 +110,7 @@ const main = async () => {
     const read = asked.read(answer)
     const usage = usageOf(answer)
     neurons += usage.neurons
+    calls += 1
     say(
       `\n== ${id}: ${call}, ${Date.now() - started} ms, ${usage.promptTokens} words in, ${usage.completionTokens} out`,
     )
@@ -140,16 +141,15 @@ const main = async () => {
         so.ideas ?? writer.ideas().fixed(),
         so.questions ?? writer.questions().fixed().questions,
       )
-      const written = await ask(id, call, writer.rewriting(heard))
       for (const one of heard) {
-        say(`  ${one.id} was ${one.name}: ${one.prompt}`)
+        const now = await ask(id, call, writer.rewriting(one))
+        say(`  was ${one.name}: ${one.prompt}`)
         say(`     missed: ${one.repair.join(' ')} ${one.notes.join(' ')}`)
-        const now = written.get(one.id)
-        say(now === undefined ? '     left out' : `     now ${now.name}: ${now.prompt}`)
+        say(`     now ${now.name}: ${now.prompt}`)
       }
     } else throw new Error(`no such call: ${call}; one of ${CALLS.join(', ')}`)
   }
-  say(`\n${plan.length} calls, ${Math.round(neurons)} neurons, kept in ${file}`)
+  say(`\n${calls} calls, ${Math.round(neurons)} neurons, kept in ${file}`)
 }
 
 await main()

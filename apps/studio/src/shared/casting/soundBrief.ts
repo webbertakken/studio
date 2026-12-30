@@ -93,4 +93,10 @@ const words = (brief: SoundBrief): string =>
 const beginsAt = ({ from }: SoundBrief): SoundIdea | null =>
   from === null ? null : { name: from.name, prompt: SoundPrompt.bare(from.prompt) }
 
-export const SoundBrief = { of, words, beginsAt } as const
+/** What is heard after the first thing, when the brief names one after another: "the rope lands". */
+const secondPart = ({ heard }: SoundBrief): string | null => {
+  const [, second] = /\bthen\s+(.{3,120}?)[.\s]*$/isu.exec(heard ?? '') ?? []
+  return second ?? null
+}
+
+export const SoundBrief = { of, words, beginsAt, secondPart } as const
