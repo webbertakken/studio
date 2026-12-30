@@ -25,6 +25,8 @@ const benchedJudge = z.object({
   memoryGib: z.object({ peak: z.number(), free: z.number().nullish() }).nullable(),
   /** `default` for a role, `heard` in full, on a `sample`, still `waiting`, or `dropped` before it was run. */
   state: z.enum(['default', 'heard', 'sample', 'waiting', 'dropped']),
+  /** From nothing to its first take. */
+  loadSeconds: z.number().nullish(),
   timings: z.array(z.object({ task: subject, takes: z.number(), seconds: z.number() })),
   note: z.string().nullable(),
   tasks: z.array(subject),

@@ -61,6 +61,7 @@ const HEARD: readonly {
     judge: judge('harbour-ear', 'Harbour Ear', {
       state: 'default',
       memoryGib: { peak: 2, free: 4 },
+      loadSeconds: 13,
       timings: [
         { task: 'sound', takes: 24, seconds: 3 },
         { task: 'music', takes: 20, seconds: 26 },
@@ -224,7 +225,7 @@ export const harbourBenchmark = ({
         role: 'judge_sound',
         model: 'harbour-ear',
         why: 'No other judge does clearly better at any test, and it asks the least of a machine.',
-        sure: 'On what the owner likes, no judge does better than a coin.',
+        sure: 'It was measured on 139 cases of sounds.',
       },
       {
         role: 'judge_music',

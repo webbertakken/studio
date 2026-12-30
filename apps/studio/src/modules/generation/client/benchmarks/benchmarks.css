@@ -1,0 +1,372 @@
+/* Models > Benchmarks (audio-judges.md, Benchmark): the judges side by side, each number as so many dots of ten. */
+
+.benchmarks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  max-width: 1180px;
+}
+
+.benchmarks > .segmented {
+  align-self: flex-start;
+}
+
+.bench-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-width: 68ch;
+}
+
+.bench-choice > * {
+  text-wrap: pretty;
+}
+
+.bench-key {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-sm) var(--space-lg);
+  padding: var(--space-md) 0;
+  border-block: 1px solid var(--room-hairline);
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+
+.bench-key > li {
+  display: flex;
+  gap: var(--space-md);
+}
+
+.bench-key strong {
+  color: var(--room-text);
+  font-weight: 620;
+}
+
+/* Full is certain, half is perhaps, an outline proves nothing: told by shape and never by colour alone. */
+.tens {
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: repeat(10, 9px);
+  gap: 3px;
+  padding: 4px 0;
+}
+
+.tens > span {
+  height: 9px;
+  border: 1px solid var(--room-hairline-strong);
+  border-radius: 50%;
+}
+
+.tens > [data-is='in'] {
+  border-color: var(--room-text);
+  background: var(--room-text);
+}
+
+.tens > [data-is='maybe'],
+.tens[data-sure='part'] > [data-is='in'] {
+  border-color: var(--room-text);
+  background: linear-gradient(90deg, var(--room-text) 50%, transparent 50%);
+}
+
+.tens[data-sure='part'] > [data-is='maybe'] {
+  background: none;
+}
+
+.tens[data-sure='luck'] > :is([data-is='in'], [data-is='maybe']) {
+  border: 1px dashed var(--room-text-quiet);
+  background: none;
+}
+
+.mark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: var(--space-xs);
+  border: 0;
+  border-radius: var(--rounded-control);
+  background: none;
+  text-align: left;
+}
+
+button.mark[aria-expanded='true'] {
+  background: var(--room-surface-raised);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.mark:hover {
+    background: oklch(1 0 0 / 0.07);
+  }
+}
+
+.mark-words {
+  font-weight: 640;
+}
+
+.mark-words:not([data-sure='sure']) {
+  font-weight: 400;
+}
+
+.mark-words[data-sure='luck'] {
+  color: var(--room-text-quiet);
+}
+
+.judges {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.judges > :is(thead, tbody) > tr > * {
+  padding: var(--space-xs);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.judges > :is(thead, tbody) > tr > :first-child {
+  width: 236px;
+  padding-left: 0;
+}
+
+.judges > thead > tr > th {
+  padding: var(--space-md);
+}
+
+.judges > tbody > tr:first-child > *,
+.judges-facts > tr > * {
+  border-top: 1px solid var(--room-hairline);
+}
+
+.judges > tbody > tr > th {
+  padding-block: var(--space-md);
+}
+
+.judges > :is(thead, tbody) > tr > th > span,
+.judges-stack h3 > span {
+  display: block;
+}
+
+.judges [data-chosen='true'] {
+  background: oklch(1 0 0 / 0.045);
+}
+
+.judges > thead [data-chosen='true'] {
+  border-radius: var(--rounded-surface) var(--rounded-surface) 0 0;
+}
+
+.judges-facts > tr > td {
+  padding: var(--space-md) !important;
+  overflow-wrap: anywhere;
+}
+
+.judges > .judges-cases > td,
+.judges .judges-cases > td {
+  padding: 0 0 var(--space-lg);
+}
+
+.licences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-sm);
+}
+
+.judges-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.judges-stack > section {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--room-hairline);
+}
+
+.judges-stack h3 {
+  max-width: 60ch;
+  margin-bottom: var(--space-xs);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.judges-stack h3.type-title {
+  font-size: 1rem;
+  font-weight: 620;
+}
+
+.judges-stack li[data-chosen='true'] > .judge-name {
+  font-weight: 620;
+}
+
+.judges-stack > section > ul:not(.judges-asks) > li {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+}
+
+.judges-stack .mark {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+  padding-block: 4px;
+  column-gap: var(--space-sm);
+}
+
+.judges-stack .mark-caution {
+  grid-column: 2;
+}
+
+.judges-stack .mark-words:first-child,
+.judges-stack .mark-words:first-child + .mark-caution {
+  grid-column: 1 / -1;
+}
+
+.judges-asks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.judges-asks .facts {
+  grid-template-columns: 1fr;
+}
+
+.judges-asks .facts > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.cases {
+  padding-top: var(--space-md);
+}
+
+.case-list > li + li {
+  border-top: 1px solid var(--room-hairline);
+}
+
+.case-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-xs) 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  gap: 4px var(--space-md);
+}
+
+.case-title {
+  display: -webkit-box;
+  flex: 1 1 260px;
+  max-width: 66ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.case {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-lg);
+  gap: var(--space-sm);
+}
+
+.case-brief {
+  max-width: 68ch;
+}
+
+.case-scroll {
+  overflow-x: auto;
+}
+
+.case table {
+  border-collapse: collapse;
+}
+
+.case-takes {
+  width: 100%;
+}
+
+.case :is(th, td) {
+  padding: 6px var(--space-md) 6px 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.case thead th {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.case-takes tr[data-right='true'] {
+  background: linear-gradient(90deg, oklch(1 0 0 / 0.07), transparent 90%);
+}
+
+.case-takes tr[data-right='true'] > td:nth-child(2) > :first-child,
+.case-takes td[data-first='true'] {
+  font-weight: 620;
+}
+
+.case-takes td > :first-child {
+  white-space: nowrap;
+}
+
+.case-words {
+  min-width: 26ch;
+  display: block;
+  max-width: 44ch;
+}
+
+.case-answers > summary {
+  width: fit-content;
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.case-answers tbody th {
+  min-width: 200px;
+}
+
+.case-answers td[data-met='false'] {
+  color: var(--room-text-quiet);
+}
+
+.case-answers td[data-met='true'] {
+  font-weight: 620;
+}
+
+.bench-foot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-xl);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--room-hairline);
+}
+
+.bench-foot > section,
+.bench-limits,
+.bench-out {
+  display: flex;
+  flex-direction: column;
+  max-width: 64ch;
+  gap: var(--space-sm);
+}
+
+/* The narrowest phones: the words stand under the dots. */
+@media (max-width: 360px) {
+  .judges-stack .mark {
+    grid-template-columns: 1fr;
+  }
+
+  .judges-stack .mark-caution {
+    grid-column: 1;
+  }
+}

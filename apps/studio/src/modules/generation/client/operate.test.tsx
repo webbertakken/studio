@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { WorkerView } from '../../../shared/types/worker'
+import { renderInRouter } from '../../../test/renderInRouter'
 import type { GenerationApi } from './generationApi'
 import { Machines, machinesSentence, takesWork } from './Machines'
 import { candidatesFor, Models, routeWords } from './Models'
@@ -280,9 +281,10 @@ describe('Models', () => {
 
   it('lets the owner make another model the default', async () => {
     const setDefault = vi.fn(async () => ok)
-    render(
+    await renderInRouter(
       <Models
         owner
+        judges={{ judge_sound: null, judge_music: null }}
         defaults={{ generate: 'z-image-turbo', change: null, remove: 'lama' }}
         setDefault={setDefault}
         onChanged={vi.fn(async () => undefined)}
