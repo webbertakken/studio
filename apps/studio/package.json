@@ -19,6 +19,7 @@
     "fake-worker": "tsx scripts/fake-worker.ts",
     "fake-casting": "tsx scripts/fake-casting.ts",
     "casting-words": "tsx scripts/casting-words-bench/run.ts",
+    "judge-bench": "tsx scripts/judge-bench/main.ts",
     "studio": "tsx cli/main.ts"
   },
   "dependencies": {

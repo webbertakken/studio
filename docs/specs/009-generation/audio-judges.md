@@ -136,6 +136,13 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
 - A judge must beat the simple rivals (length, loudness, brightness, chance) or it has shown nothing.
 - The parts are never added into one number: a judge could hide deafness behind good taste.
 - The matter is private and stands outside this repository; its results are pushed to the studio by its command.
+- `yarn judge-bench` in `apps/studio` has a worker's judges hear the matter, take by take, and goes on where it stopped;
+  `score` measures, `notes` tests a judge's words, and `results` writes `results.json` with the schema to check it by.
+- One case in five is kept aside, by its id alone: the way of asking and the weights are chosen on those, and the scores
+  are of the others.
+- **The counting judge is the default for sounds and for songs.** For sounds it puts 78 % of pairs right on the right place,
+  92 % on wrong words and 81 % on planted faults; for songs 86, 73 and 73 %. No model that talks beats it clearly on any
+  of them, and Qwen2.5-Omni takes four times its memory. On what the owner likes it is no better than a coin.
 - Models > Benchmarks shows for each role the judges side by side: what each passed, against chance and the simple rivals,
   how sure the number is, its time, its memory and its licence, and which is the default and why.
 - The owner can open a case there, hear its takes and see what each judge said. A member sees the numbers alone.
