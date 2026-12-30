@@ -115,6 +115,9 @@ describe('a tell', () => {
     const named = await games.board(owner, `/${shown[0]!.id}?line=${LINE.id}&item=ferry`)
     expect(named.games[0]!.lines[0]!.items.map((one) => one.id)).toContain('ferry')
     expect(first.items.map((one) => one.id)).not.toContain('ferry')
+    const open = new URLSearchParams({ game: shown[0]!.id, line: LINE.id, item: 'ferry' })
+    const held = (await games.board(owner, `?${open.toString()}`)).games[0]!.lines[0]!.items
+    expect(held.map((one) => one.id)).toEqual(['view-14', 'view-12', 'ferry'])
     expect((await games.call(`/${shown[0]!.id}/items?line=views`, owner)).status).toBe(400)
 
     await games.done(

@@ -189,14 +189,15 @@ const newest = async (
   })
 }
 
-/** The same lines, with one more item in the line it is of, when it lies further back: the one that an address names. */
+/** The same lines, with one more item in the line it is of, when it lies further back: the one that stands open, so that
+ *  it does not leave the page as newer ones come. */
 const withItem = async (
   db: Database,
   reader: string,
   lines: readonly Shown[],
-  asked: { readonly line: string; readonly item: string },
+  { game, ...asked }: { readonly game: string; readonly line: string; readonly item: string },
 ): Promise<readonly Shown[]> => {
-  const at = lines.find((each) => each.line === asked.line)
+  const at = lines.find((each) => each.gameId === game && each.line === asked.line)
   if (!at || at.items.some((each) => each.id === asked.item)) return lines
   const told = await one(db, at.gameId, at.line, asked.item)
   if (!told) return lines

@@ -13,7 +13,8 @@ import { type gameItem, gameWord, houseGame } from './schema'
 type WordRow = typeof gameWord.$inferSelect
 type ItemRow = Pick<typeof gameItem.$inferSelect, 'gameId' | 'line' | 'item'>
 
-const OPEN = ['said', 'taken'] as const
+/** Written out and never bound: only then does SQLite read the index that holds the open words alone. */
+const isOpen = sql`${gameWord.state} IN ('said', 'taken')`
 
 const keyOf = ({ gameId, line, item }: ItemRow): string => `${gameId}/${line}/${item}`
 
@@ -38,6 +39,7 @@ const wordOf = (row: WordRow, name: string, reader: string): Word => ({
 /** What was said of these items, oldest first; what was taken back is not shown. */
 const of = async (db: Database, reader: string, items: readonly ItemRow[]) => {
   const games = [...new Set(items.map((one) => one.gameId))]
+  const lines = [...new Set(items.map((one) => one.line))]
   const names = [...new Set(items.map((one) => one.item))]
   const rows =
     names.length === 0
@@ -49,6 +51,7 @@ const of = async (db: Database, reader: string, items: readonly ItemRow[]) => {
           .where(
             and(
               inArray(gameWord.gameId, games),
+              inArray(gameWord.line, lines),
               sql`${gameWord.item} IN (SELECT value FROM json_each(${JSON.stringify(names)}))`,
               sql`${gameWord.state} <> 'withdrawn'`,
             ),
@@ -90,7 +93,7 @@ const withdrawChoices = (
         eq(gameWord.kind, 'choice'),
         eq(gameWord.stop, stop),
         eq(gameWord.place, place),
-        inArray(gameWord.state, [...OPEN]),
+        isOpen,
       ),
     )
 
@@ -145,9 +148,7 @@ const withdraw = async (db: Database, gameId: string, id: string, now: Date): Pr
   const [row] = await db
     .update(gameWord)
     .set({ state: 'withdrawn', endedAt: now })
-    .where(
-      and(eq(gameWord.id, id), eq(gameWord.gameId, gameId), inArray(gameWord.state, [...OPEN])),
-    )
+    .where(and(eq(gameWord.id, id), eq(gameWord.gameId, gameId), isOpen))
     .returning({ id: gameWord.id })
   if (!row) refuse(409, 'conflict', 'It was answered already')
   telemetry.trace('games', 'a word was taken back', { game: gameId, word: id })
@@ -173,7 +174,7 @@ const take = async (
       and(
         eq(houseGame.houseId, houseId),
         inArray(houseGame.slug, [...games]),
-        inArray(gameWord.state, [...OPEN]),
+        isOpen,
         or(eq(gameWord.state, 'said'), sql`${gameWord.heldUntil} < ${now.getTime()}`),
         notExists(
           db

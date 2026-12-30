@@ -31,6 +31,10 @@ const openedStop = z.object({
 })
 type Asked = z.infer<typeof openedStop>
 
+/** What stands open as the page is read: the reading does not hang on it, so that opening a stop asks for nothing. */
+const askedIn = ({ search }: { readonly search: unknown }): Asked =>
+  openedStop.safeParse(search).data ?? {}
+
 const openedOf = ({ game, line, item, stop }: Asked): OpenedStop | null =>
   game && line && item && stop ? { game, line, item, stop } : null
 
@@ -113,7 +117,7 @@ const allRoute = createRoute({
   path: '/games',
   staticData: { title: 'Games' },
   validateSearch: openedStop,
-  loader: async () => valueOf(await gamesClient.board()),
+  loader: async ({ location }) => valueOf(await gamesClient.board(askedIn(location))),
   component: function AllGames() {
     const board = allRoute.useLoaderData()
     const { me } = allRoute.useRouteContext()
@@ -135,9 +139,8 @@ const oneRoute = createRoute({
   staticData: { title: 'Games' },
   validateSearch: openedStop,
   loader: async ({ params, location }) => {
-    const asked = openedStop.safeParse(location.search).data ?? {}
     const [game, every] = await Promise.all([
-      gamesClient.game(params.game, asked),
+      gamesClient.game(params.game, askedIn(location)),
       gamesClient.board(),
     ])
     return { board: valueOf(game), names: valueOf(every) }

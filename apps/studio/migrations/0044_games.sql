@@ -59,7 +59,7 @@ CREATE TABLE gameWord (
 CREATE INDEX gameWord_item_idx ON gameWord (gameId, line, item, saidAt);
 --> statement-breakpoint
 -- What a keeper asks for every few seconds: only words that are still open stand in it.
-CREATE INDEX gameWord_open_idx ON gameWord (saidAt) WHERE state IN ('said', 'taken');
+CREATE INDEX gameWord_open_idx ON gameWord (gameId, saidAt) WHERE state IN ('said', 'taken');
 --> statement-breakpoint
 -- An empty gameId is the whole house, the games that come later too.
 CREATE TABLE gameGrant (

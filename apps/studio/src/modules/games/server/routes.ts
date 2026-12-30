@@ -119,6 +119,19 @@ const cardsOf = (games: readonly OpenedGame[], shown: readonly Shown[]): readonl
 const linesAsked = (games: readonly OpenedGame[]) =>
   games.flatMap(({ row }) => linesOf(row).map(({ id }) => ({ gameId: row.id, line: id })))
 
+/** The newest items of the games, and the one that stands open on the page. */
+const shownOf = async (
+  context: PersonContext,
+  db: Database,
+  games: readonly OpenedGame[],
+  most: number,
+): Promise<readonly Shown[]> => {
+  const { userId } = callerOf(context)
+  const newest = await Tells.newest(db, userId, linesAsked(games), { most })
+  const { game = context.req.param('game'), line, item } = context.req.query()
+  return game && line && item ? Tells.withItem(db, userId, newest, { game, line, item }) : newest
+}
+
 const pageAsked = z.object({
   line: z.string().max(64),
   at: z.iso.datetime({ offset: true }),
@@ -130,7 +143,7 @@ const personRoutes = new Hono<CallerContext>()
   .get('/', async (context) => {
     const [db, caller] = [databaseOf(context.env), callerOf(context)]
     const games = await Doors.seen(db, caller)
-    const shown = await Tells.newest(db, caller.userId, linesAsked(games), { most: ON_THE_BOARD })
+    const shown = await shownOf(context, db, games, ON_THE_BOARD)
     return context.json({ games: [...cardsOf(games, shown)] } satisfies Board)
   })
   .get('/houses', async (context) => {
@@ -164,12 +177,9 @@ const personRoutes = new Hono<CallerContext>()
     return context.body(null, 204)
   })
   .get('/:game', async (context) => {
-    const { db, caller, row, may } = await opened(context, 'looks')
+    const { db, row, may } = await opened(context, 'looks')
     const games = [{ row, may }]
-    const { line, item } = context.req.query()
-    const newest = await Tells.newest(db, caller.userId, linesAsked(games), { most: A_PAGE })
-    const shown =
-      line && item ? await Tells.withItem(db, caller.userId, newest, { line, item }) : newest
+    const shown = await shownOf(context, db, games, A_PAGE)
     return context.json({ games: [...cardsOf(games, shown)] } satisfies Board)
   })
   .get('/:game/items', async (context) => {

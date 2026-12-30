@@ -151,6 +151,30 @@ describe('a word', () => {
     expect((await games.send(owner, 'DELETE', `/${game}/words/${id}`)).status).toBe(409)
   })
 
+  it('is looked for among the open ones alone, however many were answered', async () => {
+    const db = studio.env.STUDIO_DB
+    const asked: string[] = []
+    const heard = new Proxy(db, {
+      get: (binding, name): unknown =>
+        name === 'prepare'
+          ? (query: string) => {
+              asked.push(query)
+              return binding.prepare(query)
+            }
+          : Reflect.get(binding, name),
+    })
+    const lease = { by: 'Lane 1', seconds: 60, games: ['harbour-lights'] }
+    await Words.take(database(heard), house.id, lease, new Date())
+    const query = asked[0]!
+    const { results } = await db
+      .prepare(`EXPLAIN QUERY PLAN ${query}`)
+      .bind(...Array.from(query.matchAll(/\?/g), () => 1))
+      .all<{ detail: string }>()
+    const plan = results.map(({ detail }) => detail).join('\n')
+    expect(plan).toContain('gameWord_open_idx')
+    expect(plan).not.toContain('SCAN')
+  })
+
   it('is heard by its own house alone, for the games that were asked for', async () => {
     const { id } = await said(OUT)
     const other = await games.addHouse(owner, 'Another')

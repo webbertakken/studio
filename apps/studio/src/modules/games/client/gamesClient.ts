@@ -16,16 +16,16 @@ const GAMES = '/games'
 /** Where an item stands. */
 export type ItemPlace = { readonly game: string; readonly line: string; readonly item: string }
 
+/** The item that stands open, which comes along however old it is. */
+type Named = { readonly [Part in keyof ItemPlace]?: string | undefined }
+
+const queryOf = ({ game, line, item }: Named): string =>
+  game && line && item ? `?${new URLSearchParams({ game, line, item }).toString()}` : ''
+
 export const gamesClient = {
-  board: () => callApi(GAMES, board),
-  /** One game; an item that its address names comes along, however old it is. */
-  game: (game: string, named: { line?: string | undefined; item?: string | undefined } = {}) =>
-    callApi(
-      named.line && named.item
-        ? `${GAMES}/${game}?${new URLSearchParams({ line: named.line, item: named.item }).toString()}`
-        : `${GAMES}/${game}`,
-      board,
-    ),
+  board: (open: Named = {}) => callApi(`${GAMES}${queryOf(open)}`, board),
+  game: (game: string, open: Named = {}) =>
+    callApi(`${GAMES}/${game}${queryOf({ ...open, game })}`, board),
   older: (game: string, after: { line: string } & Cursor) =>
     callApi(`${GAMES}/${game}/items?${new URLSearchParams(after).toString()}`, olderItems),
   say: ({ game, line, item }: ItemPlace, word: NewWord) =>
