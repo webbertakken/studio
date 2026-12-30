@@ -4,6 +4,7 @@
  *
  *   yarn judge-bench ask --folder <bench> --worker <the worker's config folder> --judge <model> --task sound|music
  *                        [--minutes 9] [--part aside|told|all] [--suite webber] [--variant plain] [--most <takes>]
+ *   yarn judge-bench notes --folder <bench> --worker <folder> --judge <model> --task sound|music [--most 10]
  *   yarn judge-bench score --folder <bench> [--part told] [--suite webber]
  *   yarn judge-bench results --folder <bench>
  *
@@ -14,7 +15,8 @@ import { parseArgs } from 'node:util'
 import { Answers } from './answers.ts'
 import { hearingsOf, unitsOf, type Unit, type Variant, VARIANTS } from './hearings.ts'
 import { log } from './log.ts'
-import { type BenchCase, isAside, type Matter, readMatter } from './matter.ts'
+import { type BenchCase, isAside, type Judge, type Matter, readMatter } from './matter.ts'
+import { askNotes, spoiledCases } from './notes.ts'
 import { report } from './report.ts'
 import { writeResults } from './results.ts'
 import { askWorker } from './worker.ts'
@@ -22,6 +24,8 @@ import { askWorker } from './worker.ts'
 const MORE_TO_HEAR = 10
 /** Until a request has been timed: what a take, and a second of sound, take a judge. */
 const FIRST_GUESS = { take: 1.5, sound: 0.05 }
+/** So many spoiled takes are described, and the same ones whole. */
+const SPOILED = 10
 /** A request may take this much longer than the ones before it. */
 const SLACK = 1.5
 
@@ -58,9 +62,14 @@ const variantOf = (name: string): Variant => {
 
 const soundOf = (units: readonly Unit[]) => units.reduce((sum, { seconds }) => sum + seconds, 0)
 
-const ask = async (folder: string, matter: Matter): Promise<number> => {
-  const judge = matter.judges.find(({ model }) => model === given('judge'))
+const judgeOf = ({ judges }: Matter): Judge => {
+  const judge = judges.find(({ model }) => model === given('judge'))
   if (judge === undefined) throw new Error(`judges.json knows no ${given('judge')}`)
+  return judge
+}
+
+const ask = async (folder: string, matter: Matter): Promise<number> => {
+  const judge = judgeOf(matter)
   const ends = Date.now() + Number(values.minutes) * 60_000
   const units = unitsOf(
     matter.cases.filter((one) => one.task === given('task')).filter(inPart(values.part)),
@@ -97,6 +106,15 @@ switch (positionals[0]) {
   case 'ask':
     process.exitCode = await ask(folder, matter)
     break
+  case 'notes': {
+    const judge = judgeOf(matter)
+    const cases = spoiledCases(
+      matter.cases.filter((one) => one.task === given('task')),
+      Number(values.most ?? SPOILED),
+    )
+    await askNotes({ folder, workerFolder: given('worker') }, matter, { judge, cases })
+    break
+  }
   case 'score':
     report(folder, { ...matter, cases: matter.cases.filter(inPart(values.part)) })
     break
@@ -106,5 +124,5 @@ switch (positionals[0]) {
     break
   }
   default:
-    throw new Error('say ask, score or results')
+    throw new Error('say ask, notes, score or results')
 }
