@@ -31,6 +31,7 @@ import {
   type LiveWorker,
 } from './liveness'
 import { ModelRefusals } from './modelRefusals'
+import { ModelStay } from './modelStay'
 import { parseInbound, type ParseFailure } from './parseInbound'
 import { isTransientReject } from './rejects'
 import { RememberedRefusals } from './rememberedRefusals'
@@ -274,6 +275,7 @@ export class WorkerConnectionsOrchestrator {
     // change even if the in-memory session is gone (e.g. after a DO
     // restart) so the just-uploaded image surfaces in the UI immediately.
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })
+    ModelStay.jobMade(this.getStore(), { workerId, jobId })
     const session = this.dispatch.freeSlot(workerId, jobId)
     if (!session?.authenticated) return
     await this.dispatch.offerNextFor(session)
@@ -442,6 +444,7 @@ export class WorkerConnectionsOrchestrator {
         workerId: session.workerId,
         place: 'last',
       })
+      ModelStay.end(this.getStore(), session.workerId)
       const freed = await this.dispatch.endJob(session.workerId, holding.jobId)
       broadcastToClients(this.state, { type: 'jobsChanged', gameId: holding.gameId })
       if (freed) await this.dispatch.offerNextFor({ ...freed, idleWhileHolding: 0 })
@@ -541,6 +544,7 @@ export class WorkerConnectionsOrchestrator {
       reason,
       isLost: false,
     })
+    ModelStay.end(this.getStore(), session.workerId)
     const current = await this.dispatch.endJob(session.workerId, jobId)
     if (current) await this.dispatch.offerNextFor(current)
   }
@@ -563,6 +567,7 @@ export class WorkerConnectionsOrchestrator {
       prompt: prompt ?? null,
     })
     const gameId = session.currentJob.gameId
+    ModelStay.jobMade(this.getStore(), { workerId: session.workerId, jobId })
     const current = await this.dispatch.endJob(session.workerId, jobId)
     sendFrame(session.ws, { type: 'completeAck', jobId })
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })
@@ -590,6 +595,7 @@ export class WorkerConnectionsOrchestrator {
       maxAttempts: this.maxAttempts,
     })
     const gameId = session.currentJob.gameId
+    ModelStay.end(this.getStore(), session.workerId)
     const current = await this.dispatch.endJob(session.workerId, jobId)
     sendFrame(session.ws, { type: 'failAck', jobId })
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })

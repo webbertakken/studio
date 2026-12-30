@@ -1627,7 +1627,7 @@ describe('a model the worker has not switched on', () => {
       heartbeatFrame(soundCapabilities(), null),
     )
 
-    expect(lastRefused(ctx)).toEqual({ notNow: [SOUND], last: [] })
+    expect(lastRefused(ctx)).toEqual({ notNow: [SOUND], last: [], first: null })
   })
 
   it('does not dispatch a new job of the model to that worker', async () => {
@@ -1654,7 +1654,7 @@ describe('a model the worker has not switched on', () => {
       heartbeatFrame(soundCapabilities(['synthetic', SOUND]), null),
     )
 
-    expect(lastRefused(ctx)).toEqual({ notNow: [], last: [] })
+    expect(lastRefused(ctx)).toEqual({ notNow: [], last: [], first: null })
   })
 
   it('keeps the refusal through a heartbeat that announces nothing new', async () => {
@@ -1678,7 +1678,7 @@ describe('a model the worker has not switched on', () => {
       heartbeatFrame(soundCapabilities(), null),
     )
 
-    expect(lastRefused(ctx)).toEqual({ notNow: [], last: [] })
+    expect(lastRefused(ctx)).toEqual({ notNow: [], last: [], first: null })
   })
 
   it('logs the refusal with its model', async () => {
@@ -1798,8 +1798,8 @@ describe('a model the worker has no memory for', () => {
   it('waits before that worker is asked again, then asks', async () => {
     const ctx = await shortForTenMinutes()
 
-    expect(await ctx.askedAfter(MINUTE_MS - 1)).toEqual({ notNow: [SONG], last: [] })
-    expect(await ctx.askedAfter(1)).toEqual({ notNow: [], last: [SONG] })
+    expect(await ctx.askedAfter(MINUTE_MS - 1)).toEqual({ notNow: [SONG], last: [], first: null })
+    expect(await ctx.askedAfter(1)).toEqual({ notNow: [], last: [SONG], first: null })
   })
 
   it('does not dispatch a new job of the model to that worker meanwhile', async () => {

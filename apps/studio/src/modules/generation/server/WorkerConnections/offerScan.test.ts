@@ -22,7 +22,7 @@ const queue = (id: string, model: string | null, queuedAt: string) =>
     .run()
 
 const offered = async (notNow: readonly string[]) =>
-  (await repository.findQueuedJobForWorker(capabilities(), { notNow, last: [] }, () => false))
+  (await repository.findQueuedJobForWorker(capabilities(), { ...ANY_MODEL, notNow }, () => false))
     ?.id ?? null
 
 beforeAll(async () => {

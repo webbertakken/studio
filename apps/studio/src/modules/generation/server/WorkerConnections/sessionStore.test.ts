@@ -506,3 +506,53 @@ describe('memory shortages in the attachment', () => {
     expect(rebuildSessions([socket.ws]).get('w')?.memoryShortages).toBeUndefined()
   })
 })
+
+// worker-pool.md, "A machine stays with its model".
+describe('the model a worker stays with, in the attachment', () => {
+  const attachment: SessionAttachment = {
+    workerId: 'w',
+    capabilities: capabilities(),
+    currentJob: null,
+    connectedAt: 1,
+    lastHeartbeatAt: 5,
+    authenticated: true,
+    paused: false,
+  }
+
+  const wokenWith = (modelStay: unknown) => {
+    const socket = makeFakeSocket()
+    socket.raw.serializeAttachment({ ...attachment, modelStay })
+    return rebuildSessions([socket.ws]).get('w')
+  }
+
+  it('survives hibernation, so a woken session still stays with it', () => {
+    const modelStay = { model: 'ace-music-v1-flash', since: 1000 }
+
+    expect(wokenWith(modelStay)?.modelStay).toEqual(modelStay)
+  })
+
+  it('is written with the session, so it survives the hibernation after', () => {
+    const socket = makeFakeSocket()
+    socket.raw.serializeAttachment(attachment)
+    const store = rebuildSessions([socket.ws])
+    const session = store.get('w')
+    if (session === undefined) throw new Error('the session was not rebuilt')
+    const modelStay = { model: 'ace-music-v1-flash', since: 1000 }
+
+    store.upsert({ ...session, modelStay })
+
+    expect(rebuildSessions([socket.ws]).get('w')?.modelStay).toEqual(modelStay)
+  })
+
+  it.each([
+    [undefined],
+    ['ace-music-v1-flash'],
+    [{ model: 'ace-music-v1-flash' }],
+    [{ model: 1, since: 1 }],
+  ])('reads %j as none, keeping the session', (modelStay) => {
+    const session = wokenWith(modelStay)
+
+    expect(session?.workerId).toBe('w')
+    expect(session?.modelStay).toBeUndefined()
+  })
+})

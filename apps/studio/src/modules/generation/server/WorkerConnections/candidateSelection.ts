@@ -273,16 +273,18 @@ export function pickWorkerForJob(
  */
 export type QueuedJobRow = GraphicsJobRow
 
-/** The models a worker refused, as they order what it is offered next (worker-pool.md, "A worker short of memory"). */
+/** The models that order what a worker is offered next, by what it refused and by what it made last. */
 export type AskingOrder = {
   /** It is offered no job of these for now. */
   readonly notNow: readonly string[]
-  /** Jobs of these come after every other job, in this order. */
+  /** Jobs of these come after every other job, in this order (worker-pool.md, "A worker short of memory"). */
   readonly last: readonly string[]
+  /** Jobs of this one come before the others (worker-pool.md, "A machine stays with its model"). */
+  readonly first: string | null
 }
 
-/** The order for a worker that refused nothing. */
-export const ANY_MODEL: AskingOrder = { notNow: [], last: [] }
+/** The order for a worker that refused nothing and stays with no model. */
+export const ANY_MODEL: AskingOrder = { notNow: [], last: [], first: null }
 
 /** Sorts the jobs of the models in `last` behind all others, in its order. */
 const behindOthers = (last: readonly string[]): SQL[] => {
@@ -290,6 +292,10 @@ const behindOthers = (last: readonly string[]): SQL[] => {
   const turns = last.map((model, index) => sql`WHEN ${model} THEN ${index + 1}`)
   return [sql`CASE ${graphicsJobs.model} ${sql.join(turns, sql` `)} ELSE 0 END`]
 }
+
+/** Sorts the jobs of `first` before all others. */
+const beforeOthers = (first: string | null): SQL[] =>
+  first === null ? [] : [sql`CASE ${graphicsJobs.model} WHEN ${first} THEN 0 ELSE 1 END`]
 
 /** What stands under `path` of a column with JSON; null where it is none, so that a stray row stops no scan. */
 const inJson = (column: SQLiteColumn, path: string, read: 'json_extract' | 'json_type'): SQL =>
@@ -321,9 +327,10 @@ export type AskedFrom = { readonly workerId: string; readonly now: number }
 
 /**
  * Find the job the given worker takes next, or `null` if there is
- * nothing for it to do: the one that waited longest, jobs of a model
- * it has just refused after all others.  The caller is responsible
- * for `claimJobForWorker` afterwards.
+ * nothing for it to do: the one that waited longest, jobs of the model
+ * it stays with before the others and jobs of a model it has just
+ * refused after them.  The caller is responsible for
+ * `claimJobForWorker` afterwards.
  *
  * What the worker cannot do is left out by the query and not after it: else fifty such jobs hide all behind them. Every
  * queued job is read to be put in order in any case, so this reads no row more. Whether a job that failed here is left
@@ -363,7 +370,11 @@ export async function findQueuedJobForWorker(
         ),
       )
       // In the query too, for the same reason.
-      .orderBy(...behindOthers(asking.last), asc(graphicsJobs.queuedAt))
+      .orderBy(
+        ...behindOthers(asking.last),
+        ...beforeOthers(asking.first),
+        asc(graphicsJobs.queuedAt),
+      )
       .limit(OFFER_SCAN_LIMIT)
       .all()
   const firstOf = (candidates: readonly QueuedJobRow[]) =>

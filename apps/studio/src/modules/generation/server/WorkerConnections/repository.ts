@@ -52,8 +52,8 @@ export type WorkerConnectionsRepository = {
   setWorkerCurrentJob(workerId: string, jobId: string | null): Promise<void>
 
   /**
-   * The queued job the worker takes next: the one that waited longest, in the order its refusals ask
-   * for, skipping the jobs it leaves to others.
+   * The queued job the worker takes next: the one that waited longest, in the order its refusals and
+   * its last jobs ask for, skipping the jobs it leaves to others.
    */
   findQueuedJobForWorker(
     capabilities: WorkerCapabilities,

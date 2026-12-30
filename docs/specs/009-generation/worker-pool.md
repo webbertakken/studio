@@ -177,7 +177,8 @@ runtime answers `ping` with `pong` without waking the object.
   as an incident), never dispatched as an image job any engine may take.
 - **Worker to job.** `offerNextFor` runs on a `hello` that names no job, after every completion, failure or permanent
   reject, on `readyForMore`, and on any heartbeat that reports the worker idle while it holds no
-  reservation. It takes the job the worker fits that has [waited longest](#a-jobs-place-in-line).
+  reservation. It takes the job the worker fits that has [waited longest](#a-jobs-place-in-line), jobs of
+  [the model it just used](#a-machine-stays-with-its-model) first.
 - **Another try, another worker** (`isLeftToOthers`): a job remembers each worker it failed on, and when (`failedOn`). A
   worker is not offered a job it failed in the last 30 minutes while another connected worker, one the job did not fail
   on, could take it, now or once it is free (held, unavailable, too small or without the engine does not count). The
@@ -290,7 +291,8 @@ Workers without a reject `code` are classified by their reason text. Every state
 
 ### A job's place in line
 
-- `queuedAt` says since when a job waits for its turn. The job that waited longest is next.
+- `queuedAt` says since when a job waits for its turn. The job that waited longest is next, but for a machine that
+  [stays with its model](#a-machine-stays-with-its-model).
 - A job keeps its place when a machine turns it down (any `reject` that counts no attempt), when its machine is deleted
   and when a studio restart lost [its claim](#stale-claims): none of these is the job's fault.
 - A job goes last when it is queued, when an attempt of it failed, when somebody retries it, and when its offer went
@@ -302,6 +304,32 @@ Workers without a reject `code` are classified by their reason text. Every state
 - Evidence: a refusal once put a job last, for every machine. On the evening of 28 December 2026 machines without room
   turned 105 of 154 jobs down, 1,166 times in all. Later jobs overtook 53, one was turned down 54 times, and the longest
   wait was 594 s. Replayed in line, the longest wait is 445 s and 12 jobs instead of 17 wait over five minutes.
+
+### A machine stays with its model
+
+- A machine that made a job is offered the jobs of the same model first, the one that waited longest before the others.
+  Another model has to be loaded, and often the one before it stopped.
+- It stays for 5 minutes at most (`MOST_STAY_MS`, safe range 3 to 10 minutes), counted from the offer of the first job
+  it made of that model in a row. After that the job that waited longest is next, whatever its model. So a job is
+  overtaken for 5 minutes and one job at most.
+- The session keeps it (`modelStay`, in its attachment). A reconnect forgets it, and the line goes by age.
+- A job that fails, that the machine cannot run, or whose offer goes unanswered ends the stay. Such a job goes last in
+  line, and the stay would bring it straight back.
+- A model the machine is [short of memory](#a-worker-short-of-memory) for still comes after all others.
+- A new job that finds several free machines goes by turns, as before.
+- Evidence: on the evening of 28 December 2026 songs and their covers waited in one line. UT180461 made a song of 150 s
+  in 53 s after another song and in 127 s after a picture, and a picture in 84 s after a picture and 123 s after a
+  song. It changed models 53 times in three hours. The evening replayed for both machines, by age and with the stay:
+
+  |                       | By age  | With the stay |
+  | --------------------- | ------- | ------------- |
+  | Changes of model      | 92      | 58            |
+  | Average wait          | 90 s    | 52 s          |
+  | Longest wait          | 426 s   | 288 s         |
+  | GPU time for 154 jobs | 264 min | 235 min       |
+
+- Evidence for 5 minutes: with four songs always waiting for one machine and a person who asks for a picture now and then,
+  95 of 100 pictures start within 452 s by age, 276 s with a stay of 5 minutes and 523 s with one of 10.
 
 ### A worker whose GPU is held
 
@@ -456,8 +484,8 @@ the offer's `modelSource.cliDefaults`, as it is.
 - It asks a worker to keep the model loaded for that many seconds after a job, so the next picture
   of the same model skips loading it (the studio worker keeps an `sd-server` child warm).
 - A warm model holds its memory on the worker, which the worker's own memory admission counts; a
-  job for another model evicts it first. The studio's dispatch is unchanged: model names play no
-  part in it.
+  job for another model evicts it first. The dispatch does not know what is warm: a machine
+  [stays with its model](#a-machine-stays-with-its-model) for a few minutes whether or not it asks to be kept warm.
 - A worker that does not know the setting ignores it and loads the model per job, as before:
   slower, but correct.
 - Absent or 0 means no warm model.
