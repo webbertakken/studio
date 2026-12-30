@@ -20,12 +20,14 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm'
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import {
   graphicsJobs,
   type GraphicsJob as GraphicsJobRow,
 } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerTaskKind } from '../../../../shared'
+import { MODEL_ENGINES } from '../../../../shared/registry/views'
 import { storedRecord } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import { MOST_LOSSES, nextTry } from '../retryPlan'
@@ -76,9 +78,11 @@ export type QueuedJob = {
   readonly taskInput?: string | null | undefined
 }
 
+const INIT_AUDIO = 'initAudioUrl'
+
 /** The optional input of a stored task that an older worker would ignore without a word. */
 export const taskInputOf = (task: string | null): string | null =>
-  storedRecord(task)['initAudioUrl'] === undefined ? null : 'initAudioUrl'
+  storedRecord(task)[INIT_AUDIO] === undefined ? null : INIT_AUDIO
 
 const readsInput = (
   capabilities: WorkerCapabilities,
@@ -287,53 +291,92 @@ const behindOthers = (last: readonly string[]): SQL[] => {
   return [sql`CASE ${graphicsJobs.model} ${sql.join(turns, sql` `)} ELSE 0 END`]
 }
 
+/** What stands under `path` of a column with JSON; null where it is none, so that a stray row stops no scan. */
+const inJson = (column: SQLiteColumn, path: string, read: 'json_extract' | 'json_type'): SQL =>
+  sql`CASE WHEN json_valid(${column}) THEN ${sql.raw(read)}(${column}, ${path}) END`
+
+/** Jobs of an engine the worker says it does not run (`workerRunsEngine`), or `undefined` when it says of none. */
+const ofRunEngine = ({ modelEngines }: WorkerCapabilities): SQL | undefined => {
+  if (modelEngines === undefined) return undefined
+  const others = MODEL_ENGINES.filter((engine) => !modelEngines.includes(engine))
+  if (others.length === 0) return undefined
+  const engine = inJson(graphicsJobs.modelSource, '$.engine', 'json_extract')
+  // Words in one text and not a list: SQLite looks a long list up in a table of its own, and D1 counts that as rows read.
+  return sql`instr(${` ${others.join(' ')} `}, ' ' || coalesce(${engine}, '') || ' ') = 0`
+}
+
+/** Jobs without an input the worker would ignore (`readsInput`). */
+const ofReadInput = (
+  capabilities: WorkerCapabilities,
+  kinds: readonly WorkerTaskKind[],
+): SQL | undefined => {
+  const blind = kinds.filter((kind) => !readsInput(capabilities, kind, INIT_AUDIO))
+  if (blind.length === 0) return undefined
+  const input = inJson(graphicsJobs.task, `$.${INIT_AUDIO}`, 'json_type')
+  return sql`CASE WHEN ${graphicsJobs.kind} IN ${blind} THEN ${input} IS NULL ELSE 1 END`
+}
+
+/** The worker that asks and the time it is: where a job failed lately decides who has it next. */
+export type AskedFrom = { readonly workerId: string; readonly now: number }
+
 /**
  * Find the job the given worker takes next, or `null` if there is
  * nothing for it to do: the one that waited longest, jobs of a model
  * it has just refused after all others.  The caller is responsible
  * for `claimJobForWorker` afterwards.
+ *
+ * What the worker cannot do is left out by the query and not after it: else fifty such jobs hide all behind them. Every
+ * queued job is read to be put in order in any case, so this reads no row more. Whether a job that failed here is left
+ * to others takes the other workers to say. When it was so of all fifty, one more scan passes over those that did.
  */
-
 export async function findQueuedJobForWorker(
   database: GraphicsDatabase,
   capabilities: WorkerCapabilities,
   asking: AskingOrder = ANY_MODEL,
   isLeftToOthersHere: (job: QueuedJobRow) => boolean = () => false,
+  from: AskedFrom | null = null,
 ): Promise<QueuedJobRow | null> {
   if (!isAvailableForWork(capabilities)) return null
   const kinds = capabilities.taskKinds ?? ['image']
   if (kinds.length === 0) return null
 
-  const candidates = await database
-    .select()
-    .from(graphicsJobs)
-    .where(
-      and(
-        eq(graphicsJobs.status, 'queued'),
-        isNull(graphicsJobs.claimedBy),
-        or(isNull(graphicsJobs.retryAt), lte(graphicsJobs.retryAt, nowIso())),
-        lte(graphicsJobs.vramGbEstimate, capabilities.vramThresholdGb),
-        // SQLite `IN` with an empty array errors out; we already
-        // returned above when kinds is empty.
-        sqlInKinds(kinds),
-        // In the query, so jobs of a withheld model never fill the scan and hide the ones behind them.
-        asking.notNow.length === 0
-          ? undefined
-          : or(isNull(graphicsJobs.model), notInArray(graphicsJobs.model, [...asking.notNow])),
-      ),
-    )
-    // In the query too, for the same reason.
-    .orderBy(...behindOthers(asking.last), asc(graphicsJobs.queuedAt))
-    .limit(OFFER_SCAN_LIMIT)
-    .all()
-  return (
+  const scan = (besides?: SQL) =>
+    database
+      .select()
+      .from(graphicsJobs)
+      .where(
+        and(
+          eq(graphicsJobs.status, 'queued'),
+          isNull(graphicsJobs.claimedBy),
+          or(isNull(graphicsJobs.retryAt), lte(graphicsJobs.retryAt, nowIso())),
+          lte(graphicsJobs.vramGbEstimate, capabilities.vramThresholdGb),
+          // SQLite `IN` with an empty array errors out; we already
+          // returned above when kinds is empty.
+          sqlInKinds(kinds),
+          ofRunEngine(capabilities),
+          ofReadInput(capabilities, kinds),
+          besides,
+          // In the query, so jobs of a withheld model never fill the scan and hide the ones behind them.
+          asking.notNow.length === 0
+            ? undefined
+            : or(isNull(graphicsJobs.model), notInArray(graphicsJobs.model, [...asking.notNow])),
+        ),
+      )
+      // In the query too, for the same reason.
+      .orderBy(...behindOthers(asking.last), asc(graphicsJobs.queuedAt))
+      .limit(OFFER_SCAN_LIMIT)
+      .all()
+  const firstOf = (candidates: readonly QueuedJobRow[]) =>
     candidates.find(
       (job) =>
         workerRunsEngine(capabilities, engineOf(job.modelSource)) &&
         readsInput(capabilities, job.kind, taskInputOf(job.task)) &&
         !isLeftToOthersHere(job),
     ) ?? null
-  )
+  const oldest = await scan()
+  const found = firstOf(oldest)
+  if (found !== null || from === null || oldest.length < OFFER_SCAN_LIMIT) return found
+  return firstOf(await scan(FailedOn.isNotRecentSql(from.workerId, from.now)))
 }
 
 function sqlInKinds(kinds: readonly WorkerTaskKind[]) {
