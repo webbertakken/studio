@@ -93,7 +93,8 @@ describe('the results of the benchmark', () => {
       right: { value: 1 },
     })
     expect(scores.filter(({ mix }) => mix === 'dullness').map(({ by }) => by)).toEqual(['rival'])
-    expect(cases[0]?.said).toEqual([{ by: 'a-judge', scores: [0.9, 0.2], right: 1 }])
+    // The fit, twice the likeness of 0.2, and 0.06 of a production of 6.
+    expect(cases[0]?.said).toEqual([{ by: 'a-judge', scores: [1.66, 0.96], right: 1 }])
     expect(gaps).toEqual(['songs'])
     const written = (name: string) =>
       JSON.parse(readFileSync(join(folder, name), 'utf8')) as unknown

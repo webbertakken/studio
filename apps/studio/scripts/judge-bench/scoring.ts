@@ -14,7 +14,7 @@ export type Said = {
 
 /**
  * What a score is made of. `likeness` and `enjoyment` count by their place in the case, as the studio counts them;
- * `cosine` is the likeness itself, which says how much nearer one take is.
+ * `cosine` and `liking` are the same two themselves, which say how much nearer one take is.
  */
 export type Mix = Readonly<Partial<Record<Part, number>>>
 const PARTS = [
@@ -22,6 +22,7 @@ const PARTS = [
   'weakest',
   'likeness',
   'cosine',
+  'liking',
   'enjoyment',
   'production',
   'seconds',
@@ -42,7 +43,9 @@ export const MIXES = {
   even: { fit: 0.6, weakest: 0.25, likeness: 0.1, enjoyment: 0.05 },
   'judge+likeness': { fit: 0.5, weakest: 0.2, likeness: 0.3 },
   // Fixed for the counting judge on the cases kept aside.
-  linear: { fit: 1, cosine: 2, production: 0.06 },
+  sum: { fit: 1, cosine: 2, production: 0.06 },
+  // For songs: too few were kept aside, so it was chosen on four fifths of them and tried on the fifth left out.
+  'sum of songs': { fit: 1, cosine: 2, liking: 0.2 },
 } as const satisfies Readonly<Record<string, Mix>>
 
 const placesOf = (values: readonly number[]): readonly number[] =>
@@ -77,6 +80,7 @@ export const partsOf = (said: Said): Readonly<Record<Part, number>> => {
     likeness: take.likeness ?? 0,
     cosine: take.likeness ?? 0,
     enjoyment: take.enjoyment,
+    liking: take.enjoyment,
     production: take.production,
     seconds: take.measured.seconds,
     dullness: -centroid,

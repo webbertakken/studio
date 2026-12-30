@@ -94,7 +94,7 @@ export const resultsSchema = z.strictObject({
   mixes: z.record(z.string(), z.record(z.string(), z.number())),
   /** On the cases that were not kept aside to choose the way of asking and the weights on. */
   scores: z.array(score),
-  /** Each case with the score every judge gave each take, in the order of its takes. */
+  /** Each case with the score every judge gave each take, in the order of its takes, weighed by the sum of its task. */
   cases: z.array(
     z.strictObject({
       id: z.string(),
@@ -188,7 +188,7 @@ export const resultsOf = (
     said: judges.flatMap(({ judge, heard }) => {
       const parts = judge.tasks.includes(one.task) ? partsOfCase(matter, heard, one) : null
       if (parts === null) return []
-      const given = scoresOf(parts, MIXES.judge)
+      const given = scoresOf(parts, one.task === 'sound' ? MIXES.sum : MIXES['sum of songs'])
       return [
         { by: judge.model, scores: [...given], right: outcomeOf(one, one.truth, given).right },
       ]
