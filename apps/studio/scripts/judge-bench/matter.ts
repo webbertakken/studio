@@ -94,8 +94,13 @@ export const briefKey = (of: BenchCase['task'], brief: string): string =>
 
 /** One of this many cases is kept aside, by its id alone: the way of asking is chosen on those, and nothing is told of them. */
 const ASIDE = 5
-export const isAside = ({ id }: Pick<BenchCase, 'id'>): boolean =>
-  Number.parseInt(createHash('sha256').update(id).digest('hex').slice(0, 8), 16) % ASIDE === 0
+const drawnOf = (text: string): number =>
+  Number.parseInt(createHash('sha256').update(text).digest('hex').slice(0, 8), 16)
+export const isAside = ({ id }: Pick<BenchCase, 'id'>): boolean => drawnOf(id) % ASIDE === 0
+
+/** Whether a case is in a sample of one in `every`; drawn apart from which are kept aside. */
+export const isInSample = ({ id }: Pick<BenchCase, 'id'>, every: number): boolean =>
+  drawnOf(`sample ${id}`) % every === 0
 
 export type Matter = {
   readonly cases: readonly BenchCase[]

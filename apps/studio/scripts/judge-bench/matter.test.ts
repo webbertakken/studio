@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { briefKey, isAside, readMatter } from './matter'
+import { briefKey, isAside, isInSample, readMatter } from './matter'
 
 const written = (files: Readonly<Record<string, string>>): string => {
   const folder = mkdtempSync(join(tmpdir(), 'judge-bench-'))
@@ -47,6 +47,16 @@ describe('the matter of the benchmark', () => {
   it('refuses a truth it cannot score', () => {
     const odd = JSON.stringify({ ...one, truth: { kind: 'guess' } })
     expect(() => readMatter(written({ ...files, 'cases.jsonl': odd }))).toThrow('invalid_union')
+  })
+
+  it('draws a sample of one in three from those kept aside and those not alike', () => {
+    const ids = Array.from({ length: 3000 }, (_, index) => ({ id: `case-${index}` }))
+    for (const some of [ids.filter(isAside), ids.filter((one) => !isAside(one))]) {
+      const share = some.filter((one) => isInSample(one, 3)).length / some.length
+      expect(share).toBeGreaterThan(0.27)
+      expect(share).toBeLessThan(0.4)
+    }
+    expect(ids.every((one) => isInSample(one, 1))).toBe(true)
   })
 
   it('keeps the same cases aside each time, about one in five', () => {

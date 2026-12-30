@@ -3,11 +3,13 @@
  * cases of a private folder, keeps every raw answer there, and measures how often each was right.
  *
  *   yarn judge-bench ask --folder <bench> --worker <the worker's config folder> --judge <model> --task sound|music
- *                        [--minutes 9] [--part aside|told|all] [--suite webber] [--variant plain] [--most <takes>]
+ *                        [--minutes 9] [--part aside|told|all] [--suite webber,wrong-words] [--sample 3] [--variant plain]
+ *                        [--most <takes>]
  *   yarn judge-bench notes --folder <bench> --worker <folder> --judge <model> --task sound|music [--most 10]
  *   yarn judge-bench score --folder <bench> [--part told] [--suite webber]
  *   yarn judge-bench results --folder <bench>
  *
+ * `--sample 3` takes one case in three, the same ones each time.
  * `ask` starts no request it may not end within its minutes, and goes on where it stopped: a take that was heard is
  * never heard again. It ends with 0 when nothing is left to hear, with 10 when there is.
  */
@@ -15,7 +17,14 @@ import { parseArgs } from 'node:util'
 import { Answers } from './answers.ts'
 import { hearingsOf, unitsOf, type Unit, type Variant, VARIANTS } from './hearings.ts'
 import { log } from './log.ts'
-import { type BenchCase, isAside, type Judge, type Matter, readMatter } from './matter.ts'
+import {
+  type BenchCase,
+  isAside,
+  isInSample,
+  type Judge,
+  type Matter,
+  readMatter,
+} from './matter.ts'
 import { askNotes, spoiledCases } from './notes.ts'
 import { report } from './report.ts'
 import { writeResults } from './results.ts'
@@ -40,6 +49,7 @@ const { positionals, values } = parseArgs({
     part: { type: 'string', default: 'all' },
     variant: { type: 'string', default: 'plain' },
     suite: { type: 'string' },
+    sample: { type: 'string', default: '1' },
     most: { type: 'string' },
   },
 })
@@ -51,7 +61,8 @@ const given = (name: 'folder' | 'worker' | 'judge' | 'task'): string => {
 }
 
 const inPart = (part: string) => (one: BenchCase) =>
-  (values.suite === undefined || one.suite === values.suite) &&
+  (values.suite === undefined || values.suite.split(',').includes(one.suite)) &&
+  isInSample(one, Number(values.sample)) &&
   (part === 'all' || (part === 'aside') === isAside(one))
 
 const variantOf = (name: string): Variant => {
