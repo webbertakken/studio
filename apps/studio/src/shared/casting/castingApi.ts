@@ -20,6 +20,8 @@ export const askedCastings = z.strictObject({
   subject: castingSubject.default('sound'),
   moments: z.array(SheetFields.id).min(1).max(200),
   from: idea.optional(),
+  /** Begins with the songs that lie there: they are heard and put in order before any is made. */
+  filed: z.boolean().default(false),
   /** Ends a casting that runs there and begins anew; without it that one goes on. */
   anew: z.boolean().default(false),
 })
@@ -172,7 +174,8 @@ const secondsLeft = ({ subject, state, work }: Standing): number | null => {
   const pass = CastingWork.passOf(work)
   /** All of a pass, by its number from 0. */
   const whole = (nth: number): number => {
-    const takes = (nth === 0 ? ideas : 2 * goOnEach) * (tries[nth] ?? 0)
+    const made = nth === 0 && work.filed.length > 0 ? 0 : tries[nth]
+    const takes = (nth === 0 ? ideas : 2 * goOnEach) * (made ?? 0)
     return seconds.writing + takes * seconds.take + seconds.hearing
   }
   const from = (first: number): number =>

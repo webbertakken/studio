@@ -260,3 +260,95 @@ describe('the song in hand', () => {
     expect((await page()).songs.harbour?.map((one) => one.file)).toContain(out?.file)
   })
 })
+
+describe('a casting that begins with the songs that lie there', () => {
+  let last = 0
+  const file = async (title: string) => {
+    last += 1
+    const answer = await harbour.audition.compose(game.id, harbour.owner, { title, last })
+    return (await answer.json<{ file: string }>()).file
+  }
+  /** Nothing is made before it, so it is the only job there is. */
+  const firstHearing = async () => {
+    const [hearing] = await harbour.jobs()
+    if (hearing?.kind !== 'audio_judge') throw new Error('nobody is to hear it')
+    return hearing
+  }
+  const titles = async () => (await page()).songs['harbour']?.map((one) => one.title) ?? []
+
+  it('hears them before any is made, puts them all in order, and then makes what may be better', async () => {
+    const filed = [await file('Kettle On'), await file('Slack Tide'), await file('Low Lamp')]
+
+    const id = await begin({ filed: true })
+    const hearing = await firstHearing()
+    expect((JSON.parse(hearing.task) as { takes: object[] }).takes).toHaveLength(3)
+    expect((await harbour.progress(game.id, id)).says).toBe('First pass: listening to 3')
+    const fit = (take: string) => ({ '1a-1': 0.7, '1b-1': 0.9 })[take] ?? 0.8
+    await harbour.doJob(hearing, { fit })
+    const first = await harbour.progress(game.id, id)
+    expect(first.shortlist.map((one) => one.name)).toEqual(['Slack Tide', 'Low Lamp', 'Kettle On'])
+    expect(first.shortlist.map((one) => one.file)).toEqual([filed[1], filed[2], filed[0]])
+
+    await harbour.finish(id, { fit })
+
+    const casting = await harbour.whole(game.id, id)
+    expect(wholeCasting.parse(casting)).toEqual(casting)
+    expect(casting.passes.map((pass) => pass.ready)).toEqual([3, 4, 4])
+    expect(casting).toMatchObject({ state: 'done', made: 11 })
+    expect(casting.shortlist.length).toBeGreaterThan(8)
+  })
+
+  it('takes none of them away, whatever is heard, and leaves its words as they were', async () => {
+    await file('Kettle On')
+    await file('Slack Tide')
+    const before = (await page()).songs['harbour']
+
+    const id = await begin({ filed: true })
+    await harbour.doJob(await firstHearing(), { fit: () => 0.9 })
+    await harbour.finish(id, { fit: (take) => (take.startsWith('1a') ? 0.1 : 0.9) })
+
+    const after = (await page()).songs['harbour'] ?? []
+    expect(after.filter((one) => before?.some((old) => old.file === one.file))).toEqual(before)
+  })
+
+  it('hears a song that is shorter than the place would ask, or whose loop jumps', async () => {
+    await file('Kettle On')
+    const id = await begin({ filed: true })
+
+    await harbour.doJob(await firstHearing(), { measured: () => ({ seconds: 20 }) })
+
+    expect((await harbour.progress(game.id, id)).shortlist.map((one) => one.name)).toEqual([
+      'Kettle On',
+    ])
+  })
+
+  it('leaves out what a person turned down there', async () => {
+    await file('Kettle On')
+    const refused = await file('Slack Tide')
+    await send(`/refusals/harbour/${refused}`, 'PUT', { why: 'tiring' })
+
+    await begin({ filed: true })
+    const hearing = await firstHearing()
+
+    expect((JSON.parse(hearing.task) as { takes: object[] }).takes).toHaveLength(1)
+    expect(await titles()).toContain('Slack Tide')
+  })
+
+  it('is refused where no song lies, where too many do, and for sounds', async () => {
+    const ask = async (body: object) => {
+      const asked = { subject: 'music', moments: ['harbour'], filed: true, ...body }
+      const answer = await send('/castings', 'POST', asked)
+      return [answer.status, (await answer.json<{ error?: string }>()).error]
+    }
+    expect(await ask({})).toEqual([400, 'No song lies at harbour yet'])
+    expect(await ask({ subject: 'sound' })).toEqual([
+      400,
+      'Only a casting of songs begins with those that lie there',
+    ])
+    for (let nth = 1; nth <= 25; nth += 1) await file(`Song ${nth}`)
+    expect(await ask({})).toEqual([
+      400,
+      '25 songs lie at harbour, and one hearing holds 24: turn some down first',
+    ])
+  })
+})

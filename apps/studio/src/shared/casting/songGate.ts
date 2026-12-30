@@ -27,10 +27,11 @@ const LENGTH = { least: 0.75, most: 1.25 } as const
 
 const faultOf = (
   { seconds, loudness, clipped, endsUnder, music }: MeasuredTake,
-  cue: SongCue,
+  cue: SongCue | null,
 ): string | null => {
   if (loudness < SILENT_LUFS) return 'silent'
   if (clipped > CLIPPED_SHARE) return 'clipped'
+  if (cue === null) return seconds > SONG_MOST ? 'too long' : null
   if (seconds < cue.seconds * LENGTH.least) return 'too short'
   if (seconds > Math.min(cue.seconds * LENGTH.most, SONG_MOST)) return 'too long'
   if (!cue.loop && endsUnder < ENDS_UNDER_DB) return 'it breaks off at its end'

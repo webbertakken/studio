@@ -92,6 +92,17 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - The first says why it stands first: the two questions it meets best, and the one it meets worst.
 - A place that wants more songs than a shortlist holds is cast again.
 
+**A casting that begins with the songs that lie there** (`"filed": true`, `--filed`)
+
+- Its first pass makes nothing: the judge hears the songs of the place, whoever made them, but for those a person turned
+  down there. One hearing holds 24; with more it is refused, and says so.
+- Its questions come from the brief, as always. The best of them, and the best by its weakest questions, go on to pass two
+  and three, so new songs are made where the old ones fall short: eight in all.
+- Its shortlist holds 20, old and new in one order, five in front. What it leaves out says why, and stays where it lay: a
+  casting never takes away a song that it did not make, nor changes its words.
+- Nobody asked for the length or the loop of a song that lay there, so its gate turns away only what is silent, clipped
+  or longer than a judge hears.
+
 ## Going on by itself
 
 - A casting is a row in the database and a step that can be taken again without harm. It is stepped when one of its jobs
@@ -152,8 +163,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 ## The API and the command
 
-- `POST /audition/games/:game/castings` starts one or many, `{ "subject"?, "moments", "from"?, "anew"? }`: `from` is the
-  idea they begin at, and `anew` ends one that runs there. `GET` lists the newest of every moment, or with `?moment=` all of
+- `POST /audition/games/:game/castings` starts one or many, `{ "subject"?, "moments", "from"?, "filed"?, "anew"? }`: `from`
+  is the idea they begin at, `filed` begins with the songs that lie there, and `anew` ends one that runs there. `GET` lists the newest of every moment, or with `?moment=` all of
   one; `POST …/castings/:id/stop` ends one.
 - `subject` is `sound` or `music`, in the body of a casting and of a wish, and as `?subject=` of the list; `sound` where it is
   left out.

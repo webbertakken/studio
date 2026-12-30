@@ -107,6 +107,20 @@ describe('casting by command', () => {
     })
   })
 
+  it('begins with the songs that lie at a place, and says so where none does', async () => {
+    await game.push({
+      moments: [{ ...game.moment('boat.sails'), music: harbourAtNight.music }],
+    })
+    const filed = ['cast', game.id, 'boat.sails', '--filed'] as const
+    await expect(run(...filed)).rejects.toThrow('No song lies at boat.sails yet')
+    await expect(run(...filed, '--from', 'Tide')).rejects.toThrow('--filed at all that lie there')
+
+    await harbour.audition.compose(game.id, harbour.owner, { moment: 'boat.sails' })
+    expect((await run(...filed)).json).toMatchObject({
+      begun: [{ moment: 'boat.sails', subject: 'music' }],
+    })
+  })
+
   it('casts whatever is still open, sounds and songs each, but for what the game cannot play yet', async () => {
     const waits = { ...game.moment('fog.horn'), waits: 'the fog' }
     await game.push({

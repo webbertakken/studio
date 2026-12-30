@@ -25,6 +25,8 @@ const castIdea = z.object({
   prompt: z.string(),
   /** The idea it was rewritten from. */
   from: z.string().nullable(),
+  /** The song it is, when that lay at its place before the casting: nobody makes it. */
+  file: z.string().nullable().default(null),
 })
 export type CastIdea = z.infer<typeof castIdea>
 
@@ -45,6 +47,15 @@ const castPass = z.object({
 })
 export type CastPass = z.infer<typeof castPass>
 
+/** A song that lies at a place, as a casting that begins with it knows it. */
+const filedSong = z.object({
+  file: z.string(),
+  name: z.string(),
+  prompt: z.string(),
+  seconds: z.number(),
+})
+export type FiledSong = z.infer<typeof filedSong>
+
 const heardIdea = z.object({
   id: z.string(),
   name: z.string(),
@@ -55,6 +66,8 @@ const heardIdea = z.object({
 })
 
 export const castingWork = z.object({
+  /** The songs it begins with, which are heard before any is made; none for a casting that begins with ideas. */
+  filed: z.array(filedSong).readonly().default([]),
   questions: z.array(question),
   captions: z.array(z.string()),
   passes: z.array(castPass),
@@ -72,6 +85,7 @@ export const castingWork = z.object({
 export type CastingWork = z.infer<typeof castingWork>
 
 const NOTHING_YET: CastingWork = {
+  filed: [],
   questions: [],
   captions: [],
   passes: [],
@@ -89,7 +103,8 @@ export type OrderedTake = {
   readonly seed: number
 }
 
-const LETTERS = 'abcdefgh'
+/** A letter for every idea of a pass; one that begins with filed songs has as many as a hearing holds. */
+const LETTERS = 'abcdefghijklmnopqrstuvwx'
 
 /** The next pass of a casting of `subject`, with what the writer wrote for it. */
 const begin = (
@@ -99,7 +114,11 @@ const begin = (
 ): CastingWork => {
   const number = work.passes.length + 1
   const pass: CastPass = {
-    ideas: ideas.map((one, index) => ({ id: `${number}${LETTERS.charAt(index)}`, ...one })),
+    ideas: ideas.map((one, index) => ({
+      id: `${number}${LETTERS.charAt(index)}`,
+      ...one,
+      file: null,
+    })),
     tries: CASTING_PLANS[subject].tries[number - 1] ?? 1,
     ordered: 0,
     making: [],
@@ -111,6 +130,33 @@ const begin = (
   }
   return { ...work, passes: [...work.passes, pass], goOn: [], written: [], unread: 0 }
 }
+
+/** The first pass of a casting that begins with filed songs: each is an idea with one try, and lies there already. */
+const beginFiled = (work: CastingWork): CastingWork => {
+  const ideas = work.filed.map(({ file, name, prompt }, index) => ({
+    id: `1${LETTERS.charAt(index)}`,
+    name,
+    prompt,
+    from: null,
+    file,
+  }))
+  const pass: CastPass = {
+    ideas,
+    tries: 1,
+    ordered: ideas.length,
+    making: [],
+    ready: ideas.length,
+    gated: 0,
+    lost: 0,
+    hearing: null,
+    isHeard: false,
+  }
+  return { ...work, passes: [pass], unread: 0 }
+}
+
+/** The files that lay at the place before the casting: it may put them in order, and never takes them away. */
+const filedOf = ({ filed }: CastingWork): ReadonlySet<string> =>
+  new Set(filed.map(({ file }) => file))
 
 /** The pass a casting is at, changed. */
 const inPass = (work: CastingWork, change: Partial<CastPass>): CastingWork => ({
@@ -149,6 +195,23 @@ const takeOf = (work: CastingWork, casting: string, id: string): OrderedTake | n
 const takesOf = ({ ideas, tries }: CastPass): readonly string[] =>
   Array.from({ length: tries }, (_, nth) => ideas.map(({ id }) => `${id}-${nth + 1}`)).flat()
 
+/** So many rows of songs have a key of their own: every song that is good enough stands in order. */
+const FILED_SHORTLIST = 20
+
+/** How many its shortlist holds. */
+const shortlistOf = ({ filed }: CastingWork, subject: JudgeSubject): number =>
+  filed.length > 0 ? FILED_SHORTLIST : CASTING_PLANS[subject].shortlist
+
 const passOf = (work: CastingWork): CastPass | null => work.passes.at(-1) ?? null
 
-export const CastingWork = { none: NOTHING_YET, begin, inPass, takeOf, takesOf, passOf } as const
+export const CastingWork = {
+  none: NOTHING_YET,
+  begin,
+  beginFiled,
+  filedOf,
+  inPass,
+  takeOf,
+  takesOf,
+  passOf,
+  shortlistOf,
+} as const

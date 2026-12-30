@@ -221,7 +221,7 @@ describe('takes nobody judged', () => {
   }))
 
   it('stand in the order they were made: one of every idea first', () => {
-    const { shortlist, good, left } = CastingVerdict.unjudged('sound', unheard, none)
+    const { shortlist, good, left } = CastingVerdict.unjudged(10, unheard, none)
 
     expect(good).toBeNull()
     expect(shortlist.map((one) => one.take)).toEqual([
@@ -235,7 +235,7 @@ describe('takes nobody judged', () => {
   it('stand once when two are the same sound', () => {
     const twice = unheard.slice(0, 3).map((one) => ({ ...one, file: 'same.wav' }))
 
-    expect(CastingVerdict.unjudged('sound', twice, none).shortlist.map((one) => one.take)).toEqual([
+    expect(CastingVerdict.unjudged(10, twice, none).shortlist.map((one) => one.take)).toEqual([
       '1a-1',
     ])
   })
@@ -243,7 +243,7 @@ describe('takes nobody judged', () => {
   it('leave a shortlist that was judged before as it is', () => {
     const { result } = CastingVerdict.afterHearing(heard(all()), none)
 
-    const kept = CastingVerdict.unjudged('sound', [{ ...take('2a-1', 0), heard: null }], result)
+    const kept = CastingVerdict.unjudged(10, [{ ...take('2a-1', 0), heard: null }], result)
 
     expect(kept.shortlist).toEqual(result.shortlist)
     expect(kept.left['2a-1']).toBe('nobody judged it')

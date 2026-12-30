@@ -97,6 +97,26 @@ const writeAnew = async (
   return { ...going, state: 'making', work: CastingWork.begin(work, subject, written) }
 }
 
+/** The songs it begins with lie there already: they are heard at once. */
+const hearFiled = ({ work }: Casting): Move => {
+  const next = CastingWork.beginFiled(work)
+  const takes = next.passes.flatMap(CastingWork.takesOf)
+  return {
+    state: 'hearing',
+    work: next,
+    waits: null,
+    wantsRoom: false,
+    isMore: true,
+    takes: work.filed.map(({ file, seconds }, index) => ({
+      id: takes[index] ?? '',
+      file,
+      seconds,
+      why: null,
+      heard: null,
+    })),
+  }
+}
+
 export const writeWords = async (world: CastingWorld, casting: Casting): Promise<Move> => {
   const { subject, work } = casting
   const writer = CastingMatter.writer(casting)
@@ -107,6 +127,7 @@ export const writeWords = async (world: CastingWorld, casting: Casting): Promise
     const next = { ...work, questions: [...questions], captions: [...captions], unread: 0 }
     return { state: 'writing', work: next, waits: null, wantsRoom: false, isMore: true }
   }
+  if (work.filed.length > 0 && work.passes.length === 0) return hearFiled(casting)
   const making = { state: 'making' as const, waits: null, wantsRoom: false, isMore: true }
   const [next] = work.goOn
   if (next === undefined) {

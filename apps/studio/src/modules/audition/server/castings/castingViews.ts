@@ -75,7 +75,7 @@ export const wholeOf = (casting: Casting, rows: readonly TakeRow[]): WholeCastin
   questions: casting.work.questions,
   judge: casting.work.judge,
   passes: casting.work.passes.map(({ ideas, ready, gated, lost }) => ({
-    ideas,
+    ideas: ideas.map(({ id, name, prompt, from }) => ({ id, name, prompt, from })),
     ready,
     gated,
     lost,

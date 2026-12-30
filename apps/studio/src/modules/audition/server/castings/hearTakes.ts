@@ -62,6 +62,7 @@ const listing = (
 ) => {
   const before = new Set(casting.result.shortlist.map(({ file }) => file))
   const now = new Set(result.shortlist.map(({ file }) => file))
+  const filed = CastingWork.filedOf(work)
   return {
     result,
     listed: result.shortlist.flatMap(({ take, file }, index) => {
@@ -71,7 +72,7 @@ const listing = (
       const measured = storedHeard(row?.heard ?? null)?.measured ?? null
       return [{ ...made, file, index, seconds: row?.seconds ?? null, measured }]
     }),
-    dropped: [...before].filter((file) => !now.has(file)),
+    dropped: [...before].filter((file) => !now.has(file) && !filed.has(file)),
   }
 }
 
@@ -97,7 +98,11 @@ const unjudged = async (
     why,
     isMore: false,
     ...listing(casting, work, {
-      result: CastingVerdict.unjudged(casting.subject, takes, casting.result),
+      result: CastingVerdict.unjudged(
+        CastingWork.shortlistOf(work, casting.subject),
+        takes,
+        casting.result,
+      ),
       takes: rows,
     }),
   }
@@ -193,10 +198,17 @@ const mostCommon = (reasons: readonly string[]): string =>
     ([, one], [, other]) => other.length - one.length,
   )[0]?.[0] ?? 'nothing came'
 
-/** What is plainly wrong with the songs of a hearing, by take: nothing for sounds, which were gated before it. */
-const gatedNow = (casting: Casting, heard: readonly HeardTake[]): ReadonlyMap<string, string> => {
+/**
+ * What is plainly wrong with the songs of a hearing, by take: nothing for sounds, which were gated before it. A song that
+ * lay there was asked for by nobody here, so its length and its loop are as they are.
+ */
+const gatedNow = (
+  casting: Casting,
+  pass: CastPass,
+  heard: readonly HeardTake[],
+): ReadonlyMap<string, string> => {
   if (casting.subject !== 'music') return new Map()
-  const { cue } = casting.brief
+  const cue = pass.ideas.some(({ file }) => file !== null) ? null : casting.brief.cue
   const unmeasured = heard.filter(({ measured }) => measured === null).length
   if (unmeasured > 0)
     telemetry.degraded('audition', 'songs were not measured', { casting: casting.id, unmeasured })
@@ -217,7 +229,7 @@ const judge = async (
 ): Promise<Move> => {
   const said = AudioJudgeResult.heardOf(result)
   const heard = new Map(said.map((one) => [one.id, JSON.stringify(one)]))
-  const faults = gatedNow(casting, said)
+  const faults = gatedNow(casting, pass, said)
   const [before, pooled, refusals] = await Promise.all([
     CastingStore.takes(world.db, casting.id),
     pooledOf(world, casting),
