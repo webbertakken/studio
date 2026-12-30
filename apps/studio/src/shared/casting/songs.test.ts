@@ -173,12 +173,12 @@ describe('the verdict on songs', () => {
     subject: 'music' as const,
     work,
     takes,
-    weights: JudgeWeights.even,
+    weights: JudgeWeights.of(null, 'music'),
     pooled: new Set<string>(),
   }
 
   it('holds eight, and has the best idea and the best by its worst question go on, unmarked', () => {
-    const { result, goOn } = CastingVerdict.afterHearing(heard, CastingVerdict.none) ?? never()
+    const { result, goOn } = CastingVerdict.afterHearing(heard, CastingVerdict.none)
 
     expect(result.shortlist).toHaveLength(8)
     expect(goOn).toHaveLength(2)
@@ -186,14 +186,14 @@ describe('the verdict on songs', () => {
   })
 
   it('goes on to the third pass though the second lifted nothing', () => {
-    const first = CastingVerdict.afterHearing(heard, CastingVerdict.none) ?? never()
+    const first = CastingVerdict.afterHearing(heard, CastingVerdict.none)
     const second = CastingWork.begin(
       work,
       'music',
       first.goOn.map(({ id, name, prompt }) => ({ name, prompt, from: id })),
     )
 
-    const after = CastingVerdict.afterHearing({ ...heard, work: second }, first.result) ?? never()
+    const after = CastingVerdict.afterHearing({ ...heard, work: second }, first.result)
 
     expect(after.goOn).toHaveLength(2)
   })

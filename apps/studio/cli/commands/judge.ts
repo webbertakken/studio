@@ -127,16 +127,13 @@ const settled = async (context: CommandContext, id: string): Promise<HearingView
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
-/** How well a take fits, and whether that is enough; a take without a place was judged by a judge that hears nothing. */
-const fitOf = (take: HearingView['order'][number] | undefined): string => {
-  if (take === undefined) return '-'
-  const wants = [take.isGoodEnough ? '' : ' too little', take.isPoor ? ' poorly made' : ''].join('')
-  return `${percent(take.fit)}${wants}`
-}
+/** How well a take fits, and whether that is enough; a take that was not heard has no place. */
+const fitOf = (take: HearingView['order'][number] | undefined): string =>
+  take === undefined ? '-' : `${percent(take.fit)}${take.isGoodEnough ? '' : ' too little'}`
 
 /**
  * What the judge said, a line a file and the best first: how sure it is of "yes" to each question, and under them what
- * silence gave. Takes of one place are a tie.
+ * silence gave, which is taken off nothing. Takes of one place are a tie.
  */
 const linesOf = ({ model, questions, result, order }: HearingView): string[] => {
   if (result === null) return ['The judge said nothing']

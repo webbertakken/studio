@@ -60,8 +60,6 @@ export const castingWork = z.object({
   passes: z.array(castPass),
   /** The ideas that go on, until the writer has written them anew. */
   goOn: z.array(heardIdea).readonly(),
-  /** What the judge answered of silence, by question. */
-  silence: z.record(z.string(), z.number()),
   judge: z.string().nullable(),
   /** How often in a row the writer answered what does not read. */
   unread: z.number(),
@@ -73,7 +71,6 @@ const NOTHING_YET: CastingWork = {
   captions: [],
   passes: [],
   goOn: [],
-  silence: {},
   judge: null,
   unread: 0,
 }

@@ -100,8 +100,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   knows no first and last, so that is why a person's own press waits seconds. The oldest casting takes the free places
   first; sounds and songs stand in lines of their own.
 - It says what it does and for how long still: "Second pass: listening to 24", "about 4 minutes".
-- When no machine is free, or none can judge, it says so and goes on once one can. Without a judge in the studio, or with
-  one that says yes to every question of silence, it ends after its first pass and shows what the gate let through.
+- When no machine is free, or none can judge, it says so and goes on once one can. Without a judge in the studio it ends
+  after its first pass and shows what the gate let through.
 - What failed three times is given up by the casting itself, whatever the queue still means to try: it cancels the job. A
   sound is then lost with its reason. After a hearing the takes that passed the gate are shown in the order they were
   made, and the page says that nobody has judged them.

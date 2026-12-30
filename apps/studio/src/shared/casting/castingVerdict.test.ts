@@ -14,7 +14,7 @@ const QUESTIONS = [
   { id: 'q2', ask: 'Is it heavy?', wants: 'yes' as const },
   { id: 'q3', ask: 'Is there a voice?', wants: 'no' as const },
 ]
-const begun = { ...CastingWork.none, questions: QUESTIONS, silence: { q1: 0, q2: 0, q3: 0 } }
+const begun = { ...CastingWork.none, questions: QUESTIONS }
 const eight = CastingWork.begin(
   begun,
   'sound',
@@ -48,7 +48,7 @@ const heard = (takes: readonly StandingTake[], work = eight, pooled: readonly st
   subject: 'sound' as const,
   work,
   takes,
-  weights: JudgeWeights.even,
+  weights: JudgeWeights.of(null, 'sound'),
   pooled: new Set(pooled),
 })
 const none = CastingVerdict.none
@@ -57,7 +57,7 @@ describe('the first shortlist', () => {
   it('holds ten that differ, two of an idea at most, and says why every other is left out', () => {
     const takes = all()
 
-    const { result } = CastingVerdict.afterHearing(heard(takes), none) ?? never()
+    const { result } = CastingVerdict.afterHearing(heard(takes), none)
 
     expect(result.shortlist).toHaveLength(10)
     expect(result.good).toBe(48)
@@ -69,7 +69,7 @@ describe('the first shortlist', () => {
   it('is never filled up with what is not good enough, and names what those missed', () => {
     const takes = all(eight, (id) => (id.startsWith('1a') ? 0.9 : 0.2))
 
-    const { result } = CastingVerdict.afterHearing(heard(takes), none) ?? never()
+    const { result } = CastingVerdict.afterHearing(heard(takes), none)
 
     expect(result.shortlist.map((one) => one.take.slice(0, 2))).toEqual(['1a', '1a'])
     expect(result.left['1b-1']).toMatch(/^not good enough, least of all at: Is it (dry|heavy)\?$/)
@@ -78,17 +78,15 @@ describe('the first shortlist', () => {
   it('keeps what a person put in the pool, however it was judged', () => {
     const takes = all(eight, (id) => (id === '1h-6' ? 0.1 : 0.9))
 
-    const { result } =
-      CastingVerdict.afterHearing(heard(takes, eight, ['1h-6.wav']), none) ?? never()
+    const { result } = CastingVerdict.afterHearing(heard(takes, eight, ['1h-6.wav']), none)
 
     expect(result.shortlist.map((one) => one.take)).toContain('1h-6')
     expect(result.shortlist).toHaveLength(10)
   })
 
   it('says of each why it stands there', () => {
-    const [first] = (
-      CastingVerdict.afterHearing(heard([take('1a-1', 0.95, { heavy: 0.7 })]), none) ?? never()
-    ).result.shortlist
+    const [first] = CastingVerdict.afterHearing(heard([take('1a-1', 0.95, { heavy: 0.7 })]), none)
+      .result.shortlist
 
     expect(first).toMatchObject({
       rank: 1,
@@ -98,12 +96,6 @@ describe('the first shortlist', () => {
       ],
       worst: { ask: 'Is it heavy?', wants: 'yes' },
     })
-  })
-
-  it('is none when the judge says yes to every question of silence', () => {
-    const work = { ...eight, silence: { q1: 0.9, q2: 0.9, q3: 0.9 } }
-
-    expect(CastingVerdict.afterHearing(heard(all(), work), none)).toBeNull()
   })
 })
 
@@ -119,7 +111,7 @@ describe('what goes on', () => {
       take(`1${letter}-1`, dry, { heavy, change: `Make ${letter} heavier.` }),
     )
 
-    const { goOn } = CastingVerdict.afterHearing(heard(takes), none) ?? never()
+    const { goOn } = CastingVerdict.afterHearing(heard(takes), none)
 
     expect(goOn.map((one) => one.id)).toEqual(['1a', '1b', '1c', '1d'])
     expect(goOn[0]).toEqual({
@@ -138,10 +130,10 @@ describe('what goes on', () => {
   ])
   const after = (fits: (id: string) => number) => {
     const before = all(eight, fits)
-    const first = CastingVerdict.afterHearing(heard(before), none) ?? never()
-    return (
-      CastingVerdict.afterHearing(heard([...before, ...all(second, fits)], second), first.result) ??
-      never()
+    const first = CastingVerdict.afterHearing(heard(before), none)
+    return CastingVerdict.afterHearing(
+      heard([...before, ...all(second, fits)], second),
+      first.result,
     )
   }
 
@@ -194,7 +186,7 @@ describe('takes nobody judged', () => {
   })
 
   it('leave a shortlist that was judged before as it is', () => {
-    const { result } = CastingVerdict.afterHearing(heard(all()), none) ?? never()
+    const { result } = CastingVerdict.afterHearing(heard(all()), none)
 
     const kept = CastingVerdict.unjudged('sound', [{ ...take('2a-1', 0), heard: null }], result)
 
