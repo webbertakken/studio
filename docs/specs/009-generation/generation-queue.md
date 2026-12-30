@@ -164,8 +164,8 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
 - **Binary results** (image, audio, video, a mesh's GLB, an SVG run's drawing, a conversion's ONNX file) arrive at
   `POST /workers/:id/jobs/:jobId/complete` as multipart. The route checks ownership, size and
   what the file is ([Asset files](../003-system-architecture/public-api.md#asset-files)), uploads through `uploadAsset` to the manifest's
-  `assetName` (or `<gameId>/<kind>/<jobId>` for ad-hoc jobs; a game in `UNVERSIONED_ASSET_GAMES`,
-  `brainstorm`, is written with one R2 put to its `latest` key, `putLatestAsset`, with no versions), a
+  `assetName` (or `<gameId>/<kind>/<jobId>` for ad-hoc jobs; a project in `UNVERSIONED_PROJECTS`,
+  `brainstorm` or `audition`, is written with one R2 put to its `latest` key, `putLatestAsset`, with no versions), a
   warm-up job (game id `_warmup`, [brainstorming](../008-brainstorm/brainstorming.md#speed)) stores nothing, stores the form's `generationMeta`
   (refused past 1 MiB with `413`; a conversion's must be its report naming the file, else `422`; a song's is
   its plan, which Make: Music keeps on its row as the song lands)
@@ -177,7 +177,8 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   `formMs`, `storageMs`, `batchMs` and `totalMs`, with the job, worker, game and byte count.
 - **Storing a file waits three times.** `uploadAsset` reads the asset's `_meta.json`, writes the version and `latest` at once,
   then records the version. The record comes last, so a recorded version always has its files. The worker's next job
-  waits for all of it, so each wait here idles a machine.
+  waits for all of it, so each wait here idles a machine. A file of `brainstorm` or `audition` waits once, as
+  those projects keep no versions. It counts most for a sound: a machine makes one in 2 to 4 seconds.
 - **JSON results** (LLM, speech-to-text, hearings) arrive as a `completeJson` frame on the worker socket and
   land in `resultJson`.
 

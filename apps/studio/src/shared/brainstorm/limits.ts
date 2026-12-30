@@ -92,9 +92,6 @@ export const VIEW_POLL_MS = 2_000
 /** How long pictures may wait queued before "Waiting for a worker" shows (spec, States and errors). */
 export const WAITING_FOR_WORKER_MS = 20_000
 
-/** The games whose assets are one unversioned `latest` object, written with one R2 put. */
-export const UNVERSIONED_ASSET_GAMES: ReadonlySet<string> = new Set([BRAINSTORM_GAME_ID])
-
 /** The game id of the jobs that only warm a picture model; their files are never stored (spec, Speed). */
 export const WARM_UP_GAME_ID = '_warmup'
 
