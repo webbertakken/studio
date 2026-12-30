@@ -4,6 +4,7 @@ import {
   AudioLines,
   Compass,
   Cpu,
+  Gamepad2,
   House,
   Images,
   Inbox,
@@ -40,6 +41,14 @@ export const storeApps = (apps: ReadonlyArray<AppView>): ReadonlyArray<AppView> 
 
 export const navigation: ReadonlyArray<NavEntry> = [
   { id: 'home', label: 'Home', to: '/', icon: House, place: 'primary', onPhoneBar: true },
+  {
+    id: 'games',
+    label: 'Games',
+    to: '/games',
+    icon: Gamepad2,
+    place: 'primary',
+    onPhoneBar: true,
+  },
   { id: 'make', label: 'Make', to: '/make', icon: Sparkles, place: 'primary', onPhoneBar: true },
   {
     id: 'brainstorm',
@@ -73,7 +82,14 @@ export const navigation: ReadonlyArray<NavEntry> = [
     place: 'primary',
     onPhoneBar: false,
   },
-  { id: 'review', label: 'Review', to: '/review', icon: Inbox, place: 'primary', onPhoneBar: true },
+  {
+    id: 'review',
+    label: 'Review',
+    to: '/review',
+    icon: Inbox,
+    place: 'primary',
+    onPhoneBar: false,
+  },
   { id: 'jobs', label: 'Jobs', to: '/jobs', icon: ListChecks, place: 'primary', onPhoneBar: false },
   {
     id: 'machines',
@@ -111,7 +127,7 @@ export const navigation: ReadonlyArray<NavEntry> = [
   },
 ]
 
-/** The bottom bar holds at most this many entries before More (Home, Make, Library, Review). */
+/** The bottom bar holds at most this many entries before More (Home, Games, Make, Library). */
 export const PHONE_BAR_ENTRIES_MAX = 4
 
 const shown = (entry: NavEntry, apps: ReadonlyArray<AppView>): boolean =>

@@ -1,0 +1,105 @@
+// The games' tables (docs/specs/011-games/games.md; migration 0044).
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { user } from '../../../server/auth/schema'
+import type { Grant, Reach, WordState } from '../../../shared/games/gamesApi'
+
+const moment = (name: string) => integer(name, { mode: 'timestamp_ms' })
+const person = (name: string) =>
+  text(name)
+    .notNull()
+    .references(() => user.id)
+
+/** What holds a key: one house has many games, another just one. */
+export const gameHouse = sqliteTable(
+  'gameHouse',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    keyHash: text('keyHash').notNull(),
+    createdBy: person('createdBy'),
+    createdAt: moment('createdAt').notNull(),
+    /** When its key was last used to tell anything. */
+    heardAt: moment('heardAt'),
+  },
+  (table) => [uniqueIndex('gameHouse_key_idx').on(table.keyHash)],
+)
+
+export const houseGame = sqliteTable(
+  'houseGame',
+  {
+    id: text('id').primaryKey(),
+    houseId: text('houseId')
+      .notNull()
+      .references(() => gameHouse.id),
+    /** What the game calls itself. */
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    lines: text('lines').notNull(),
+    agents: integer('agents').notNull(),
+    /** What Audition's cue sheet calls the game. */
+    sheet: text('sheet'),
+    toldAt: moment('toldAt').notNull(),
+  },
+  (table) => [uniqueIndex('houseGame_slug_idx').on(table.houseId, table.slug)],
+)
+
+const gameId = () =>
+  text('gameId')
+    .notNull()
+    .references(() => houseGame.id)
+
+export const gameItem = sqliteTable(
+  'gameItem',
+  {
+    gameId: gameId(),
+    line: text('line').notNull(),
+    item: text('item').notNull(),
+    told: text('told').notNull(),
+    at: moment('at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.gameId, table.line, table.item] }),
+    index('gameItem_newest_idx').on(table.gameId, table.line, table.at),
+  ],
+)
+
+export const gameWord = sqliteTable(
+  'gameWord',
+  {
+    id: text('id').primaryKey(),
+    gameId: gameId(),
+    line: text('line').notNull(),
+    item: text('item').notNull(),
+    kind: text('kind', { enum: ['choice', 'wish'] }).notNull(),
+    stop: text('stop'),
+    place: text('place'),
+    take: text('take'),
+    words: text('words').notNull(),
+    reach: text('reach').$type<Reach>().notNull(),
+    saidBy: person('saidBy'),
+    byAgent: integer('byAgent', { mode: 'boolean' }).notNull(),
+    saidAt: moment('saidAt').notNull(),
+    state: text('state').$type<WordState>().notNull(),
+    heldBy: text('heldBy'),
+    heldUntil: moment('heldUntil'),
+    says: text('says'),
+    endedAt: moment('endedAt'),
+  },
+  (table) => [index('gameWord_item_idx').on(table.gameId, table.line, table.item, table.saidAt)],
+)
+
+/** An empty `gameId` is the whole house, the games that come later too. */
+export const gameGrant = sqliteTable(
+  'gameGrant',
+  {
+    houseId: text('houseId')
+      .notNull()
+      .references(() => gameHouse.id),
+    gameId: text('gameId').notNull(),
+    userId: person('userId'),
+    may: text('may').$type<Grant>().notNull(),
+    givenBy: person('givenBy'),
+    givenAt: moment('givenAt').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.houseId, table.gameId, table.userId] })],
+)

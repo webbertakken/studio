@@ -5,6 +5,7 @@ import { developmentSignIn } from 'virtual:development-sign-in'
 import { appRoutes } from '../modules/apps/server/routes'
 import { auditionRoutes } from '../modules/audition/server/routes'
 import brainstormModule from '../modules/brainstorm/server/index'
+import { gamesRoutes } from '../modules/games/server/routes'
 import generationModule from '../modules/generation/server/index'
 import hostedModule from '../modules/hosted/server/settings/index'
 import libraryModule from '../modules/library/server/index'
@@ -66,6 +67,7 @@ export const createApp = () => {
   app.route('/', brainstormModule)
   app.route('/', libraryModule)
   app.route(moduleApi('audition'), auditionRoutes)
+  app.route(moduleApi('games'), gamesRoutes)
   app.route(moduleApi('words'), wordsRoutes)
   app.route('/api/v1', publicApi())
 

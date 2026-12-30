@@ -7,12 +7,12 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Navigation
 
-- Desktop has a slim rail with labels always visible: Home, Make, Brainstorm, Audition, Library, Explore, Review (with
+- Desktop has a slim rail with labels always visible: Home, Games, Make, Brainstorm, Audition, Library, Explore, Review (with
   its count), Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
-- Phones have a top bar (page title, queue pill) and a bottom bar: Home, Make, Library, Review, More.
+- Phones have a top bar (page title, queue pill) and a bottom bar: Home, Games, Make, Library, More.
 - Every page has one level-one heading at every width: its title, or on a page with its own head what stands open.
 - The browser tab is named after the page (`Library · Studio`), the pages before sign-in as well.
 - Brainstorm sits after Make in the rail and in More on phones (default).

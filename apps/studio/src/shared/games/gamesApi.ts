@@ -1,0 +1,258 @@
+import { z } from 'zod'
+import { FILE_NAME } from '../audition/soundChoice'
+
+/** What the games' routes take and answer (docs/specs/011-games/games.md). */
+
+export const GAMES_FOLDER = '_games'
+export const HOUSE_KEY_PREFIX = 'sgk_'
+
+/** The largest tell: a game's items come in parts of so many. */
+export const ITEMS_A_TELL = 50
+
+const slug = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/i)
+const file = z.string().regex(FILE_NAME)
+const instant = z.iso.datetime({ offset: true })
+const words = (most: number) => z.string().trim().min(1).max(most)
+
+/** A ring round a place of a picture: its middle and its half width, in hundredths of the picture. */
+const ring = z.tuple([
+  z.number().min(0).max(100),
+  z.number().min(0).max(100),
+  z.number().min(0.5).max(60),
+])
+
+const picture = z.strictObject({
+  file,
+  /** What is to be seen, for whoever cannot see it. */
+  alt: words(200).optional(),
+  rings: z.array(ring).max(12).optional(),
+})
+
+/** One of the things that could stand at a place, chosen or not. */
+const take = z.strictObject({
+  id: slug,
+  file,
+  name: words(160),
+  by: words(60).optional(),
+  at: instant.optional(),
+  /** Why it was chosen, or why it fell. */
+  why: words(400).optional(),
+  /** Why it cannot stand there now; it cannot be chosen then. */
+  cannot: words(240).optional(),
+})
+export type Take = z.infer<typeof take>
+
+/** A place of an item where one of several takes stands: the sofa of a photo, the look of a creature. */
+const place = z.strictObject({
+  id: slug,
+  name: words(60),
+  takes: z.array(take).min(1).max(12),
+  /** The take that stands there; null while none was chosen. */
+  stands: slug.nullable(),
+})
+export type Place = z.infer<typeof place>
+
+const result = z.strictObject({
+  stop: slug,
+  pictures: z.array(picture).max(6).optional(),
+  /** Which of the pictures was chosen, where they are takes of one thing. */
+  chosen: z.number().int().min(0).max(5).optional(),
+  /** What was found, where a stop leaves words behind and no picture. */
+  words: words(200).optional(),
+  /** A few words under it: "eighth round". */
+  note: words(60).optional(),
+  by: words(60).optional(),
+  at: instant.optional(),
+  /** What an agent does here at this moment. */
+  now: z.strictObject({ says: words(80), since: instant }).optional(),
+  places: z.array(place).max(12).optional(),
+  /** What the person said here before the studio heard it. */
+  heard: z.strictObject({ words: words(400), at: instant }).optional(),
+})
+export type Result = z.infer<typeof result>
+
+export const toldItem = z.strictObject({
+  id: slug,
+  name: words(120),
+  by: words(60).optional(),
+  /** When something last changed on it: the newest stand first. */
+  at: instant,
+  results: z.array(result).max(12),
+})
+export type ToldItem = z.infer<typeof toldItem>
+
+/** What follows by itself from a word, as the game knows its own ways. */
+const follows = z.strictObject({
+  /** "The check, two fresh eyes and the page follow by themselves." */
+  says: words(320),
+  /** How long by the line's own past rounds; left out where nobody measured. */
+  seconds: z.number().int().min(1).max(2_592_000).optional(),
+})
+
+const line = z.strictObject({
+  id: slug,
+  /** Left out where a game has one line. */
+  name: words(60).optional(),
+  stops: z
+    .array(z.strictObject({ id: slug, name: words(40) }))
+    .min(1)
+    .max(10),
+  choice: follows.optional(),
+  wish: follows.optional(),
+})
+export type Line = z.infer<typeof line>
+
+export const toldGame = z.strictObject({
+  id: slug,
+  name: words(90),
+  lines: z.array(line).max(6),
+  /** How many agents are at it now. */
+  agents: z.number().int().min(0).max(99),
+  /** What its cue sheet calls the game, where Audition has one: who may see the game may then hear it as well. */
+  sheet: words(64).optional(),
+})
+export type ToldGame = z.infer<typeof toldGame>
+
+export const toldGames = z.strictObject({ games: z.array(toldGame).min(1).max(100) })
+
+export const toldItems = z.strictObject({
+  line: slug,
+  items: z.array(toldItem).max(ITEMS_A_TELL),
+  /** Items that are no more. */
+  gone: z.array(slug).max(200).optional(),
+})
+
+export const filesAsked = z.strictObject({ files: z.array(file).max(2000) })
+export const filesMissing = z.object({ missing: z.array(z.string()) })
+
+/** What a person was given: to look, or to steer as well. */
+export const GRANTS = ['looks', 'steers'] as const
+export type Grant = (typeof GRANTS)[number]
+export type Standing = Grant | 'owns'
+export const standing = z.enum([...GRANTS, 'owns'])
+
+/** How far a wish reaches: this one, or every one of its line from now on. */
+export const REACHES = ['item', 'line'] as const
+export type Reach = (typeof REACHES)[number]
+
+export const newWord = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('choice'), stop: slug, place: slug, take: slug }),
+  z.strictObject({
+    kind: z.literal('wish'),
+    stop: slug.optional(),
+    place: slug.optional(),
+    words: words(2000),
+    reach: z.enum(REACHES),
+  }),
+])
+export type NewWord = z.infer<typeof newWord>
+
+export const WORD_STATES = ['said', 'taken', 'plays', 'refused', 'withdrawn'] as const
+export type WordState = (typeof WORD_STATES)[number]
+
+const word = z.object({
+  id: z.string(),
+  kind: z.enum(['choice', 'wish']),
+  stop: z.string().nullable(),
+  place: z.string().nullable(),
+  take: z.string().nullable(),
+  /** The wish as it was said, or the name of the take that was chosen. */
+  words: z.string(),
+  reach: z.enum(REACHES),
+  /** Who said it, by name; `mine` for the one who reads it. */
+  by: z.string(),
+  mine: z.boolean(),
+  byAgent: z.boolean(),
+  at: z.string(),
+  state: z.enum(WORD_STATES),
+  /** Who has it, once somebody took it. */
+  heldBy: z.string().nullable(),
+  /** What the game said of it last. */
+  says: z.string().nullable(),
+  endedAt: z.string().nullable(),
+})
+export type Word = z.infer<typeof word>
+
+const item = z.object({
+  ...toldItem.shape,
+  line: z.string(),
+  said: z.array(word),
+})
+export type Item = z.infer<typeof item>
+
+const shownLine = z.object({
+  ...line.shape,
+  items: z.array(item),
+  /** Whether older ones lie behind these. */
+  more: z.boolean(),
+})
+export type ShownLine = z.infer<typeof shownLine>
+
+export const gameCard = z.object({
+  /** A random id: a name never stands in an address or a log. */
+  id: z.string(),
+  name: z.string(),
+  may: standing,
+  agents: z.number(),
+  /** When the game last told anything; null for one that never did. */
+  heardAt: z.string().nullable(),
+  lines: z.array(shownLine),
+})
+export type GameCard = z.infer<typeof gameCard>
+
+export const board = z.object({ games: z.array(gameCard) })
+export type Board = z.infer<typeof board>
+
+export const olderItems = z.object({ items: z.array(item), more: z.boolean() })
+export const saidWord = z.object({ word })
+
+/** A word as the game's own keeper takes it. */
+export const takenWord = z.object({
+  id: z.string(),
+  game: z.string(),
+  line: z.string(),
+  item: z.string(),
+  kind: z.enum(['choice', 'wish']),
+  stop: z.string().nullable(),
+  place: z.string().nullable(),
+  take: z.string().nullable(),
+  words: z.string(),
+  reach: z.enum(REACHES),
+  by: z.string(),
+  saidAt: z.string(),
+  until: z.string(),
+})
+export type TakenWord = z.infer<typeof takenWord>
+
+const holder = words(60)
+/** A lease of a word: at least long enough to answer, at most a working day. */
+const lease = z.number().int().min(30).max(28_800)
+
+export const takeAsked = z.strictObject({
+  by: holder,
+  seconds: lease,
+  games: z.array(slug).max(100),
+})
+export const wordHeld = z.strictObject({ by: holder, seconds: lease, says: words(240).optional() })
+export const wordEnded = z.strictObject({ plays: z.boolean(), says: words(400) })
+
+export const house = z.object({
+  id: z.string(),
+  name: z.string(),
+  heardAt: z.string().nullable(),
+  games: z.array(z.object({ id: z.string(), name: z.string() })),
+  people: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      /** The game that was given; null for all of them, those that come later too. */
+      game: z.string().nullable(),
+      may: z.enum(GRANTS),
+    }),
+  ),
+})
+export type House = z.infer<typeof house>
+export const houses = z.object({ items: z.array(house) })
+export const newHouse = z.strictObject({ name: words(60) })
+export const houseKey = z.object({ id: z.string(), key: z.string() })
+export const grantAsked = z.strictObject({ may: z.enum(GRANTS), game: z.string().nullable() })

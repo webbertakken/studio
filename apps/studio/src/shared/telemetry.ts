@@ -14,6 +14,7 @@ export type TelemetryScope =
   | 'assets'
   | 'audit'
   | 'audition'
+  | 'games'
   | 'brainstorm'
   | 'auth'
   | 'client'

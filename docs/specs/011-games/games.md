@@ -29,17 +29,20 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 
 ## What follows from a word
 
-- Work to be done is never stored as such: it is every stop whose result was made from something that no longer stands.
-  So an order cannot get lost, doubled or out of date.
-- The game takes the first of it with a lease, makes it and brings the result. Leases of hours are renewed.
-- A result made from what no longer stands is refused, by comparing versions, never times.
+- The studio keeps the word and what the game tells; the game works out what follows, as it alone knows its ways.
+- A word is **said**, then **taken** by the game's keeper for a while at a time, then it **plays**, or is **refused** with the
+  reason. One that nobody holds any more is taken again, so a keeper that died loses nothing.
+- Of one item one word is taken at a time, the oldest first. A new choice at a place stands in the stead of an open one there.
+- A word may be taken back until it plays. Whoever holds it hears so (`410`) when they next speak of it, and stops.
+- It ends when the game says that the result plays, not when an agent took it.
+
+What a game's keeper holds itself to:
+
 - What does not hang on the word stays as it is, byte for byte.
 - What plays goes on playing until the new one has passed every stop. An item that is thrown out leaves at once.
 - An item is held against what stood: only what the word makes worse can stop it, never a rule that came later.
-- A rule of count or taste yields to a choice, and the page says which. What only a person in person may allow stays so.
-- A choice remembers what it stood on. When that changes and the choice still fits, it stays and the item says so; when it no
-  longer fits, the machine makes that stop, and the choice is kept beside it.
-- An order ends when the game says that the result plays, not when an agent took it.
+- A rule of count or taste yields to a choice, and the item says which. What only a person in person may allow stays so.
+- A verdict on something that was changed meanwhile counts for nothing.
 
 ## Before the press and after it
 
@@ -57,7 +60,7 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 
 ## Who may see and steer
 
-- The owner gives access, to a person: one game, or all games of one key, those that come later too. Nobody has it by default.
+- The owner gives access, to a person: one game, or all games of a house, those that come later too. Nobody has it by default.
 - What is given is to **look**, or to **look and steer**. Of two grants the one that gives more holds.
 - An agent may do what its person may, and never gives access. The studio keeps whether the person or their agent spoke.
 - Taking access back holds at once, for the person's agents too.
@@ -65,11 +68,31 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 
 ## The game's half
 
-- One key and one command in the game's own repository, as the cue sheet has it. No frame, no manifest, no code of a game here.
-- **Tell**: its lines and items, with a result at each stop. A game that keeps loose files reads them; no agent works otherwise.
-- **Take**: what is to be done, with a lease. The one who directs a line takes it, so that agents never have two masters.
-- **Bring**: the result with the versions it was made from, or a refusal in words.
-- **Foretell**: what would follow from a word, without making anything.
-- The studio tells the owner's computer of a word through Runa's relay, which keeps it until the computer has it
-  ([brainstorming.md](../008-brainstorm/brainstorming.md#words)). The line's own keeper then takes it; where a line rests, a
-  session is started for it.
+- A **house** has one key and holds games: one house has many, another just one. The owner adds it, and sees the key once.
+- The game's own repository has the command that tells and the keeper that takes. No frame, no manifest, no code of a game here.
+- **Tell**: its games with their lines, how many agents are at it, and what follows from a choice and from a wish; then its
+  items, each with a result at every stop. Pictures go first, by their bytes; what is not there is named.
+- A game that keeps loose files reads them for this; no agent works otherwise. What it tells is kept whole or not at all.
+- **Take**: the oldest open word of the games it names. A keeper asks every ten seconds (default). The one who directs a line
+  hears a wish, so that agents never have two masters.
+- **Hold** says who has it and how it stands; **end** says that it plays, or why not.
+- A picture that no item names is cleared a day after it came.
+
+## The routes
+
+All under `/api/v1/games`.
+
+| Route                                                                    | Who                 | What                                                        |
+| ------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------- |
+| `PUT /tell/games`                                                        | a house's key       | its games and lines                                         |
+| `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key       | which pictures are missing; one picture                     |
+| `PUT /tell/:game/items`                                                  | a house's key       | up to 50 items of a line, and which are gone                |
+| `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key       | take, hold and end a word                                   |
+| `GET /`                                                                  | who may look        | every game that is open to them, two items a line (default) |
+| `GET /:game`, `GET /:game/items`                                         | who may look        | one game, twelve items at a time (default)                  |
+| `GET /:game/files/:file`                                                 | who may look        | a picture                                                   |
+| `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer       | say a word, take it back                                    |
+| `GET` and `POST /houses`, `POST /houses/:house/key`                      | the owner in person | houses and their keys                                       |
+| `PUT` and `DELETE /houses/:house/people/:member`                         | the owner in person | access to one game, or to all of the house                  |
+
+- A game stands in an address by a random id. Its name stands in answers to those who may see it, and nowhere else.
