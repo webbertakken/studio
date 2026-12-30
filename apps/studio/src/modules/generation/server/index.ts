@@ -9,6 +9,7 @@ import { studioModule } from '../../../server/shared/studioModule'
 import { assetDownloadRoutes, storageRoutes } from '../../../server/storage'
 import { clientLogRoutes } from './routes/clientLog'
 import { favouriteRoutes } from './routes/favourites'
+import { hearingInputRoutes, hearingRoutes } from './routes/hearings'
 import { logsRoutes } from './routes/logs'
 import { modelConversionRoutes } from './routes/modelConversions'
 import { modelParameterRoutes } from './routes/modelParameters'
@@ -31,8 +32,9 @@ export default studioModule<GraphicsApp>({
   },
   // Asset downloads; the worker pipeline (bootstrap or worker token, no operator session); the
   // studio UI's realtime channel, which authenticates through the WS subprotocol because a browser
-  // cannot send a Bearer header on a WebSocket.
-  publicRoutes: (api) => api.route('/', assetDownloadRoutes).route('/', realtimeRoutes),
+  // cannot send a Bearer header on a WebSocket; a judge's takes, opened by the key in their address.
+  publicRoutes: (api) =>
+    api.route('/', assetDownloadRoutes).route('/', realtimeRoutes).route('/', hearingInputRoutes),
   wireRoutes: (wire) => wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes),
   appRoutes: {
     scopes: { read: 'jobs:read', write: 'jobs:run' },
@@ -50,5 +52,5 @@ export default studioModule<GraphicsApp>({
         .route('/', workerAdminRoutes)
         .route('/', storageRoutes),
   },
-  routes: (api) => api.route('/', favouriteRoutes),
+  routes: (api) => api.route('/', favouriteRoutes).route('/', hearingRoutes),
 })

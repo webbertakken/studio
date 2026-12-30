@@ -3,7 +3,7 @@
  * mask, and the sound another one is varied from. Each lies under a name with a key of its own, and its worker's address carries that key, so knowing a
  * run's id tells neither. Only the worker is told the address.
  */
-import { Json } from '../../../../shared/kernel'
+import { isPlainObject, Json } from '../../../../shared/kernel'
 
 export type RunInput = 'picture' | 'mask' | 'sound'
 
@@ -20,6 +20,9 @@ const urlOf = (origin: string, address: string): string =>
 const storageKeyOf = (gameId: string, runId: string, file: string): string =>
   `${gameId}/run-inputs/${runId}-${file}`
 
+/** A hearing's take in a stored task, as `TakeAddress` places it. */
+const TAKE_ADDRESS = /\/generation\/run-input\/[^/?#\s]+\/[0-9a-f]{32}\/[^?#\s]+$/
+
 /** `task` with each field `change` answers something else for: a new value, or undefined to leave the field out. */
 const withFields = (task: string | null, change: (value: unknown) => unknown): string | null => {
   if (task === null) return null
@@ -32,6 +35,19 @@ const withFields = (task: string | null, change: (value: unknown) => unknown): s
     ? task
     : JSON.stringify(Object.fromEntries(changed))
 }
+
+/** The same of the takes of a hearing, whose address each stands in its own `url`. */
+const withTakes = (task: string | null, change: (address: string) => unknown): string | null =>
+  withFields(task, (value) =>
+    Array.isArray(value) && value.some((one) => isPlainObject(one) && isTakeAddress(one.url))
+      ? value.map((one: unknown) =>
+          isPlainObject(one) && isTakeAddress(one.url) ? { ...one, url: change(one.url) } : one,
+        )
+      : value,
+  )
+
+const isTakeAddress = (value: unknown): value is string =>
+  typeof value === 'string' && TAKE_ADDRESS.test(value)
 
 const addressIn = (value: unknown): string | null =>
   typeof value === 'string' ? (ADDRESS.exec(value)?.[1] ?? null) : null
@@ -70,14 +86,20 @@ export const RunInputs = {
    * as they are.
    */
   at: (task: string | null, origin: string): string | null =>
-    withFields(task, (value) => {
-      const address = addressIn(value)
-      return address === null ? value : urlOf(origin, address)
-    }),
+    withTakes(
+      withFields(task, (value) => {
+        const address = addressIn(value)
+        return address === null ? value : urlOf(origin, address)
+      }),
+      (address) => `${origin.replace(/\/+$/, '')}${new URL(address).pathname}`,
+    ),
 
   /** A stored task as people and apps read it: without its inputs' addresses. */
   leftOut: (task: string | null): string | null =>
-    withFields(task, (value) => (addressIn(value) === null ? value : undefined)),
+    withTakes(
+      withFields(task, (value) => (addressIn(value) === null ? value : undefined)),
+      () => undefined,
+    ),
 
   /** A worker's words without the address of an input it could not fetch. */
   unsaid: (words: string): string => words.replace(ADDRESS_IN_TEXT, 'its input'),

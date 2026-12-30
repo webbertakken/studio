@@ -29,6 +29,7 @@ import {
   studioTaskProfiles,
 } from '../../../../server/db/graphicsSchema'
 import {
+  isJudgePipeline,
   isTorchPipeline,
   TORCH_PIPELINE_KINDS,
   TORCH_PIPELINES,
@@ -188,14 +189,19 @@ const OFFLOAD_WITHOUT_MMAP_WARNING =
   'cliDefaults.offloadToCpu without mmap: sd-cli pins a copy of every weight in RAM for the whole job; add "mmap": true to cliDefaults'
 
 /**
- * A torch (mesh, svg or image) model's CLI defaults (models-and-profiles.md, "Verification"): a known pipeline that
+ * A torch (mesh, svg, image or judge) model's CLI defaults (models-and-profiles.md, "Verification"): a known pipeline that
  * makes the model's kind, a positive budget the VRAM estimate covers, and no files (its pipeline fetches its
  * own weights).
  */
 function torchDefaultsErrors(model: ModelInput): string[] {
   const cli: Record<string, unknown> = model.cliDefaults ?? {}
   const errors: string[] = []
-  if (!isTorchPipeline(cli.pipeline)) {
+  if (model.kind === 'audio_judge') {
+    if (!isJudgePipeline(cli.pipeline))
+      errors.push(
+        'cliDefaults.pipeline must be a judge, as in qwen25_omni_judge, for kind audio_judge',
+      )
+  } else if (!isTorchPipeline(cli.pipeline)) {
     errors.push(
       `cliDefaults.pipeline must be one of ${TORCH_PIPELINES.join(', ')} for engine torch`,
     )
@@ -293,8 +299,9 @@ function capabilityFieldErrors(model: ModelInput): string[] {
   return errors
 }
 
-/** A local engine's required CLI defaults, and offload without mmap on sd-cpp. */
+/** A local engine's required CLI defaults, and offload without mmap on sd-cpp. A judge draws nothing: it has none. */
 function cliDefaultsErrors(model: ModelInput): string[] {
+  if (model.kind === 'audio_judge') return []
   if (model.engine !== 'sd-cpp' && model.engine !== 'llama-cpp' && model.engine !== 'torch') {
     return []
   }

@@ -10,6 +10,7 @@ import { productionRouteOf } from '../../../../shared/hosted/routes'
 import { parsedBody } from '../../../../shared/kernel'
 import { planRun } from '../../../../shared/roles/planRun'
 import { telemetry } from '../../../../shared/telemetry'
+import { type JudgeRole, parseJudgeRole } from '../../../../shared/types/judgeRoles'
 import {
   eligibilityFor,
   parseModelRole,
@@ -21,6 +22,7 @@ import {
   type ProjectModelRolesView,
   type RolePlanView,
 } from '../../../../shared/types/modelRoles'
+import { isJudge } from '../hearings/hearings'
 import { ModelRoleRepository } from '../roles/modelRoleRepository'
 import type { GraphicsApp } from '../types'
 
@@ -30,6 +32,7 @@ type RolesContext = Context<GraphicsApp>
 const PROJECT_ID = /^[a-zA-Z0-9_-]{1,64}$/
 
 const ROLE_REFUSAL = 'role must be remove, change or generate'
+const DEFAULT_ROLE_REFUSAL = `${ROLE_REFUSAL}, or judge_sound or judge_music`
 
 const now = (): string => new Date().toISOString()
 
@@ -73,31 +76,51 @@ const refuseIneligible = (c: RolesContext, role: ModelRole, modelId: string) => 
   })
 }
 
+/** Refuse a model as a default: a judge is one of the registry, and no benchmark of pictures knows it. */
+const refuseAsDefault = async (c: RolesContext, role: ModelRole | JudgeRole, modelId: string) => {
+  const picturing = parseModelRole(role)
+  if (picturing !== null) return refuseIneligible(c, picturing, modelId)
+  if (await isJudge(c.get('database'), modelId)) return undefined
+  return reject(c, 404, `${modelId} is no judge the registry has switched on`, { role, modelId })
+}
+
+const defaultOf = async (
+  repository: ModelRoleRepository,
+  role: ModelRole | JudgeRole,
+): Promise<string | null> => {
+  const judging = parseJudgeRole(role)
+  if (judging !== null) return (await repository.judges())[judging]?.modelId ?? null
+  const picturing = parseModelRole(role)
+  return picturing === null ? null : (await repository.defaults())[picturing]
+}
+
 export const modelRoleRoutes = new Hono<GraphicsApp>()
   .get('/model-roles', async (c) => {
     const repository = repositoryOf(c)
-    const [defaults, overrides, records] = await Promise.all([
+    const [defaults, overrides, records, judges] = await Promise.all([
       repository.defaults(),
       repository.overrides(),
       repository.defaultRecords(),
+      repository.judges(),
     ])
-    const view: ModelRolesView = { defaults, overrides, records }
+    const view: ModelRolesView = { defaults, overrides, records, judges }
     return c.json(view)
   })
 
   .put('/model-roles/defaults/:role', async (c) => {
-    const role = parseModelRole(c.req.param('role'))
-    if (role === null) return reject(c, 400, ROLE_REFUSAL)
+    const judging = parseJudgeRole(c.req.param('role'))
+    const role = judging ?? parseModelRole(c.req.param('role'))
+    if (role === null) return reject(c, 400, DEFAULT_ROLE_REFUSAL)
     if (c.get('role') !== 'owner')
       return reject(c, 403, 'only the owner sets a global default', { role })
     const parsed = parseRoleChoice(await parsedBody(c.req))
     if (!parsed.ok) return reject(c, 400, parsed.error, { role })
     const { modelId, reason } = parsed.value
     if (modelId === null) return reject(c, 400, 'a global default needs a model', { role })
-    const refused = refuseIneligible(c, role, modelId)
+    const refused = await refuseAsDefault(c, role, modelId)
     if (refused) return refused
     const repository = repositoryOf(c)
-    const before = (await repository.defaults())[role]
+    const before = await defaultOf(repository, role)
     if (before !== modelId) {
       await repository.setDefault(role, modelId, c.get('actor').label, now())
       await c.get('auditLog').record({
@@ -148,8 +171,9 @@ export const modelRoleRoutes = new Hono<GraphicsApp>()
   })
 
   .get('/model-roles/history', async (c) => {
-    const role = parseModelRole(c.req.query('role'))
-    if (role === null) return reject(c, 400, ROLE_REFUSAL)
+    const asked = c.req.query('role')
+    const role = parseJudgeRole(asked) ?? parseModelRole(asked)
+    if (role === null) return reject(c, 400, DEFAULT_ROLE_REFUSAL)
     const projectId = c.req.query('project')
     const target = projectId ? `modelRole:${projectId}:${role}` : `modelRole:${role}`
     return c.json({ entries: await c.get('auditLog').forTarget(target) })

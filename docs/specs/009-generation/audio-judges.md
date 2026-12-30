@@ -66,6 +66,15 @@ The evidence behind these choices stands in [the research](../../research/audio-
 - A take that cannot be read is `{ "id", "failed": "<why>" }`; it never fails the others.
 - A job whose every take fails is refused for good.
 
+## Any files
+
+- `yarn studio judge --for sound|music --brief <file> <audio>...` has any WAV or MP3 files heard, for work outside
+  Audition; `--json` answers the whole of it.
+- Each file comes in by itself, at `PUT /generation/hearings/files/<sha256>.<ext>`, at most 40 MB, and opens for hearings
+  of whoever brought it alone. `POST /generation/hearings` queues one hearing, `GET /generation/hearings/:id` reads it.
+- Without `--questions` it asks a few general ones, which say less than those of a brief.
+- Without a judge for the subject it is refused: `no_judge`.
+
 ## From answers to an order
 
 The worker answers; the studio weighs (`shared/listening/`), so that a weight changes without a release of the worker.
@@ -85,7 +94,9 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
 
 ## The judges
 
-- Two roles, `judge_sound` and `judge_music`, each with one default ([models and profiles](./models-and-profiles.md)).
+- Two roles, `judge_sound` and `judge_music`, each with one default for the whole studio, which its owner chooses
+  (`yarn studio defaults set judge_sound <model> --reason <why>`). A judge is a model of the registry of kind
+  `audio_judge`; its pipeline's name ends in `_judge`, so another judge needs no release of the studio.
 - Three candidates a role were benchmarked; the choice and its numbers stand under [Benchmark](#benchmark).
 - Non-commercial weights are never used: Music Flamingo, Audio Flamingo, SongEval, MuQ, MERT and CMI-RM are out.
 

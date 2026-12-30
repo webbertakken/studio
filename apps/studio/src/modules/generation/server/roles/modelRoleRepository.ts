@@ -3,6 +3,7 @@
  */
 
 import type { D1Like } from '../../../../server/db/d1Like'
+import { type JudgeRole, perJudgeRole } from '../../../../shared/types/judgeRoles'
 import {
   perModelRole,
   parseModelRole,
@@ -49,6 +50,20 @@ export class ModelRoleRepository {
     })
   }
 
+  /** The judge of each subject with when it was chosen, or null without one. */
+  async judges(): Promise<Record<JudgeRole, DefaultRecord | null>> {
+    const { results } = await this.database
+      .prepare(
+        `SELECT role, modelId, updatedAt, updatedBy FROM studioModelRoleDefaults
+         WHERE role IN ('judge_sound', 'judge_music')`,
+      )
+      .all<DefaultRecordRow>()
+    return perJudgeRole((role) => {
+      const row = results.find((one) => one.role === role)
+      return row ? { modelId: row.modelId, since: row.updatedAt, by: row.updatedBy } : null
+    })
+  }
+
   async overrides(gameId?: string): Promise<ModelRoleOverride[]> {
     const statement =
       gameId === undefined
@@ -67,7 +82,12 @@ export class ModelRoleRepository {
     })
   }
 
-  async setDefault(role: ModelRole, modelId: string, by: string, now: string): Promise<void> {
+  async setDefault(
+    role: ModelRole | JudgeRole,
+    modelId: string,
+    by: string,
+    now: string,
+  ): Promise<void> {
     await this.database
       .prepare(
         `INSERT INTO studioModelRoleDefaults (role, modelId, updatedAt, updatedBy) VALUES (?, ?, ?, ?)

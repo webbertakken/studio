@@ -15,6 +15,7 @@
  *  - model_convert: the published drawing guesser, gated on one drawing a word, without references.
  *  - sound:  one second of "verification", seed 0, as WAV.
  *  - music:  ten seconds of a piano phrase, seed 0, as MP3.
+ *  - audio_judge: footsteps, heard for steps and for a voice.
  */
 
 import type { WorkerTaskKind, WorkerTaskPayload } from '../../../../shared'
@@ -51,8 +52,8 @@ const VERIFICATION_CONVERSION: WorkerModelConvertTaskPayload = {
   referenceCount: 0,
 }
 
-/** Public-good test clip used by the STT verification job. */
-const STT_TEST_CLIP_URL = 'https://upload.wikimedia.org/wikipedia/commons/4/49/Walking_steps.wav'
+/** A public recording of footsteps: what a transcriber and a judge are tried on. */
+const TEST_CLIP_URL = 'https://upload.wikimedia.org/wikipedia/commons/4/49/Walking_steps.wav'
 
 /**
  * `origin` is the studio's own: an `llm` model is a vision-language model (text-only ones are
@@ -88,7 +89,7 @@ export function buildVerificationTask(
     case 'audio_stt': {
       const task: WorkerTaskPayload = {
         kind: 'audio_stt',
-        inputUrl: STT_TEST_CLIP_URL,
+        inputUrl: TEST_CLIP_URL,
         language: 'en',
       }
       return { taskJson: JSON.stringify(task), ext: 'json', vramGbEstimate: 2 }
@@ -154,6 +155,21 @@ export function buildVerificationTask(
         ext: MUSIC_EXTENSION,
       }
       return { taskJson: JSON.stringify(task), ext: MUSIC_EXTENSION, vramGbEstimate: 0 }
+    }
+    case 'audio_judge': {
+      const task: WorkerTaskPayload = {
+        kind: 'audio_judge',
+        subject: 'sound',
+        brief: 'Somebody walks by.',
+        questions: [
+          { id: 'steps', ask: 'Are there footsteps?', wants: 'yes' },
+          { id: 'voice', ask: 'Is there a voice?', wants: 'no' },
+        ],
+        captions: ['footsteps on a hard floor'],
+        takes: [{ id: 'steps', url: TEST_CLIP_URL }],
+        notes: 1,
+      }
+      return { taskJson: JSON.stringify(task), ext: 'json', vramGbEstimate: 0 }
     }
     default:
       return unreachable(kind)

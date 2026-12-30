@@ -31,6 +31,7 @@ export const loadHome = async (owner: boolean): Promise<HomeData> => {
       defaults: { generate: null, change: null, remove: null },
       overrides: [],
       records: { generate: null, change: null, remove: null },
+      judges: { judge_sound: null, judge_music: null },
     }),
     orEmpty('jobs', loadJobsNow, []),
     orEmpty('machines', () => loadMachines(owner), { workers: [], joins: [] }),

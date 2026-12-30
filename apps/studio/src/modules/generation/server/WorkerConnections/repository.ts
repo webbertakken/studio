@@ -14,6 +14,7 @@ import { countCompletion, readContribution, tagContributions } from '../contribu
 import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
+import { VERIFICATION_GAME_ID, writeJsonLiveCheck } from '../verification/liveCheck'
 import { ingestLogs } from '../workerLogStore'
 import {
   claimJobForWorker,
@@ -251,6 +252,7 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
           .set(set)
           .where(and(eq(graphicsJobs.id, jobId), eq(graphicsJobs.gameId, gameId))),
       ])
+      if (gameId === VERIFICATION_GAME_ID) await writeJsonLiveCheck(database, jobId)
     },
 
     async failJob({ jobId, gameId, workerId, error, retryable, previousAttempts, maxAttempts }) {

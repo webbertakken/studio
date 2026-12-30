@@ -714,3 +714,23 @@ describe('pickWorkerForJob with onlyWhenIdle', () => {
     expect(pickWorkerForJob([busyPerson, free], job)?.workerId).toBe('w-free')
   })
 })
+
+describe('a hearing', () => {
+  const hearing: QueuedJob = { ...job, kind: 'audio_judge', modelSource: source('torch') }
+
+  it('goes to a worker that says it hears, and never to one from before there were judges', () => {
+    const old = worker({
+      workerId: 'old',
+      capabilities: capabilities({ taskKinds: ['image', 'sound'], modelEngines: ['torch'] }),
+    })
+    const hears = worker({
+      workerId: 'hears',
+      connectedAt: 2000,
+      capabilities: capabilities({ taskKinds: ['image', 'audio_judge'], modelEngines: ['torch'] }),
+    })
+
+    expect(pickWorkerForJob([old], hearing)).toBeNull()
+    expect(pickWorkerForJob([old, hears], hearing)?.workerId).toBe('hears')
+    expect(pickWorkerForJob([old], { ...job, kind: 'sound' })?.workerId).toBe('old')
+  })
+})

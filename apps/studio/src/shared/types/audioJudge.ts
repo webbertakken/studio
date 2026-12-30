@@ -1,0 +1,208 @@
+/**
+ * The contract of a hearing (docs/specs/009-generation/audio-judges.md, "The job"): an `audio_judge` job hands a judge
+ * what a sound or a song is for, questions that are answered by yes or no, and takes; the judge answers in JSON.
+ * Mirrored in the worker's Rust types.
+ */
+import { Codec, type Decoder, isPlainObject } from '../kernel'
+
+export const JUDGE_SUBJECTS = ['sound', 'music'] as const
+export type JudgeSubject = (typeof JUDGE_SUBJECTS)[number]
+
+export const JudgeLimits = {
+  /** The longest brief, in characters. */
+  brief: 4_000,
+  questions: 16,
+  /** The longest question, in characters. */
+  ask: 200,
+  captions: 6,
+  /** The longest caption, in characters: what a model of sounds and words reads of one. */
+  caption: 400,
+  /** The most takes of one hearing: songs take minutes each. */
+  takes: { sound: 64, music: 24 },
+  notes: 24,
+  /** The bytes of a take's print. */
+  print: 512,
+} as const
+
+/** One thing to listen for: `wants` is `no` for what must not be heard. */
+export type JudgeQuestion = {
+  readonly id: string
+  readonly ask: string
+  readonly wants: 'yes' | 'no'
+}
+
+export type JudgeTake = {
+  readonly id: string
+  /** Where the worker brings it in from while the job is in flight. */
+  readonly url: string
+}
+
+export type AudioJudgeTask = {
+  readonly kind: 'audio_judge'
+  readonly subject: JudgeSubject
+  readonly brief: string
+  readonly questions: readonly JudgeQuestion[]
+  /** Sentences that describe the wanted sound, for the likeness of sound and words. */
+  readonly captions: readonly string[]
+  readonly takes: readonly JudgeTake[]
+  /** For how many of the best takes the judge writes notes. */
+  readonly notes: number
+}
+
+const text = (most: number): Decoder<string> =>
+  Codec.parsed(
+    (value) =>
+      typeof value === 'string' && value.trim() !== '' && value.length <= most ? value : null,
+    `words of at most ${most} characters`,
+  )
+
+const id: Decoder<string> = Codec.parsed(
+  (value) => (typeof value === 'string' && /^[A-Za-z0-9._-]{1,96}$/.test(value) ? value : null),
+  'an id of letters, digits, points, dashes and underscores',
+)
+
+/** A list of `least` to `most`. */
+const listOf =
+  <Item>(item: Decoder<Item>, least: number, most: number): Decoder<readonly Item[]> =>
+  (value) => {
+    const list = Codec.array(item)(value)
+    if (!list.ok || (list.value.length >= least && list.value.length <= most)) return list
+    return { ok: false, violation: { message: `Expected ${least} to ${most} of them` } }
+  }
+
+/** A list in which every id stands once. */
+const apart =
+  <Item extends { readonly id: string }>(
+    list: Decoder<readonly Item[]>,
+  ): Decoder<readonly Item[]> =>
+  (value) => {
+    const read = list(value)
+    if (!read.ok || new Set(read.value.map((one) => one.id)).size === read.value.length) return read
+    return { ok: false, violation: { message: 'Expected every id once' } }
+  }
+
+export const decodeJudgeQuestions: Decoder<readonly JudgeQuestion[]> = apart(
+  listOf(
+    Codec.object({ id, ask: text(JudgeLimits.ask), wants: Codec.oneOf(['yes', 'no']) }),
+    1,
+    JudgeLimits.questions,
+  ),
+)
+
+/** What a hearing asks, whoever brings the takes. */
+export const judgeAskedFields = {
+  subject: Codec.oneOf(JUDGE_SUBJECTS),
+  brief: text(JudgeLimits.brief),
+  questions: decodeJudgeQuestions,
+  captions: listOf(text(JudgeLimits.caption), 0, JudgeLimits.captions),
+  notes: Codec.wholeNumber(`a whole number from 0 to ${JudgeLimits.notes}`, 0, JudgeLimits.notes),
+} as const
+
+/** Why a hearing may not hold so many takes, or null when it may. */
+export const takesRefusal = (subject: JudgeSubject, count: number): string | null => {
+  const most = JudgeLimits.takes[subject]
+  return count >= 1 && count <= most ? null : `a hearing of ${subject} takes 1 to ${most} takes`
+}
+
+const taskFields: Decoder<AudioJudgeTask> = Codec.object({
+  kind: Codec.literal('audio_judge'),
+  ...judgeAskedFields,
+  takes: apart(listOf(Codec.object({ id, url: text(2_000) }), 1, JudgeLimits.takes.sound)),
+})
+
+/** A hearing, as it is queued and offered. */
+export const decodeAudioJudgeTask: Decoder<AudioJudgeTask> = (value) => {
+  const task = taskFields(value)
+  const refusal = task.ok ? takesRefusal(task.value.subject, task.value.takes.length) : null
+  return refusal === null ? task : { ok: false, violation: { message: refusal } }
+}
+
+/** A take as the judge heard it. */
+export type HeardTake = {
+  readonly id: string
+  /** The probability of "yes", by question. */
+  readonly answers: Readonly<Record<string, number>>
+  /** Of the sound and the captions; null without captions. */
+  readonly likeness: number | null
+  /** Audiobox Aesthetics, 1 to 10. */
+  readonly production: number
+  readonly enjoyment: number
+  /** The sound's embedding: 512 signed bytes, base64. */
+  readonly print: string
+  /** null unless notes were asked and it is among the best. */
+  readonly heard: string | null
+  readonly change: string | null
+}
+
+export type FailedTake = { readonly id: string; readonly failed: string }
+
+export type AudioJudgeResult = {
+  readonly judge: string
+  /** What the judge answered of silence, by question. */
+  readonly silence: Readonly<Record<string, number>>
+  readonly takes: readonly (HeardTake | FailedTake)[]
+  readonly seconds: number
+}
+
+const probability: Decoder<number> = Codec.parsed(
+  (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : null),
+  'a probability from 0 to 1',
+)
+
+/** Base64 of `JudgeLimits.print` bytes: 170 threes, and two bytes with one sign of padding. */
+const PRINT = /^[A-Za-z0-9+/]{683}=$/
+
+const print: Decoder<string> = Codec.parsed(
+  (value) => (typeof value === 'string' && PRINT.test(value) ? value : null),
+  `${JudgeLimits.print} bytes in base64`,
+)
+
+const heardTake: Decoder<HeardTake> = Codec.object({
+  id: Codec.string,
+  answers: Codec.record(probability),
+  likeness: Codec.nullable(Codec.number),
+  production: Codec.number,
+  enjoyment: Codec.number,
+  print,
+  heard: Codec.nullable(Codec.string),
+  change: Codec.nullable(Codec.string),
+})
+
+const failedTake: Decoder<FailedTake> = Codec.object({ id: Codec.string, failed: Codec.string })
+
+/** What a worker answers a hearing. */
+export const decodeAudioJudgeResult: Decoder<AudioJudgeResult> = Codec.object({
+  judge: Codec.string,
+  silence: Codec.record(probability),
+  takes: Codec.array<HeardTake | FailedTake>((value) =>
+    isPlainObject(value) && 'failed' in value ? failedTake(value) : heardTake(value),
+  ),
+  seconds: Codec.number,
+})
+
+const isFailed = (take: HeardTake | FailedTake): take is FailedTake => 'failed' in take
+
+export const AudioJudgeResult = {
+  isFailed,
+
+  heardOf: ({ takes }: Pick<AudioJudgeResult, 'takes'>): readonly HeardTake[] =>
+    takes.flatMap((take) => (isFailed(take) ? [] : [take])),
+
+  /** The answer with every take of the hearing, in its order: one the judge passed over, or half answered, has failed. */
+  of: (
+    { questions, takes }: Pick<AudioJudgeTask, 'questions' | 'takes'>,
+    result: AudioJudgeResult,
+  ): AudioJudgeResult => {
+    const said = new Map(result.takes.map((take) => [take.id, take]))
+    return {
+      ...result,
+      takes: takes.map(({ id: take }) => {
+        const answer = said.get(take)
+        if (answer === undefined) return { id: take, failed: 'the judge said nothing of it' }
+        if (isFailed(answer) || questions.every((one) => answer.answers[one.id] !== undefined))
+          return answer
+        return { id: take, failed: 'the judge left a question open' }
+      }),
+    }
+  },
+} as const
