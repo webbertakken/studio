@@ -46,7 +46,7 @@ describe('the matter of the benchmark', () => {
 
   it('refuses a truth it cannot score', () => {
     const odd = JSON.stringify({ ...one, truth: { kind: 'guess' } })
-    expect(() => readMatter(written({ ...files, 'cases.jsonl': odd }))).toThrow('guess')
+    expect(() => readMatter(written({ ...files, 'cases.jsonl': odd }))).toThrow('invalid_union')
   })
 
   it('keeps the same cases aside each time, about one in five', () => {
