@@ -1,4 +1,5 @@
 import { CastingFacts } from '../casting/castingFacts'
+import { TheTen } from '../casting/theTen'
 import type { SongDesks } from './useSongDesks'
 
 /** What stands at the place on the screen, read from the desk of its songs and that of its castings. */
@@ -32,10 +33,10 @@ export const factsOf = ({ desk, casting, order }: Read) => {
         ? null
         : { song: desk.songOf(first) ?? null, said: at.heardOf(first) },
     /** Which place a song has in the order of the casting that found it; null for one that no judge heard. */
-    turnOf: (file: string): { readonly rank: number; readonly of: number } | null => {
+    turnOf: (file: string): { readonly place: number; readonly of: number } | null => {
       const list = listing.find(({ shortlist }) => shortlist.some((one) => one.file === file))
-      const rank = list?.shortlist.find((one) => one.file === file)?.rank ?? null
-      return list === undefined || rank === null ? null : { rank, of: list.shortlist.length }
+      const turn = list === undefined ? null : TheTen.placeOf(list.shortlist, file)
+      return list === undefined || turn === null ? null : { place: turn, of: list.shortlist.length }
     },
     /** How many songs wait for a press, as one is in hand; null when what stands there is what the judge says now. */
     waiting: order.get().waiting[place] ?? null,

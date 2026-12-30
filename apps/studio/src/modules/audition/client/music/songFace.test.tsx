@@ -131,6 +131,15 @@ describe('the shortlist', () => {
     expect(notes().textContent).toContain('A slow accordion, Fog.')
   })
 
+  it('counts a song’s place among those that stand there, whatever the judge heard besides', async () => {
+    const ranks = [1, 4, 9, 9, 12, 13, 17, 19]
+    const { user } = open({
+      line: { shortlist: listed(cast).map((one, index) => ({ ...one, rank: ranks[index] ?? 20 })) },
+    })
+    await user.keyboard('4')
+    expect(notes().textContent).toContain('Third of 8. Among those that fit the place best')
+  })
+
   it('says nothing of an order when nobody judged them', () => {
     const songs = lineOf().shortlist.map((one) => ({
       ...one,

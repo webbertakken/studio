@@ -109,7 +109,7 @@ const TURN = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh',
 /** "Third of eight. Fits the place, not the closest of these." */
 const placeWords = (face: SongFace, file: string): string => {
   const turn = face.turnOf(file)
-  const nth = turn === null ? undefined : TURN[turn.rank - 1]
+  const nth = turn === null ? undefined : TURN[turn.place - 1]
   return turn === null || nth === undefined ? '' : `${nth} of ${turn.of}. `
 }
 
