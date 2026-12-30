@@ -117,6 +117,36 @@ export const decodeAudioJudgeTask: Decoder<AudioJudgeTask> = (value) => {
   return refusal === null ? task : { ok: false, violation: { message: refusal } }
 }
 
+/** What a song's measures say besides; tempo and key are null when it has no clear one. */
+export type MeasuredMusic = {
+  readonly bpm: number | null
+  readonly key: string | null
+  /** The loudest and the softest stretch of 3 seconds, in LUFS: the 95th and the 10th place of a hundred. */
+  readonly loudest: number
+  readonly softest: number
+  /** How many dB its last and its first 50 ms differ, where the loop closes. */
+  readonly seam: number
+}
+
+/** What the worker measured of a take: no judge is asked what a meter can tell. */
+export type MeasuredTake = {
+  readonly seconds: number
+  /** In LUFS. */
+  readonly loudness: number
+  /** In dBFS. */
+  readonly peak: number
+  /** The share of its samples that stand at full scale. */
+  readonly clipped: number
+  /** After how many seconds it sounds. */
+  readonly startsAt: number
+  /** How many dB its last 50 ms lie under its loudest 50 ms. */
+  readonly endsUnder: number
+  /** How many dB what lies above 8 kHz is under the whole; null when the file holds nothing there. */
+  readonly highUnder: number | null
+  /** null for a sound. */
+  readonly music: MeasuredMusic | null
+}
+
 /** A take as the judge heard it. */
 export type HeardTake = {
   readonly id: string
@@ -132,6 +162,8 @@ export type HeardTake = {
   /** null unless notes were asked and it is among the best. */
   readonly heard: string | null
   readonly change: string | null
+  /** null from a worker that does not measure. */
+  readonly measured: MeasuredTake | null
 }
 
 export type FailedTake = { readonly id: string; readonly failed: string }
@@ -146,7 +178,7 @@ export type AudioJudgeResult = {
 
 const probability: Decoder<number> = Codec.parsed(
   (value) => (typeof value === 'number' && value >= 0 && value <= 1 ? value : null),
-  'a probability from 0 to 1',
+  'a share from 0 to 1',
 )
 
 /** Base64 of `JudgeLimits.print` bytes: 170 threes, and two bytes with one sign of padding. */
@@ -157,6 +189,25 @@ const print: Decoder<string> = Codec.parsed(
   `${JudgeLimits.print} bytes in base64`,
 )
 
+const measuredTake: Decoder<MeasuredTake> = Codec.object({
+  seconds: Codec.number,
+  loudness: Codec.number,
+  peak: Codec.number,
+  clipped: probability,
+  startsAt: Codec.number,
+  endsUnder: Codec.number,
+  highUnder: Codec.nullable(Codec.number),
+  music: Codec.nullable(
+    Codec.object({
+      bpm: Codec.nullable(Codec.number),
+      key: Codec.nullable(Codec.string),
+      loudest: Codec.number,
+      softest: Codec.number,
+      seam: Codec.number,
+    }),
+  ),
+})
+
 const heardTake: Decoder<HeardTake> = Codec.object({
   id: Codec.string,
   answers: Codec.record(probability),
@@ -166,6 +217,7 @@ const heardTake: Decoder<HeardTake> = Codec.object({
   print,
   heard: Codec.nullable(Codec.string),
   change: Codec.nullable(Codec.string),
+  measured: Codec.withDefault(Codec.nullable(measuredTake), () => null),
 })
 
 const failedTake: Decoder<FailedTake> = Codec.object({ id: Codec.string, failed: Codec.string })

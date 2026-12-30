@@ -123,8 +123,8 @@ One moment stands on the screen: what happens on the left, what may be heard on 
   - On a desk the ways to more stay on the screen however far down a person scrolls.
   - A name says the last step, never the whole way there: "Knot on wood, higher", "Knot on wood, try 12".
   - A row's sounds are fetched when it comes near the screen, and only a pad that changed is drawn anew.
-- What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static or cut sound
-  is made anew, twice at most.
+- What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static, clipped, late
+  or cut sound is made anew, twice at most.
 - A row that is being made says what it waits for, goes on without the page, and stands there when the same browser opens
   the game again. It is no step to undo.
 - "Clear" takes a row away. What the pool holds of it stays there.

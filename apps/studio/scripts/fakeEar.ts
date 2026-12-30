@@ -69,6 +69,16 @@ export const heardByNobody = async (task: unknown): Promise<unknown> => {
         print: printOf(bytes),
         heard: null as string | null,
         change: null as string | null,
+        measured: {
+          seconds: (bytes.length - 44) / 88_200,
+          loudness: -20,
+          peak: -3,
+          clipped: 0,
+          startsAt: 0,
+          endsUnder: 40,
+          highUnder: 20,
+          music: null,
+        },
       }
     }),
   )

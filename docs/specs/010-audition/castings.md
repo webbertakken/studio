@@ -10,7 +10,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 - A **pass** is one turn: ideas are written, takes are made, gated and heard.
 - An **idea** is a name and the words a take is made from. Several takes are made of one idea.
-- The **gate** is plain measuring: a silent, static, clipped, late or cut take goes out before anybody hears it.
+- The **gate** is plain measuring: a silent, static, clipped, late or cut take goes out before anybody hears it. It stands
+  in the studio for sounds (`shared/audition/take.ts`), which trims and levels what it keeps.
 - The **shortlist** is what a casting shows: ten sounds, or five songs with the next three behind one press.
 - A take that was heard and is not on the shortlist is **left out**, with the reason in a few words.
 - A **wish** is what a person asked in his own words: "drier, less metal". It holds for one moment or for the whole game,
@@ -47,7 +48,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 - Four ideas with three songs each, then two ideas rewritten twice with two songs each: twenty songs.
 - A song is judged on the whole, and on its beginning, its middle and its end; for what must not be heard the worst counts.
-- Tempo, key, loudness over time and the seam of its loop are measured, and never taken from the judge.
+- Tempo, key, loudness over time and the seam of its loop are measured by the worker with the hearing, and never taken
+  from the judge.
 - Game music is an atmosphere, never a tune that asks for attention: every music casting asks for that by itself.
 - The shortlist stands in order. The first says why it stands first: the two things it meets best, and the worst.
 - A place that wants more songs than a shortlist holds is cast again; what is in is named, so that the next ones belong
@@ -60,12 +62,14 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - `writing`, `making`, `hearing`, then `done`; or `stopped` by a person; or `failed` with the reason.
 - The takes it has are shown at once: the first shortlist stands after the first hearing and may still change until the
   casting is done. A take that a person put in the pool stays.
-- At most 12 jobs of one casting, and 24 of all castings together, wait in the queue at once. A person's own press goes
-  before them.
+- At most 6 jobs of one casting, and 12 of all castings together, are in the queue at once; of songs 2 and 4. The queue
+  knows no first and last, so that is why a person's own press waits seconds. The oldest casting takes the free places
+  first.
 - It says what it does and for how long still: "Second pass: listening to 24", "about 4 minutes".
 - When no machine is free, or none can judge, it says so and goes on once one can.
-- A failed hearing is tried twice more. Then the takes that passed the gate are shown in the order they were made, and
-  the page says that nobody has judged them.
+- What failed three times is given up by the casting itself, whatever the queue still means to try: it cancels the job. A
+  sound is then lost with its reason. After a hearing the takes that passed the gate are shown in the order they were
+  made, and the page says that nobody has judged them.
 - The words model has a budget of the day. A casting that finds it spent waits for the next day and says so.
 - One casting a moment runs at a time. A new one replaces a running one after a question.
 

@@ -14,6 +14,7 @@ export const heardTake = (id: string, answers: HeardTake['answers']): HeardTake 
   print: printOf(() => 1),
   heard: null,
   change: null,
+  measured: null,
 })
 
 export const HARBOUR_HEARING: Omit<AudioJudgeTask, 'kind' | 'takes'> = {

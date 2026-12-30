@@ -38,7 +38,17 @@ const EXAMPLE = `{
       "enjoyment": 5.9,
       "print": "${PRINT}",
       "heard": "A dry wooden knock.",
-      "change": "Make the tail shorter."
+      "change": "Make the tail shorter.",
+      "measured": {
+        "seconds": 0.62,
+        "loudness": -19.4,
+        "peak": -3.1,
+        "clipped": 0,
+        "startsAt": 0.01,
+        "endsUnder": 38.5,
+        "highUnder": 21.3,
+        "music": null
+      }
     }
   ],
   "seconds": 41.2
@@ -90,6 +100,28 @@ describe('what a judge answers', () => {
     expect(read.ok && read.value).toEqual(example)
   })
 
+  it('may come from a worker that does not measure', () => {
+    const { takes, ...answered } = JSON.parse(EXAMPLE) as { takes: Record<string, unknown>[] }
+    const [{ measured: _, ...unmeasured } = {}] = takes
+
+    const read = decodeAudioJudgeResult({ ...answered, takes: [unmeasured] })
+
+    expect(read.ok && read.value.takes).toEqual([{ ...unmeasured, measured: null }])
+  })
+
+  it('holds the tempo, the key and the seam of a song, and says when it has no clear one', () => {
+    const { takes, ...answered } = JSON.parse(EXAMPLE) as { takes: Record<string, unknown>[] }
+    const [take] = takes
+    const measured = {
+      ...(take?.measured as object),
+      highUnder: null,
+      music: { bpm: 84.5, key: null, loudest: -14.2, softest: -27, seam: 1.8 },
+    }
+    const result = { ...answered, takes: [{ ...take, measured }] }
+
+    expect(decodeAudioJudgeResult(result)).toEqual({ ok: true, value: result })
+  })
+
   it('may hold a take that could not be read, without likeness and without notes', () => {
     const answered = JSON.parse(EXAMPLE) as { takes: Record<string, unknown>[] }
     const [heard] = answered.takes
@@ -106,6 +138,7 @@ describe('what a judge answers', () => {
 
   it.each([
     ['a probability above 1', { answers: { 'dry-knock': 1.2 } }],
+    ['a clipped share above 1', { measured: { seconds: 1, clipped: 3 } }],
     ['a print of another length', { print: btoa('short') }],
     ['a print that is no base64', { print: '?'.repeat(684) }],
   ])('is refused with %s', (_, change) => {
