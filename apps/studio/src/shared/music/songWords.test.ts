@@ -25,10 +25,8 @@ describe('a song\u2019s words', () => {
   })
 
   it('reads a title of three words and a prompt from the model\u2019s answer, past its thinking', () => {
-    const answer = {
-      response:
-        '<think>let me think</think>```json\n{"title": "Golden Harbour Nights.", "imagePrompt": "A harbour at dusk, warm light, painterly"}\n```',
-    }
+    const answer =
+      '<think>let me think</think>```json\n{"title": "Golden Harbour Nights.", "imagePrompt": "A harbour at dusk, warm light, painterly"}\n```'
     expect(SongWords.read(answer, 1)).toEqual({
       title: 'Golden Harbour Nights',
       imagePrompts: ['A harbour at dusk, warm light, painterly'],
@@ -37,20 +35,17 @@ describe('a song\u2019s words', () => {
 
   it('cuts a longer title to its first three words and refuses a shorter one or no prompt', () => {
     expect(
-      SongWords.read({ response: '{"title": "Neon Rain Over Tokyo", "imagePrompt": "rain"}' }, 1)
-        ?.title,
+      SongWords.read('{"title": "Neon Rain Over Tokyo", "imagePrompt": "rain"}', 1)?.title,
     ).toBe('Neon Rain Over')
-    expect(SongWords.read({ response: '{"title": "Neon", "imagePrompt": "rain"}' }, 1)).toBeNull()
-    expect(SongWords.read({ response: '{"title": "Neon Rain Falls"}' }, 1)).toBeNull()
-    expect(SongWords.read({ response: 'no json here' }, 1)).toBeNull()
+    expect(SongWords.read('{"title": "Neon", "imagePrompt": "rain"}', 1)).toBeNull()
+    expect(SongWords.read('{"title": "Neon Rain Falls"}', 1)).toBeNull()
+    expect(SongWords.read('no json here', 1)).toBeNull()
   })
 
   it('reads the scene for a song with a title of its own, however short, and whatever the answer calls it', () => {
     const scene = { title: 'Loose Change', imagePrompts: ['coins'] }
     for (const title of ['"title": "Loose Change", ', '"title": "Neon Rain Falls", ', ''])
-      expect(
-        SongWords.read({ response: `{${title}"imagePrompt": "coins"}` }, 1, 'Loose Change'),
-      ).toEqual(scene)
+      expect(SongWords.read(`{${title}"imagePrompt": "coins"}`, 1, 'Loose Change')).toEqual(scene)
   })
 
   it('names a song by its description when the model cannot: three words in title case', () => {
@@ -77,17 +72,17 @@ describe('a song\u2019s words', () => {
 
 describe('an answer in another spelling', () => {
   it('reads the prompt under image_prompt or prompt too', () => {
+    expect(SongWords.read('{"title": "Velvet Midnight Rain", "image_prompt": "rain"}', 1)).toEqual({
+      title: 'Velvet Midnight Rain',
+      imagePrompts: ['rain'],
+    })
     expect(
-      SongWords.read({ response: '{"title": "Velvet Midnight Rain", "image_prompt": "rain"}' }, 1),
-    ).toEqual({ title: 'Velvet Midnight Rain', imagePrompts: ['rain'] })
-    expect(
-      SongWords.read({ response: '{"title": "Velvet Midnight Rain", "prompt": "rain"}' }, 1)
-        ?.imagePrompts,
+      SongWords.read('{"title": "Velvet Midnight Rain", "prompt": "rain"}', 1)?.imagePrompts,
     ).toEqual(['rain'])
   })
 
   it('shows the start of an answer that did not read', () => {
-    expect(answerExcerpt({ response: '  {"name":\n "Noir"}  ' })).toBe('{"name": "Noir"}')
+    expect(answerExcerpt('  {"name":\n "Noir"}  ')).toBe('{"name": "Noir"}')
   })
 })
 
@@ -100,19 +95,15 @@ describe('a picture for every take', () => {
   })
 
   it('reads a scene for each take', () => {
-    const answer = {
-      response:
-        '{"title": "Velvet Midnight Rain", "imagePrompts": ["a street", "a piano", "a roof"]}',
-    }
+    const answer =
+      '{"title": "Velvet Midnight Rain", "imagePrompts": ["a street", "a piano", "a roof"]}'
     expect(SongWords.read(answer, 3)?.imagePrompts).toEqual(['a street', 'a piano', 'a roof'])
     // More than were asked for: the first ones.
     expect(SongWords.read(answer, 2)?.imagePrompts).toEqual(['a street', 'a piano'])
   })
 
   it('makes up for scenes the answer lacks with another view of its first', () => {
-    const answer = {
-      response: '{"title": "Velvet Midnight Rain", "imagePrompts": ["a street in the rain", ""]}',
-    }
+    const answer = '{"title": "Velvet Midnight Rain", "imagePrompts": ["a street in the rain", ""]}'
     const prompts = SongWords.read(answer, 4)?.imagePrompts ?? []
     expect(prompts).toHaveLength(4)
     expect(prompts[0]).toBe('a street in the rain')

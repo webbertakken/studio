@@ -48,15 +48,15 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - An idea is written anew by itself, in a question of its own: of two in one answer, the writer mends the first by what the
   second missed. It gets back the brief, the words of the idea, which questions to keep, and a number for each thing to
   change. It answers which words of the prompt go and which come in their place, and nothing else of the prompt changes.
-- A pass asks once for each idea that goes on, four for sounds and two for songs. One whose answer does not read, after the
-  three tries that every question to the writer has, is left out. Each try counts against the neurons of the day.
+- Claude writes the words, through Runa ([brainstorming](../008-brainstorm/brainstorming.md#words)). A pass orders all it wants
+  at once: the questions and the ideas, and later every idea that goes on, four for sounds and two for songs. So a pass
+  is one round trip. What does not read is asked for again alone, three times in all; an idea that never reads is left out.
 - A sound that the brief names in two parts ("a soft knock of wood, then the rope lands") has both in its words: where the
   writer leaves out the second, it is put behind the first.
 - The writer first says in one line what is wanted, and makes its questions from that line, which is the caption as well.
   Each idea has its own way to differ, named in what it is asked. Of the ideas, and of the
   questions that want yes, three quarters that read are enough.
-- It answers in plain lines, never in JSON, and is asked at a low temperature: 0.15 for questions, 0.4 for ideas, 0.3 for
-  rewrites. `apps/studio/scripts/casting-words-bench` shows what it writes, and why.
+- It answers in plain lines, never in JSON: a line that went wrong costs only itself.
 - A pass that lifts neither the best take nor the length of the shortlist is the last. An idea is written anew once.
 - The takes of a pass are made in turn, one of each idea first. A rewritten idea begins from the same noise as the one it
   was, so that only its words changed.
@@ -124,8 +124,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - What failed three times is given up by the casting itself, whatever the queue still means to try: it cancels the job. A
   sound is then lost with its reason. After a hearing the takes that passed the gate are shown in the order they were
   made, and the page says that nobody has judged them.
-- The words model has a budget of the day. A casting that finds it spent waits for the next day and says so. It asks one
-  question a pass and one more at the start; what does not read is asked again, three times in all.
+- A casting that waits for its words holds nothing: it is stepped when they are brought. After three minutes it says that it
+  waits for Claude, who writes once Runa's computer is on.
 - A look reads one row of the casting, and a step a few. Its takes have a table of their own (`auditionCastingTake`);
   those on the shortlist are copied to where the page of the game reads takes, and taken away again when they leave it
   and nobody chose them.
@@ -140,7 +140,7 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   now, and sees how many and how long.
 - A wish is of the sounds or of the songs: "less metal" for every sound says nothing of the music. So is a refusal.
 - Up to four wishes stand ready to press: what the judge would change most often, in its own words and never from thin
-  air. The words model is not asked for them.
+  air. The writer is not asked for them.
 - **The words** a take was made from can be read, written anew by hand, or changed by a wish; old and new stand side by
   side before anything is made.
 - The three ways to more of one sound stay as they are ([Audition](./audition.md), Sounds). Their ten are heard as well.

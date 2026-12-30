@@ -4,6 +4,7 @@ import { Castings } from '../modules/audition/server/castings/castings'
 import { hostedGatewayOf } from '../modules/hosted/server/index'
 import { reportMissingProviderKeys } from '../modules/hosted/server/providerKeys'
 import { runHostedSweep } from '../modules/hosted/server/sweep'
+import { AskWords } from '../modules/words/server/askWords'
 import { telemetry } from '../shared/telemetry'
 import { createApp } from './app'
 import { authSecret } from './auth/authServer'
@@ -29,6 +30,9 @@ export default {
     await runHostedSweep(() => hostedGatewayOf(env))
     await Castings.onTheClock(env, new Date(controller.scheduledTime)).catch((error: unknown) =>
       telemetry.incident('audition', 'the clock stepped no casting', { error }),
+    )
+    await AskWords.tellAgain(env, new Date(controller.scheduledTime)).catch((error: unknown) =>
+      telemetry.incident('words', 'Runa was told of nothing again', { error }),
     )
     if (env.STUDIO_ORIGIN && env.BETTER_AUTH_SECRET) {
       const attempted = await attemptDueDeliveries({

@@ -6,7 +6,6 @@
 
 import { Hono } from 'hono'
 import {
-  DAILY_NEURON_BUDGET,
   DEFAULT_GALLERY_ANGLES,
   DEFAULT_PICTURE_MODEL,
   galleryAngleCountOf,
@@ -14,7 +13,7 @@ import {
   MAX_QUERIES,
 } from '../../../shared/brainstorm/limits'
 import { cutAtWord, queryTextOf, TITLE_MAX } from '../../../shared/brainstorm/text'
-import { CalendarDate, type PlayerUid, memberOf, bodyFields } from '../../../shared/kernel'
+import { type PlayerUid, memberOf, bodyFields } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
 import { BRAINSTORM_VIEWS, SAVED_KINDS } from '../../../shared/types/brainstorm'
 import {
@@ -286,10 +285,4 @@ export const brainstormRoutes = new Hono<BrainstormApp>()
     const defaultModelId =
       (models.find((model) => model.id === DEFAULT_PICTURE_MODEL) ?? models[0])?.id ?? null
     return c.json({ models, defaultModelId })
-  })
-
-  .get('/words/budget', async (c) => {
-    const day = CalendarDate.fromEpochMs(c.get('now')().getTime())
-    const spentNeurons = await c.get('brainstormRepository').wordCalls.spentNeurons(day)
-    return c.json({ day, spentNeurons, budgetNeurons: DAILY_NEURON_BUDGET })
   })

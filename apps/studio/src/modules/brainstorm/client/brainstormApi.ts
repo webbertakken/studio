@@ -29,7 +29,6 @@ import {
   type PictureStyle,
   type SavedKind,
   type SavedResource,
-  type WordsBudget,
 } from '../../../shared/types/brainstorm'
 
 const BRAINSTORM_API = '/api/v1/brainstorm'
@@ -112,7 +111,6 @@ export type BrainstormApi = ExpansionApi &
       readonly models: ReadonlyArray<PictureModelOption>
       readonly defaultModelId: string | null
     }>
-    readonly budget: () => Promise<WordsBudget>
     /** Ask the workers to load the picture model; answers how many warm-up jobs were queued. */
     readonly warm: () => Promise<number>
   }
@@ -294,7 +292,6 @@ export function createBrainstormApi(): BrainstormApi {
       )
     },
     models: () => get('/models', BrainstormAnswer.models, 'The picture models'),
-    budget: () => get('/words/budget', BrainstormAnswer.budget, "Today's words"),
     warm: async () =>
       (await send('POST', '/warm', {}, BrainstormAnswer.warm, 'The warm-up')).queued,
   }

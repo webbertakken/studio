@@ -11,7 +11,6 @@ import {
   type NewQuery,
   type StoredPicture,
 } from './rows'
-import { recordWordCall } from './wordCall.fixture'
 
 const WEBBER = aPlayerUid('webber')
 const OTHER = aPlayerUid('other')
@@ -357,43 +356,6 @@ describe('BrainstormRepository', () => {
     expect((await jobStatus('p2'))?.status).toBe('queued')
     expect(await repository.deleteBrainstorm(WEBBER, 'b2')).toEqual([])
     expect(await repository.getBrainstorm(OTHER, 'b2')).not.toBeNull()
-  })
-
-  it('sums a day’s neurons across operators and counts one operator’s recent calls', async () => {
-    const call = {
-      call: 'directions',
-      model: 'm',
-      ok: true,
-      promptTokens: 1,
-      completionTokens: 1,
-      ms: 900,
-    }
-    await recordWordCall(repository.wordCalls, {
-      ...call,
-      id: 'w1',
-      uid: WEBBER,
-      day: '2026-11-14',
-      neurons: 5.5,
-      createdAt: NOW,
-    })
-    await recordWordCall(repository.wordCalls, {
-      ...call,
-      id: 'w2',
-      uid: OTHER,
-      day: '2026-11-14',
-      neurons: 4,
-      createdAt: NOW,
-    })
-    await recordWordCall(repository.wordCalls, {
-      ...call,
-      id: 'w3',
-      uid: WEBBER,
-      day: '2026-11-13',
-      neurons: 100,
-      createdAt: '2026-11-13T12:00:00.000Z',
-    })
-    expect(await repository.wordCalls.spentNeurons('2026-11-14')).toBe(9.5)
-    expect(await repository.wordCalls.callsSince(WEBBER, '2026-11-14T11:59:00.000Z')).toBe(1)
   })
 
   it('lists the enabled picture models the registry seed holds, in the picker order (blueprint A11)', async () => {

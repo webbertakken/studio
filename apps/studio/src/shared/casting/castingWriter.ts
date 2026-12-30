@@ -13,12 +13,10 @@ import { JudgeLimits, type JudgeQuestion } from '../types/audioJudge'
 export type Message = { readonly role: 'system' | 'user'; readonly content: string }
 type Read<Answer> = (answer: unknown) => Result<Answer, { readonly message: string }>
 
-/** What a casting asks the words model: how long it may answer, how that reads, and what a local studio answers. */
+/** What a casting asks its writer: how long it may answer, how that reads, and what a local studio answers. */
 export type Asked<Answer> = {
   readonly messages: readonly Message[]
-  readonly maxTokens: number
-  /** How freely it writes: 0 always says the same. */
-  readonly temperature: number
+  readonly maxCharacters: number
   readonly read: Read<Answer>
   readonly fixed: () => Answer
 }
@@ -43,7 +41,7 @@ export type HeardIdea = SoundIdea & {
 export type CastingWriter = {
   readonly questions: () => Asked<Listening>
   readonly ideas: () => Asked<readonly SoundIdea[]>
-  /** One idea alone: of two in one answer, the words model mends the first by what the second missed. */
+  /** One idea alone: what one missed never mends another. */
   readonly rewriting: (heard: HeardIdea) => Asked<SoundIdea>
   /** The words of one take changed by a wish: the rest of them stays. */
   readonly changing: (from: SoundIdea, wish: string) => Asked<SoundIdea>
@@ -56,7 +54,7 @@ const asking = (system: string, lines: readonly string[]): readonly Message[] =>
 
 /**
  * The writer answers in lines and not in JSON: a small model loses a quote or a bracket in every third answer of a
- * dozen sentences (measured, scripts/casting-words-bench), and a line that went wrong then costs only itself.
+ * dozen sentences, and a line that went wrong then costs only itself.
  */
 const linesOf = (answer: unknown): readonly string[] =>
   textOf(answer)
@@ -89,12 +87,6 @@ const apart = <Item>(items: readonly Item[], of: (item: Item) => string): readon
   const words = items.map((item) => of(item).toLowerCase())
   return items.filter((_, index) => words.indexOf(words[index] ?? '') === index)
 }
-
-/**
- * Questions are to be right, ideas are to differ. The words model is made for 0.15; at 0.9 it loses the thread, its
- * spelling and the form it was asked for (scripts/casting-words-bench).
- */
-const FREE = { questions: 0.15, ideas: 0.4, rewriting: 0.3 } as const
 
 type Unnumbered = Omit<JudgeQuestion, 'id'>
 
@@ -250,7 +242,6 @@ const MENDING = [
 const NAMING = 'Last write NAME: and what it could be called now, in one to three words.'
 
 export const Writing = {
-  FREE,
   asking,
   numbered,
   wanting,

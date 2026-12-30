@@ -44,6 +44,7 @@ export type TelemetryScope =
   | 'signIn'
   | 'signInLink'
   | 'team'
+  | 'words'
   | 'workerAuth'
   | 'workerConnections'
   | 'workers'

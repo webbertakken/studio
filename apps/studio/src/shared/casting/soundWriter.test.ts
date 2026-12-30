@@ -11,8 +11,8 @@ const briefOf = (since: Parameters<typeof SoundBrief.of>[2] = {}, sheet = readSh
   if (brief === null) throw new Error('no sound')
   return brief
 }
-/** What a words model answers: lines of text. */
-const answer = (...lines: readonly string[]) => ({ response: lines.join('\n') })
+/** What a writer answers: lines of text. */
+const answer = (...lines: readonly string[]) => lines.join('\n')
 const texts = (count: number, words: string) =>
   Array.from({ length: count }, (_, index) => `${words} ${index + 1}`)
 
@@ -263,7 +263,7 @@ describe('an idea written anew', () => {
   })
 })
 
-/** What the words model answered of an engine that idles, on 30 December 2026 (scripts/casting-words-bench). */
+/** What a small model answered of an engine that idles, on 30 December 2026. */
 const OF_AN_ENGINE = `SOUND: A low, steady diesel engine hums, starting soft and growing slightly, then fading, in a small, dry, wooden room.
 
 YES: Does it start softly and grow?
@@ -279,9 +279,9 @@ YES: Does it begin and end?
 NO: Is there a voice?
 NO: Is there music?`
 
-describe('what the words model really answers', () => {
+describe('what a small model really answered', () => {
   it('reads, and its own line of what is wanted is the caption', () => {
-    const asked = SoundWriter.questions(briefOf()).read({ response: OF_AN_ENGINE })
+    const asked = SoundWriter.questions(briefOf()).read(OF_AN_ENGINE)
 
     expect(asked.ok && asked.value.questions).toHaveLength(10)
     expect(asked.ok && asked.value.captions).toEqual([

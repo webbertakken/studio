@@ -8,7 +8,7 @@
 - **Review**: generic review queues (accept, reject with a reason, undo) for any kind of output.
 - **Content sets**: a generic lifecycle for authored content with provenance and credit lines; the core holds the
   lifecycle (status, provenance, credit lines), and each app stores its sets beside their payloads.
-- **Brainstorming**: a canvas that grows a question into directions, ideas and pictures; words from Workers AI,
+- **Brainstorming**: a canvas that grows a question into directions, ideas and pictures; words from Claude,
   pictures from the queue.
 - **Jobs**: one queue for all model work, local or hosted, with states and reasons.
 - **Workers**: owners join machines, share them with the team, pause or remove them.
@@ -20,7 +20,7 @@
 ## Out of scope
 
 - Multi-tenancy, billing, public sign-up, per-seat plans.
-- Text-only language models as queue jobs (Brainstorming's words come from Workers AI, not the queue).
+- Text-only language models as queue jobs (the studio's words come from Claude through Runa, not the queue).
 - Game rules of any project (minis keeps its own in its connected app).
 
 ## Constraints

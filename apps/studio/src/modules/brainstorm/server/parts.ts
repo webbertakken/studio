@@ -61,11 +61,9 @@ const contextOf = (tree: QueryTree, base: string): WordsContext => ({
 })
 
 const wordsDependencies = (c: PartContext): WordsDependencies => ({
-  model: c.get('wordsModel'),
+  writer: c.get('wordsWriter'),
   mode: c.env.MODE ?? 'production',
-  calls: c.get('brainstormRepository').wordCalls,
   now: c.get('now'),
-  newId: c.get('newId'),
 })
 
 const writeWords = (

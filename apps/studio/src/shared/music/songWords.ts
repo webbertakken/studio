@@ -1,21 +1,11 @@
 /**
  * A song's title and its cover's prompt (information-architecture.md, Make: Music): the maker gives a title, or the
- * studio names the song in three words; either way a language model writes the prompt the default picture model draws
- * its cover from. The model's answer is untrusted text: read strictly, shown as text. Without a model the description
+ * studio names the song in three words; either way Claude writes the prompt the default picture model draws
+ * its cover from. The model's answer is untrusted text: read strictly, shown as text. Without words the description
  * names the song and makes the prompt.
  */
 import { firstJsonObject, textOf } from '../brainstorm/wordsAnswer'
 import { isPlainObject } from '../kernel'
-
-/**
- * The models a song's words are asked of, in turn: Llama 3.3 70B, then Mistral Small 3.1 (Brainstorming's second and
- * first models). Neither thinks: Gemma 4 thinks by default and spent the whole 8 s timeout doing it.
- */
-export const SONG_WORDS_MODELS = [
-  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-  '@cf/mistralai/mistral-small-3.1-24b-instruct',
-] as const
-export type SongWordsModelId = (typeof SONG_WORDS_MODELS)[number]
 
 /** The longest title kept, in characters. */
 export const SONG_TITLE_MAX = 80

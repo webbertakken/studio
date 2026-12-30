@@ -8,8 +8,8 @@ import { CastingMatter } from '../../../../shared/casting/castingMatter'
 import type { Listening } from '../../../../shared/casting/castingWriter'
 import { type AskedMoreHeard, MORE_MOST, MoreHeard } from '../../../../shared/casting/moreHeard'
 import { PlayerUid } from '../../../../shared/kernel'
-import { AskWords, wordsDependenciesOf } from '../../../brainstorm/server/askWords'
 import { Hearings } from '../../../generation/server/hearings/hearings'
+import { AskWords, wordsDependenciesOf } from '../../../words/server/askWords'
 import { FinishedSound } from '../finishedSound'
 import { auditionDatabase, type GameRow, Games } from '../games'
 import { auditionTake } from '../schema'
@@ -68,6 +68,7 @@ const listeningOf = async (
   if (!uid.ok) return refuse(403, 'forbidden', 'No member asks')
   const written = await AskWords.ask(wordsDependenciesOf(env), uid.value, {
     call: 'casting questions',
+    about: CastingMatter.about(matter),
     ...CastingMatter.writer(matter).questions(),
   })
   if (written.ok) return written.value

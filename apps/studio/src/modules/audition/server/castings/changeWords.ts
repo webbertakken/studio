@@ -5,7 +5,7 @@ import { REFUSAL_STATUS } from '../../../../shared/brainstorm/refusals'
 import { CastingMatter } from '../../../../shared/casting/castingMatter'
 import { PlayerUid } from '../../../../shared/kernel'
 import type { JudgeSubject } from '../../../../shared/types/audioJudge'
-import { AskWords, wordsDependenciesOf } from '../../../brainstorm/server/askWords'
+import { AskWords, wordsDependenciesOf } from '../../../words/server/askWords'
 import { type GameRow, Games } from '../games'
 
 type Asked = {
@@ -34,6 +34,7 @@ export const changeWords = async (
   if (!uid.ok) return refuse(403, 'forbidden', 'No member asks')
   const written = await AskWords.ask(wordsDependenciesOf(env), uid.value, {
     call: 'casting words',
+    about: CastingMatter.about(matter),
     ...CastingMatter.writer(matter).changing(from, wish),
   })
   if (written.ok) return written.value

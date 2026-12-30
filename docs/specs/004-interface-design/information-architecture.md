@@ -68,15 +68,15 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   the audio player, newest first, in the Playground project (default).
 - Music: with an enabled music model (ACE Music V1 Flash, models-and-profiles.md, "Music model") the songs run as
   rows, newest first; the composer describes the next song, every option with a default (default):
-  - A title comes first (at most 80 characters); left empty, the studio names the song in three words (a language
-    model, Workers AI; without one, three words of the description). Every take of a request shares the title and
+  - A title comes first (at most 80 characters); left empty, the studio names the song in three words (Claude
+    does; without an answer in time, three words of the description). Every take of a request shares the title and
     reads "<title> · take N".
   - The same call writes the prompt of the song's cover, square album art with no lettering, which the project's
     `generate` model draws (local or hosted). Each take has a cover of its own: one world, but another subject, place or
     hour, so the takes are told apart at a glance.
   - The songs are queued before their covers, since a cover takes over a minute to draw. A song never waits on its cover,
-    and at most a few seconds on its title: past that, or past the free neurons of the day
-    ([Budget](../008-brainstorm/brainstorming.md)), the description names it, and a cover that does not draw leaves a
+    and at most 20 seconds on its title ([Words](../008-brainstorm/brainstorming.md#words)): past that the description
+    names it, and a cover that does not draw leaves a
     quiet note square.
   - A song without a picture (its own did not draw, or it is older than the drawn covers) offers Draw its picture, in
     its row and in its details in the Library and Explore; a song nobody named is named by the same call.

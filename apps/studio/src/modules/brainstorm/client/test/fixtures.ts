@@ -202,7 +202,6 @@ export const fakeApi = (view: QueryView = aView(), detail: BrainstormDetail = aD
       models: [{ id: 'flux2-klein-4b', displayName: 'FLUX.2 klein 4B' }],
       defaultModelId: 'flux2-klein-4b',
     })),
-    budget: vi.fn(async () => ({ day: '2026-11-15', spentNeurons: 900, budgetNeurons: 9000 })),
     warm: vi.fn(async () => 0),
   } satisfies BrainstormApi
   return api
