@@ -3,7 +3,8 @@
 // latest ten stand first, each row behind the sound it came from, past any number of rows. Narration: a line is written
 // anew where it stands, one is added, and both are there again after a reload and after a look at the other tab. A line is
 // said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
-// Music: a song is really heard, from any second, and is there again once its place is settled.
+// Music: a song is really heard, from any second and from its loudest part, goes on where it was left, and is there again
+// once its place is settled.
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
@@ -70,7 +71,7 @@ const gameWithSounds = async (request: APIRequestContext): Promise<string> => {
   return game
 }
 
-/** Files a song of eight seconds for the harbour. */
+/** Files a song of half a minute for the harbour, loudest from its fifteenth second on. */
 const composed = async (request: APIRequestContext, game: string, title: string, pitch: number) => {
   const filed = await request.post(`${API}/games/${game}/songs`, {
     multipart: {
@@ -81,11 +82,11 @@ const composed = async (request: APIRequestContext, game: string, title: string,
         prompt: 'Low water and a slow bell.',
         model: 'ace-music-v1-flash',
         seed: pitch,
-        seconds: 8,
+        seconds: 30,
         level: -24,
-        shape: Array.from({ length: 80 }, (_, bar) => (bar % 5 === 0 ? 100 : 40)),
+        shape: Array.from({ length: 80 }, (_, bar) => (bar >= 40 && bar < 67 ? 100 : 40)),
       }),
-      file: { name: 'song.wav', mimeType: 'audio/wav', buffer: struck(pitch, 8) },
+      file: { name: 'song.wav', mimeType: 'audio/wav', buffer: struck(pitch, 30) },
     },
   })
   expect(filed.ok(), await filed.text()).toBe(true)
@@ -323,6 +324,15 @@ test('a song is heard, put in and settled, and stays', async ({ page }, testInfo
   await expect.poll(seconds).toBeGreaterThan(5)
   await expect(page.getByRole('link', { name: 'ACE Music' }).first()).toBeVisible()
   await check(page, 'heard', testInfo)
+
+  const other = page.getByRole('slider', { name: 'The Last Ferry, from any second' })
+  await page.getByRole('button', { name: 'Loudest part' }).click()
+  await expect.poll(seconds).toBeGreaterThan(14)
+  await page.getByRole('button', { name: 'Play The Last Ferry' }).click()
+  await expect.poll(async () => Number(await other.inputValue())).toBeGreaterThan(14)
+  await page.getByRole('button', { name: 'Hold The Last Ferry' }).click()
+  await page.reload()
+  await expect.poll(seconds).toBeGreaterThan(14)
 
   await page.getByRole('button', { name: 'Put The Last Ferry in the game' }).click()
   await page.getByRole('button', { name: 'Put Low Tide in the game' }).click()

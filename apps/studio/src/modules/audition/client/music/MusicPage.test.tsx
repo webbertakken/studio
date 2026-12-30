@@ -24,7 +24,7 @@ const songOf = (title: string, change: Partial<Song> = {}): Song => ({
 const [tide, ferry, squall] = [
   songOf('Low Tide'),
   songOf('The Last Ferry'),
-  songOf('Black Water', { about: null, model: 'an-old-organ' }),
+  songOf('Black Water', { about: null, model: 'an-old-organ', shape: [50, 50, 50, 50] }),
 ]
 const quiet = { ...harbour, id: 'quiet', name: 'The quiet hour' }
 const evening = {
@@ -190,6 +190,33 @@ describe('a song', () => {
     })
   })
 
+  it('is heard from its loudest part and in short by a key, and the next one so as well', async () => {
+    const { user, pair } = open()
+    await user.keyboard('l')
+    const loudest = row('Low Tide').getByRole('button', { name: 'Loudest part' })
+    expect(loudest.getAttribute('aria-pressed')).toBe('true')
+    expect(pair[0].cue).toHaveBeenLastCalledWith({
+      url: '/files/low-tide.mp3',
+      at: 82,
+      loops: false,
+    })
+    await user.keyboard('x')
+    expect(pair[0].cue).toHaveBeenLastCalledWith({
+      url: '/files/the-last-ferry.mp3',
+      at: 82,
+      loops: false,
+    })
+    await user.keyboard('k')
+    const short = row('The Last Ferry').getByRole('button', { name: 'All of it in 30 seconds' })
+    expect(short.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('offers no loudest part where none stands out', async () => {
+    const { user } = open({ moment: 'storm' })
+    await user.keyboard('1')
+    expect(screen.queryByRole('button', { name: 'Loudest part' })).toBeNull()
+  })
+
   it('is heard over its loop, and coming from the place before', async () => {
     const { user, pair, unmount } = open()
     await user.keyboard('1')
@@ -270,6 +297,14 @@ describe('the choice', () => {
 })
 
 describe('the way out', () => {
+  it('leads to the place before and the place after', async () => {
+    const { user, onMoment } = open()
+    await user.keyboard('[Comma]')
+    expect(onMoment).not.toHaveBeenCalled()
+    await user.keyboard('[Period]')
+    expect(onMoment).toHaveBeenCalledWith('quiet')
+  })
+
   it('leads to the whole round and to the other tabs', async () => {
     const { user, onRound, onTab } = open()
     await user.keyboard('b')

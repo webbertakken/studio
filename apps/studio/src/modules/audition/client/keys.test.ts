@@ -1,6 +1,6 @@
 // Rules: audition.md, Sounds: the table of keys. A key does nothing with Ctrl, Alt or Meta held.
 import { describe, expect, it } from 'vitest'
-import { HAND_PLACES, Keys } from './keys'
+import { HAND_PLACES, Keys, SONG_PLACES } from './keys'
 
 const press = (code: string, held: Partial<KeyboardEvent> = {}) =>
   Keys.read({ code, ctrlKey: false, altKey: false, metaKey: false, ...held })
@@ -33,6 +33,13 @@ describe('the keyboard', () => {
     const [more, ...reasons] = ['KeyL', 'KeyA', 'KeyS', 'KeyD', 'KeyF'].map((code) => press(code))
     expect(more).toBe(HAND_PLACES.more)
     expect(reasons).toEqual(HAND_PLACES.refuse)
+  })
+
+  it('hears a song in short, and from its loudest part', () => {
+    expect(['KeyK', 'KeyL'].map((code) => press(code))).toEqual([
+      SONG_PLACES.short,
+      SONG_PLACES.loudest,
+    ])
   })
 
   it('leaves the browser its own keys', () => {

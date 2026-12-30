@@ -1,4 +1,4 @@
-import { ArrowRight, Check, FastForward, Pause, Play, Plus, Repeat } from 'lucide-react'
+import { ArrowRight, AudioLines, Check, FastForward, Pause, Play, Plus, Repeat } from 'lucide-react'
 import { type RefObject, useEffect, useMemo, useRef } from 'react'
 import type { Song } from '../../../../shared/audition/auditionApi'
 import type { Moment } from '../../../../shared/audition/cueSheet'
@@ -7,6 +7,7 @@ import { Keys } from '../keys'
 import { Maker } from './Maker'
 import type { Before, MusicDesk } from './musicDesk'
 import { MusicWords } from './musicWords'
+import { SongWays } from './songWays'
 
 /** The songs of a place: each a row that is heard with a press, and from any second with a press on its shape. */
 
@@ -65,12 +66,20 @@ type WaveProps = {
 const Wave = ({ song, loops, slider, onGoTo }: WaveProps) => {
   const { shape, title, seconds } = song
   const bars = useMemo(() => barsOf(shape), [shape])
+  const loudest = useMemo(() => SongWays.loudestOf(song), [song])
   return (
     <div className="wave" data-loops={loops || undefined}>
       <svg viewBox={`0 0 ${shape.length} ${HIGH}`} preserveAspectRatio="none" aria-hidden>
         <path d={bars} />
         <path className="wave-past" d={bars} />
       </svg>
+      {loudest === null ? null : (
+        <span
+          className="wave-loudest"
+          style={{ left: `${(loudest / seconds) * 100}%` }}
+          aria-hidden
+        />
+      )}
       <input
         ref={slider}
         type="range"
@@ -97,6 +106,17 @@ const Tools = ({ desk, song, loops, befores }: ToolsProps) => {
   const isHeard = (way: string) => playing?.file === song.file && playing.way === way
   return (
     <div className="line-tools">
+      {SongWays.loudestOf(song) === null ? null : (
+        <button
+          type="button"
+          aria-pressed={isHeard('loudest')}
+          {...handsFree}
+          onClick={() => desk.hearSo(song.file, 'loudest')}
+        >
+          <AudioLines aria-hidden />
+          Loudest part <kbd aria-hidden>L</kbd>
+        </button>
+      )}
       <button
         type="button"
         aria-pressed={isHeard('short')}
@@ -104,7 +124,7 @@ const Tools = ({ desk, song, loops, befores }: ToolsProps) => {
         onClick={() => desk.hearSo(song.file, 'short')}
       >
         <FastForward aria-hidden />
-        All of it in 30 seconds
+        All of it in 30 seconds <kbd aria-hidden>K</kbd>
       </button>
       {loops ? (
         <button

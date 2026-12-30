@@ -1,5 +1,6 @@
 // Rules: audition.md, Music: a song is heard under the game or alone, it goes on where it was held, what is chosen is
-// saved at once, and a place settles with a song in it.
+// saved at once, and a place settles with a song in it. One song at a time, each with its place kept, and a step to
+// another keeps the way it is heard.
 import { describe, expect, it, vi } from 'vitest'
 import type { ChosenMusic, OpenGame, Song } from '../../../../shared/audition/auditionApi'
 import { harbour, lamp, readSheet, storm } from '../../../../shared/audition/harbourLights.fixture'
@@ -7,6 +8,7 @@ import type { MusicChoice } from '../../../../shared/audition/musicChoice'
 import type { SaveAnswer } from '../choiceKeeper'
 import { createMusicDesk } from './musicDesk'
 import type { DeckState, SongDeck } from './songDeck'
+import type { Spot } from './songSpots'
 
 const songOf = (title: string): Song => ({
   file: `${title.toLowerCase().replaceAll(' ', '-')}.mp3`,
@@ -17,7 +19,7 @@ const songOf = (title: string): Song => ({
   seed: 1,
   seconds: 120,
   level: -20,
-  shape: [],
+  shape: [...Array.from({ length: 50 }, () => 30), ...Array.from({ length: 10 }, () => 90)],
 })
 const [tide, ferry, squall] = [songOf('Low tide'), songOf('Last ferry'), songOf('Squall')]
 const quiet = { ...harbour, id: 'quiet', name: 'The quiet hour' }
@@ -87,9 +89,11 @@ type Asked = {
   readonly at?: string
   readonly music?: Record<string, ChosenMusic>
   readonly answer?: SaveAnswer
+  readonly spots?: readonly Spot[]
 }
 
-const open = ({ at = 'harbour', music = {}, answer }: Asked = {}) => {
+const open = ({ at = 'harbour', music = {}, answer, spots = [] }: Asked = {}) => {
+  const kept = { spots, now: 0 }
   const game: OpenGame = {
     game: { id: 'g', name: 'Harbour Lights', may: 'chooses', pushedAt: null },
     sheet: readSheet({ moments: [lamp, harbour, quiet, storm] }),
@@ -113,10 +117,12 @@ const open = ({ at = 'harbour', music = {}, answer }: Asked = {}) => {
     gameAt: (place) => (place === 'harbour' ? (round as never) : null),
     save,
     look: async () => theirs,
+    spots: { read: () => kept.spots, write: (now) => void (kept.spots = now) },
+    now: () => kept.now,
   })
   const passages = () =>
     played.last()?.passages.map(({ song, from }) => [song.file, from] as const) ?? []
-  return { desk, ...played, round, save, passages }
+  return { desk, ...played, round, save, passages, kept }
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve))
@@ -189,6 +195,93 @@ describe('a song', () => {
     desk.press(tide.file)
     last()?.onLost()
     expect(desk.get().notice).toBe('This song could not be loaded. Press it again.')
+  })
+})
+
+describe('the place of a song', () => {
+  it('is kept while others are heard, and forgotten at its end', () => {
+    const { desk, at, last, passages } = open()
+    desk.press(tide.file)
+    at(44)
+    desk.press(ferry.file)
+    at(70)
+    desk.walk(-1)
+    expect(passages()).toEqual([[tide.file, 44]])
+    expect(desk.secondOf(ferry.file)).toBe(70)
+    last()?.onEnd?.()
+    expect(passages()).toEqual([[ferry.file, 70]])
+    expect(desk.secondOf(tide.file)).toBe(0)
+  })
+
+  it('stays where it was while the song is heard in a short way', () => {
+    const { desk, at } = open()
+    desk.press(tide.file)
+    at(44)
+    desk.hearSo(tide.file, 'short')
+    at(100)
+    desk.all()
+    expect(desk.secondOf(tide.file)).toBe(44)
+  })
+
+  it('is there again when the page is opened anew, and the song that was heard last goes on', () => {
+    const first = open()
+    first.desk.press(ferry.file)
+    first.at(30)
+    first.desk.leave()
+    const { desk, passages } = open({ spots: first.kept.spots })
+    expect(desk.get().hand).toBeNull()
+    desk.all()
+    expect(passages()).toEqual([[ferry.file, 30]])
+  })
+})
+
+describe('a step to another song', () => {
+  it('goes from loudest part to loudest part, under the game', () => {
+    const { desk, round, passages } = open()
+    desk.hearSo(tide.file, 'loudest')
+    expect(passages()).toEqual([[tide.file, 100]])
+    expect(round.get().isPlaying).toBe(true)
+    desk.walk(1)
+    expect(desk.get().playing).toEqual({ file: ferry.file, way: 'loudest' })
+    expect(passages()).toEqual([[ferry.file, 100]])
+    desk.press(tide.file)
+    expect(desk.get().playing).toEqual({ file: tide.file, way: 'loudest' })
+  })
+
+  it('has each its thirty seconds, one after the other', () => {
+    const { desk, last } = open()
+    desk.hearSo(tide.file, 'short')
+    last()?.onEnd?.()
+    expect(desk.get().playing).toEqual({ file: ferry.file, way: 'short' })
+  })
+
+  it('stays with the seam that is judged, once it was heard', () => {
+    const { desk, last, passages } = open()
+    desk.hearSo(tide.file, 'seam')
+    last()?.onEnd?.()
+    expect(passages()).toEqual([[tide.file, 114]])
+    desk.walk(1)
+    expect(desk.get().playing).toEqual({ file: ferry.file, way: 'seam' })
+  })
+
+  it('hears a song whole again once it was held', () => {
+    const { desk } = open()
+    desk.hearSo(tide.file, 'short')
+    desk.all()
+    desk.all()
+    expect(desk.get().playing).toEqual({ file: tide.file, way: 'whole' })
+  })
+
+  it('means the song that just ended for a key that comes as the next begins', () => {
+    const { desk, last, kept } = open()
+    desk.press(tide.file)
+    last()?.onEnd?.()
+    kept.now = 400
+    desk.turn()
+    expect(desk.choiceAt('harbour').pool).toEqual([tide.file])
+    kept.now = 2000
+    desk.turn()
+    expect(desk.choiceAt('harbour').pool).toEqual([tide.file, ferry.file])
   })
 })
 
@@ -268,6 +361,11 @@ describe('the choice', () => {
 })
 
 describe('another place', () => {
+  it('is the one before or after, and there is none past the last', () => {
+    const { desk } = open()
+    expect([desk.neighbour(-1), desk.neighbour(1)]).toEqual([null, 'quiet'])
+  })
+
   it('opens in silence with nothing in hand', () => {
     const { desk } = open()
     desk.press(tide.file)

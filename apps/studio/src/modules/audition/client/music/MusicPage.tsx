@@ -4,7 +4,7 @@ import type { OpenGame } from '../../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../../shared/audition/cueSheet'
 import type { AuditionClient } from '../auditionClient'
 import { GameHead, type Tab, type TabCount } from '../GameHead'
-import type { Command } from '../keys'
+import { type Command, SONG_PLACES } from '../keys'
 import { MomentPicture } from '../MomentPicture'
 import { MomentWords } from '../momentWords'
 import { after, fetchBytes } from '../pageWorld'
@@ -20,6 +20,7 @@ import { createMusicDesk } from './musicDesk'
 import { MusicWords } from './musicWords'
 import { createSongDeck, type SongVoices } from './songDeck'
 import { Songs } from './Songs'
+import { keptSpots } from './songSpots'
 import { createSongVoices } from './songVoices'
 
 /**
@@ -82,6 +83,8 @@ const openWorld = ({ game, sheet, client, openVoices, urlOf }: World, first: str
       const looked = await client.open(id)
       return looked.ok ? looked.value : null
     },
+    spots: keptSpots(id),
+    now: () => performance.now(),
   })
   return { desk, roundOf }
 }
@@ -112,18 +115,30 @@ export const MusicPage = (props: Props) => {
   useEffect(() => {
     if (desk.get().place !== asked) desk.open(asked)
   }, [desk, asked])
-  useEffect(() => desk.leave, [desk])
+  // A page that is closed remembers where its song stood as well.
+  useEffect(() => {
+    window.addEventListener('pagehide', desk.leave)
+    return () => {
+      window.removeEventListener('pagehide', desk.leave)
+      desk.leave()
+    }
+  }, [desk])
   const player = roundOf(state.place)
   useEffect(() => {
     void player?.open()
   }, [player])
 
-  const commands = useMemo(
-    (): Readonly<Partial<Record<Command, () => void>>> => ({
+  const commands = useMemo((): Readonly<Partial<Record<Command, () => void>>> => {
+    const go = (to: string | null) => {
+      if (to !== null) onMoment(to)
+    }
+    return {
       back: () => desk.walk(-1),
       on: () => desk.walk(1),
       all: desk.all,
       today: desk.changeHow,
+      before: () => go(desk.neighbour(-1)),
+      after: () => go(desk.neighbour(1)),
       round: () => {
         const [first] = rounds
         if (first !== undefined) onRound(desk.get().place, first.id)
@@ -131,21 +146,21 @@ export const MusicPage = (props: Props) => {
       ...(mayChoose
         ? {
             pool: () => desk.turn(),
-            settle: () => {
-              const next = desk.settle()
-              if (next !== null) onMoment(next)
-            },
-            undo: () => {
-              const back = desk.undo()
-              if (back !== null) onMoment(back)
-            },
+            settle: () => go(desk.settle()),
+            undo: () => go(desk.undo()),
           }
         : {}),
-    }),
-    [desk, mayChoose, onMoment, onRound, rounds],
-  )
+    }
+  }, [desk, mayChoose, onMoment, onRound, rounds])
   const onCommand = useMemo(() => (command: Command) => commands[command]?.(), [commands])
-  const onPlace = useMemo(() => (place: number) => desk.press(desk.songsAt()[place]?.file), [desk])
+  const onPlace = useMemo(
+    () => (place: number) => {
+      if (place === SONG_PLACES.short) desk.hearHand('short')
+      else if (place === SONG_PLACES.loudest) desk.hearHand('loudest')
+      else desk.press(desk.songsAt()[place]?.file)
+    },
+    [desk],
+  )
   useKeyboard(onPlace, onCommand)
 
   const moment = desk.places.find((one) => one.id === state.place)
