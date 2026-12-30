@@ -41,6 +41,11 @@ describe('the Worker configuration', () => {
     expect(configFor('development', file).worker.env).not.toHaveProperty('RUNA_RELAY')
   })
 
+  it('reaches Runa’s relay, a Worker of the same account, by its public address', () => {
+    expect(worker.env.RUNA_RELAY.value).toMatch(/^https:\/\/[^/]+\.workers\.dev\//u)
+    expect(worker.compatibilityFlags).toContain('global_fetch_strictly_public')
+  })
+
   it.each(['production', undefined])('ignores the local settings in mode %s', (mode) => {
     expect(configFor(mode, file).worker).toBe(worker)
   })

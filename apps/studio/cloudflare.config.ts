@@ -11,7 +11,8 @@ export const worker = defineWorker({
   entrypoint: './src/server/index.ts',
   compatibilityDate: '2026-12-01',
   // fetch_redirect_error: manifest reads and deliveries refuse redirects (apps.ts, deliveries.ts).
-  compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
+  // global_fetch_strictly_public: Runa's relay is a Worker of the same account, reached by its public address.
+  compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error', 'global_fetch_strictly_public'],
   workersDev: false,
   // The studio's own host; Cloudflare keeps its DNS record and certificate.
   domains: ['studio.takken.io'],
