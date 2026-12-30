@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/casting/castingWork'
 import { type SoundBrief, soundBrief } from '../../../../shared/casting/soundBrief'
 import { parseStored } from '../../../../shared/storedJson'
+import { SOUND_MODEL_ID } from '../../../../shared/types/sound'
 import { auditionSound, auditionTake } from '../schema'
 import { auditionCasting, auditionCastingTake } from './schema'
 
@@ -338,6 +339,43 @@ const takes = (db: Database, castingId: string, pass?: number) =>
     )
     .orderBy(asc(auditionCastingTake.id))
 
+/** A take's place on the page of its game: after those that were made before a casting. */
+export const FIRST_PLACE = 30
+
+/** Brings a take that was left out to where the page of the game finds it, and answers its file; null without one. */
+const rescue = async (
+  db: Database,
+  { id, gameId, momentId, work, startedBy }: Casting,
+  takeId: string,
+  now: Date,
+): Promise<string | null> => {
+  const made = CastingWork.takeOf(work, id, takeId)
+  const row = await db
+    .select({ file: auditionCastingTake.file })
+    .from(auditionCastingTake)
+    .where(and(eq(auditionCastingTake.castingId, id), eq(auditionCastingTake.id, takeId)))
+    .get()
+  if (made === null || !row?.file) return null
+  const { file } = row
+  const { name, prompt, seed } = made
+  await db
+    .insert(auditionTake)
+    .values({
+      gameId,
+      momentId,
+      file,
+      place: FIRST_PLACE,
+      name,
+      prompt,
+      seed,
+      model: SOUND_MODEL_ID,
+      madeBy: startedBy,
+      madeAt: now,
+    })
+    .onConflictDoNothing()
+  return file
+}
+
 /** The castings of a game that run, the newest first. */
 const running = (db: Database, gameId: string) =>
   db
@@ -345,22 +383,6 @@ const running = (db: Database, gameId: string) =>
     .from(auditionCasting)
     .where(and(eq(auditionCasting.gameId, gameId), isNull(auditionCasting.endedAt)))
     .orderBy(desc(auditionCasting.startedAt))
-
-/** Has the castings of a game follow their moments to a new name, all in one statement, so that two may trade names. */
-const follow = (db: Database, gameId: string, to: Readonly<Record<string, string>>) => {
-  const names = JSON.stringify(to)
-  return db
-    .update(auditionCasting)
-    .set({
-      momentId: sql`(SELECT value FROM json_each(${names}) WHERE key = auditionCasting.momentId)`,
-    })
-    .where(
-      and(
-        eq(auditionCasting.gameId, gameId),
-        sql`${auditionCasting.momentId} IN (SELECT key FROM json_each(${names}))`,
-      ),
-    )
-}
 
 /** Takes jobs of castings out of the queue; one that a machine is at goes on, and nobody listens to it. */
 const cancelJobs = async (db: Database, ids: readonly string[], why: string, now: Date) => {
@@ -429,7 +451,7 @@ export const CastingStore = {
   newest,
   takes,
   running,
-  follow,
+  rescue,
   cancelJobs,
   clearJobs,
   jobs,

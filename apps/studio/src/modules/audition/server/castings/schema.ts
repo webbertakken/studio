@@ -53,3 +53,33 @@ export const auditionCastingTake = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.castingId, table.id] })],
 )
+
+/** What a person asked in his own words, until he takes it back (migration 0038). */
+export const auditionWish = sqliteTable('auditionWish', {
+  id: text('id').primaryKey(),
+  gameId: text('gameId')
+    .notNull()
+    .references(() => auditionGame.id),
+  /** Null for a wish that holds for the whole game. */
+  momentId: text('momentId'),
+  words: text('words').notNull(),
+  madeBy: text('madeBy')
+    .notNull()
+    .references(() => user.id),
+  madeAt: moment('madeAt').notNull(),
+})
+
+export const auditionRefusal = sqliteTable('auditionRefusal', {
+  id: text('id').primaryKey(),
+  gameId: text('gameId')
+    .notNull()
+    .references(() => auditionGame.id),
+  momentId: text('momentId').notNull(),
+  file: text('file').notNull(),
+  name: text('name').notNull(),
+  why: text('why'),
+  refusedBy: text('refusedBy')
+    .notNull()
+    .references(() => user.id),
+  refusedAt: moment('refusedAt').notNull(),
+})

@@ -16,9 +16,10 @@ import { Hearings } from '../../../generation/server/hearings/hearings'
 import { auditionSound } from '../schema'
 import { storedChoiceOf } from '../storedChoice'
 import { CastingJobs } from './castingJobs'
-import { type Casting, CastingStore } from './castingStore'
+import { type Casting, CastingStore, FIRST_PLACE } from './castingStore'
 import { type CastingWorld, waitsLong } from './castingWorld'
 import type { Move } from './move'
+import { Steering } from './steering'
 import { storedHeard } from './storedHeard'
 
 /**
@@ -54,9 +55,6 @@ const pooledOf = async ({ db }: CastingWorld, { gameId, momentId }: Casting) => 
     .get()
   return new Set(row === undefined ? [] : storedChoiceOf(row).pool.map((one) => one.take))
 }
-
-/** A take's place on the page of its game: after those that were made before a casting. */
-const FIRST_PLACE = 30
 
 /** What a new shortlist changes on the page of its game. */
 const listing = (casting: Casting, work: CastingWork, result: CastingResult) => {
@@ -191,10 +189,12 @@ const judge = async (
   const heard = new Map(
     AudioJudgeResult.heardOf(result).map((said) => [said.id, JSON.stringify(said)]),
   )
-  const [rows, pooled] = await Promise.all([
+  const [rows, pooled, refusals] = await Promise.all([
     CastingStore.takes(world.db, casting.id),
     pooledOf(world, casting),
+    Steering.refusals(world.db, casting.gameId, casting.momentId),
   ])
+  const refused = new Set(refusals.map(({ file }) => file))
   const work: CastingWork = {
     ...CastingWork.inPass(casting.work, { hearing: null, isHeard: true }),
     // Of one judge and the same questions every silence answers the same.
@@ -202,7 +202,7 @@ const judge = async (
   }
   const takes = standingOf(rows.map((row) => ({ ...row, heard: heard.get(row.id) ?? row.heard })))
   const verdict = CastingVerdict.afterHearing(
-    { work, takes, pooled, weights: JudgeWeights.of(work.judge ?? '') },
+    { work, takes, pooled, refused, weights: JudgeWeights.of(work.judge ?? '') },
     casting.result,
   )
   if (verdict === null)

@@ -23,6 +23,7 @@ import { Music } from '../../../shared/audition/musicChoice'
 import { Script } from '../../../shared/audition/scriptChoice'
 import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
 import { castingRoutes } from './castings/castingRoutes'
+import { steeringRoutes } from './castings/steeringRoutes'
 import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games } from './games'
@@ -271,3 +272,4 @@ export const auditionRoutes = new Hono<CallerContext>()
   .route('/', keyRoutes)
   .route('/', personRoutes)
   .route('/', castingRoutes)
+  .route('/', steeringRoutes)

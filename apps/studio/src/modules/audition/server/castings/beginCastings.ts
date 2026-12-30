@@ -10,6 +10,7 @@ import { storedChoiceOf } from '../storedChoice'
 import { Castings } from './castings'
 import { CastingStore } from './castingStore'
 import type { CastingWorld } from './castingWorld'
+import { Steering } from './steering'
 
 type Asked = z.infer<typeof askedCastings>
 
@@ -35,6 +36,10 @@ export const beginCastings = async (
         )
     ).map((row) => [row.momentId, storedChoiceOf(row)]),
   )
+  const [wishes, refusals] = await Promise.all([
+    Steering.wishes(db, game.id),
+    Steering.refusals(db, game.id),
+  ])
   const castings = wanted.map((momentId) => {
     const moment = sheet?.moments.find((one) => one.id === momentId)
     const brief =
@@ -43,6 +48,7 @@ export const beginCastings = async (
         : SoundBrief.of(sheet, moment, {
             liked: chosen.get(momentId)?.pool.map((one) => one.name) ?? [],
             from: from ?? null,
+            ...Steering.sinceOf(momentId, { wishes, refusals }),
           })
     if (brief === null) return refuse(404, 'not_found', `No moment ${momentId} with a sound`)
     return { id: crypto.randomUUID(), gameId: game.id, momentId, brief, startedBy }

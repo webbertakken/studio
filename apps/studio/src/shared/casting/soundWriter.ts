@@ -246,4 +246,30 @@ const rewriting = (
     ),
 })
 
-export const SoundWriter = { questions, ideas, rewriting } as const
+/** The words of one sound changed by a wish: the rest of them stays. */
+const changing = (brief: SoundBrief, from: SoundIdea, wish: string): Asked<SoundIdea> => ({
+  messages: asking(FOLEY, [
+    SoundBrief.words(brief),
+    '',
+    `He has this sound in hand: ${from.name}. It was asked for with: "${SoundPrompt.bare(from.prompt)}"`,
+    `He wishes: ${wish}`,
+    'Write its prompt anew, so that the wish comes true. Whatever the wish does not touch stays as it is.',
+    'name: one to three words, what a person would call the sound now.',
+    ...HOW_A_PROMPT_READS,
+    '',
+    'Answer: {"name": "...", "prompt": "..."}',
+  ]),
+  maxTokens: 200,
+  read: readBy(
+    z
+      .object({ name, prompt })
+      .transform((one): SoundIdea => ({ name: one.name, prompt: SoundPrompt.tagged(one.prompt) })),
+    'a name and a prompt',
+  ),
+  fixed: () => ({
+    name: from.name,
+    prompt: SoundPrompt.tagged(`${SoundPrompt.bare(from.prompt).replace(/\.$/u, '')}, ${wish}`),
+  }),
+})
+
+export const SoundWriter = { questions, ideas, rewriting, changing } as const

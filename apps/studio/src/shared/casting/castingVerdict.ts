@@ -48,10 +48,12 @@ export const castingResult = z.object({
   left: z.record(z.string(), z.string()),
   /** How many were good enough; null when nobody judged them. */
   good: z.number().nullable(),
+  /** Wishes that stand ready to press, from the judge's own notes. */
+  suggests: z.array(z.string()).default([]),
 })
 export type CastingResult = z.infer<typeof castingResult>
 
-const NOTHING_YET: CastingResult = { shortlist: [], left: {}, good: null }
+const NOTHING_YET: CastingResult = { shortlist: [], left: {}, good: null, suggests: [] }
 
 /** Nobody judged them: the first ten in the order they were made, each sound once. */
 const unjudged = (takes: readonly StandingTake[], before: CastingResult): CastingResult => {
@@ -79,11 +81,30 @@ const unjudged = (takes: readonly StandingTake[], before: CastingResult): Castin
       takes.filter((one) => !first.has(one)).map(({ id }) => [id, UNJUDGED]),
     ),
     good: null,
+    suggests: [],
   }
 }
 
 const UNJUDGED = 'nobody judged it'
 const POORLY_MADE = 'it sounds poorly made'
+const REFUSED = 'it was turned down'
+
+const SUGGESTED_MOST = 4
+
+/** What the judge would change most often, the best takes first: his own words, so that nothing comes from thin air. */
+const suggested = (notes: readonly string[]): string[] =>
+  [
+    ...Map.groupBy(notes, (note) =>
+      note
+        .toLowerCase()
+        .replaceAll(/[^\p{L}\d ]/gu, '')
+        .trim(),
+    ),
+  ]
+    .filter(([words]) => words !== '')
+    .toSorted(([, one], [, other]) => other.length - one.length)
+    .slice(0, SUGGESTED_MOST)
+    .flatMap(([, [first]]) => first ?? [])
 
 type Heard = {
   readonly work: CastingWork
@@ -91,6 +112,8 @@ type Heard = {
   readonly weights: JudgeWeights
   /** The files a person put in the pool: they stay. */
   readonly pooled: ReadonlySet<string>
+  /** The files he turned down since. */
+  readonly refused?: ReadonlySet<string> | undefined
   readonly taste?: Taste | undefined
 }
 
@@ -118,7 +141,7 @@ const judged = (
 ): { readonly result: CastingResult; readonly weighed: Weighed } | null => {
   const weighed = weigh(heard)
   if (weighed.counted.length === 0) return null
-  const { work, takes, weights, pooled } = heard
+  const { work, takes, weights, pooled, refused } = heard
   const standing = new Map(heardOf(takes).map((one) => [one.id, one]))
   const contenders = weighed.takes.flatMap((take) => {
     const stands = standing.get(take.id)
@@ -127,7 +150,9 @@ const judged = (
       : [{ ...take, idea: stands.idea, ...stands.heard, file: stands.file }]
   })
   const held = contenders.filter(({ file }) => pooled.has(file)).slice(0, SHORTLIST)
-  const good = contenders.filter(isGood)
+  const isRefused = ({ file }: { readonly file: string }) =>
+    refused?.has(file) === true && !pooled.has(file)
+  const good = contenders.filter((take) => isGood(take) && !isRefused(take))
   const { chosen, left } = Differing.choose(good, {
     most: SHORTLIST,
     tooAlike: weights.tooAlike,
@@ -139,6 +164,7 @@ const judged = (
   }
   const isIn = new Set(chosen)
   const whyLeft = (take: (typeof contenders)[number]): string => {
+    if (isRefused(take)) return REFUSED
     if (take.isPoor) return POORLY_MADE
     const worst = Object.entries(take.met).toSorted(([, one], [, other]) => one - other)[0]?.[0]
     const missed = askOf(worst ?? null)
@@ -174,6 +200,7 @@ const judged = (
           .map((take): [string, string] => [take.id, whyLeft(take)]),
       ]),
       good: good.length,
+      suggests: suggested(contenders.flatMap(({ change }) => change ?? [])),
     },
   }
 }

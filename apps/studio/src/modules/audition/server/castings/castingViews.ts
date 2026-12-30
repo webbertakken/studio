@@ -13,7 +13,7 @@ const ideaOf = (take: string): string => take.split('-')[0] ?? ''
 
 /** From the casting's one row, so that a page may look each second. */
 export const lineOf = (casting: Casting): CastingLine => {
-  const { id, momentId, state, waits, why, work, result, startedAt, endedAt } = casting
+  const { id, momentId, state, waits, why, brief, work, result, startedAt, endedAt } = casting
   return {
     id,
     moment: momentId,
@@ -21,6 +21,7 @@ export const lineOf = (casting: Casting): CastingLine => {
     says: CastingWords.says(casting),
     waits,
     why,
+    wishes: brief.wishes,
     secondsLeft: waits === null ? CastingWords.secondsLeft(casting) : null,
     made: work.passes.reduce((sum, pass) => sum + pass.ready + pass.gated, 0),
     good: result.good,
@@ -30,6 +31,7 @@ export const lineOf = (casting: Casting): CastingLine => {
         ? []
         : [{ ...one, name: made.name, prompt: made.prompt, idea: ideaOf(one.take) }]
     }),
+    suggests: result.suggests.filter((one) => !brief.wishes.includes(one)),
     startedAt: startedAt.toISOString(),
     endedAt: endedAt?.toISOString() ?? null,
   }

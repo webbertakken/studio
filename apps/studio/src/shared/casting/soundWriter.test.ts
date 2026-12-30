@@ -109,6 +109,24 @@ describe('the ideas of a casting', () => {
   })
 })
 
+describe('the words of one sound changed by a wish', () => {
+  const from = { name: 'Knot on wood', prompt: 'A knot hits a plank. TrackType: SFX' }
+  const { messages, read } = SoundWriter.changing(briefOf(), from, 'drier, less metal')
+
+  it('are asked for with what they were and the wish', () => {
+    expect(messages[1]?.content).toContain('"A knot hits a plank."')
+    expect(messages[1]?.content).toContain('He wishes: drier, less metal')
+  })
+
+  it('read as one name and one prompt', () => {
+    expect(read(answer({ name: 'Dry knot', prompt: 'A dry knot hits a plank' }))).toEqual({
+      ok: true,
+      value: { name: 'Dry knot', prompt: 'A dry knot hits a plank. TrackType: SFX' },
+    })
+    expect(read(answer({ name: 'Dry knot' })).ok).toBe(false)
+  })
+})
+
 describe('an idea written anew', () => {
   const heard: HeardIdea = {
     id: '1a',
