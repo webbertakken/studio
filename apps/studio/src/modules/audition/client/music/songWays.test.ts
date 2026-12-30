@@ -1,5 +1,5 @@
-// Rules: audition.md, Music: a song is heard whole, all of it in thirty seconds, where its loop closes, and coming from
-// the song that plays before it.
+// Rules: audition.md, Music: a song is heard whole, from its loudest part, all of it in thirty seconds, where its loop
+// closes, and coming from the song that plays before it.
 import { describe, expect, it } from 'vitest'
 import { SongWays } from './songWays'
 
@@ -35,6 +35,29 @@ describe('a song', () => {
   it('runs over its end into its beginning, as the game loops it', () => {
     expect(SongWays.seam(song)).toMatchObject([{ from: 164, lasts: 12, loops: true }])
     expect(SongWays.seam({ ...song, seconds: 8 })).toMatchObject([{ from: 4, lasts: 8 }])
+  })
+})
+
+describe('the loudest part', () => {
+  /** A bar each two seconds, soft but for some of them. */
+  const shape = (loud: Readonly<Record<number, number>>) =>
+    Array.from({ length: 60 }, (_, bar) => loud[bar] ?? 20)
+
+  it('is where ten seconds together are loudest, never one loud beat', () => {
+    const long = Object.fromEntries([30, 31, 32, 33, 34].map((bar) => [bar, 70]))
+    expect(SongWays.loudestOf({ seconds: 120, shape: shape({ ...long, 10: 100 }) })).toBe(60)
+  })
+
+  it('is the first of two that are as loud, and leaves ten seconds to hear', () => {
+    const ends = Object.fromEntries([0, 1, 2, 3, 4, 55, 56, 57, 58, 59].map((bar) => [bar, 80]))
+    expect(SongWays.loudestOf({ seconds: 120, shape: shape(ends) })).toBe(0)
+    expect(SongWays.loudestOf({ seconds: 120, shape: shape({ 59: 100 }) })).toBe(110)
+  })
+
+  it('is nowhere in a song that is drawn flat, or lasts no longer', () => {
+    expect(SongWays.loudestOf({ seconds: 120, shape: shape({}) })).toBeNull()
+    expect(SongWays.loudestOf({ seconds: 8, shape: [10, 90, 20] })).toBeNull()
+    expect(SongWays.loudestOf({ seconds: 120, shape: [] })).toBeNull()
   })
 })
 

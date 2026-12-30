@@ -22,7 +22,7 @@
   align-items: center;
   gap: 8px;
 }
-.song-mix kbd {
+:is(.song-mix, .song .line-tools) kbd {
   color: var(--room-text-quiet);
   font-size: 0.8125rem;
   font-weight: 480;
@@ -178,6 +178,14 @@
   background: var(--room-text);
   content: '';
 }
+/* Where the song is loudest, over its shape. */
+.wave-loudest {
+  position: absolute;
+  top: -7px;
+  border: 4px solid transparent;
+  border-top: 6px solid var(--room-text);
+  translate: -50% 0;
+}
 /* A song that loops comes back from its end to its beginning. */
 .wave[data-loops]::after {
   position: absolute;
@@ -318,7 +326,7 @@
   .song-words summary {
     line-height: var(--target-min);
   }
-  .song-mix kbd {
+  :is(.song-mix, .song .line-tools) kbd {
     display: none;
   }
 }

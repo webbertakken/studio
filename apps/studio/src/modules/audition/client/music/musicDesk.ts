@@ -5,7 +5,8 @@ import { createChoiceKeeper, nextOpen, type SaveAnswer } from '../choiceKeeper'
 import type { RoundPlayer } from '../round/roundPlayer'
 import { songsChosenAt } from '../round/roundPlayers'
 import type { DeckState, SongDeck } from './songDeck'
-import { type Passage, type SongWay, SongWays } from './songWays'
+import { createSongSpots, type KeptSpots } from './songSpots'
+import { type SongWay, SongWays } from './songWays'
 
 /**
  * What a person does at the music of a game (docs/specs/010-audition/audition.md, Music): one place is open, one song is
@@ -33,6 +34,8 @@ export type MusicWorld = {
   readonly save: (place: string, choice: MusicChoice, revision: number) => Promise<SaveAnswer>
   /** The game as the studio holds it now: asked for when somebody else chose first. */
   readonly look: () => Promise<OpenGame | null>
+  readonly spots: KeptSpots
+  readonly now: () => number
 }
 
 /** What plays before a place, and how it goes over into it. */
@@ -43,12 +46,20 @@ export type Before = {
   readonly song: Song | null
 }
 
+/** The ways in which a song goes on under the game, and from where it was left. */
+const GOES_ON: readonly SongWay[] = ['whole', 'loudest']
+/** At the end of a song heard in one of these the next one follows; a seam is judged by itself. */
+const FOLLOWED: readonly SongWay[] = ['whole', 'loudest', 'short']
+/** A key that comes this soon after the next song began by itself means the one before it. */
+const REACTION_MS = 1000
+
 const NOTHING: ChosenMusic = { ...Music.NOTHING, revision: 0 }
 
-const passagesOf = (song: Song, way: SongWay, from: number, before?: Before) => {
+const passagesOf = (song: Song, way: SongWay, from: number, before: Before | null) => {
+  if (way === 'loudest') return SongWays.whole(song, SongWays.loudestOf(song) ?? 0)
   if (way === 'short') return SongWays.inShort(song)
   if (way === 'seam') return SongWays.seam(song)
-  if (way === 'coming' && before !== undefined && before.song !== null)
+  if (way === 'coming' && before !== null && before.song !== null)
     return SongWays.coming(before.song, song, before.change)
   return SongWays.whole(song, from)
 }
@@ -67,8 +78,11 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     notice: null,
   }
   let songs = game.songs
-  /** Where the song that was held goes on. */
-  let rest: { readonly file: string; readonly at: number } | null = null
+  const spots = createSongSpots(world.spots)
+  /** What a song that comes in from another one was asked to come from. */
+  let comingFrom: Before | null = null
+  /** The song that ended by itself, and when. */
+  let ended: { readonly file: string; readonly at: number } | null = null
   const listeners = new Set<() => void>()
 
   const set = (change: Partial<MusicState>) => {
@@ -111,47 +125,85 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
   const follow = () => {
     const round = world.gameAt(state.place)
     if (round === null) return
-    const isUnder = state.playing?.way === 'whole' && !state.isAlone
+    const isUnder = state.playing !== null && GOES_ON.includes(state.playing.way) && !state.isAlone
     if (isUnder === round.get().isPlaying) return
     if (isUnder) round.toggle()
     else round.leave()
   }
 
-  const hear = (song: Song, way: SongWay, passages: readonly Passage[]) => {
-    rest = null
+  /** Remembers where the song that is heard stands. */
+  const leaveSpot = () => {
+    const { playing, heard } = state
+    const song = songOf(heard)
+    if (song !== undefined && playing?.file === heard && GOES_ON.includes(playing.way))
+      spots.leave(song, deck.second())
+  }
+
+  /** Plays a song in a way; a whole one from where it was left, or from a second. */
+  const hear = (song: Song, way: SongWay = 'whole', from = spots.of(song.file)) => {
+    leaveSpot()
+    ended = null
     set({ hand: song.file, notice: null })
     deck.play({
       file: song.file,
       way,
-      passages,
+      passages: passagesOf(song, way, from, comingFrom),
       onLost: () => set({ notice: 'This song could not be loaded. Press it again.' }),
       onEnd: () => {
-        const all = songsAt()
-        const next = all[all.findIndex((one) => one.file === song.file) + 1]
-        if (way === 'whole' && next !== undefined) hearWhole(next)
+        const next = beside(1)
+        if (FOLLOWED.includes(way) && next !== undefined) {
+          hear(next, way)
+          ended = { file: song.file, at: world.now() }
+        }
+        if (GOES_ON.includes(way)) spots.forget(song.file)
       },
     })
   }
-  const hearWhole = (song: Song, from = 0) => hear(song, 'whole', SongWays.whole(song, from))
 
   const hold = () => {
-    const { playing } = state
-    if (playing === null) return
-    rest = playing.way === 'whole' ? { file: playing.file, at: deck.second() } : null
+    if (state.playing === null) return
+    leaveSpot()
     deck.hold()
   }
 
-  /** Plays a song from where it was held, or holds it when it is that one that is heard whole. */
+  /** The song before or after the one in hand, or the first from either end. */
+  const beside = (by: 1 | -1): Song | undefined => {
+    const all = songsAt()
+    const here = all.findIndex((one) => one.file === state.hand)
+    return all[here === -1 ? (by === 1 ? 0 : all.length - 1) : here + by]
+  }
+
+  /** The song that a key means: the one in hand, or the one that ended just now. */
+  const meant = (): string | null =>
+    ended !== null && world.now() - ended.at < REACTION_MS ? ended.file : state.hand
+
+  /** Plays a song the way another one is heard, else whole; or holds it when it is the one that is heard. */
   const press = (file: string | undefined) => {
     const song = songOf(file ?? null)
     if (song === undefined) return
     if (state.playing?.file === song.file) hold()
-    else hearWhole(song, rest?.file === song.file ? rest.at : 0)
+    else hear(song, state.playing?.way)
+  }
+
+  /** Hears a song in one of the short ways, or holds when it is heard so. */
+  const hearSo = (file: string, way: Exclude<SongWay, 'whole'>, before?: Before) => {
+    const song = songOf(file)
+    if (song === undefined) return
+    const isHeard = state.playing?.file === file && state.playing.way === way
+    hold()
+    if (isHeard) return
+    comingFrom = before ?? null
+    hear(song, way)
+  }
+
+  /** What is played when no song is named: the one in hand, else the one that was left last, else the first. */
+  const nextUp = (): string | undefined => {
+    const all = songsAt().map(({ file }) => file)
+    return state.hand ?? spots.lastOf(all) ?? all[0]
   }
 
   const go = (place: string) => {
     hold()
-    rest = null
     set({ place, hand: null, notice: null })
   }
 
@@ -185,44 +237,40 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     befores,
     /** The song in hand. */
     inHand: (): Song | null => songOf(state.hand) ?? null,
-    /** The second a song stands at: where it is heard, or where it was held. */
-    secondOf: (file: string): number => {
-      if (state.heard === file) return deck.second()
-      return rest?.file === file ? rest.at : 0
-    },
+    /** The second a song stands at: where it is heard, or where it was left. */
+    secondOf: (file: string): number => (state.heard === file ? deck.second() : spots.of(file)),
     open: go,
     press,
     /** Plays a song on from a second. */
     goTo: (file: string, second: number) => {
       const song = songOf(file)
-      if (song !== undefined) hearWhole(song, Math.min(second, song.seconds - 1))
+      if (song !== undefined) hear(song, 'whole', Math.min(second, song.seconds - 1))
     },
-    /** Hears a song in one of the short ways, or holds when it is heard so. */
-    hearSo: (file: string, way: Exclude<SongWay, 'whole'>, before?: Before) => {
-      const song = songOf(file)
-      if (song === undefined) return
-      const isHeard = state.playing?.file === file && state.playing.way === way
-      hold()
-      if (!isHeard) hear(song, way, passagesOf(song, way, 0, before))
+    hearSo,
+    /** Hears the song that a play of all would take so. */
+    hearHand: (way: 'short' | 'loudest') => {
+      const file = nextUp()
+      if (file !== undefined) hearSo(file, way)
     },
-    /** Plays the song in hand, or the first one, and holds it again. */
+    /** Plays what comes next, and holds it again. */
     all: () => {
-      if (state.playing === null) press(state.hand ?? songsAt()[0]?.file)
+      if (state.playing === null) press(nextUp())
       else hold()
     },
     walk: (by: 1 | -1) => {
-      const all = songsAt()
-      const here = all.findIndex((one) => one.file === state.hand)
-      const next = all[here === -1 ? (by === 1 ? 0 : all.length - 1) : here + by]
-      if (next !== undefined) hearWhole(next)
+      const next = beside(by)
+      if (next !== undefined) hear(next, state.playing?.way)
     },
+    /** The place before or after this one; null past either end. */
+    neighbour: (by: 1 | -1): string | null =>
+      places[places.findIndex(({ id }) => id === state.place) + by]?.id ?? null,
     /** Under the game, or alone; a song that is heard plays on. */
     changeHow: () => {
       set({ isAlone: !state.isAlone })
       follow()
     },
     /** Puts a song in behind the others, or takes it out. */
-    turn: (file = state.hand) => {
+    turn: (file = meant()) => {
       if (file === null) set({ notice: 'Press a song first.' })
       else turn(file)
     },
