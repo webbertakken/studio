@@ -19,3 +19,4 @@ Follow the references below only as needed; never upfront.
 - ./009-generation/playground.md - when touching Make's Playground, its modes, iterations or the run-a-role service
 - ./010-audition/audition.md - when touching a game's cue sheet, its push, who may open it, or choosing its sounds
 - ./010-audition/castings.md - when touching how ten sounds or five songs are found, wishes, or what was left out
+- ./011-games/games.md - when touching games, their lines, items and stops, a person's word, or who may see a game

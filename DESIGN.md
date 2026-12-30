@@ -236,7 +236,7 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 - **Style:** a 220 px rail in room chrome; 18 px line icons at 1.75 stroke, labels always visible.
 - **States:** current is raised surface and 620 weight; counts are work-light pills.
 - **Brand:** the wordmark set wide, its mark a 16 px circle of the work in focus.
-- **Mobile:** top bar with the page title and queue pill, bottom bar of Home, Make, Library, Review, More.
+- **Mobile:** top bar with the page title and queue pill, bottom bar of Home, Games, Make, Library, More.
 
 ### The work in focus (signature)
 The picture leads at 3:2 on Home and on a radial-lit stage elsewhere; its versions sit as 56 px thumbnails (the

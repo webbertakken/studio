@@ -34,11 +34,12 @@ describe('isStudioSourceKey', () => {
 })
 
 describe('PRIVATE_ASSET_POLICIES', () => {
-  it('names the bench, Brainstorming, Audition and the benchmark of the judges', () => {
+  it('names the bench, Brainstorming, Audition, the games and the benchmark of the judges', () => {
     expect(PRIVATE_ASSET_POLICIES.map((policy) => policy.keyPrefix)).toEqual([
       '_bench',
       'brainstorm',
       'audition',
+      '_games',
       '_judge-benchmark',
     ])
   })

@@ -1,6 +1,7 @@
 import { rereadEveryApp } from '../modules/apps/server/apps'
 import { attemptDueDeliveries } from '../modules/apps/server/deliveries'
 import { Castings } from '../modules/audition/server/castings/castings'
+import { Tells } from '../modules/games/server/tells'
 import { hostedGatewayOf } from '../modules/hosted/server/index'
 import { reportMissingProviderKeys } from '../modules/hosted/server/providerKeys'
 import { runHostedSweep } from '../modules/hosted/server/sweep'
@@ -47,10 +48,13 @@ export default {
     }
     const at = new Date(controller.scheduledTime)
     if (at.getUTCMinutes() < 5) reportMissingProviderKeys(env)
-    // Once a day, every connected app's manifest is read again (connected-apps.md, Registration).
+    // Once a day, every connected app's manifest is read again (connected-apps.md, Registration), and the pictures of
+    // the games that nothing shows any more go (games.md, The game's half).
     if (at.getUTCHours() === MANIFEST_REREAD_HOUR_UTC && at.getUTCMinutes() < 5) {
       const reread = await rereadEveryApp(database(env.STUDIO_DB), fetch, at)
       telemetry.trace('apps', 'manifests re-read', reread)
+      const cleared = await Tells.clearFiles(database(env.STUDIO_DB), env.STUDIO_ASSETS, at)
+      telemetry.trace('games', 'pictures that no item names were cleared', { files: cleared })
     }
   },
 } satisfies ExportedHandler<StudioEnv>

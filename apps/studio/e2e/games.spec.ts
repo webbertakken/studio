@@ -1,0 +1,127 @@
+import { expect, test, type APIRequestContext, type TestInfo } from '@playwright/test'
+// The games (docs/specs/011-games/games.md), the whole way: a house tells of an item, a person chooses another take on the
+// page, the game's keeper takes the word, and the page says by itself that it plays. Then what a member may see of it.
+import { createHash } from 'node:crypto'
+import { probePage } from './probes'
+
+const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
+const API = '/api/v1/games'
+
+/** A drawing would be a document; a picture of one colour is the smallest true PNG. */
+const PICTURES = {
+  lit: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+  out: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+} as const
+
+const bytesOf = (name: keyof typeof PICTURES) => Buffer.from(PICTURES[name], 'base64')
+const fileOf = (name: keyof typeof PICTURES) =>
+  `${createHash('sha256').update(bytesOf(name)).digest('hex')}.png`
+
+const signIn = async (request: APIRequestContext, email: string) => {
+  expect((await request.post('/api/v1/development/sign-in', { data: { email } })).ok()).toBe(true)
+}
+
+/** Somebody to give a game to; whoever is in the team already stays there. */
+const invite = async (request: APIRequestContext, email: string) => {
+  await request.post('/api/v1/invites', { data: { email, role: 'member' } })
+}
+
+/** A house of its own for each run, so that runs never meet. */
+const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
+  const name = `Harbour ${info.project.name} ${Date.now()}`
+  const { id, key } = (await (await request.post(`${API}/houses`, { data: { name } })).json()) as {
+    id: string
+    key: string
+  }
+  const byKey = async (method: 'PUT' | 'POST', path: string, data: unknown) => {
+    const answer = await request.fetch(`${API}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${key}` },
+      data,
+    })
+    expect(answer.ok(), await answer.text()).toBe(true)
+    return answer
+  }
+  const stops = ['Photo', 'The changes', 'Fresh eyes', 'On the page'].map((stop, index) => ({
+    id: `s${index}`,
+    name: stop,
+  }))
+  const follows = { says: 'The page follows by itself.', seconds: 30 }
+  const line = { id: 'views', stops, choice: follows, wish: { says: 'A lane hears it.' } }
+  const game = { id: 'harbour', name, lines: [line], agents: 2 }
+  await byKey('PUT', '/tell/games', { games: [game] })
+  for (const picture of ['lit', 'out'] as const)
+    await byKey('PUT', `/tell/harbour/files/${fileOf(picture)}`, bytesOf(picture))
+  const tell = (stands: 'lit' | 'out') =>
+    byKey('PUT', '/tell/harbour/items', {
+      line: 'views',
+      items: [
+        {
+          id: 'ferry',
+          name: 'The ferry at the quay',
+          by: 'Lane 1',
+          at: new Date().toISOString(),
+          results: [
+            { stop: 's0', pictures: [{ file: fileOf('lit'), alt: 'A quay' }] },
+            {
+              stop: 's1',
+              pictures: [{ file: fileOf(stands) }],
+              places: [
+                {
+                  id: 'lamp',
+                  name: 'The lamp',
+                  stands,
+                  takes: [
+                    { id: 'lit', file: fileOf('lit'), name: 'The lamp is lit' },
+                    { id: 'out', file: fileOf('out'), name: 'The lamp is out', by: 'Lane 1' },
+                  ],
+                },
+              ],
+            },
+            { stop: 's2', words: 'Whole, and it belongs there' },
+          ],
+        },
+      ],
+    })
+  await tell('lit')
+  return { id, name, byKey, tell }
+}
+
+test('a word goes in at a stop, and the rest follows by itself', async ({ page }, info) => {
+  await signIn(page.request, OWNER_EMAIL)
+  await invite(page.request, 'ada@studio.test')
+  await signIn(page.request, 'ada@studio.test')
+  await signIn(page.request, OWNER_EMAIL)
+  const house = await toldHouse(page.request, info)
+  await page.goto('/games')
+  const game = page.getByRole('region', { name: house.name })
+  await expect(game.getByText('Two agents are at it')).toBeVisible()
+  const { width } = page.viewportSize()!
+  expect(await probePage(page, info.project.use.hasTouch === true, width)).toEqual([])
+
+  await game.getByRole('button', { name: /The changes/ }).click()
+  await game.getByRole('button', { name: 'The lamp is out' }).click()
+  await expect(game.getByText('It takes about half a minute.')).toBeVisible()
+  expect(await probePage(page, info.project.use.hasTouch === true, width)).toEqual([])
+  await game.getByRole('button', { name: 'Use this one' }).click()
+  await expect(game.getByText(/Waits for the game to take it/)).toBeVisible()
+
+  const lease = { by: 'Lane 1', seconds: 60, games: ['harbour'] }
+  const { word } = (await (await house.byKey('POST', '/words/take', lease)).json()) as {
+    word: { id: string; take: string }
+  }
+  expect(word.take).toBe('out')
+  await house.tell('out')
+  await house.byKey('POST', `/words/${word.id}/end`, { plays: true, says: 'On the page' })
+  const became = game.getByRole('list', { name: 'What was said' })
+  await expect(became.getByText('On the page')).toBeVisible({ timeout: 15_000 })
+  const takes = game.getByRole('list', { name: 'The lamp' })
+  await expect(takes.getByRole('button', { name: 'The lamp is out' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  await page.goto('/games/access')
+  await expect(page.getByRole('heading', { name: house.name })).toBeVisible()
+  expect(await probePage(page, info.project.use.hasTouch === true, width)).toEqual([])
+})

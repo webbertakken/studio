@@ -1,5 +1,6 @@
 import { AUDITION_FOLDER } from '../../shared/audition/auditionApi'
 import { BRAINSTORM_GAME_ID } from '../../shared/brainstorm/limits'
+import { GAMES_FOLDER } from '../../shared/games/gamesApi'
 /**
  * Asset keys the public download routes never serve (docs/specs/015-studio/content-sets.md#private-and-public-assets).
  * Each project declares its content types' private-asset policies; a content set's sources would
@@ -31,6 +32,12 @@ const AUDITION_PRIVATE_ASSETS: PrivateAssetPolicy = {
   publicTypePrefixes: [],
 }
 
+/** What the games' agents show of their work: the games' own route reads it (docs/specs/011-games/games.md). */
+const GAMES_PRIVATE_ASSETS: PrivateAssetPolicy = {
+  keyPrefix: GAMES_FOLDER,
+  publicTypePrefixes: [],
+}
+
 /** Where the benchmark of the judges lies: its own routes read it, the cases and takes to the owner alone. */
 export const JUDGE_BENCHMARK_FOLDER = '_judge-benchmark'
 const JUDGE_BENCHMARK_PRIVATE_ASSETS: PrivateAssetPolicy = {
@@ -43,6 +50,7 @@ export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   ...SOURCE_POLICIES,
   BRAINSTORM_PRIVATE_ASSETS,
   AUDITION_PRIVATE_ASSETS,
+  GAMES_PRIVATE_ASSETS,
   JUDGE_BENCHMARK_PRIVATE_ASSETS,
 ]
 
