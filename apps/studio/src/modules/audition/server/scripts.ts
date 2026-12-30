@@ -9,6 +9,7 @@ import type { CueSheet } from '../../../shared/audition/cueSheet'
 import { type EditedLine, Script, type ScriptChoice } from '../../../shared/audition/scriptChoice'
 import { parseStored } from '../../../shared/storedJson'
 import { auditionScript } from './schema'
+import { takesChoice } from './storedChoice'
 
 type Row = typeof auditionScript.$inferSelect
 
@@ -42,7 +43,11 @@ const choose = async (
     .onConflictDoUpdate({
       target: [auditionScript.gameId, auditionScript.momentId],
       set: kept,
-      setWhere: eq(auditionScript.revision, revision),
+      setWhere: takesChoice(
+        auditionScript.revision,
+        revision,
+        and(eq(auditionScript.lines, kept.lines), eq(auditionScript.settled, kept.settled)),
+      ),
     })
     .returning({ revision: auditionScript.revision })
   return row?.revision ?? refuse(409, 'conflict', 'Somebody wrote here since; look again')

@@ -205,6 +205,7 @@ export const SoundsPage = (props: Props) => {
         name={name}
         cover={coverUrl}
         here="sounds"
+        unsaved={state.unsaved}
         tabs={tabs.map((one) => (one.tab === 'sounds' ? { ...one, settled } : one))}
         onTab={props.onTab}
         onGames={onGames}

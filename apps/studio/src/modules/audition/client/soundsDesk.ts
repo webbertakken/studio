@@ -9,7 +9,7 @@ import {
   type Way,
 } from '../../../shared/audition/soundChoice'
 import { SoundPrompt } from '../../../shared/audition/soundPrompt'
-import { createChoiceKeeper, nextOpen, type SaveAnswer } from './choiceKeeper'
+import { createChoiceKeeper, nextOpen, type NotSaved, type SaveAnswer } from './choiceKeeper'
 import type { Ears, Voice } from './ears'
 import { type HeldSound, MomentChoice } from './momentChoice'
 import { SoundRows } from './soundRows'
@@ -64,8 +64,10 @@ export type DeskState = {
   readonly isPlayingAll: boolean
   /** The ten were played to their end, and nothing else was heard since. */
   readonly isThrough: boolean
-  /** What the person should know: a refusal, or a choice that was not saved. */
+  /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
+  /** Why a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: NotSaved | null
 }
 
 export type DeskWorld = {
@@ -149,6 +151,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     isPlayingAll: false,
     isThrough: false,
     notice: null,
+    unsaved: null,
   }
   let takes = game.takes
   /** What was made here, by moment: it stands beside a choice that somebody else made meanwhile. */
@@ -168,7 +171,8 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
   const keeper = createChoiceKeeper<SoundChoice>({
     get: () => state.choices,
     set: (change) => set(change),
-    say: (notice) => set({ notice }),
+    unsaved: (unsaved) => set({ unsaved }),
+    after: world.after,
     none: NOTHING_CHOSEN,
     bare: (kept) => {
       const { revision: _, ...choice } = kept

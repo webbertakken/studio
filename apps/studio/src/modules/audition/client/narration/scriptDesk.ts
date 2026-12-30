@@ -6,7 +6,7 @@ import {
   type ScriptChoice,
   type StandingLine,
 } from '../../../../shared/audition/scriptChoice'
-import { createChoiceKeeper, nextOpen, type SaveAnswer } from '../choiceKeeper'
+import { createChoiceKeeper, nextOpen, type NotSaved, type SaveAnswer } from '../choiceKeeper'
 import type { Ears } from '../ears'
 import { createVoiceDesk, type VoiceState, type VoiceWorld } from './voiceDesk'
 
@@ -32,8 +32,10 @@ export type ScriptState = VoiceState & {
   readonly begun: Readonly<Record<string, string>>
   readonly saying: Saying | null
   readonly isSayingAll: boolean
-  /** What the person should know: a refusal, or something that was not saved. */
+  /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
+  /** Why a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: NotSaved | null
 }
 
 export type ScriptWorld = VoiceWorld & {
@@ -71,6 +73,7 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     voice: null,
     beingSaid: new Set(),
     notice: null,
+    unsaved: null,
   }
   let callOff: (() => void) | null = null
   let rest: (() => void) | null = null
@@ -89,7 +92,8 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
   const keeper = createChoiceKeeper<ScriptChoice>({
     get: () => state.choices,
     set: (change) => set(change),
-    say: (notice) => set({ notice }),
+    unsaved: (unsaved) => set({ unsaved }),
+    after: world.after,
     none: NOTHING,
     bare: (kept) => {
       const { revision: _, ...choice } = kept

@@ -15,6 +15,7 @@ import { licenceOf } from '../../../shared/audition/licences'
 import { Music, type MusicChoice, SONGS_MOST } from '../../../shared/audition/musicChoice'
 import { parseStored } from '../../../shared/storedJson'
 import { auditionMusic, auditionSong } from './schema'
+import { takesChoice } from './storedChoice'
 
 type Row = typeof auditionMusic.$inferSelect
 type SongRow = typeof auditionSong.$inferSelect
@@ -124,7 +125,11 @@ const choose = async (
     .onConflictDoUpdate({
       target: [auditionMusic.gameId, auditionMusic.momentId],
       set: kept,
-      setWhere: eq(auditionMusic.revision, revision),
+      setWhere: takesChoice(
+        auditionMusic.revision,
+        revision,
+        and(eq(auditionMusic.pool, kept.pool), eq(auditionMusic.settled, kept.settled)),
+      ),
     })
     .returning({ revision: auditionMusic.revision })
   return row?.revision ?? refuse(409, 'conflict', 'Somebody chose here since; look again')

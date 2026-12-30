@@ -144,6 +144,7 @@ export const MusicPage = (props: Props) => {
         name={name}
         cover={coverUrl}
         here="music"
+        unsaved={state.unsaved}
         tabs={tabs.map((one) => (one.tab === 'music' ? { ...one, settled } : one))}
         onTab={props.onTab}
         onGames={props.onGames}

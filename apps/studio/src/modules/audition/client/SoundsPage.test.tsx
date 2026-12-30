@@ -21,6 +21,38 @@ beforeEach(() => {
   vi.mocked(fetch).mockImplementation(async () => new Response(struck))
 })
 
+describe('a choice that is not saved', () => {
+  const unreachable = {
+    ok: false,
+    status: 0,
+    error: { error: 'The studio could not be reached', code: 'unavailable' },
+  } as const
+  const refused = {
+    ok: false,
+    status: 403,
+    error: { error: 'You may only listen', code: 'forbidden' },
+  } as const
+  const mark = () => document.querySelector('.app-unsaved')?.textContent
+
+  it('is said beside the name of the game, whatever is pressed next', async () => {
+    const { user, choose } = open()
+    expect(mark()).toBe('')
+    choose.mockResolvedValue(unreachable)
+    await user.keyboard('3v')
+    const said = 'Not saved yet, tried again by itselfThe studio could not be reached'
+    await waitFor(() => expect(mark()).toBe(said))
+    await user.keyboard('4 {Enter}')
+    expect(mark()).toBe(said)
+  })
+
+  it('is not said to be tried again when the studio refused it', async () => {
+    const { user, choose } = open()
+    choose.mockResolvedValue(refused)
+    await user.keyboard('3v')
+    await waitFor(() => expect(mark()).toBe('Not savedYou may only listen'))
+  })
+})
+
 describe('one moment on the screen', () => {
   it('puts what a key played into the pool, and takes it back', async () => {
     const { user, choose } = open()

@@ -209,6 +209,7 @@ export const NarrationPage = (props: Props) => {
         name={name}
         cover={coverUrl}
         here="narration"
+        unsaved={state.unsaved}
         tabs={tabs.map((one) =>
           one.tab === 'narration'
             ? { ...one, settled: desk.moments.filter((of) => desk.choiceAt(of.id).settled).length }

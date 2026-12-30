@@ -122,6 +122,7 @@ const openSongDesks = (asked: Asked): SongDesks => {
     },
     spots: keptSpots(id),
     now: () => performance.now(),
+    after,
     board: (place) => boardOf(casting, order, cast, place),
   })
 

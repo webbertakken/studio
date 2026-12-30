@@ -460,6 +460,7 @@
   align-items: center;
   justify-self: start;
   gap: 10px;
+  min-width: 0;
   max-width: 100%;
   min-height: 44px;
   padding: 4px 10px 4px 4px;
@@ -486,6 +487,7 @@
   white-space: nowrap;
 }
 .app-game svg {
+  flex: none;
   width: 18px;
   height: 18px;
   color: var(--room-text-quiet);
@@ -535,6 +537,36 @@ button.app-people {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+/* Whether what was chosen is saved: beside the name, where it covers nothing and moves nothing. */
+.app-unsaved {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+.app-unsaved svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--state-waiting);
+}
+.app-unsaved b {
+  font-weight: 580;
+}
+.app-unsaved i {
+  font-style: normal;
+}
+.app-unsaved small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--room-text-quiet);
+  font-size: inherit;
 }
 .app-people {
   display: inline-flex;
@@ -1281,6 +1313,12 @@ button.app-people {
   font-size: var(--text-label);
 }
 @media (max-width: 1360px) {
+  .app-unsaved {
+    max-width: 156px;
+  }
+  .app-unsaved b:has(i) + small {
+    display: none;
+  }
   .desk-one .row {
     --picture: 25%;
   }
@@ -1410,6 +1448,9 @@ button.app-people {
   .app-game img {
     width: 40px;
     height: 30px;
+  }
+  .app-unsaved :is(i, small) {
+    display: none;
   }
   .app-tabs {
     justify-content: space-between;
