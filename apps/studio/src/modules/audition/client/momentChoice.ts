@@ -97,11 +97,9 @@ const takeOut = (choice: SoundChoice, id: string): SoundChoice => ({
   settled: false,
 })
 
-/** Settles the moment; with nothing chosen, what is in hand is the choice. */
-const settle = (choice: SoundChoice, held: HeldSound | null): SoundChoice => {
-  const chosen = choice.pool.length === 0 && held !== null ? press(choice, held).choice : choice
-  return chosen.pool.length === 0 ? choice : { ...chosen, settled: true }
-}
+/** Settles the moment; one that holds nothing stays open. */
+const settle = (choice: SoundChoice): SoundChoice =>
+  choice.pool.length === 0 ? choice : { ...choice, settled: true }
 
 /** The choice with ten more of the sound a row was asked from, each bent on from there. */
 const bend = (choice: SoundChoice, row: SoundRow, takeName: string): SoundChoice => {

@@ -1,0 +1,47 @@
+import type { CastingLine } from '../../../../shared/casting/castingApi'
+
+/** The ten of a casting as they stand on the page (docs/specs/010-audition/audition.md, The ten; The notes). */
+
+type Listed = CastingLine['shortlist'][number]
+
+/** A number that looks drawn, always the same for the same words. */
+const drawn = (words: string): number => {
+  let hash = 2_166_136_261
+  for (const letter of words) hash = Math.imul(hash ^ (letter.codePointAt(0) ?? 0), 16_777_619)
+  hash = Math.imul(hash ^ (hash >>> 15), 2_246_822_519)
+  return (hash ^ (hash >>> 13)) >>> 0
+}
+
+/**
+ * Mixed, so that no place says what the judge thinks, and always in the same way. What a later pass found stands behind
+ * the first, so that a casting that goes on moves as few keys as it can. Without a judge they stand as they were made.
+ */
+const mixed = ({ id, shortlist, good }: Pick<CastingLine, 'id' | 'shortlist' | 'good'>): Listed[] =>
+  good === null
+    ? [...shortlist]
+    : shortlist.toSorted(
+        (one, other) =>
+          Number.parseInt(one.take, 10) - Number.parseInt(other.take, 10) ||
+          drawn(`${id} ${one.take}`) - drawn(`${id} ${other.take}`),
+      )
+
+/** How well a sound fits its moment beside the others of its ten. */
+export type Fit = 'best' | 'well' | 'least'
+
+/** The three that fit best, the three that fit least, and those between; null when nobody judged them. */
+const fitOf = (shortlist: readonly Listed[], file: string): Fit | null => {
+  const judged = shortlist.filter((one) => one.fit !== null)
+  if (judged.every((one) => one.file !== file)) return null
+  const order = judged.toSorted((one, other) => (other.fit ?? 0) - (one.fit ?? 0))
+  const [place, third] = [order.findIndex((one) => one.file === file), Math.round(order.length / 3)]
+  if (place < Math.max(1, third)) return 'best'
+  return place >= order.length - third ? 'least' : 'well'
+}
+
+/** What was passed by: of those that fit best, the first that he left. */
+const passedBy = (shortlist: readonly Listed[], isLeft: (one: Listed) => boolean): Listed | null =>
+  shortlist
+    .toSorted((one, other) => (other.fit ?? 0) - (one.fit ?? 0))
+    .find((one) => fitOf(shortlist, one.file) === 'best' && isLeft(one)) ?? null
+
+export const TheTen = { mixed, fitOf, passedBy } as const
