@@ -58,7 +58,7 @@ test('six judges stand side by side, and a case behind a number is heard', async
   await page.getByRole('link', { name: 'How well the judges hear' }).click()
   await expect(page.getByText('6 to 8 right of 10.')).toBeVisible()
   await expect(page.getByText('Keeper').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Let it listen to sounds' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Let .+ listen to sounds$/ })).toBeVisible()
   await check(page, 'benchmarks', testInfo)
 
   // The second judge at the right words.
