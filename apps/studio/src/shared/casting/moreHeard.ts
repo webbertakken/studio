@@ -47,12 +47,12 @@ export type MoreHeard = z.infer<typeof moreHeard>
 /** What a judge said of the ten. */
 const soundsOf = (
   judge: string,
-  { questions }: Pick<AudioJudgeTask, 'questions'>,
+  { questions, subject }: Pick<AudioJudgeTask, 'questions' | 'subject'>,
   result: AudioJudgeResult,
 ): MoreHeard['sounds'] => {
-  const weighed = Weighing.weigh(result, { questions, weights: JudgeWeights.of(judge) })
-  const place = new Map(weighed.takes.map((take, index) => [take.id, { ...take, index }]))
-  const last = weighed.takes.length
+  const weighed = Weighing.weigh(result, { questions, weights: JudgeWeights.of(judge, subject) })
+  const place = new Map(weighed.map((take, index) => [take.id, { ...take, index }]))
+  const last = weighed.length
   const missedBy = (id: string) => {
     const take = place.get(id)
     if (take === undefined || take.isGoodEnough) return null

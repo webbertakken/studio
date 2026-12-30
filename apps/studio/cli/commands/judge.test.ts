@@ -36,12 +36,11 @@ const DONE: HearingView = {
     {
       id: 'knock.wav',
       rank: 1,
-      score: 0.8,
-      fit: 0.88,
-      weakest: 0.81,
-      isPoor: false,
+      score: 1.68,
+      fit: 0.92,
+      weakest: 0.87,
       isGoodEnough: true,
-      met: { 'dry-knock': 0.81, voice: 0.96 },
+      met: { 'dry-knock': 0.87, voice: 0.96 },
     },
   ],
 }
@@ -111,12 +110,23 @@ describe('yarn studio judge', () => {
         'harbour-judge heard 1 in 41 s; each number is how sure it is of "yes"',
         '  dry-knock: Is it a dry knock on wood? (wanted: yes)',
         '  voice: Is there a voice? (wanted: no)',
-        'place  take       fit  weakest  dry-knock  voice  production  enjoyment  notes',
-        '1      knock.wav  88%  81%      87%        4%     6.0         6.0        A dry knock. Make the tail shorter.',
-        '-      (silence)  -    -        31%        2%     -           -          -',
+        'place  take       score  fit  weakest  dry-knock  voice  production  enjoyment  notes',
+        '1      knock.wav  1.68   92%  87%      87%        4%     6.0         6.0        A dry knock. Make the tail shorter.',
+        '-      (silence)  -      -    -        31%        2%     -           -          -',
         'broken.wav was not heard: no sound could be read',
       ].join('\n'),
     )
+  })
+
+  it('says which are too little, and that nobody can say so of what was not described', async () => {
+    const asked = ['--for=sound', `--brief=${at('brief.md')}`, at('knock.wav')]
+    const judged = async (isGoodEnough: boolean | null) => {
+      const order = DONE.order.map((take) => ({ ...take, isGoodEnough }))
+      return (await run({ ...DONE, order }, ...asked)).lines.join('\n')
+    }
+
+    expect(await judged(false)).toContain('1.68 too little')
+    expect(await judged(null)).toMatch(/ 1\.68 [^]*add --caption/)
   })
 
   it.each([

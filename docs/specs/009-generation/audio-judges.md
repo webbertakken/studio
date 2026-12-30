@@ -18,8 +18,8 @@ The evidence behind these choices stands in [the research](../../research/audio-
 - **Small questions, never a mark out of ten.** A general question makes an open model guess; 8 to 12 small ones do not.
 - **The answer is read from the odds of the first word**, "Yes" against "No", never from written numbers.
 - **Each take is heard alone.** Open models lose track of several clips in one prompt.
-- **Silence is heard too.** Each hearing asks every question of silence. A question the judge answers "yes" of silence
-  counts for nothing in that hearing, as it answered from the words. That silence has no voice is no such answer.
+- **Every question counts.** A question the judge affirms of silence still tells one take from another. The hearing
+  carries what silence gave, for whoever reads the answers; it is taken off nothing.
 - **The judge never sees the words a take was made from.** It would believe them over its ears.
 - **It describes a take before it reads the brief**, so that what it says it heard is not what it was told.
 - **Every take is handed over at one loudness**, cut to where it sounds.
@@ -95,20 +95,28 @@ The evidence behind these choices stands in [the research](../../research/audio-
 
 The worker answers; the studio weighs (`shared/listening/`), so that a weight changes without a release of the worker.
 
-- **Fit** is the mean over the questions of how far each is met, between 0 and 1. What silence gave is taken off every
-  "yes", then a question that wants "no" is turned round: `(yes - silence) / (1 - silence)`, or 1 less that.
-- **Weakest** is the mean of the worst quarter of its questions: a take that fails one thing badly shows it.
-- **Likeness** and **enjoyment** are turned into places within the hearing, never used as they are.
-- The weights of each come from the benchmark, and stand in one table beside the judge they were measured with
-  (`judgeWeights.ts`); a judge nobody has measured is weighed evenly.
-- Fit leads. Production is a floor: the worst fifth falls away, and above it the number says nothing more.
-- **Close scores are a tie.** A take nearer to the first of a tie than the judge's own wobble stands as its equal.
+- **Fit** is the mean over the questions of how far each is met, between 0 and 1: the probability of "yes", or of "no"
+  where that is wanted.
+- **Weakest** is the mean of the worst quarter of its questions: it tells which ideas are worth writing anew.
+- **The score is a plain sum** of the numbers themselves, never of places within a hearing, so that takes of two passes
+  can be compared by it. For a sound: `fit + 2 x likeness + 0.06 x production`. For a song:
+  `fit + 2 x likeness + 0.2 x enjoyment`.
+- The weights come from the benchmark, and stand in one table by the judge they were measured with and what it hears
+  (`judgeWeights.ts`). A judge nobody has measured is weighed as the default is, which is a guess.
+- **Good enough is a line on the sum**: 1.46 for a sound, 2.49 for a song. For sounds it is a weak one: it keeps 59 of 100
+  takes made for a brief, and turns away 76 of 100 others. Without captions there is no likeness, so nobody says then
+  which takes are good enough.
+- **Production is no floor.** To drop the worst fifth by it cost 13 points on the right place (2 to 25), so it only
+  weighs in the sum. What is silent, clipped, cut or static is turned away by plain measuring all the same.
+- **Close scores are a tie.** A take nearer to the first of a tie than the judge's wobble, 0.03, stands as its equal: of
+  such a pair the higher one is the better about 60 times in 100.
 
 ## A set that differs
 
 - A shortlist is chosen as a set: the next take is the best one less its likeness to the nearest that is in
   (`0.7 x score - 0.3 x likeness`), by the takes' prints; at most two from one idea.
-- Two takes are **too alike** when their prints are nearer than two tries of the same words usually are.
+- Two takes are **too alike** when their prints are nearer than two tries of the same words usually are: from 0.95 on, as
+  measured for sounds. For songs that is not measured, and the same line stands.
 
 ## The judges
 

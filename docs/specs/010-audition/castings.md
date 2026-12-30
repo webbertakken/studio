@@ -41,7 +41,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 | 7. Pass three | Only when fewer than ten good ones that differ stand on the shortlist                            | at most 16  |
 | 8. Shortlist  | Chosen as a set that differs                                                                     | 10          |
 
-- **Good enough** is a fit above the line that the benchmark set for the judge. The page never fills up with what is not:
+- **Good enough** is a score above the line that the benchmark set for the judge, and the score is more than the fit: it
+  holds how much a take sounds like what was asked as well. The page never fills up with what is not:
   "7 were good enough" is an honest shortlist, and says what to ask for next.
 - The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
   notes. It answers one new whole prompt, no longer than the last.
@@ -100,8 +101,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   knows no first and last, so that is why a person's own press waits seconds. The oldest casting takes the free places
   first; sounds and songs stand in lines of their own.
 - It says what it does and for how long still: "Second pass: listening to 24", "about 4 minutes".
-- When no machine is free, or none can judge, it says so and goes on once one can. Without a judge in the studio, or with
-  one that says yes to every question of silence, it ends after its first pass and shows what the gate let through.
+- When no machine is free, or none can judge, it says so and goes on once one can. Without a judge in the studio it ends
+  after its first pass and shows what the gate let through.
 - What failed three times is given up by the casting itself, whatever the queue still means to try: it cancels the job. A
   sound is then lost with its reason. After a hearing the takes that passed the gate are shown in the order they were
   made, and the page says that nobody has judged them.
