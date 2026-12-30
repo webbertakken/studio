@@ -206,7 +206,7 @@ describe('a page of the studio', () => {
 })
 
 describe('a connected app', () => {
-  it('is told the page Back leads to, not the one it leaves', async () => {
+  const openBench = async () => {
     const there = studio()
     there.answer('/apps', json({ items: [WORKBENCH], nextCursor: null }))
     there.answer(
@@ -224,8 +224,12 @@ describe('a connected app', () => {
     const says = (data: unknown) =>
       act(async () => window.dispatchEvent(new MessageEvent('message', { data, ...from })))
     await says({ type: 'app:ready', version: '1' })
-    await says({ type: 'app:navigate', path: '/bench/pack-3' })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/apps/workbench/bench/pack-3'))
+    return { router, frame, says }
+  }
+
+  it('is told the page Back leads to, not the one it leaves', async () => {
+    const { router, frame } = await openBench()
+    await act(() => router.navigate({ href: '/apps/workbench/bench/pack-3' }))
     const posted = vi.spyOn(frame.contentWindow!, 'postMessage')
 
     act(() => router.history.back())
@@ -234,6 +238,17 @@ describe('a connected app', () => {
     expect(posted.mock.calls).toEqual([
       [{ type: 'studio:navigate', path: '/bench?sort=new' }, WORKBENCH.origin],
     ])
+  })
+
+  it('adds no step to the history for its own move, as its frame already did', async () => {
+    const { router, says } = await openBench()
+    const moves: string[] = []
+    router.history.subscribe(({ action }) => moves.push(action.type))
+
+    await says({ type: 'app:navigate', path: '/bench/pack-3' })
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/apps/workbench/bench/pack-3'))
+    expect(moves).toEqual(['REPLACE'])
   })
 })
 

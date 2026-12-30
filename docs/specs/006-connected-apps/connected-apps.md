@@ -101,6 +101,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - `app:navigate` paths start with one `/`; the studio shows them under the entry whose path holds them most closely
   (`/apps/<appId>/<entryId>/<rest>`), or on the current entry when none does; its own back and forward are sent as
   `studio:navigate` with the app path, and a move the app made itself is never sent back.
+- An app's own move replaces the studio's address, as the frame already added its step to the history; an app follows
+  `studio:navigate` by replacing its own page, so each move is one press of Back.
 - `app:notify` levels are `info`, `success`, `warning` and `error`; a toast names its level in words and its app.
 - An app that cannot be handed a session shows the error state with Retry, like one that is not ready.
 
