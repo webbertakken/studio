@@ -6,12 +6,14 @@ import type { CallerContext } from '../../../../server/caller'
 import { refuse } from '../../../../server/errors'
 import { parseBody } from '../../../../server/shared/parseBody'
 import { FILE_NAME } from '../../../../shared/audition/soundChoice'
+import { askedMoreHeard, type MoreHeard } from '../../../../shared/casting/moreHeard'
 import { askedRefusal, askedWish, askedWords } from '../../../../shared/casting/steering'
 import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { type GameRow, Games } from '../games'
 import { opened } from '../openedGame'
 import { CastingStore } from './castingStore'
 import { changeWords } from './changeWords'
+import { MoreHearing } from './hearMore'
 import { Steering } from './steering'
 
 const mayWishAt = (game: GameRow, { moment, subject }: z.infer<typeof askedWish>): boolean =>
@@ -65,6 +67,21 @@ export const steeringRoutes = new Hono<CallerContext>()
     const { moment: momentId, file } = context.req.param()
     await Steering.forgive(db, { gameId: row.id, momentId, file })
     return context.body(null, 204)
+  })
+  .post('/games/:game/sounds/:moment/hearings', async (context) => {
+    const { caller, row } = await opened(context, 'chooses')
+    const asked = await parseBody(context.req.raw, askedMoreHeard)
+    const place = { game: row, momentId: context.req.param('moment'), userId: caller.userId }
+    const id = await MoreHearing.begin(context.env, place, asked)
+    return context.json({ id }, id === null ? 200 : 201)
+  })
+  .get('/games/:game/sounds/:moment/hearings/:id', async (context) => {
+    const { row } = await opened(context, 'listens')
+    const heard = await MoreHearing.read(context.env, row.id, context.req.param('id'))
+    context.header('Cache-Control', 'private, no-store')
+    return heard === null
+      ? refuse(404, 'not_found', 'No such hearing')
+      : context.json(heard satisfies MoreHeard)
   })
   .post('/games/:game/sounds/:moment/words', changed('sound'))
   .post('/games/:game/songs/:moment/words', changed('music'))

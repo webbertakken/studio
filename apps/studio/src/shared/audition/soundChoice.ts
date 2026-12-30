@@ -19,7 +19,7 @@ const id = z.string().regex(/^[A-Za-z0-9.-]{1,96}$/, 'must be the id of a sound'
 const fileName = z.string().regex(FILE_NAME, 'must be a file by its hash')
 
 /** A take as it was made, or bent. */
-const bentSound = z.strictObject({
+export const bentSound = z.strictObject({
   id,
   take: fileName,
   /** What its pad says: "Knot on wood, higher". */
