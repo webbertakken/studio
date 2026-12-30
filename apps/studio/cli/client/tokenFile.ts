@@ -1,18 +1,24 @@
 import { constants } from 'node:fs'
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { errorCode } from '../../src/shared/errorCode'
 /**
- * The agent token file, `~/.secrets/studio-agent-token` (docs/specs/015-studio/agent-access.md#the-studio-cli):
+ * The agent token file, `~/.secrets/studio-agent-token` or the one `STUDIO_TOKEN_FILE` names (docs/specs/015-studio/agent-access.md#the-studio-cli):
  * mode 600, written atomically, refreshed under an exclusive lock so two processes never trade
  * one refresh token twice (which would revoke it). It is never printed.
  */
-import { isPlainObject, sleep } from '../../src/shared/kernel'
+import { isPlainObject, sleep, Text } from '../../src/shared/kernel'
 import { StudioError } from './errors'
 
-/** Where the agent token lives. */
-const STUDIO_TOKEN_FILE = join(homedir(), '.secrets', 'studio-agent-token')
+/** Where the agent token lives: the file `STUDIO_TOKEN_FILE` names, else one among the person's secrets. */
+export const tokenPath = (env: Readonly<Record<string, string | undefined>>): string => {
+  const named = Text.nonEmpty(env.STUDIO_TOKEN_FILE)
+  return named === undefined ? join(homedir(), '.secrets', 'studio-agent-token') : resolve(named)
+}
+
+/** What the system answers where nothing can be written, as in a sandbox. */
+const UNWRITABLE: ReadonlySet<unknown> = new Set(['EROFS', 'EACCES', 'EPERM'])
 
 /** A lock older than this was left by a crashed process. */
 const CLI_LOCK_STALE_MS = 30_000
@@ -52,7 +58,7 @@ const isStored = (value: unknown): value is StoredAgentToken => {
 export class TokenFile {
   readonly path: string
 
-  constructor(path: string = STUDIO_TOKEN_FILE) {
+  constructor(path: string = tokenPath(process.env)) {
     this.path = path
   }
 
@@ -78,18 +84,44 @@ export class TokenFile {
     }
     if (!isStored(parsed)) {
       throw new StudioError('auth', `${this.path} is not an agent token file; nothing was sent`, {
-        fix: 'yarn studio auth login',
+        fix: `delete ${this.path}, or name another file in STUDIO_TOKEN_FILE; then yarn studio auth login`,
       })
     }
     return parsed
   }
 
+  /**
+   * Refuses a place that cannot take a token, before a person is asked to approve one: a folder that cannot be written
+   * to, a file others may read, and a file that holds something else.
+   */
+  async prove(): Promise<void> {
+    await this.read()
+    const probe = `${this.path}.${process.pid}.tmp`
+    await this.#inFolder(() => writeFile(probe, '', { mode: 0o600 }))
+    await rm(probe)
+  }
+
+  /** Runs `work` in the token's folder, which is made when it is not there. */
+  async #inFolder<T>(work: () => Promise<T>): Promise<T> {
+    const folder = dirname(this.path)
+    try {
+      await mkdir(folder, { recursive: true, mode: 0o700 })
+      return await work()
+    } catch (error) {
+      if (!UNWRITABLE.has(errorCode(error))) throw error
+      throw new StudioError('auth', `Nothing can be written in ${folder}, so no token fits there`, {
+        fix: 'STUDIO_TOKEN_FILE=<a file of your own, outside any repository> yarn studio auth login, and the same for every command after it',
+      })
+    }
+  }
+
   /** Stores `token`: a temporary file of mode 600, renamed over the old one. */
   async write(token: StoredAgentToken): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
-    const temporary = `${this.path}.${process.pid}.tmp`
-    await writeFile(temporary, `${JSON.stringify(token, null, 2)}\n`, { mode: 0o600 })
-    await rename(temporary, this.path)
+    await this.#inFolder(async () => {
+      const temporary = `${this.path}.${process.pid}.tmp`
+      await writeFile(temporary, `${JSON.stringify(token, null, 2)}\n`, { mode: 0o600 })
+      await rename(temporary, this.path)
+    })
   }
 
   /** Deletes the token file; true when there was one. */
@@ -106,14 +138,11 @@ export class TokenFile {
   /** Runs `work` holding the file's exclusive lock (`<file>.lock`). */
   async withLock<T>(work: () => Promise<T>, now: () => number = Date.now): Promise<T> {
     const lock = `${this.path}.lock`
-    await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
     const deadline = now() + LOCK_WAIT_MS
     for (;;) {
       try {
-        const handle = await open(
-          lock,
-          constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY,
-          0o600,
+        const handle = await this.#inFolder(() =>
+          open(lock, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600),
         )
         await handle.close()
         break

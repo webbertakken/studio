@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,6 +91,15 @@ describe('auth', () => {
     await tokenFile.remove()
     expect(await run('jobs', 'list')).toBe(4)
     expect(error).toContain('fix: yarn studio auth login')
+    expect(sent).toEqual([])
+  })
+
+  it('asks nobody to approve a sign-in whose token has no place', async () => {
+    await chmod(tokenFile.path, 0o644)
+
+    expect(await run('auth', 'login')).toBe(4)
+    expect(error.join('\n')).toContain('readable by others')
+    expect(error.join('\n')).not.toContain(stored.accessToken)
     expect(sent).toEqual([])
   })
 

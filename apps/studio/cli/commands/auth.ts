@@ -13,10 +13,11 @@ export const authCommands: ReadonlyArray<Command> = [
   {
     path: ['auth', 'login'],
     usage: '[--label <name>]',
-    summary: 'sign in through the browser; stores an agent token',
+    summary: 'sign in through the browser; stores a token (STUDIO_TOKEN_FILE says where)',
     flags: { label: 'how the token is named in the studio (default agent-cli)' },
     run: async (context) => {
       const label = textFlag(context, 'label') ?? undefined
+      await context.tokenFile.prove()
       const grant = await deviceLogin({
         studio: context.studio,
         label,
