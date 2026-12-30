@@ -587,8 +587,12 @@
     flex-wrap: wrap;
     gap: 2px 6px;
   }
+  .gm-stop:not([data-last]) .gm-frame:has(.gm-words) {
+    min-height: 52px;
+    aspect-ratio: auto;
+  }
   .gm-stop:not([data-last]) .gm-words {
-    padding: 0 6px;
+    padding: 6px;
     font-size: 0.75rem;
     line-height: 1.2;
   }
