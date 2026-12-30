@@ -1,7 +1,7 @@
 # Audition
 
 Audition is where a person chooses what a game sounds like: its sounds, its narrator's lines and its music. A game
-publishes a sheet of its moments; the studio makes thirty sounds for each before anybody opens it.
+publishes a sheet of its moments; a [casting](./castings.md) finds ten sounds for each, and the person chooses.
 
 The examples are of "Harbour Lights", an invented game. This repository is public: nothing of a real game stands in
 it, neither a sheet, a line, a prompt nor a picture.
@@ -14,7 +14,8 @@ it, neither a sheet, a line, a prompt nor a picture.
 - A **take** is one made sound, spoken line or song.
 - A **pool** is the 1 to 8 sounds a game plays in turn at a moment, each with its own pitch, length and loudness. The
   sheet says how many the game would like; the person decides.
-- **More** is up to 30 sounds made from one in hand, shown under the thirty.
+- **The ten** are the shortlist of a moment's newest casting. **The thirty** are sounds that were made without one.
+- **More** is ten sounds made from one in hand, shown under the ten.
 - A moment is **settled** when the person says so. A settled moment is **in the game** once the game has taken it back.
 - A **scene** is a silent film of the game with the times and places at which its moments are heard.
 
@@ -89,38 +90,88 @@ it, neither a sheet, a line, a prompt nor a picture.
 
 ## The face
 
-One moment stands on the screen: what happens on the left, what may be heard on the right.
+One moment stands on the screen: what happens on the left, what is said of a sound on the right, the sounds under both.
 
 - The top holds the game, the tabs with how many are settled of how many (`Sounds 3 / 38`), and who may open it.
-- Under it the game runs as a strip of small pictures, under its headings, in its own order. A settled moment has a tick,
-  a moment without a picture has its name. The first place of the strip is the round.
+- Under it the game runs as a strip of small pictures, under its headings, in its own order. The first place of the strip
+  is the round. A moment without a picture has its name.
+- Each moment of the strip says by a shape and in words where it stands: it **waits for you**, it is **being cast**, it
+  is **done**, or it has nothing to hear yet. Above the strip stand the place in the game and how many there are of each.
 - The address names the game, the tab and the moment, so that a link opens what its sender saw.
-- The bar at the foot holds the name and the words of the sound in hand, what can be done now with its key, and the
-  sound's pitch, length and loudness.
-- On a phone the picture stands above the pads, five in a row, and the bar holds the four commands used most.
+- The bar at the foot holds the pool, the pitch, length and loudness of the sound in hand, and what can be done now, each
+  with its key.
+- On a phone the picture stands above the ten, five in a row, the notes under them, and the bar holds the wish and what
+  the thumb needs: play all, keep, next.
 
 ### Sounds
 
-- The moment's film plays beside the thirty, and starts anew with each sound, so that the two meet at the instant it is
-  heard. A ring marks the place. A picture is cut to its row, and that place stays in sight.
+**The ten**
+
+- The film plays beside the ten, and starts anew with each sound, so that the two meet at the instant it is heard. A ring
+  marks the place. A picture is cut to its row, and that place stays in sight.
 - The film is shown close by, or in the round it was filmed in. There each sound meets the next place the moment has.
-- The thirty stand in three rows of ten, each a pad with its key, its shape and its name. A press plays it at once and
-  takes it in hand. A pad not heard yet has a dot, one in the pool is filled and has a tick.
-- `Space` plays all thirty in reading order and holds again. What is heard is in hand, so one key keeps it.
-- Under them stands the pool, 1 to 8, each with a way out. A ninth is refused in words.
-- Then come three ways to more, each its own button with one slider from "a little" to "a lot":
+- The ten stand in one row, each a pad with its key, its shape and its name. A press plays it at once and takes it in
+  hand. A pad not heard yet has a filled key, one in the pool is filled and has a tick.
+- They stand mixed, never in the judge's order, and the same way each time the person comes back.
+- `Space` plays them in turn and holds again. What is heard is in hand, so one key keeps it.
+- After the tenth the page says how many were kept, and names a sound that was passed by though it fits the moment best.
+
+**The notes**
+
+- Beside the film stands what the judge says of the sound in hand: what it hears, which questions the sound meets best and
+  which least, and what the judge would change.
+- A mark says how well the sound fits the moment beside the others of its ten: best, well, or least. It never says that a
+  sound is good, nor that the judge is sure: on a person's own picks no judge agrees with him more often than a coin.
+- A pad has its mark once its sound was heard here, so that the ear comes first.
+- With nothing in hand the notes say when the moment comes.
+
+**A casting on the page**
+
+- A moment without a casting has its thirty, or nothing. The page offers to cast it, and says how many sounds that makes
+  and how long it takes. It never casts by itself.
+- One press above the strip casts every open moment that has no ten yet, with the count and the time on it. While more
+  than one is cast, one press stops them all.
+- A casting that runs says what it does, how long still, and that it goes on without the page. The first ones that are
+  good enough stand there at once. "Stop" keeps what was found.
+- When it waits, the page says for what: a machine, its turn, or the words of the next day.
+- When it is over the page says what came of it in plain words: fewer than ten were good enough, none was, nobody judged
+  them, or it failed and why. What can be done about it is beside it, in one press.
+- The ten of the castings before the newest stand under it, newest first, each with the wish it was cast for.
+- The thirty stay to be heard behind "Thirty from before".
+- What a casting left out can be read by pass and by idea, each take with its reason. A press plays one, another brings it
+  back.
+- A page that waits asks for one casting's progress at a time, at most once a second, the moment on the screen first. It
+  asks nothing while it is hidden. Without a connection it says so and looks again by itself.
+
+**Saying what is wanted**
+
+- There is one place for it, always in sight, and `/` goes there. What the judge would change most often stands ready to
+  press.
+- As he types he says for what: all ten, this sound, or the whole game. The button says how long it takes.
+- A wish for the whole game shows first how many open moments would be cast anew and how long that takes, and can hold for
+  later castings alone.
+- What was asked for stands above it until it is taken back.
+- "Its words" shows what a sound was asked for with. They are changed by hand or by a wish; old and new stand side by side,
+  and ten are made of the new ones.
+- A sound is turned down in one press, with the reason: the wrong thing, ugly, tiring, too like another. It stays to be
+  heard, says that it was turned down, and leaves the pool. Keeping it takes that back.
+
+**The pool and more**
+
+- The pool stands in the bar, 1 to 8, each with a way out. A ninth is refused in words.
+- With a sound in hand there are three ways to more, each its own button with one slider from "a little" to "a lot":
   - **Bent a little**: the same sound at other pitches and lengths, there at once;
   - **Same words, another try**: the same words made again. Its slider has three places, which say what one gets: "Nearly
     the same" and "A near relative" begin from the sound in hand, "New tries of the same words" from the words alone;
   - **Other words**: new words for the same moment, from close to these to far from them.
-- "Ten more" says before it is pressed how long it takes. The ten stand under the thirty in a row of their own.
+- "Ten more" says before it is pressed how long it takes. They stand under the ten in a row of their own.
 - A sound is refined from any sound: ten more of one, ten more of one of those, and so on. There is no most.
   - Each step goes on from the sound as it is in hand, with its pitch and its length. What a machine makes from a bent
     sound is bent the same.
-  - The latest row stands first, right under the ways to more. Older rows move down.
+  - The latest row stands first, right under the ten. Older rows move down.
   - Before its ten, a row shows the sound it was made from, which a press plays, and how it was asked for: the way, how
     far, and the pitch and length of that sound.
-  - On a desk the ways to more stay on the screen however far down a person scrolls.
+  - On a desk the ways to more are one key away however far down a person scrolls.
   - A name says the last step, never the whole way there: "Knot on wood, higher", "Knot on wood, try 12".
   - A row's sounds are fetched when it comes near the screen, and only a pad that changed is drawn anew.
 - What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static, clipped, late
@@ -128,18 +179,26 @@ One moment stands on the screen: what happens on the left, what may be heard on 
 - A row that is being made says what it waits for, goes on without the page, and stands there when the same browser opens
   the game again. It is no step to undo.
 - "Clear" takes a row away. What the pool holds of it stays there.
-- `Enter` settles the moment and goes to the next one that is open. A change to a settled moment opens it again.
+- `Enter` settles the moment and goes to the next one that waits. With an empty pool it goes on and settles nothing. A
+  change to a settled moment opens it again.
 
-| Key                                | What it does                                   |
-| ---------------------------------- | ---------------------------------------------- |
-| `1` to `0`, `Q` to `P`, `A` to `;` | plays that sound, by its place on the keyboard |
-| `Space`                            | plays all, or holds                            |
-| `Z`, `X`                           | back, on                                       |
-| `C`                                | today's sound                                  |
-| `V`                                | puts the sound in hand in, or takes it out     |
-| `Enter`                            | settles, and goes to the next moment           |
-| `B`                                | opens the round, or closes it                  |
-| `Backspace`                        | undoes                                         |
+| Key                | What it does                                                            |
+| ------------------ | ----------------------------------------------------------------------- |
+| `1` to `0`         | plays one of the ten                                                    |
+| `Q` to `P`         | plays one of the row under them                                         |
+| `Space`            | plays all, or holds                                                     |
+| `Z`, `X`           | back, on                                                                |
+| `C`                | today's sound                                                           |
+| `V`                | keeps the sound in hand, or takes it out                                |
+| `A`, `S`, `D`, `F` | turns it down: the wrong thing, ugly, tiring, too like another          |
+| `Enter`            | settles, and goes to the next moment                                    |
+| `,` and `.`        | the moment before, the moment after                                     |
+| `/`                | says what is wanted                                                     |
+| `L`, `N`, `M`      | more like it, its words, where the ten came from; again or `Esc` closes |
+| `B`                | opens the round, or closes it                                           |
+| `Backspace`        | undoes                                                                  |
+
+While the thirty stand alone, `1` to `0`, `Q` to `P` and `A` to `;` play them, by their place on the keyboard.
 
 In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sides, and `Enter` steps into the moment.
 
