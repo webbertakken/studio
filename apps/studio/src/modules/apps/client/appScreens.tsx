@@ -42,7 +42,8 @@ export const AppScreen = () => {
       studioPath={open.pathname + search}
       theme="dark"
       handToken={appsApi.handToken}
-      onNavigate={(studioPath) => void navigate({ href: studioPath })}
+      // The app's frame added the step to the history itself, so Back takes one press.
+      onNavigate={(studioPath) => void navigate({ href: studioPath, replace: true })}
       onNotify={notify}
     />
   )
