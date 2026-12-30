@@ -284,10 +284,8 @@ job had.
   `apps/studio`: the clue and estimate job routes, the Playground chat and a text `llm` task.
 - **Vision-language models stay:** the Glimpse pre-screen (`qwen3.5-9b-vision`) and any other image
   understanding run on the worker pool as before.
-- **Brainstorming's words** are the one exception, and it is not on the workers: they are written
-  by a hosted model on Workers AI, called by the studio Worker through its `AI` binding, never
-  queued ([brainstorming](../008-brainstorm/brainstorming.md#words)). The ban covers the models the studio workers
-  run.
+- **The studio's own words** (Brainstorming, castings, song names) are not on the workers either: Claude writes them
+  through Runa ([brainstorming](../008-brainstorm/brainstorming.md#words)).
 
 ## Rules
 
@@ -313,10 +311,9 @@ job had.
   our harness is far better at text work than any model the workers can run, so clue drafting, clue
   solving and word estimates moved to Opus sessions in Spinner and come in through CLI imports.
   Revisit this if that changes.
-- **Brainstorming's words come from Workers AI** (Webber, 2026-11-14). A brainstorm needs words
-  within a second or two; a model on the workers took 5 to 18 s a job and shares each worker's one
-  job slot with the pictures. Workers AI answers in about a second and fits the account's free
-  daily neurons. The ban on text-only models on the studio workers stands.
+- **The studio's words come from Claude, through Runa** (Webber, 2026-12-30). He wants his Claude plan to write them and no
+  other provider; a Runa plugin asks for all that waits in one round trip. It replaces Workers AI. A brainstorm waits
+  longer for it, and no words come while Runa's computer is off. The ban on text-only models on the studio workers stands.
 - **Parameters come from a schema, passed through the worker** (Webber, 2026-12-14). The studio has maximum
   control over how a model runs, changing the worker once: each model declares its parameters, the studio draws its
   controls and checks the values, and the worker passes them on. ComfyUI is not adopted as a runtime, only its idea

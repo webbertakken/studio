@@ -1,24 +1,18 @@
 /**
- * A song's title and covers (information-architecture.md, Make: Music): the maker's title, or three words a language
- * model (Workers AI, as Brainstorming's words, and counted with them) names the song with; and for each take a cover
- * drawn by the default picture model (the `generate` role, local or hosted), of a scene of its own that the same call
- * writes. Neither may hold a song back: without a model, past its time or past the free neurons of the day, the
- * description names it and makes the prompts; a cover that does not start is noted.
+ * A song's title and covers (information-architecture.md, Make: Music): the maker's title, or three words that Claude
+ * names the song with; and for each take a cover drawn by the default picture model (the `generate` role, local or
+ * hosted), of a scene of its own that the same answer describes. Neither may hold a song back: when no words come in time
+ * the description names it and makes the prompts; a cover that does not start is noted.
  */
 import { messageOf, type PlayerUid, Result } from '../../../../shared/kernel'
-import {
-  answerExcerpt,
-  SONG_WORDS_MODELS,
-  SongWords,
-  type SongNaming,
-} from '../../../../shared/music/songWords'
+import { answerExcerpt, SongWords, type SongNaming } from '../../../../shared/music/songWords'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobSeed } from '../../../../shared/types/jobSeed'
-import { AskWords, type WordsDependencies } from '../../../brainstorm/server/askWords'
 import { runRole, type RunRoleDependencies } from '../../../generation/server/roles/runRole'
+import { AskWords, type WordsDependencies } from '../../../words/server/askWords'
 
-/** How long each model may take before the next is asked. Safe range 3..=20 s. */
-export const SONG_WORDS_TIMEOUT_MS = 8_000
+/** How long a new song waits for its words, in all: its maker waits with it. Safe range 8..=30 s. */
+export const SONG_WORDS_WAIT_MS = 20_000
 
 export type SongArtDependencies = {
   readonly words: WordsDependencies
@@ -39,24 +33,28 @@ export type SongArt = {
   readonly cover: SongCover
 }
 
-/** Room for the title and its JSON, and for each cover's prompt, in tokens. */
-const WORDS_TOKENS = { title: 200, cover: 200 } as const
-const WORDS_TEMPERATURE = 0.8
+/** Room for the title and its JSON, and for each cover's prompt, in characters. */
+const WORDS_CHARACTERS = { title: 600, cover: 1_200 } as const
 
 const wordsQuestion = (song: SongNaming, takes: number) => ({
-  call: 'song',
+  call: 'song name',
+  about: song.title ?? song.caption.trim().slice(0, 120),
   messages: SongWords.messages(song, takes),
-  maxTokens: WORDS_TOKENS.title + WORDS_TOKENS.cover * takes,
-  temperature: WORDS_TEMPERATURE,
-  read: (answer: unknown) => {
+  maxCharacters: WORDS_CHARACTERS.title + WORDS_CHARACTERS.cover * takes,
+  waitMs: SONG_WORDS_WAIT_MS,
+  read: (answer: string) => {
     const read = SongWords.read(answer, takes, song.title)
     return read === null
       ? Result.fail({ message: `the answer did not read: ${answerExcerpt(answer)}` })
       : Result.ok(read)
   },
+  fixed: () => ({
+    title: song.title ?? SongWords.fallbackTitle(song.caption),
+    imagePrompts: SongWords.fallbackPrompts(song.caption, takes),
+  }),
 })
 
-/** The title and a prompt for each of `takes` covers: the first model whose answer reads, else the description's. */
+/** The title and a prompt for each of `takes` covers: Claude's, else the description's. */
 export async function songWordsFor(
   words: WordsDependencies,
   uid: PlayerUid,
@@ -68,29 +66,14 @@ export async function songWordsFor(
     telemetry.degraded('music', 'a song was named by its description', { why })
     return { title, coverPrompts: SongWords.fallbackPrompts(song.caption, takes) }
   }
-  const { model, timeoutMs = SONG_WORDS_TIMEOUT_MS } = words
-  if (model === null) return fallback('no words model')
-  const misses: string[] = []
   try {
-    const question = wordsQuestion(song, takes)
-    for (const [index, id] of SONG_WORDS_MODELS.entries()) {
-      const asked = { model: id, number: index + 1 }
-      const answer = await AskWords.attempt({ ...words, model, timeoutMs }, uid, question, asked)
-      if (answer.ok) {
-        if (misses.length > 0)
-          telemetry.degraded('music', 'a song\u2019s words came from a later model', {
-            model: id,
-            misses,
-          })
-        return { title: answer.value.title, coverPrompts: answer.value.imagePrompts }
-      }
-      misses.push(`${id}: ${answer.violation.message}`)
-      if (answer.violation.refusal) break
-    }
+    const written = await AskWords.ask(words, uid, wordsQuestion(song, takes))
+    return written.ok
+      ? { title: written.value.title, coverPrompts: written.value.imagePrompts }
+      : fallback(written.violation.message)
   } catch (error) {
-    misses.push(`the count of the words: ${messageOf(error)}`)
+    return fallback(messageOf(error))
   }
-  return fallback(misses.join('; '))
 }
 
 type CoverRun = {

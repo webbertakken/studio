@@ -335,9 +335,7 @@ on the right, the songs under both.
 ## Money
 
 - Sounds and songs are made on the team's own machines and cost nothing.
-- Other words come from the words model that Brainstorm asks, one call a press. The calls are counted with Brainstorm's
-  and stop with them (brainstorming.md, Budget), before the account's free neurons of the day are spent. By the model's
-  price and the length of a call, a press costs 35 to 50 neurons, so the budget holds about 200.
+- Other words come from Claude, one task a press, as all words do ([brainstorming](../008-brainstorm/brainstorming.md#words)).
 - A spoken line is made by a hosted voice and counted in characters. The number stands on the button before it is
   pressed, with how long the line will last and whether it fits its moment.
 - The studio has a ceiling of characters in all, in its code, which only its owner's word raises. What is left stands in

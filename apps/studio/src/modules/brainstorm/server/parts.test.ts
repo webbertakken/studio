@@ -6,17 +6,17 @@ import { MAX_QUEUED_PICTURES } from '../../../shared/brainstorm/limits'
 import { aPlayerUid, decodeValue } from '../../../shared/kernel/testing'
 import { BrainstormAnswer } from '../../../shared/types/brainstorm'
 import { installTelemetrySink } from '../../../test/telemetrySink'
+import type { WordsWriter } from '../../words/server/askWords'
 import { partRoutes } from './parts'
 import { BrainstormRepository } from './repository'
 import { brainstormRoutes } from './routes'
 import type { BrainstormApp } from './types'
-import type { WordsModel } from './wordsModel'
 
 /** brainstorming.md, Expanding a query and Words; blueprint A5. */
 
 const WEBBER = aPlayerUid('webber')
 
-const answer = (value: unknown) => ({ response: JSON.stringify(value), usage: { neurons: 4 } })
+const answer = (value: unknown) => JSON.stringify(value)
 const DIRECTIONS = answer({
   directions: ['broaden', 'stepBack', 'deepen', 'deepen'].map((kind, index) => ({
     kind,
@@ -37,13 +37,13 @@ const IDEAS = answer({
     picture: `A bread stall at dawn ${index}`,
   })),
 })
-const UNREADABLE = { response: 'no json', usage: { neurons: 1 } }
+const UNREADABLE = 'no json'
 
 let database: TestDatabase
 let counted: CountedDatabase
 let repository: BrainstormRepository
 let ids: number
-let model: { run: ReturnType<typeof vi.fn<WordsModel['run']>> } | null
+let writer: WordsWriter | null
 let mode: string
 let sink: ReturnType<typeof installTelemetrySink>
 let background: Promise<unknown>[]
@@ -53,7 +53,7 @@ const makeApp = () =>
   new Hono<BrainstormApp>()
     .use('/*', async (c, next) => {
       c.set('brainstormRepository', repository)
-      c.set('wordsModel', model)
+      c.set('wordsWriter', writer)
       c.set('now', () => new Date(Date.parse('2026-11-14T12:00:00.000Z') + ids * 1000))
       c.set('newId', () => `id-${String((ids += 1)).padStart(4, '0')}`)
       c.set('background', (task) => background.push(task))
@@ -88,11 +88,11 @@ const envOf = () => ({
   },
 })
 
-const answering = (...answers: unknown[]) => {
-  const run = vi.fn<WordsModel['run']>()
-  for (const each of answers) run.mockImplementationOnce(async () => each)
-  model = { run }
-  return run
+const answering = (...answers: string[]) => {
+  const write = vi.fn<WordsWriter['write']>()
+  for (const each of answers) write.mockResolvedValueOnce({ ok: true, value: each })
+  writer = { write }
+  return write
 }
 
 const start = async (app: ReturnType<typeof makeApp>) =>
@@ -115,7 +115,7 @@ beforeEach(async () => {
   counted = countingRounds(database)
   repository = new BrainstormRepository(counted.database)
   ids = 0
-  model = null
+  writer = null
   mode = 'production'
   sink = installTelemetrySink()
   background = []
@@ -161,7 +161,7 @@ describe('directions', () => {
   })
 
   it('fails the part with its code when the words do not read, and Retry writes it', async () => {
-    answering(UNREADABLE, UNREADABLE, UNREADABLE, DIRECTIONS)
+    answering(UNREADABLE, UNREADABLE, DIRECTIONS)
     const app = makeApp()
     const { rootQueryId } = await start(app)
     const failed = await post(app, `/queries/${rootQueryId}/directions`)
@@ -191,7 +191,7 @@ describe('directions', () => {
   })
 
   it('keeps the part done when `more` fails', async () => {
-    answering(DIRECTIONS, UNREADABLE, UNREADABLE, UNREADABLE)
+    answering(DIRECTIONS, UNREADABLE, UNREADABLE)
     const app = makeApp()
     const { rootQueryId } = await start(app)
     await post(app, `/queries/${rootQueryId}/directions`)
@@ -200,7 +200,7 @@ describe('directions', () => {
     expect([query?.directionsState, query?.directionsError]).toEqual(['done', 'wordsUnreadable'])
   })
 
-  it('refuses a production studio without Workers AI, failing the part (brainstorming.md, Words)', async () => {
+  it('refuses a production studio where nobody writes, failing the part (brainstorming.md, Words)', async () => {
     const app = makeApp()
     const { rootQueryId } = await start(app)
     const response = await post(app, `/queries/${rootQueryId}/directions`)
@@ -208,7 +208,7 @@ describe('directions', () => {
     expect(await response.json()).toMatchObject({ code: 'wordsNotConfigured' })
   })
 
-  it('writes fixed words in development, with no model', async () => {
+  it('writes fixed words in development, where nobody is asked', async () => {
     mode = 'development'
     const app = makeApp()
     const { rootQueryId } = await start(app)
@@ -343,7 +343,7 @@ describe('ideas', () => {
       ['Idea 1', 'idea'],
       ['Idea 2', 'idea'],
     ])
-    const prompt = run.mock.calls[1]?.[1].messages[1]?.content ?? ''
+    const prompt = run.mock.calls[1]?.[0].messages[1]?.content ?? ''
     expect(prompt).toContain(
       'Query: How can a high street live again?\nDirection: Direction 0: Where next 0?',
     )
@@ -371,7 +371,7 @@ describe('speed (brainstorming.md, Speed: choosing a direction to its directions
       await (await makeApp().request(`/queries/${queryId}`, {}, envOf())).json(),
     ).view
 
-  it('writes directions in six D1 rounds and answers them as the view reads them', async () => {
+  it('writes directions in four D1 rounds and answers them as the view reads them', async () => {
     answering(DIRECTIONS)
     const app = makeApp()
     const { rootQueryId } = await start(app)
@@ -380,9 +380,8 @@ describe('speed (brainstorming.md, Speed: choosing a direction to its directions
       BrainstormAnswer.directions,
       await (await post(app, `/queries/${rootQueryId}/directions`)).json(),
     )
-    // The query with its brainstorm; the tree; the claim; the words' call written down under the
-    // rate and the budget; the call set right; the directions written with their part settled.
-    expect(counted.rounds()).toBe(6)
+    // The query with its brainstorm; the tree; the claim; the directions written with their part settled.
+    expect(counted.rounds()).toBe(4)
     const { directions } = await viewOf(rootQueryId)
     expect(written.directions).toEqual(
       directions.map(({ ideas: _ideas, ...direction }) => direction),
@@ -417,9 +416,9 @@ describe('speed (brainstorming.md, Speed: choosing a direction to its directions
       BrainstormAnswer.pictures,
       await (await post(app, `/queries/${rootQueryId}/pictures`, { lens: 'deep' })).json(),
     )
-    // The query; the claim with the model, the room and the tree; the words' call written down; the
-    // call set right; the pictures with the model's registry; the jobs; the part settled.
-    expect(counted.rounds()).toBe(7)
+    // The query; the claim with the model, the room and the tree; the pictures with the model's registry; the jobs;
+    // the part settled.
+    expect(counted.rounds()).toBe(5)
     const { pictures } = await viewOf(rootQueryId)
     expect(written.pictures).toEqual(
       pictures.map((picture) => ({ ...picture, queuedAt: written.pictures[0]?.queuedAt })),

@@ -6,7 +6,7 @@ behaviour: words, pictures, speed, limits, states and the routes. Where the two 
 Brainstorming (`/brainstorm`, a global section of the studio) is a canvas for exploring a question.
 An operator types a research query; the studio writes four directions to take it, three idea cards
 per direction, and twelve pictures of possible solutions. Clicking a direction makes it the new base
-query, so a brainstorm grows as a tree the operator walks. The words come from Workers AI; the
+query, so a brainstorm grows as a tree the operator walks. The words come from Claude; the
 pictures come from the studio workers, so the GPUs that operators contribute do the expensive part.
 
 The sketches are mirrored in [`docs/diagrams/agents-exploration-view.md`](../../diagrams/agents-exploration-view.md):
@@ -109,16 +109,11 @@ solution pictures stay as they are, and the Gallery's pictures are its own (Webb
 - The names written before close the prompt, numbered, as names to avoid; "Taken angles, give none like them" in the
   middle of the prompt was ignored: in production 32 angles held 8 distinct names, each four times (18 November 2026).
 - A batch that repeats a taken name or names one angle twice does not read (`repeats a taken angle`, `names one angle
-  twice`), so it is asked again like any unreadable answer, then of the second model; names compare in lower case,
+  twice`), so it is asked again like any unreadable answer; names compare in lower case,
   letters and digits only.
 - The model now and then runs two angles together (`],"name":` for `]},{"name":`) or opens the next with a bracket
   (`],["name":`); the reader restores both before it decodes (`restoreRepeatedKeys`, `restoreObjectOpeners`).
-- Measured on the words bench (`--galleries`, 10 Galleries of four batches, 18 November 2026): every Gallery's names
-  are distinct; 31 of 40 batches read at the first attempt (the rest mostly wrote one angle), 1.4 to 4.3 s a call
-  (median 2.3 s), 11.8 neurons a call, so about 47 neurons for 32 angles. The second model read 15 of 16 batches at
-  3.7 to 8.5 s and 60 neurons a call. Mistral Small 3.1 (14 December 2026, 2 Galleries): every name distinct, 6 of 8
-  batches read at the first attempt, 7.4 to 14.2 s a call (median 8.9 s), 38.6 neurons a call, so about 154 neurons
-  for 32 angles.
+- How long eight angles take is not measured with Claude yet.
 - Every prompt follows the picture prompts' rules (Pictures: Prompts) and gets the picture style.
 - A failed call fails its part in place with **Retry**; the other parts are unaffected.
 
@@ -172,31 +167,25 @@ query shows it at once. The page asks for each part on its own, and shows each a
 
 ## Words
 
-The words are written by a language model on Workers AI, called by the studio Worker through its
-`AI` binding (production and preview only). The studio workers run no text-only model
-([language models](./models-and-profiles.md#language-models)).
+Claude writes every word of the studio, on the Claude plan of the studio's owner: Brainstorming's, the words of a casting
+([castings](../010-audition/castings.md)), Audition's "Other words" and the names of songs. The studio does not ask Claude
+itself. It puts a **task** down and tells Runa, the owner's assistant, who asks Claude on his own computer and brings the
+answer back. What was asked and answered can be read on the page of her plugin, Studio words.
 
-- **Model**: `@cf/mistralai/mistral-small-3.1-24b-instruct`, which does not think. Measured on 14 December 2026
-  with the studio's own prompts and reader (`apps/studio/scripts/brainstorm-words-bench/`): directions in 2.1 to
-  3.8 s (10 of 10 valid, 15.5 neurons a call), six picture prompts in 3.3 to 5.2 s (9 of 10 valid, 19.4 neurons),
-  three ideas in 3.7 to 4.9 s (4 of 5 valid, 20.4 neurons); 5 of 66 picture prompts invite lettering.
-- It replaced `@cf/qwen/qwen3-30b-a3b-fp8` (0.5 to 2.3 s, 4.6 to 7.4 neurons), which Workers AI deprecated on
-  20 November 2026 (error 5028). The same bench, the same day, ruled out the other current models:
-
-  | Model                       | Valid    | Median a call | Slowest | Neurons a call |
-  | --------------------------- | -------- | ------------- | ------- | -------------- |
-  | Mistral Small 3.1 (chosen)  | 23 of 25 | 2.4 to 4.3 s  | 5.2 s   | 15.5 to 20.4   |
-  | Gemma 4 26B, thinking off   | 24 of 25 | 5.3 to 6.8 s  | 37.9 s  | 8.3 to 10.1    |
-  | Llama 4 Scout               | 25 of 25 | 3.6 to 12.1 s | 16.5 s  | 15.9 to 25.5   |
-  | GLM 4.7 Flash, thinking off | 22 of 25 | 6.3 to 10.3 s | 41.3 s  | 5.9 to 11.0    |
-  | Granite 4.0 Micro           | 21 of 25 | 5.2 to 8.7 s  | 10.6 s  | 2.1 to 3.4     |
-
-  Gemma 4 and GLM 4.7 Flash think unless `chat_template_kwargs.enable_thinking` is false, and then spend every
-  token on it; Granite invites lettering in 12 of 54 picture prompts.
-
-- **Second model**: `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (1.9 to 5.1 s a call, every answer
-  valid), used when the first model's answer does not read twice in a row.
-- The Gallery adds a fourth call, `angles` (Gallery view).
+- **A task** is a row in `wordsTask`: what kind of words, what they are for, the messages, the longest answer and until when
+  somebody waits. It is put down before Runa hears of it, and is `waiting`, then `answered` or `refused`.
+- **Telling Runa**: one signed message (Standard Webhooks) to her relay (`RUNA_RELAY`, signed with
+  `RUNA_WEBHOOK_SECRET`). The relay keeps it until her computer has it. What the relay did not take is told again by
+  the clock, every five minutes, for as long as somebody waits.
+- **The answer** comes to `POST /api/v1/words/tasks/:id/answer` with the key of that task alone, which came in the message.
+  The key is made from the task's id and the secret, so it is stored nowhere. An answer is taken once.
+- **One round trip**: Runa asks Claude for everything that waits in one go. What belongs together is therefore ordered
+  together: the questions and ideas of a casting, or all its rewrites.
+- **Whose**: a plan is for its owner's own use, so only his tasks are put down. Anybody else is refused
+  (`wordsNotYours`); a song of theirs is named by its description.
+- **Somebody waits at a page** 90 seconds at most (`WORDS_WAIT_MS`, default), and a new song 20 (default). Past that, or
+  when the relay is away, the words are given up (`wordsAway`). A casting waits for as long as it takes.
+- Tasks are cleared after 30 days (default).
 - **Three calls**, each answering one JSON object: `directions` (four directions in the fixed order
   `broaden`, `stepBack`, `deepen`, `deepen`), `pictures` (six prompts for one lens) and `ideas`
   (three ideas for one direction, each with a picture prompt).
@@ -207,22 +196,13 @@ The words are written by a language model on Workers AI, called by the studio Wo
   A closing bracket the model dropped is restored first: the model now and then writes
   `"q"]}` for `"q"}]}`, two in ten directions answers before it was restored; the shape is still
   checked as strictly.
-  An answer that does not read is asked for again once, then once from the second model, then the
-  part fails (`wordsUnreadable`).
-- **Budget**: every call is written down before it goes out, with the most neurons it can spend, in one
-  statement with the look at the budget and the rate; calls asked for at once so count each other. Its
-  answer sets it right with the neurons Workers AI reports; a call that ran out of time keeps the most.
-  A day's calls (UTC) may spend 9,000 neurons, under the account's free 10,000 a day. Past it, a call is refused
-  (`wordsBudgetSpent`) until the next day, and the top bar says so. The free neurons are the account's, so Audition's
-  "Other words" and the names of songs are counted in the same sum and stop at the same line; a song is then named by
-  its description. An expansion (directions, two
-  lenses, four ideas) costs about 136 neurons, so the budget is about 66 expansions a day.
+  An answer that does not read is asked for once more, then the part fails (`wordsUnreadable`).
 - **Rate**: an operator may make 60 calls a minute; the next is refused (`wordsTooFast`).
-- **Development and tests** never call Workers AI: a local studio (`MODE=development`, no `AI`
-  binding) writes fixed words that name the query, and tests give the service a fake model.
-- A production studio without the binding refuses a call (`wordsNotConfigured`, logged `incident`).
-- Queries leave the studio for Workers AI, so the empty state says: "Leave out names and private
-  details: the words are written by a hosted model."
+- **Development** tells Runa nothing: a local studio (`MODE=development`, no `RUNA_RELAY`) writes fixed words that name the
+  query. A test has a Runa of its own (`src/test/worker/runa.ts`).
+- A production studio that does not know Runa refuses a call (`wordsNotConfigured`, logged `incident`).
+- Queries leave the studio for Runa and Anthropic, so the empty state says: "Leave out names and private details: the
+  words are written by a hosted model."
 
 ## Pictures
 
@@ -282,9 +262,9 @@ nothing else. They rest on these:
 
 - **Few round trips.** A part's route reads the query with its brainstorm in one statement, runs its
   other reads together (the claim, the tree the words are told about, the picture model and room), writes
-  the words' call down under its rate and budget, writes its rows and settles its part in one batch, and
+  the words' task down under its rate, writes its rows and settles its part in one batch, and
   answers from the rows it wrote. The directions wait on six D1 round trips of about 0.04 s, four of them
-  before the words model is called.
+  before the words are asked for.
   The page and the CLI read the view while the focus is being set, and show each part's answer at
   once instead of reading the view again. Every picture and queue read finds its rows through an
   index (migration 0083; `OWNED_BY`).
@@ -326,7 +306,7 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
   holds while both GPUs are free; when the RTX 4090 also serves other work (a local language model
   answering every few seconds), twelve pictures take 16.7 to 28.6 s.
 - Before the round trips were cut, choosing a direction took 2.3 to 8.6 s, of which the route spent
-  0.72 to 0.90 s before calling the words model.
+  0.72 to 0.90 s before asking for the words.
 - On the RTX 4090 a warm picture takes 0.92 to 1.35 s in the worker (median 0.99 s); the upload and
   completion that follow take 1.2 s, so a job takes about 2.2 s from offer to finish.
 - The first picture after the warm server starts takes 10.8 s (lazy weight load and GPU pipeline
@@ -368,9 +348,9 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
   resources?"
 - **No worker**: pictures queued for more than 20 s show "Waiting for a worker" once, above the
   grid.
-- **Budget spent**: the top bar shows "Today's words are used up; they return at midnight UTC", and
-  the canvas stays readable: stored queries, ideas and pictures still open.
-- **A refusal** names itself in place: `wordsBudgetSpent`, `wordsTooFast`, `wordsUnreadable`,
+- **No words**: when none come, the part fails in place with **Retry** and says that Claude writes them through Runa, whose
+  computer may be off. Stored queries, ideas and pictures still open.
+- **A refusal** names itself in place: `wordsAway`, `wordsNotYours`, `wordsTooFast`, `wordsUnreadable`,
   `wordsNotConfigured`, `pictureLimit`, `brainstormLimit`, `queryLimit`, `invalidQuery`.
 
 ## Accessibility
@@ -398,9 +378,9 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
 
 ## Observability
 
-- Every words call logs one `trace` (`studioBrainstorm`, "words written") with the call, the model,
-  its milliseconds, its neurons and whether it read; a failure logs `degraded` with the reason.
-- A refusal logs `trace` with its code; a production studio without the binding logs `incident`.
+- Words that somebody waited for log one `trace` (`words`, "words were asked") with the call, how it ended and its
+  milliseconds; one that did not read logs `degraded` with the reason. No text of a task reaches a log.
+- A refusal logs `trace` with its code; a production studio that does not know Runa logs `incident`.
 - Queued, superseded and retried pictures log `trace` with their count and model.
 - A Gallery batch logs `trace` ("angles written") with the angles it now holds, whether its takes were queued, and
   its milliseconds.
@@ -425,11 +405,9 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
 
 ## Decisions
 
-- **Words from Workers AI** (Webber, 2026-11-14). A brainstorm needs words within a second or two.
-  A model on the workers took 5 to 18 s a job and shares each worker's one job slot with the
-  pictures; Workers AI answers in about a second, adds no processor (Cloudflare already is one) and
-  no secret, and fits in the account's free daily neurons. The ban on text-only models on the
-  studio workers stands.
+- **Words from Claude, through Runa** (Webber, 2026-12-30). He wants the studio's words on his Claude plan: a task that a Runa
+  plugin picks up, with every point resolved in one round trip. It took the place of a small model on Workers AI, which
+  answered in seconds. The speed budgets above were set with that model, and Brainstorming is slower for it by his choice.
 - **Ideas are cards** (Webber, 2026-11-14): a title, two or three sentences and their own picture,
   with Save and Explore.
 - **Pictures on the workers only.** Twenty-four pictures an expansion would cost real money at a
@@ -446,5 +424,5 @@ klein 4B, two workers online (an RTX 4090 and a 16 GB card), 15 November 2026:
   card. A variant per worker gains too little to need the queue to choose a model per worker: on an
   RTX 4090, warm, FLUX.2 klein 4B in BF16 takes 1.97 to 2.10 s a picture and Q4_0 0.97 to 1.08 s,
   against 1.16 to 1.21 s for Q8_0 (15 November 2026).
-- **The defaults are confirmed** (Webber, 2026-11-15): the speed budgets, the words budget and rate,
+- **The defaults are confirmed** (Webber, 2026-11-15): the speed budgets, the rate of words,
   the picture styles, the limits, the sentences of the page, and access for every studio operator.

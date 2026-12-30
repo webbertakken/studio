@@ -17,7 +17,7 @@ type Props = {
   /** What is made of new words, and how long that takes. */
   readonly makes: { readonly what: string; readonly takes: string }
   readonly mayChoose: boolean
-  /** The words model is asked, or what is made of them. */
+  /** The writer is asked, or what is made of them. */
   readonly isAsking: boolean
   /** Changes words by a wish; null when that failed, which the page says. */
   readonly onChange: (from: SoundIdea, wish: string) => Promise<string | null>

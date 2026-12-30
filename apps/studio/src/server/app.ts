@@ -14,6 +14,7 @@ import sfxModule from '../modules/make/server/sfx/index'
 import { reviewRoutes } from '../modules/review/server/routes'
 import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
+import { wordsRoutes } from '../modules/words/server/routes'
 import { JWKS_PATH, moduleApi } from '../shared/apiPaths'
 import type { SignInMethods } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
@@ -65,6 +66,7 @@ export const createApp = () => {
   app.route('/', brainstormModule)
   app.route('/', libraryModule)
   app.route(moduleApi('audition'), auditionRoutes)
+  app.route(moduleApi('words'), wordsRoutes)
   app.route('/api/v1', publicApi())
 
   app.all('/api/*', (context) =>

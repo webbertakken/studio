@@ -126,7 +126,7 @@ const read = (answer: unknown): Result<readonly SoundIdea[], { readonly message:
   return Result.ok(ideas.map((one) => ({ name: one.name, prompt: SoundPrompt.tagged(one.prompt) })))
 }
 
-/** What a local studio answers, which has no words model. */
+/** What a local studio answers, which has nobody to ask. */
 const fixed = (from: SoundIdea): readonly SoundIdea[] =>
   Array.from({ length: TEN }, (_, index) => ({
     name: `Way ${index + 1}`,

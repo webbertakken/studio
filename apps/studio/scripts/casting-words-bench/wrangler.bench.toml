@@ -1,8 +1,0 @@
-# The casting words bench (README.md): a throwaway Worker that lends its Workers AI binding to run.ts.
-name = "casting-words-bench"
-main = "worker.ts"
-compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
-
-[ai]
-binding = "AI"

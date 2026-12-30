@@ -19,8 +19,8 @@ const briefOf = (since: Parameters<typeof MusicBrief.of>[2] = {}, place: object 
   if (brief === null) throw new Error('no music')
   return brief
 }
-/** What a words model answers: lines of text. */
-const answer = (...lines: readonly string[]) => ({ response: lines.join('\n') })
+/** What a writer answers: lines of text. */
+const answer = (...lines: readonly string[]) => lines.join('\n')
 const texts = (count: number, words: string) =>
   Array.from({ length: count }, (_, index) => `${words} ${index + 1}`)
 
@@ -110,7 +110,7 @@ describe('the writer of songs', () => {
   })
 })
 
-/** What the words model answered of a song that was to be slow and to begin softly (scripts/casting-words-bench). */
+/** What a small model answered of a song that was to be slow and to begin softly. */
 const OF_A_SONG = `1 | Slow, warm acoustic at 60 beats a minute | Slow, warm acoustic at 52 beats a minute, each chord held for two bars
 2 | A soft, dry guitar strums two chords close by | A soft, dry guitar, low and muffled, strums two chords close by, coming in one by one
 NAME: Pier Lights`
@@ -127,7 +127,7 @@ describe('a song written anew', () => {
       notes: [],
     }
 
-    const one = SongWriter.rewriting(briefOf(), heard).read({ response: OF_A_SONG })
+    const one = SongWriter.rewriting(briefOf(), heard).read(OF_A_SONG)
 
     expect(one.ok && SongPrompt.bare(one.value.prompt)).toBe(
       'Slow, warm acoustic at 52 beats a minute, each chord held for two bars, quiet and steady. A soft, dry guitar, low and muffled, strums two chords close by, coming in one by one in a small room, and a muted accordion holds chords further back.',

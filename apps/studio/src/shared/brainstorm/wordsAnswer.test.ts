@@ -6,7 +6,6 @@ import {
   restoreObjectOpeners,
   restoreRepeatedKeys,
   textOf,
-  usageOf,
 } from './wordsAnswer'
 
 const directions = (kinds = ['broaden', 'stepBack', 'deepen', 'deepen']) => ({
@@ -31,14 +30,9 @@ const ideas = (count = 3) => ({
 })
 
 describe('textOf', () => {
-  it('reads every answer shape Workers AI gives (blueprint A8)', () => {
-    expect(textOf({ response: 'hi' })).toBe('hi')
-    expect(textOf({ response: { a: 1 } })).toBe('{"a":1}')
-    expect(textOf({ choices: [{ message: { content: 'chat' } }] })).toBe('chat')
-    expect(
-      textOf({ output: [{ type: 'reasoning' }, { type: 'message', content: [{ text: 'out' }] }] }),
-    ).toBe('out')
-    expect(textOf({ nothing: true })).toBe('')
+  it('reads text, and nothing else', () => {
+    expect(textOf('hi')).toBe('hi')
+    expect(textOf({ a: 1 })).toBe('')
     expect(textOf(null)).toBe('')
   })
 })
@@ -100,19 +94,9 @@ describe('restoreClosers', () => {
   })
 })
 
-describe('usageOf', () => {
-  it('reads the neurons and tokens a call spent, zero for what is missing', () => {
-    expect(usageOf({ usage: { neurons: 4.5, prompt_tokens: 261, completion_tokens: 90 } })).toEqual(
-      { neurons: 4.5, promptTokens: 261, completionTokens: 90 },
-    )
-    expect(usageOf({})).toEqual({ neurons: 0, promptTokens: 0, completionTokens: 0 })
-    expect(usageOf({ usage: { neurons: -1 } }).neurons).toBe(0)
-  })
-})
-
 describe('readWordsAnswer', () => {
   it('reads four directions in the fixed order, trimmed (brainstorming.md, Words)', () => {
-    const read = readWordsAnswer({ call: 'directions' }, { response: JSON.stringify(directions()) })
+    const read = readWordsAnswer({ call: 'directions' }, JSON.stringify(directions()))
     expect(read.ok && read.value.call === 'directions' && read.value.directions[0]).toEqual({
       kind: 'broaden',
       title: 'Title 0',
@@ -124,25 +108,19 @@ describe('readWordsAnswer', () => {
     expect(
       readWordsAnswer(
         { call: 'directions' },
-        {
-          response: JSON.stringify(directions(['stepBack', 'broaden', 'deepen', 'deepen'])),
-        },
+        JSON.stringify(directions(['stepBack', 'broaden', 'deepen', 'deepen'])),
       ).ok,
     ).toBe(false)
     expect(
       readWordsAnswer(
         { call: 'directions' },
-        {
-          response: JSON.stringify(directions(['broaden', 'stepBack', 'deepen'])),
-        },
+        JSON.stringify(directions(['broaden', 'stepBack', 'deepen'])),
       ).ok,
     ).toBe(false)
     expect(
       readWordsAnswer(
         { call: 'directions' },
-        {
-          response: JSON.stringify(directions(['broaden', 'stepBack', 'deepen', 'sideways'])),
-        },
+        JSON.stringify(directions(['broaden', 'stepBack', 'deepen', 'sideways'])),
       ).ok,
     ).toBe(false)
   })
@@ -150,33 +128,28 @@ describe('readWordsAnswer', () => {
   it('refuses an empty string anywhere', () => {
     const answer = directions()
     answer.directions[2] = { kind: 'deepen', title: '  ', query: 'q' }
-    expect(readWordsAnswer({ call: 'directions' }, { response: JSON.stringify(answer) }).ok).toBe(
-      false,
-    )
+    expect(readWordsAnswer({ call: 'directions' }, JSON.stringify(answer)).ok).toBe(false)
   })
 
   it('reads exactly six pictures and refuses five or seven', () => {
+    expect(readWordsAnswer({ call: 'pictures', lens: 'wide' }, JSON.stringify(pictures())).ok).toBe(
+      true,
+    )
     expect(
-      readWordsAnswer({ call: 'pictures', lens: 'wide' }, { response: JSON.stringify(pictures()) })
-        .ok,
-    ).toBe(true)
-    expect(
-      readWordsAnswer({ call: 'pictures', lens: 'wide' }, { response: JSON.stringify(pictures(5)) })
-        .ok,
+      readWordsAnswer({ call: 'pictures', lens: 'wide' }, JSON.stringify(pictures(5))).ok,
     ).toBe(false)
     expect(
-      readWordsAnswer({ call: 'pictures', lens: 'wide' }, { response: JSON.stringify(pictures(7)) })
-        .ok,
+      readWordsAnswer({ call: 'pictures', lens: 'wide' }, JSON.stringify(pictures(7))).ok,
     ).toBe(false)
   })
 
   it('reads exactly three ideas and refuses two', () => {
-    expect(
-      readWordsAnswer({ call: 'ideas', direction: 'd' }, { response: JSON.stringify(ideas()) }).ok,
-    ).toBe(true)
-    expect(
-      readWordsAnswer({ call: 'ideas', direction: 'd' }, { response: JSON.stringify(ideas(2)) }).ok,
-    ).toBe(false)
+    expect(readWordsAnswer({ call: 'ideas', direction: 'd' }, JSON.stringify(ideas())).ok).toBe(
+      true,
+    )
+    expect(readWordsAnswer({ call: 'ideas', direction: 'd' }, JSON.stringify(ideas(2))).ok).toBe(
+      false,
+    )
   })
 
   it('reads exactly eight angles of exactly two prompts and refuses others (brainstorming.md, Gallery view)', () => {
@@ -186,27 +159,19 @@ describe('readWordsAnswer', () => {
         prompts: Array.from({ length: prompts }, (_, take) => `Scene ${take} of angle ${index}`),
       })),
     })
-    const read = readWordsAnswer(
-      { call: 'angles', taken: [] },
-      { response: JSON.stringify(angles()) },
-    )
+    const read = readWordsAnswer({ call: 'angles', taken: [] }, JSON.stringify(angles()))
     expect(read.ok && read.value.call === 'angles' ? read.value.angles[0] : null).toEqual({
       name: 'Angle 0',
       prompts: ['Scene 0 of angle 0', 'Scene 1 of angle 0'],
     })
     for (const wrong of [angles(7), angles(9), angles(8, 1), angles(8, 3)])
-      expect(
-        readWordsAnswer({ call: 'angles', taken: [] }, { response: JSON.stringify(wrong) }).ok,
-      ).toBe(false)
+      expect(readWordsAnswer({ call: 'angles', taken: [] }, JSON.stringify(wrong)).ok).toBe(false)
   })
 
   it('cuts each field to its length (blueprint A8)', () => {
     const long = pictures()
     long.pictures[0] = { direction: 'x'.repeat(100), prompt: 'y'.repeat(1000) }
-    const read = readWordsAnswer(
-      { call: 'pictures', lens: 'wide' },
-      { response: JSON.stringify(long) },
-    )
+    const read = readWordsAnswer({ call: 'pictures', lens: 'wide' }, JSON.stringify(long))
     expect(read.ok && read.value.call === 'pictures' && read.value.pictures[0]).toEqual({
       direction: 'x'.repeat(40),
       prompt: 'y'.repeat(400),
@@ -214,19 +179,14 @@ describe('readWordsAnswer', () => {
   })
 
   it('refuses an answer with no JSON object, naming why', () => {
-    const read = readWordsAnswer(
-      { call: 'ideas', direction: 'd' },
-      { response: 'I cannot help with that.' },
-    )
+    const read = readWordsAnswer({ call: 'ideas', direction: 'd' }, 'I cannot help with that.')
     expect(!read.ok && read.violation.message).toBe('no JSON object in the answer')
   })
 })
 
 describe('readWordsAnswer for the Gallery (brainstorming.md, Gallery view)', () => {
   const angle = (name: string) => ({ name, prompts: [`${name} one`, `${name} two`] })
-  const answerOf = (names: ReadonlyArray<string>) => ({
-    response: JSON.stringify({ angles: names.map(angle) }),
-  })
+  const answerOf = (names: ReadonlyArray<string>) => JSON.stringify({ angles: names.map(angle) })
   const EIGHT = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
 
   it('refuses angles that repeat a taken name, whatever its case and spacing', () => {

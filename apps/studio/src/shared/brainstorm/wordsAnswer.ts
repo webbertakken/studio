@@ -1,11 +1,11 @@
 /**
  * Reading a words answer strictly (docs/specs/015-studio/brainstorming.md, Words; blueprint A8):
- * the text of a Workers AI answer, the first JSON object in it, then the call's decoder. Every
+ * the first JSON object in the text of an answer, then the call's decoder. Every
  * string is trimmed and cut to its length; an answer of the wrong count, order or an empty string
  * does not read. The model's text is untrusted: it is only ever shown as text.
  */
 
-import { Codec, Json, Result, type Decoder, isPlainObject } from '../kernel'
+import { Codec, Json, Result, type Decoder } from '../kernel'
 import { DIRECTION_ORDER, type DirectionKind } from '../types/brainstorm'
 import { ANGLES_PER_CALL, IDEAS_PER_DIRECTION, PICTURES_PER_LENS, TAKES_PER_ANGLE } from './limits'
 import type { WordsCall, WordsRequest } from './prompts'
@@ -39,34 +39,8 @@ export type WordsAnswer =
   | { readonly call: 'ideas'; readonly ideas: ReadonlyArray<WrittenIdea> }
   | { readonly call: 'angles'; readonly angles: ReadonlyArray<WrittenAngle> }
 
-/**
- * The text a Workers AI model answered: `response` as a string (or an object, as JSON), else the
- * chat completion's `choices[0].message.content`, else the responses API's first message text.
- */
-export const textOf = (answer: unknown): string => {
-  if (!isPlainObject(answer)) return typeof answer === 'string' ? answer : ''
-  if (typeof answer.response === 'string') return answer.response
-  if (isPlainObject(answer.response)) return JSON.stringify(answer.response)
-  const choices = answer.choices
-  if (Array.isArray(choices)) {
-    const [first] = choices as unknown[]
-    if (
-      isPlainObject(first) &&
-      isPlainObject(first.message) &&
-      typeof first.message.content === 'string'
-    )
-      return first.message.content
-  }
-  const output = answer.output
-  if (Array.isArray(output)) {
-    for (const item of output as unknown[]) {
-      if (!isPlainObject(item) || item.type !== 'message' || !Array.isArray(item.content)) continue
-      const [content] = item.content as unknown[]
-      if (isPlainObject(content) && typeof content.text === 'string') return content.text
-    }
-  }
-  return ''
-}
+/** The text of an answer; anything but text reads as none. */
+export const textOf = (answer: unknown): string => (typeof answer === 'string' ? answer : '')
 
 const CLOSER_OF: Record<string, string> = { '{': '}', '[': ']' }
 
@@ -184,22 +158,6 @@ export const firstJsonObject = (text: string): unknown => {
     if (parsed.ok && parsed.value !== null) return parsed.value
   }
   return null
-}
-
-/** A count from a usage report: a finite, non-negative number, else 0. */
-const numberOf = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0
-
-/** The usage Workers AI reports with an answer; zero for anything it leaves out. */
-export const usageOf = (
-  answer: unknown,
-): { neurons: number; promptTokens: number; completionTokens: number } => {
-  const usage = isPlainObject(answer) && isPlainObject(answer.usage) ? answer.usage : {}
-  return {
-    neurons: numberOf(usage.neurons),
-    promptTokens: numberOf(usage.prompt_tokens),
-    completionTokens: numberOf(usage.completion_tokens),
-  }
 }
 
 /** A non-empty string, trimmed and cut to `max` characters. */

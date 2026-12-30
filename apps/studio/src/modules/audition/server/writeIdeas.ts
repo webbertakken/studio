@@ -7,15 +7,14 @@ import { THIRTY } from '../../../shared/audition/soundChoice'
 import { SoundNames } from '../../../shared/audition/soundNames'
 import { REFUSAL_STATUS } from '../../../shared/brainstorm/refusals'
 import { PlayerUid } from '../../../shared/kernel'
-import { AskWords, wordsDependenciesOf } from '../../brainstorm/server/askWords'
+import { AskWords, wordsDependenciesOf } from '../../words/server/askWords'
 
 /**
- * Ten other ideas for a moment (docs/specs/010-audition/audition.md, Sounds), from the words model Brainstorm asks. Its
- * calls are counted with Brainstorm's, and stop with them before the account's free neurons of the day are spent.
+ * Ten other ideas for a moment (docs/specs/010-audition/audition.md, Sounds), written by Claude as all words are.
  */
 
-/** Ten ideas of about 45 tokens each, with room; 600 to 1 600. */
-const TOKENS_MOST = 1_200
+/** Ten ideas of about 200 characters each, with room. */
+const CHARACTERS_MOST = 6_000
 
 /** So many names of what was made since the thirty go along, so that a long refinement asks no more than a short one. */
 const LATEST_NAMES = 60
@@ -43,13 +42,14 @@ export const writeIdeas = async (
   if (!uid.ok) return refuse(403, 'forbidden', 'No member asks')
   const words = wordsDependenciesOf(context.env)
   const written = await AskWords.ask(words, uid.value, {
-    call: 'sounds',
+    call: 'other sounds',
+    about: `${sheet.name}, ${moment.name}`,
     messages: OtherWords.messages(sheet, moment, {
       from,
       far,
       heard: heardOf(takes[id]),
     }),
-    maxTokens: TOKENS_MOST,
+    maxCharacters: CHARACTERS_MOST,
     read: OtherWords.read,
     fixed: () => OtherWords.fixed(from),
   })

@@ -60,13 +60,13 @@ describe('createBrainstormApi', () => {
   })
 
   it('throws a named refusal with its code (brainstorming.md, States and errors)', async () => {
-    respond(429, { error: "Today's words are used up", code: 'wordsBudgetSpent' })
+    respond(503, { error: 'No words came.', code: 'wordsAway' })
     const refused = await createBrainstormApi()
       .writeIdeas('d')
       .catch((error: unknown) => error)
     expect(refused).toBeInstanceOf(BrainstormRefusalError)
-    expect(refusalOf(refused)).toBe('wordsBudgetSpent')
-    expect((refused as Error).message).toBe("Today's words are used up")
+    expect(refusalOf(refused)).toBe('wordsAway')
+    expect((refused as Error).message).toBe('No words came.')
   })
 
   it('says in words that the studio is away (information-architecture.md, What a press does)', async () => {
@@ -81,7 +81,7 @@ describe('createBrainstormApi', () => {
   it('names the status of a refusal with no body', async () => {
     respond(503, undefined)
     const refused = await createBrainstormApi()
-      .budget()
+      .list()
       .catch((error: unknown) => error)
     expect((refused as Error).message).toBe('HTTP 503')
     expect(refusalOf(refused)).toBeNull()

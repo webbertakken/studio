@@ -57,8 +57,7 @@ const questions = (brief: MusicBrief): Asked<Listening> => ({
     'YES: Is it slow?',
     'NO: Is there a bright, hard drum?',
   ]),
-  maxTokens: 700,
-  temperature: Writing.FREE.questions,
+  maxCharacters: 4_200,
   read: Writing.listening({ label: 'SONG', yes: YES, no: NO, always: ALWAYS }),
   fixed: () => ({
     questions: Writing.numbered([
@@ -130,8 +129,7 @@ const ideas = (brief: MusicBrief): Asked<readonly SoundIdea[]> => {
       '',
       `${FORM} number | name | prompt. Write ${FIRST_IDEAS} lines.`,
     ]),
-    maxTokens: 1_100,
-    temperature: Writing.FREE.ideas,
+    maxCharacters: 6_600,
     read: Writing.ideas(FIRST_IDEAS, wordingOf(brief)),
     fixed: () =>
       Array.from({ length: FIRST_IDEAS }, (_, index) => ({
@@ -163,8 +161,7 @@ const rewriting = (brief: MusicBrief, heard: HeardIdea): Asked<SoundIdea> => ({
     '2 | A felt piano repeats two chords | A felt piano, low and muffled, repeats two deep chords',
     'NAME: Night Freight',
   ]),
-  maxTokens: 250,
-  temperature: Writing.FREE.rewriting,
+  maxCharacters: 1_500,
   read: Writing.mended(heard, { ...wordingOf(brief), most: WORDS_MOST }),
   fixed: () => ({
     name: heard.name,
@@ -185,8 +182,7 @@ const changing = (brief: MusicBrief, from: SoundIdea, wish: string): Asked<Sound
     '',
     `${FORM} 1 | name | prompt. Write one line.`,
   ]),
-  maxTokens: 350,
-  temperature: Writing.FREE.rewriting,
+  maxCharacters: 2_100,
   read: Writing.one(wordingOf(brief)),
   fixed: () => ({
     name: from.name,

@@ -15,7 +15,7 @@ const appRoot = resolve(import.meta.dirname, '../../..')
 export const TEST_ORIGIN = 'http://localhost:5400'
 export const OWNER_EMAIL = 'owner@studio.test'
 
-/** The deployed bindings Miniflare runs locally; the socket hub, Workers AI and mail are each test's own. */
+/** The deployed bindings Miniflare runs locally; the socket hub, Runa and mail are each test's own. */
 const {
   STUDIO_DB,
   STUDIO_ASSETS,

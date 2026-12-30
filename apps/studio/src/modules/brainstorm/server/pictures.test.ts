@@ -5,13 +5,13 @@ import { MAX_QUEUED_PICTURES } from '../../../shared/brainstorm/limits'
 import { aPlayerUid, decodeValue } from '../../../shared/kernel/testing'
 import { BrainstormAnswer } from '../../../shared/types/brainstorm'
 import { installTelemetrySink } from '../../../test/telemetrySink'
+import type { WordsWriter } from '../../words/server/askWords'
 import { partRoutes } from './parts'
 import { pictureJobOf, pictureRoutes } from './pictures'
 import { BrainstormRepository } from './repository'
 import { brainstormRoutes } from './routes'
 import type { StoredPicture } from './rows'
 import type { BrainstormApp } from './types'
-import type { WordsModel } from './wordsModel'
 
 /** brainstorming.md, Pictures and Expanding a query; blueprint A5 and A6. */
 
@@ -22,14 +22,14 @@ let database: TestDatabase
 let repository: BrainstormRepository
 let ids: number
 let objects: Map<string, Uint8Array>
-let model: WordsModel | null
+let writer: WordsWriter | null
 let sink: ReturnType<typeof installTelemetrySink>
 
 const makeApp = (uid = WEBBER) =>
   new Hono<BrainstormApp>()
     .use('/*', async (c, next) => {
       c.set('brainstormRepository', repository)
-      c.set('wordsModel', model)
+      c.set('wordsWriter', writer)
       c.set('now', () => new Date(Date.parse('2026-11-14T12:00:00.000Z') + ids * 1000))
       c.set('newId', () => `id-${String((ids += 1)).padStart(4, '0')}`)
       c.set('background', () => undefined)
@@ -123,7 +123,7 @@ beforeEach(async () => {
   repository = new BrainstormRepository(database)
   ids = 0
   objects = new Map()
-  model = null
+  writer = null
   sink = installTelemetrySink()
 })
 afterEach(() => sink.uninstall())
@@ -243,9 +243,9 @@ describe('superseding', () => {
 
 describe('idea pictures past the limit', () => {
   it('keeps the ideas and leaves their pictures unqueued, with Make picture (blueprint A5)', async () => {
-    const run = vi.fn<WordsModel['run']>()
-    const answer = (value: unknown) => ({ response: JSON.stringify(value) })
-    run.mockResolvedValueOnce(
+    const write = vi.fn<WordsWriter['write']>()
+    const answer = (value: unknown) => ({ ok: true as const, value: JSON.stringify(value) })
+    write.mockResolvedValueOnce(
       answer({
         directions: ['broaden', 'stepBack', 'deepen', 'deepen'].map((kind) => ({
           kind,
@@ -254,7 +254,7 @@ describe('idea pictures past the limit', () => {
         })),
       }),
     )
-    run.mockResolvedValueOnce(
+    write.mockResolvedValueOnce(
       answer({
         ideas: [0, 1, 2].map((index) => ({
           title: `Idea ${index}`,
@@ -263,7 +263,7 @@ describe('idea pictures past the limit', () => {
         })),
       }),
     )
-    model = { run }
+    writer = { write }
     const { app, brainstormId, rootQueryId } = await withPicture('queued')
     await repository.pictures.insertPictures(
       Array.from({ length: MAX_QUEUED_PICTURES - 2 }, (_, index) =>

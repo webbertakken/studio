@@ -70,7 +70,7 @@ describe('Gallery.run', () => {
   })
 
   it('stops at a refusal and names it, keeping what was written', async () => {
-    const refusal = new Error('wordsBudgetSpent')
+    const refusal = new Error('wordsAway')
     const api = apiAnswering(done(16), refusal)
     const onRefusal = vi.fn()
     const result = await Gallery.run(
