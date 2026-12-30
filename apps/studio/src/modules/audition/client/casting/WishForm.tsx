@@ -39,6 +39,8 @@ export const WishForm = (props: Props) => {
   const { field, text, onText, ready, hand, isRunning, asking, onWish, onGame } = props
   const [asked, setScope] = useState<Scope>('ten')
   const form = useRef<HTMLFormElement>(null)
+  /** Where the focus was before he came here; Escape gives it back. */
+  const cameFrom = useRef<HTMLElement>(null)
   const [isUsed, setUsed] = useState(false)
   const scope = asked === 'one' && hand === null ? 'ten' : asked
   const words = text.trim()
@@ -59,8 +61,13 @@ export const WishForm = (props: Props) => {
   }
   // The focus is followed as it moves, so that a press on a suggestion does not close what it belongs to.
   useEffect(() => {
-    const onFocus = ({ target }: FocusEvent) =>
-      setUsed(target instanceof Node && form.current?.contains(target) === true)
+    const isHere = (one: EventTarget | null) =>
+      one instanceof Node && form.current?.contains(one) === true
+    const onFocus = ({ target, relatedTarget }: FocusEvent) => {
+      setUsed(isHere(target))
+      if (isHere(target) && !isHere(relatedTarget))
+        cameFrom.current = relatedTarget instanceof HTMLElement ? relatedTarget : null
+    }
     const onBlur = ({ relatedTarget }: FocusEvent) => {
       if (relatedTarget === null) setUsed(false)
     }
@@ -76,6 +83,7 @@ export const WishForm = (props: Props) => {
     event.preventDefault()
     setUsed(false)
     field.current?.blur()
+    if (cameFrom.current?.isConnected) cameFrom.current.focus({ preventScroll: true })
   }
 
   return (

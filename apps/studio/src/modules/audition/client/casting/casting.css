@@ -18,6 +18,9 @@
 .row-done + .face-from {
   margin-left: 0;
 }
+.face-from i {
+  font-style: normal;
+}
 .face-film {
   height: var(--film);
 }
@@ -760,7 +763,7 @@
 .face-ways p {
   display: grid;
 }
-.face-ways span {
+.face-ways p span {
   overflow: hidden;
   color: var(--room-text-quiet);
   font-size: var(--text-label);
@@ -1018,7 +1021,7 @@
   .film-face .row-head {
     gap: 0 10px;
   }
-  .face-from span {
+  .face-from i {
     display: none;
   }
   .cast-panel > footer {
@@ -1071,6 +1074,10 @@
   }
 }
 @media (forced-colors: active) {
+  .audition input[type='range'] {
+    appearance: auto;
+    accent-color: auto;
+  }
   .aud-pad[data-hand] {
     outline: 2px solid Highlight;
   }
@@ -1103,5 +1110,7 @@
   }
   .ten .aud-pad-name {
     -webkit-line-clamp: 4;
+    overflow-wrap: anywhere;
+    hyphenate-limit-chars: 6 2 2;
   }
 }

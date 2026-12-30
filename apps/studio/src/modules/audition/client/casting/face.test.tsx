@@ -113,7 +113,7 @@ describe('where a casting stands', () => {
     'says plainly that it is at %o',
     (change, words) => {
       cast(change)
-      expect(screen.getByText(words)).toBeTruthy()
+      expect(document.querySelector('.cast-state')?.textContent).toMatch(words)
     },
   )
 

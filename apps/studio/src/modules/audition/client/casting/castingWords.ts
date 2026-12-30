@@ -83,7 +83,18 @@ const outcomeOf = (line: CastingLine): Outcome | null => {
   return null
 }
 
+/** What a screen reader is told as it changes: where a casting stands, never each sound that is made. */
+const newsOf = (line: CastingLine | null, before: number): string => {
+  if (line === null)
+    return before === 0 ? 'nothing to hear yet' : `${count(before, 'sound')} to hear`
+  const found =
+    line.shortlist.length === 0 ? '' : `, ${count(line.shortlist.length, 'sound')} to hear`
+  if (!isOver(line)) return `${line.waits ?? 'being cast'}${found}`
+  return `${outcomeOf(line)?.title ?? 'cast'}${found}`
+}
+
 export const CastingWords = {
+  newsOf,
   secondsWhole: SECONDS_WHOLE,
   about,
   count,

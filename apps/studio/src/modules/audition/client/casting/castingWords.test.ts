@@ -22,6 +22,18 @@ describe('how long a casting takes', () => {
   })
 })
 
+describe('what a screen reader is told', () => {
+  it('changes with what there is to hear, and not with each sound that is made', () => {
+    const making = (made: number) =>
+      castingLineOf({ state: 'making', says: `First pass: ${made} of 48 made`, shortlist: [] })
+    expect(CastingWords.newsOf(making(3), 30)).toBe('being cast')
+    expect(CastingWords.newsOf(making(4), 30)).toBe('being cast')
+    expect(CastingWords.newsOf(castingLineOf(), 0)).toBe('cast, 10 sounds to hear')
+    expect(CastingWords.newsOf(null, 30)).toBe('30 sounds to hear')
+    expect(CastingWords.newsOf(null, 0)).toBe('nothing to hear yet')
+  })
+})
+
 describe('what came of a casting', () => {
   const outcome = (change: Parameters<typeof castingLineOf>[0]) =>
     CastingWords.outcomeOf(castingLineOf(change))

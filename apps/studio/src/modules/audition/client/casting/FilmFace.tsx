@@ -290,7 +290,11 @@ const TitleRow = ({ face, moment }: Pick<Props, 'face' | 'moment'>) => {
           {...handsFree}
           onClick={face.openPanel.left}
         >
-          <ListMusic aria-hidden /> {line.made} made<span>, {line.shortlist.length} shown</span>
+          <ListMusic aria-hidden />{' '}
+          <span>
+            {line.made} made
+            <i>, {line.shortlist.length} shown</i>
+          </span>
           <kbd aria-hidden>M</kbd>
         </button>
       )}
@@ -332,9 +336,12 @@ const FirstSounds = (props: Pick<Props, 'face' | 'moment' | 'known' | 'isNarrow'
 }
 
 export const FilmFace = ({ face, moment, film, known, isNarrow, learn }: Props) => {
-  const { isAlone, opened } = face
+  const { desk, isAlone, opened } = face
   return (
     <section className="film-face" aria-label={moment.name} data-alone={isAlone || undefined}>
+      <output className="visually-hidden">
+        {moment.name}: {CastingWords.newsOf(face.line, desk.thirty().length)}
+      </output>
       <TitleRow face={face} moment={moment} />
       <div className="face-film">{film}</div>
       {isNarrow && opened === null ? (
