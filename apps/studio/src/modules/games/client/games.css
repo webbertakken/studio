@@ -496,12 +496,29 @@
   box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.12);
 }
 
+/* The dot is small, and the whole of its target takes the press. */
 .gm-option input {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: calc((22px - var(--target-min)) / 2) calc((18px - var(--target-min)) / 2);
+  border-radius: 50%;
+  appearance: none;
+  cursor: pointer;
+}
+
+.gm-option input::before {
+  content: '';
   width: 18px;
   height: 18px;
-  flex: none;
-  margin: 2px 0 0;
-  accent-color: var(--work-light);
+  border: 1.5px solid var(--room-text-quiet);
+  border-radius: 50%;
+}
+
+.gm-option input:checked::before {
+  border: 5.5px solid var(--work-light);
 }
 
 .gm-option span > span {

@@ -21,6 +21,11 @@ const signIn = async (request: APIRequestContext, email: string) => {
   expect((await request.post('/api/v1/development/sign-in', { data: { email } })).ok()).toBe(true)
 }
 
+/** Somebody to give a game to; whoever is in the team already stays there. */
+const invite = async (request: APIRequestContext, email: string) => {
+  await request.post('/api/v1/invites', { data: { email, role: 'member' } })
+}
+
 /** A house of its own for each run, so that runs never meet. */
 const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
   const name = `Harbour ${info.project.name} ${Date.now()}`
@@ -83,6 +88,9 @@ const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
 }
 
 test('a word goes in at a stop, and the rest follows by itself', async ({ page }, info) => {
+  await signIn(page.request, OWNER_EMAIL)
+  await invite(page.request, 'ada@studio.test')
+  await signIn(page.request, 'ada@studio.test')
   await signIn(page.request, OWNER_EMAIL)
   const house = await toldHouse(page.request, info)
   await page.goto('/games')
