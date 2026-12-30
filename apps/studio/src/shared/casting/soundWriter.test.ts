@@ -203,6 +203,19 @@ describe('an idea written anew', () => {
     ])
     expect(read(answer(`1a | Long knot | ${long}`)).ok).toBe(false)
   })
+
+  it('is left out when it is what it was, as the same words make the same take', () => {
+    const bare = { ...heard, prompt: 'A knot hits a plank.' }
+    const other = { ...bare, id: '1b' }
+    const { read: readBoth } = SoundWriter.rewriting(briefOf(), [bare, other])
+
+    const both = readBoth(
+      answer('1a | Knot | A knot hits a plank', '1b | Knot | A knot rolls on a plank'),
+    )
+
+    expect(both.ok && [...both.value.keys()]).toEqual(['1b'])
+    expect(readBoth(answer('1a | Wet knot | a knot, hits a plank.')).ok).toBe(false)
+  })
 })
 
 /** What the words model answered of an engine that idles, on 30 December 2026 (scripts/casting-words-bench). */
