@@ -28,6 +28,7 @@
 | `team`     | Members, invites, roles, agents, the audit log                       |
 | `apps`     | Connected app manifests, menu entries, session handoff, destinations |
 | `audition` | Games, their cue sheets, who may open them, takes and choices        |
+| `games`    | Houses and their keys, what a game tells of its work, words, access  |
 
 - Each module owns its routes, its tables and its client screens; modules talk through exported functions, not tables.
 - The shell owns navigation, the realtime socket, the scroll, toasts and the bug report.

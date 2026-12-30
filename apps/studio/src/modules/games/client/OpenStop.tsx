@@ -75,27 +75,42 @@ const REACH_WORDS = {
   line: 'For all from now on',
 } as const satisfies Record<Reach, string>
 
+/** What was typed at each stop and not said yet. */
+export type Drafts = Map<string, string>
+
 const Wish = ({
   line,
   isBusy,
+  drafts,
+  draftKey,
   onSay,
 }: {
   readonly line: Line
   readonly isBusy: boolean
-  readonly onSay: (words: string, reach: Reach) => Promise<boolean>
+  readonly drafts: Drafts
+  readonly draftKey: string
+  /** Says it, and calls back once it was heard. */
+  readonly onSay: (words: string, reach: Reach, heard: () => void) => void
 }) => {
-  const [words, setWords] = useState('')
+  const [words, setWords] = useState(drafts.get(draftKey) ?? '')
+  const keep = (typed: string) => {
+    drafts.set(draftKey, typed)
+    setWords(typed)
+  }
   const [reach, setReach] = useState<Reach>('item')
   const id = useId()
   const hasWords = words.trim() !== ''
-  const say = async () => {
-    if (await onSay(words.trim(), reach)) setWords('')
-  }
+  // What is typed on while it was on its way was not said, and stays.
+  const say = () =>
+    onSay(words.trim(), reach, () => {
+      if (drafts.get(draftKey) === words) drafts.delete(draftKey)
+      setWords((typed) => (typed === words ? '' : typed))
+    })
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        if (hasWords) void say()
+        if (hasWords) say()
       }}
     >
       <div className="composer gm-wish">
@@ -109,7 +124,7 @@ const Wish = ({
           maxLength={2000}
           placeholder="Or say what should differ"
           value={words}
-          onChange={(event) => setWords(event.target.value)}
+          onChange={(event) => keep(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
             event.preventDefault()
@@ -201,10 +216,21 @@ type Props = {
   readonly maySteer: boolean
   readonly now: Date
   readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl'>
+  readonly drafts: Drafts
   readonly onChanged: () => Promise<void>
 }
 
-export const OpenStop = ({ game, line, item, stop, maySteer, now, client, onChanged }: Props) => {
+export const OpenStop = ({
+  game,
+  line,
+  item,
+  stop,
+  maySteer,
+  now,
+  client,
+  drafts,
+  onChanged,
+}: Props) => {
   const result = item.results.find((one) => one.stop === stop)
   const places = result?.places ?? []
   const [placeId, setPlaceId] = useState<string | null>(null)
@@ -213,11 +239,11 @@ export const OpenStop = ({ game, line, item, stop, maySteer, now, client, onChan
   const place = places.find((one) => one.id === placeId) ?? places[0]
   const take = place?.takes.find((one) => one.id === picked && one.id !== place.stands)
   const urlOf = (file: string) => client.fileUrl(game, file)
-  const say = (word: NewWord) =>
-    settle(() => client.say({ game, line: line.id, item: item.id }, word))
-  const choose = async (placed: Place, chosen: Take) => {
-    if (await say({ kind: 'choice', stop, place: placed.id, take: chosen.id })) setPicked(null)
-  }
+  const say = (word: NewWord, heard: () => void) =>
+    void settle(() => client.say({ game, line: line.id, item: item.id }, word), heard)
+  const choose = (placed: Place, chosen: Take) =>
+    say({ kind: 'choice', stop, place: placed.id, take: chosen.id }, () => setPicked(null))
+  const draftKey = [game, line.id, item.id, stop].join('/')
   const stopName = line.stops.find((one) => one.id === stop)?.name ?? stop
 
   return (
@@ -246,7 +272,7 @@ export const OpenStop = ({ game, line, item, stop, maySteer, now, client, onChan
             take={take}
             line={line}
             isBusy={busy}
-            onUse={maySteer ? () => void choose(place, take) : undefined}
+            onUse={maySteer ? () => choose(place, take) : undefined}
           />
         ) : null}
         <SaidWords
@@ -259,8 +285,10 @@ export const OpenStop = ({ game, line, item, stop, maySteer, now, client, onChan
           <Wish
             line={line}
             isBusy={busy}
-            onSay={(words, reach) =>
-              say({ kind: 'wish', stop, words, reach, ...(place && { place: place.id }) })
+            drafts={drafts}
+            draftKey={draftKey}
+            onSay={(words, reach, heard) =>
+              say({ kind: 'wish', stop, words, reach, ...(place && { place: place.id }) }, heard)
             }
           />
         ) : null}

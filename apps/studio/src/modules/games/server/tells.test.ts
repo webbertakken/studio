@@ -80,6 +80,14 @@ describe('a tell', () => {
     expect(names).toEqual(['ferry'])
   })
 
+  it('names no line as the studio names its own', async () => {
+    const lines = [{ ...LINE, id: 'sound' }]
+    const answer = await games.byKey(key, 'PUT', '/tell/games', {
+      games: [harbourLights({ lines })],
+    })
+    expect(answer.status).toBe(400)
+  })
+
   it('is of a game and a line that the house told of', async () => {
     expect((await games.byKey(key, 'PUT', '/tell/elsewhere/items', {})).status).toBe(404)
     const answer = await games.byKey(key, 'PUT', '/tell/harbour-lights/items', {
@@ -99,26 +107,21 @@ describe('a tell', () => {
     await games.done(await games.tellItems(key, many))
     const { games: shown } = await games.board(owner)
     const line = shown[0]!.lines[0]!
-    expect([line.items.map((one) => one.id), line.older?.item]).toEqual([
-      ['view-14', 'view-12'],
-      'view-12',
-    ])
+    expect([line.items.map((one) => one.id), line.more]).toEqual([['view-14', 'view-12'], true])
 
-    const first = (await games.board(owner, `/${shown[0]!.id}`)).games[0]!.lines[0]!
-    const query = new URLSearchParams({ line: LINE.id, ...first.older })
-    const older = await games.call(`/${shown[0]!.id}/items?${query.toString()}`, owner)
-    const rest = await older.json<{ items: { id: string }[]; older: object | null }>()
-    const all = [...first.items, ...rest.items].map((one) => one.id)
-    expect(new Set(all).size).toBe(16)
-    expect([all.length, rest.older]).toEqual([16, null])
+    const { id } = shown[0]!
+    const lineOf = async (path: string) => (await games.board(owner, path)).games[0]!.lines[0]!
+    const idsOf = ({ items }: { items: { id: string }[] }) => items.map((one) => one.id)
+    const first = await lineOf(`/${id}`)
+    expect([first.items.length, first.more]).toEqual([12, true])
+    const all = await lineOf(`/${id}?pages=2`)
+    expect([new Set(idsOf(all)).size, all.more]).toEqual([16, false])
+    expect(await lineOf(`/${id}?pages=none`)).toEqual(first)
 
-    const named = await games.board(owner, `/${shown[0]!.id}?line=${LINE.id}&item=ferry`)
-    expect(named.games[0]!.lines[0]!.items.map((one) => one.id)).toContain('ferry')
-    expect(first.items.map((one) => one.id)).not.toContain('ferry')
-    const open = new URLSearchParams({ game: shown[0]!.id, line: LINE.id, item: 'ferry' })
-    const held = (await games.board(owner, `?${open.toString()}`)).games[0]!.lines[0]!.items
-    expect(held.map((one) => one.id)).toEqual(['view-14', 'view-12', 'ferry'])
-    expect((await games.call(`/${shown[0]!.id}/items?line=views`, owner)).status).toBe(400)
+    expect(idsOf(first)).not.toContain('ferry')
+    expect(idsOf(await lineOf(`/${id}?line=views&item=ferry`))).toContain('ferry')
+    const held = await lineOf(`?game=${id}&line=views&item=ferry`)
+    expect(idsOf(held)).toEqual(['view-14', 'view-12', 'ferry'])
 
     await games.done(
       await games.tellItems(
@@ -127,7 +130,7 @@ describe('a tell', () => {
         many.map((one) => one.id),
       ),
     )
-    expect((await games.board(owner)).games[0]!.lines[0]!.items).toHaveLength(1)
+    expect((await lineOf('')).items).toHaveLength(1)
   })
 
   it('leaves out an item that no longer reads, and says so in the log', async () => {

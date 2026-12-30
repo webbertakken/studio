@@ -11,9 +11,7 @@ import { refuse } from '../../../server/errors'
 import { parseBody } from '../../../server/shared/parseBody'
 import { FILE_NAME } from '../../../shared/audition/soundChoice'
 import {
-  type Board,
   filesAsked,
-  type GameCard,
   type Grant,
   grantAsked,
   newHouse,
@@ -24,15 +22,17 @@ import {
   wordEnded,
   wordHeld,
 } from '../../../shared/games/gamesApi'
-import { Doors, noSuchGame, type OpenedGame } from './doors'
+import { Games as Audition } from '../../audition/server/games'
+import { boardFor } from './board'
+import { Doors, noSuchGame } from './doors'
 import { ItemFiles } from './files'
-import { type HeardCard, heardCards } from './heardLines'
-import { type After, linesOf, type Shown, Tells } from './tells'
+import { Tells } from './tells'
 import { Words } from './words'
 
 /** How many of a line's items stand on the page of all games, and how many come at a time on a game's own (defaults). */
 const ON_THE_BOARD = 2
 const A_PAGE = 12
+const PAGES_MOST = 20
 
 const databaseOf = (env: Pick<StudioEnv, 'STUDIO_DB'>): Database =>
   database(retryableD1(env.STUDIO_DB))
@@ -82,14 +82,14 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
   })
   .put('/words/:word', async (context) => {
     const { db, house } = await houseOf(context)
-    const held = await parseBody(context.req.raw, wordHeld)
-    await Words.hold(db, house.id, context.req.param('word'), held, new Date())
+    const { lease, ...held } = await parseBody(context.req.raw, wordHeld)
+    await Words.hold(db, house.id, { id: context.req.param('word'), lease }, held, new Date())
     return context.body(null, 204)
   })
   .post('/words/:word/end', async (context) => {
     const { db, house } = await houseOf(context)
-    const ended = await parseBody(context.req.raw, wordEnded)
-    await Words.end(db, house.id, context.req.param('word'), ended, new Date())
+    const { lease, ...ended } = await parseBody(context.req.raw, wordEnded)
+    await Words.end(db, house.id, { id: context.req.param('word'), lease }, ended, new Date())
     return context.body(null, 204)
   })
 
@@ -104,89 +104,28 @@ const opened = async (context: PersonContext, need: Grant) => {
   return { db, caller, ...(await Doors.open(db, caller, id, need)) }
 }
 
-const cardsOf = (games: readonly OpenedGame[], shown: readonly Shown[]): readonly GameCard[] =>
-  games.map(({ row, may }) => ({
-    id: row.id,
-    name: row.name,
-    may,
-    agents: row.agents,
-    heardAt: row.toldAt.toISOString(),
-    lines: linesOf(row).map((line) => {
-      const found = shown.find((one) => one.gameId === row.id && one.line === line.id)
-      return {
-        ...line,
-        items: [...(found?.items ?? [])],
-        older: found?.older ?? null,
-        audition: null,
-      }
-    }),
-  }))
-
-/** The games with their sounds: a sheet goes with the game that names it, and one that no game names is a game itself. */
-const withHeard = (
-  cards: readonly GameCard[],
-  sheets: ReadonlyMap<string, string | null>,
-  heard: readonly HeardCard[],
-): GameCard[] => {
-  const named = new Set(sheets.values())
-  const alone = heard.filter(({ sheet, lines }) => lines.length > 0 && !named.has(sheet))
-  return [
-    ...cards.map((card) => {
-      const sheet = sheets.get(card.id) ?? null
-      const own = sheet === null ? undefined : heard.find((one) => one.sheet === sheet)
-      return own ? { ...card, lines: [...card.lines, ...own.lines] } : card
-    }),
-    ...alone.map(({ id, name, may, lines }) => ({
-      id,
-      name,
-      may,
-      agents: 0,
-      heardAt: null,
-      lines: [...lines],
-    })),
-  ]
-}
-
-const sheetsOf = (games: readonly OpenedGame[]): ReadonlyMap<string, string | null> =>
-  new Map(games.map(({ row }) => [row.id, row.sheet]))
-
-const linesAsked = (games: readonly OpenedGame[]) =>
-  games.flatMap(({ row }) => linesOf(row).map(({ id }) => ({ gameId: row.id, line: id })))
-
-/** The newest items of the games, and the one that stands open on the page. */
-const shownOf = async (
-  context: PersonContext,
-  db: Database,
-  games: readonly OpenedGame[],
-  most: number,
-): Promise<readonly Shown[]> => {
-  const { userId } = callerOf(context)
-  const newest = await Tells.newest(db, userId, linesAsked(games), { most })
-  const { game = context.req.param('game'), line, item } = context.req.query()
-  return game && line && item ? Tells.withItem(db, userId, newest, { game, line, item }) : newest
-}
-
-const pageAsked = z.object({
+const openItem = z.object({
+  game: z.string().max(64),
   line: z.string().max(64),
-  at: z.iso.datetime({ offset: true }),
   item: z.string().max(64),
 })
+const pages = z.coerce.number().int().min(1).max(PAGES_MOST).catch(1)
 
 const personRoutes = new Hono<CallerContext>()
   .use(resolveCaller)
   .get('/', async (context) => {
-    const [db, caller] = [databaseOf(context.env), callerOf(context)]
-    const games = await Doors.seen(db, caller)
-    const [shown, heard] = await Promise.all([
-      shownOf(context, db, games, ON_THE_BOARD),
-      heardCards(db, caller, { most: ON_THE_BOARD }),
-    ])
-    const cards = withHeard(cardsOf(games, shown), sheetsOf(games), heard)
-    return context.json({ games: cards } satisfies Board)
+    const open = openItem.safeParse(context.req.query()).data ?? null
+    const asked = { most: ON_THE_BOARD, open }
+    return context.json(await boardFor(databaseOf(context.env), callerOf(context), asked))
   })
   .get('/houses', async (context) => {
-    const items = await Doors.houses(databaseOf(context.env), callerOf(context))
-    return context.json({ items })
+    const [db, caller] = [databaseOf(context.env), callerOf(context)]
+    const items = await Doors.houses(db, caller)
+    const sheets = await Audition.openable(db, caller)
+    return context.json({
+      items,
+      sheets: sheets.map(({ id, name, houseId }) => ({ id, name, house: houseId })),
+    })
   })
   .post('/houses', async (context) => {
     const { name } = await parseBody(context.req.raw, newHouse)
@@ -214,34 +153,24 @@ const personRoutes = new Hono<CallerContext>()
     })
     return context.body(null, 204)
   })
-  .get('/:game', async (context) => {
-    const [db, caller] = [databaseOf(context.env), callerOf(context)]
-    const id = context.req.param('game')
-    // A sheet that no game names is a game by itself, under the id it has in Audition.
-    const alone = await heardCards(db, caller, { most: A_PAGE, only: (one) => one.id === id })
-    if (alone.length > 0)
-      return context.json({ games: withHeard([], new Map(), alone) } satisfies Board)
-    const { row, may } = await opened(context, 'looks')
-    const games = [{ row, may }]
-    const [shown, heard] = await Promise.all([
-      shownOf(context, db, games, A_PAGE),
-      heardCards(db, caller, {
-        most: A_PAGE,
-        only: (one) => row.sheet !== null && one.sheetId === row.sheet,
-      }),
-    ])
-    const cards = withHeard(cardsOf(games, shown), sheetsOf(games), heard)
-    return context.json({ games: cards } satisfies Board)
+  .put('/houses/:house/sheets/:sheet', async (context) => {
+    const db = databaseOf(context.env)
+    Doors.requireOwner(callerOf(context))
+    const { id } = await Doors.house(db, context.req.param('house'))
+    await Audition.tie(db, context.req.param('sheet'), id)
+    return context.body(null, 204)
   })
-  .get('/:game/items', async (context) => {
-    const { db, caller, row } = await opened(context, 'looks')
-    const asked = pageAsked.safeParse(context.req.query())
-    if (!asked.success) return refuse(400, 'bad_request', z.prettifyError(asked.error))
-    const { line, at, item } = asked.data
-    const after: After = { at: new Date(at), item }
-    const lines = [{ gameId: row.id, line }]
-    const [page] = await Tells.newest(db, caller.userId, lines, { most: A_PAGE, after })
-    return context.json({ items: page?.items ?? [], older: page?.older ?? null })
+  .delete('/houses/:house/sheets/:sheet', async (context) => {
+    Doors.requireOwner(callerOf(context))
+    await Audition.tie(databaseOf(context.env), context.req.param('sheet'), null)
+    return context.body(null, 204)
+  })
+  .get('/:game', async (context) => {
+    const only = context.req.param('game')
+    const query = context.req.query()
+    const open = openItem.safeParse({ ...query, game: only }).data ?? null
+    const asked = { only, most: A_PAGE * pages.parse(query['pages'] ?? 1), open }
+    return context.json(await boardFor(databaseOf(context.env), callerOf(context), asked))
   })
   .get('/:game/files/:file', async (context) => {
     const { row } = await opened(context, 'looks')

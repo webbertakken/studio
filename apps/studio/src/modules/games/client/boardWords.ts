@@ -18,6 +18,14 @@ export const since = (instant: string, now: Date): string => {
     : `since ${day.format(then)}`
 }
 
+/** Whether something is made for its sounds or its music now: the studio knows that itself, whoever is quiet. */
+const isSounding = ({ lines }: Pick<GameCard, 'lines'>): boolean =>
+  lines.some(
+    (line) =>
+      line.audition !== null &&
+      line.items.some((item) => item.results.some((one) => one.now !== undefined)),
+  )
+
 export const isHeard = ({ heardAt }: Pick<GameCard, 'heardAt'>, now: Date): boolean =>
   heardAt !== null && now.getTime() - Date.parse(heardAt) < SILENT_AFTER_MS
 
@@ -26,21 +34,27 @@ const NUMBERS = 'No One Two Three Four Five Six Seven Eight Nine Ten Eleven Twel
 const agents = (count: number): string =>
   `${NUMBERS[count] ?? count} ${count === 1 ? 'agent is' : 'agents are'}`
 
-export const atWork = (game: GameCard, now: Date): string => {
-  // Its sounds are the studio's own to know: nothing was ever to be heard from such a game.
-  if (game.agents === 0 && game.lines.every((line) => line.audition !== null)) return 'At rest'
-  if (!isHeard(game, now))
-    return game.heardAt === null
-      ? 'Nothing heard yet'
-      : `Last heard ${since(game.heardAt, now).slice(6)}`
-  return game.agents === 0 ? 'At rest' : `${agents(game.agents)} at it`
+/** What the head of a game says, and whether anything is made there now. */
+export const atWork = (
+  game: GameCard,
+  now: Date,
+): { readonly isBusy: boolean; readonly says: string } => {
+  if (isHeard(game, now) && game.agents > 0)
+    return { isBusy: true, says: `${agents(game.agents)} at it` }
+  if (isSounding(game)) return { isBusy: true, says: 'Its sounds are being made' }
+  const tellsNothing = game.lines.every((line) => line.audition !== null)
+  if (tellsNothing || isHeard(game, now)) return { isBusy: false, says: 'At rest' }
+  const says =
+    game.heardAt === null ? 'Nothing heard yet' : `Last heard ${since(game.heardAt, now).slice(6)}`
+  return { isBusy: false, says }
 }
 
 /** The sentence at the top of the page. */
 export const lead = (games: readonly GameCard[], now: Date): string => {
   const busy = games.filter((one) => isHeard(one, now) && one.agents > 0)
   const count = busy.reduce((sum, one) => sum + one.agents, 0)
-  if (count === 0) return 'Nobody is at work now.'
+  if (count === 0)
+    return games.some(isSounding) ? 'Sounds are being made.' : 'Nobody is at work now.'
   const at = busy.length === 1 ? `at ${busy[0]?.name}` : `at ${busy.length} games`
   return `${agents(count)} at work, ${at}.`
 }

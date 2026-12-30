@@ -30,6 +30,8 @@ export const auditionGame = sqliteTable(
     pushedAt: integer('pushedAt', { mode: 'timestamp_ms' }),
     /** When the game last took back what was settled; null while it never did. */
     pulledAt: integer('pulledAt', { mode: 'timestamp_ms' }),
+    /** The house of games that the owner tied this sheet to (docs/specs/011-games/games.md). */
+    houseId: text('houseId'),
   },
   (table) => [uniqueIndex('auditionGame_key_idx').on(table.keyHash)],
 )

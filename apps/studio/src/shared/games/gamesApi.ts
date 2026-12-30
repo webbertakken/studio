@@ -91,8 +91,11 @@ const follows = z.strictObject({
   seconds: z.number().int().min(1).max(2_592_000).optional(),
 })
 
+/** The lines of a game's sounds and music, which the studio tells itself: no game names a line of its own so. */
+export const HEARD_LINES = ['sound', 'music'] as const
+
 const line = z.strictObject({
-  id: slug,
+  id: slug.refine((id) => !HEARD_LINES.some((one) => one === id), 'is the studio’s own'),
   /** Left out where a game has one line. */
   name: words(60).optional(),
   stops: z
@@ -182,17 +185,14 @@ const item = z.object({
 })
 export type Item = z.infer<typeof item>
 
-/** Where the next older items begin. */
-const cursor = z.object({ at: z.string(), item: z.string() })
-export type Cursor = z.infer<typeof cursor>
-
 const shownLine = z.object({
   ...line.shape,
+  id: z.string(),
   items: z.array(item),
-  /** Behind what the older ones lie; null when these are all. */
-  older: cursor.nullable(),
-  /** Set for sounds and music: the game in Audition that keeps them, where they are heard and chosen. */
-  audition: z.object({ game: z.string(), more: z.boolean() }).nullable(),
+  /** Whether older ones lie behind these. */
+  more: z.boolean(),
+  /** Set for sounds and music: the game in Audition where they are heard and chosen. */
+  audition: z.string().nullable(),
 })
 export type ShownLine = z.infer<typeof shownLine>
 
@@ -208,10 +208,13 @@ export const gameCard = z.object({
 })
 export type GameCard = z.infer<typeof gameCard>
 
-export const board = z.object({ games: z.array(gameCard) })
+export const board = z.object({
+  games: z.array(gameCard),
+  /** Every game that is open to the reader, by name. */
+  names: z.array(z.object({ id: z.string(), name: z.string() })),
+})
 export type Board = z.infer<typeof board>
 
-export const olderItems = z.object({ items: z.array(item), older: cursor.nullable() })
 export const saidWord = z.object({ word })
 
 /** A word as the game's own keeper takes it. */
@@ -228,6 +231,8 @@ export const takenWord = z.object({
   reach: z.enum(REACHES),
   by: z.string(),
   saidAt: z.string(),
+  /** What holds the word and ends it, until its time runs out or somebody else takes it. */
+  lease: z.string(),
   until: z.string(),
 })
 export type TakenWord = z.infer<typeof takenWord>
@@ -241,8 +246,13 @@ export const takeAsked = z.strictObject({
   seconds: lease,
   games: z.array(slug).max(100),
 })
-export const wordHeld = z.strictObject({ by: holder, seconds: lease, says: words(240).optional() })
-export const wordEnded = z.strictObject({ plays: z.boolean(), says: words(400) })
+export const wordHeld = z.strictObject({
+  lease: z.uuid(),
+  by: holder,
+  seconds: lease,
+  says: words(240).optional(),
+})
+export const wordEnded = z.strictObject({ lease: z.uuid(), plays: z.boolean(), says: words(400) })
 
 export const house = z.object({
   id: z.string(),
@@ -260,7 +270,11 @@ export const house = z.object({
   ),
 })
 export type House = z.infer<typeof house>
-export const houses = z.object({ items: z.array(house) })
+/** A cue sheet in Audition, and the house that the owner tied it to. */
+const sheet = z.object({ id: z.string(), name: z.string(), house: z.string().nullable() })
+export type Sheet = z.infer<typeof sheet>
+
+export const houses = z.object({ items: z.array(house), sheets: z.array(sheet) })
 export const newHouse = z.strictObject({ name: words(60) })
 export const houseKey = z.object({ id: z.string(), key: z.string() })
 export const grantAsked = z.strictObject({ may: z.enum(GRANTS), game: z.string().nullable() })

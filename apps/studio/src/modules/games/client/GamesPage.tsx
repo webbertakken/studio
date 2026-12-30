@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { useNow } from '../../../client/time'
 import { Chip } from '../../../design/controls'
-import type { GameCard, ShownLine } from '../../../shared/games/gamesApi'
-import { isHeard, lead } from './boardWords'
+import type { GameCard } from '../../../shared/games/gamesApi'
+import { atWork, lead } from './boardWords'
 import { GameLines, type HeardPlace, type OpenedStop } from './GameLines'
 import type { GamesClient } from './gamesClient'
 
@@ -19,7 +19,7 @@ const newestOf = ({ lines }: GameCard): string =>
 
 /** Games that agents are at come first, then those with the newest work. */
 export const inOrder = (games: readonly GameCard[], now: Date): readonly GameCard[] => {
-  const busy = (game: GameCard) => Number(isHeard(game, now) && game.agents > 0)
+  const busy = (game: GameCard) => Number(atWork(game, now).isBusy)
   return games.toSorted((a, b) => busy(b) - busy(a) || newestOf(b).localeCompare(newestOf(a)))
 }
 
@@ -34,7 +34,7 @@ type Props = {
   readonly onShow: (game: string | null) => void
   readonly onOpen: (stop: OpenedStop | null) => void
   readonly onHear: (heard: HeardPlace) => void
-  readonly onOlder: (game: string, line: ShownLine) => void
+  readonly onOlder: () => void
   readonly onChanged: () => Promise<void>
   readonly now?: Date
 }
@@ -100,6 +100,8 @@ const Finder = ({ names, shown, onShow }: Pick<Props, 'names' | 'shown' | 'onSho
 
 export const GamesPage = ({ now: givenNow, ...props }: Props) => {
   const now = useNow(givenNow)
+  // What was typed and not said yet stays while other stops are looked at.
+  const [drafts] = useState(() => new Map<string, string>())
   const {
     games,
     names,
@@ -140,10 +142,11 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
           opened={opened}
           now={now}
           client={client}
+          drafts={drafts}
           onOpen={onOpen}
           onHear={onHear}
           onChanged={onChanged}
-          onMore={(line) => (shown === null ? onShow(game.id) : onOlder(game.id, line))}
+          onMore={() => (shown === null ? onShow(game.id) : onOlder())}
         />
       ))}
       {working.length === 0 ? (

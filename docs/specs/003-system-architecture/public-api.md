@@ -138,8 +138,8 @@ Everything the UI does goes through the public API, so agents and connected apps
 
 ## Private projects
 
-- `brainstorm` (Brainstorming's pictures), `_bench` (the benchmark's) and `audition` (sounds made for a game) are
-  private: a job there, its words and its files are its maker's alone. The maker is the member who queued it, their
+- `brainstorm` (Brainstorming's pictures), `_bench` (the benchmark's), `audition` (sounds made for a game) and `_games`
+  (what the games' agents show of their work) are private: a job there, its words and its files are its maker's alone. The maker is the member who queued it, their
   agents included, or the connected app whose token did; an app never reads a member's.
 - To everybody else, the owner included, its id answers as one that does not exist: reading, replacing, retrying,
   cancelling and resolving the job, reading its run, and uploading, listing or rolling back its file.

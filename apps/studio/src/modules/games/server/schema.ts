@@ -82,6 +82,8 @@ export const gameWord = sqliteTable(
     state: text('state').$type<WordState>().notNull(),
     heldBy: text('heldBy'),
     heldUntil: moment('heldUntil'),
+    /** Whose hold it is: made anew each time the word is taken. */
+    lease: text('lease'),
     says: text('says'),
     endedAt: moment('endedAt'),
   },

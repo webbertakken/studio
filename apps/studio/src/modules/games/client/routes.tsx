@@ -1,10 +1,9 @@
 import { createRoute, Link, notFound, useNavigate, useRouter } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
 import { z } from 'zod'
 import type { ApiResult } from '../../../client/api'
 import { studioRoute } from '../../../client/studioRoute'
 import { useRefresh } from '../../../client/useRefresh'
-import type { Board, ShownLine } from '../../../shared/games/gamesApi'
+import type { Board } from '../../../shared/games/gamesApi'
 import type { Role } from '../../../shared/roles'
 import { loadTeam } from '../../team/client/teamApi'
 import type { OpenedStop } from './GameLines'
@@ -17,85 +16,55 @@ import './games.css'
 
 /** How often a page asks what the agents did since (default). */
 const ASK_AGAIN_MS = 10_000
+/** The studio hands out no more pages than this. */
+const PAGES_MOST = 20
 
 const valueOf = <Value,>(answer: ApiResult<Value>): Value => {
   if (answer.ok) return answer.value
   throw answer.status === 404 ? notFound() : new Error(answer.error.error)
 }
 
-const openedStop = z.object({
+const asked = z.object({
   game: z.string().max(64).optional(),
   line: z.string().max(64).optional(),
   item: z.string().max(64).optional(),
   stop: z.string().max(64).optional(),
+  /** How many pages of older items stand on the page of a game. */
+  pages: z.number().int().min(1).max(PAGES_MOST).optional(),
 })
-type Asked = z.infer<typeof openedStop>
+type Asked = z.infer<typeof asked>
 
 /** What stands open as the page is read: the reading does not hang on it, so that opening a stop asks for nothing. */
 const askedIn = ({ search }: { readonly search: unknown }): Asked =>
-  openedStop.safeParse(search).data ?? {}
+  asked.safeParse(search).data ?? {}
 
 const openedOf = ({ game, line, item, stop }: Asked): OpenedStop | null =>
   game && line && item && stop ? { game, line, item, stop } : null
 
 type ScreenProps = {
   readonly board: Board
-  readonly names: Board
   readonly shown: string | null
   readonly asked: Asked
   readonly role: Role
 }
 
-/** The older items that were asked for on this page, by their line. */
-type Older = Readonly<Record<string, Pick<ShownLine, 'items' | 'older'>>>
-
-/** What the page read last goes before what it read of an item earlier; the newest stand first. */
-const withOlder = (board: Board, older: Older): Board['games'] =>
-  board.games.map((game) => ({
-    ...game,
-    lines: game.lines.map((line) => {
-      const added = older[line.id]
-      const items = new Map([...(added?.items ?? []), ...line.items].map((one) => [one.id, one]))
-      return {
-        ...line,
-        items: [...items.values()].toSorted((one, other) => other.at.localeCompare(one.at)),
-        older: added ? added.older : line.older,
-      }
-    }),
-  }))
-
-const Screen = ({ board, names, shown, asked, role }: ScreenProps) => {
+const Screen = ({ board, shown, asked: { pages, ...open }, role }: ScreenProps) => {
   const router = useRouter()
   const navigate = useNavigate()
-  const [older, setOlder] = useState<Older>({})
-  const asking = useRef(false)
   useRefresh(ASK_AGAIN_MS)
   const show = (game: string | null) =>
     void (game === null
       ? navigate({ to: '/games' })
       : navigate({ to: '/games/$game', params: { game } }))
-  const open = (stop: OpenedStop | null) =>
-    void navigate({ to: '.', search: stop ?? {}, replace: true, resetScroll: false })
-  const askOlder = async (game: string, line: ShownLine) => {
-    if (line.older === null || asking.current) return
-    asking.current = true
-    const answer = await gamesClient.older(game, { line: line.id, ...line.older })
-    asking.current = false
-    if (!answer.ok) return
-    setOlder((all) => ({
-      ...all,
-      [line.id]: {
-        items: [...(all[line.id]?.items ?? []), ...answer.value.items],
-        older: answer.value.older,
-      },
-    }))
-  }
+  /** Another address of the same page: what stands open, or how far back it goes. */
+  const change = (search: Asked) =>
+    void navigate({ to: '.', search, replace: true, resetScroll: false })
   return (
     <GamesPage
-      games={shown === null ? board.games : withOlder(board, older)}
-      names={names.games}
+      games={board.games}
+      names={board.names}
       shown={shown}
-      opened={openedOf(asked)}
+      opened={openedOf(open)}
       client={gamesClient}
       access={
         role === 'owner' ? (
@@ -105,7 +74,7 @@ const Screen = ({ board, names, shown, asked, role }: ScreenProps) => {
         ) : null
       }
       onShow={show}
-      onOpen={open}
+      onOpen={(stop) => change({ ...stop, pages })}
       onHear={({ game, tab, moment }) =>
         void navigate({
           to: '/audition/$game',
@@ -113,7 +82,7 @@ const Screen = ({ board, names, shown, asked, role }: ScreenProps) => {
           search: { tab, ...(moment !== undefined && { moment }) },
         })
       }
-      onOlder={(game, line) => void askOlder(game, line)}
+      onOlder={() => change({ ...open, pages: Math.min((pages ?? 1) + 1, PAGES_MOST) })}
       onChanged={() => router.invalidate()}
     />
   )
@@ -123,20 +92,12 @@ const allRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/games',
   staticData: { title: 'Games' },
-  validateSearch: openedStop,
+  validateSearch: asked,
   loader: async ({ location }) => valueOf(await gamesClient.board(askedIn(location))),
   component: function AllGames() {
     const board = allRoute.useLoaderData()
     const { me } = allRoute.useRouteContext()
-    return (
-      <Screen
-        board={board}
-        names={board}
-        shown={null}
-        asked={allRoute.useSearch()}
-        role={me.role}
-      />
-    )
+    return <Screen board={board} shown={null} asked={allRoute.useSearch()} role={me.role} />
   },
 })
 
@@ -144,27 +105,16 @@ const oneRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/games/$game',
   staticData: { title: 'Games' },
-  validateSearch: openedStop,
-  loader: async ({ params, location }) => {
-    const [game, every] = await Promise.all([
-      gamesClient.game(params.game, askedIn(location)),
-      gamesClient.board(),
-    ])
-    return { board: valueOf(game), names: valueOf(every) }
-  },
+  validateSearch: asked,
+  loaderDeps: ({ search }) => ({ pages: search.pages }),
+  loader: async ({ params, deps, location }) =>
+    valueOf(await gamesClient.game(params.game, { ...askedIn(location), ...deps })),
   component: function OneGame() {
-    const { board, names } = oneRoute.useLoaderData()
+    const board = oneRoute.useLoaderData()
     const { game } = oneRoute.useParams()
     const { me } = oneRoute.useRouteContext()
     return (
-      <Screen
-        key={game}
-        board={board}
-        names={names}
-        shown={game}
-        asked={oneRoute.useSearch()}
-        role={me.role}
-      />
+      <Screen key={game} board={board} shown={game} asked={oneRoute.useSearch()} role={me.role} />
     )
   },
 })
@@ -176,16 +126,17 @@ const accessRoute = createRoute({
   loader: async () => {
     const [houses, team] = await Promise.all([gamesClient.houses(), loadTeam()])
     return {
-      houses: valueOf(houses).items,
+      ...valueOf(houses),
       members: team.members.filter((one) => one.role !== 'owner'),
     }
   },
   component: function AccessScreen() {
-    const { houses, members } = accessRoute.useLoaderData()
+    const { items, sheets, members } = accessRoute.useLoaderData()
     const router = useRouter()
     return (
       <GiveAccess
-        houses={houses}
+        houses={items}
+        sheets={sheets}
         members={members}
         client={gamesClient}
         onChanged={() => router.invalidate()}
