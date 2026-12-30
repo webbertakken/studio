@@ -13,7 +13,7 @@ const QUESTIONS: readonly JudgeQuestion[] = [
   { id: 'near', ask: 'Is it close by?', wants: 'yes' },
   { id: 'voice', ask: 'Is there a voice?', wants: 'no' },
 ]
-const weights = JudgeWeights.of('harbour-judge', 'sound')
+const weights = JudgeWeights.of('counting-judge', 'sound')
 const FINE = { knock: 0.9, short: 0.9, near: 0.9, voice: 0.1 }
 
 const weigh = (takes: readonly HeardTake[], by: JudgeWeights = weights) =>
@@ -140,16 +140,27 @@ describe('the order of a hearing', () => {
   it('goes by fit before what is only well made: what misses the brief stands last', () => {
     const made = { ...heardTake('made', { ...FINE, knock: 0.1, short: 0.2 }), production: 9 }
 
-    const takes = weigh([made, heardTake('plain', FINE)])
+    expect(weigh([made, heardTake('plain', FINE)]).map(({ id }) => id)).toEqual(['plain', 'made'])
+  })
+})
 
-    expect(takes.map(({ id }) => id)).toEqual(['plain', 'made'])
-    expect(takes.map(({ isGoodEnough }) => isGoodEnough)).toEqual([true, false])
+describe('good enough', () => {
+  // 0.9 of its questions, 6 of 10 well made: the sum is 1.26 and twice the likeness.
+  const alike = (likeness: number | null) => weigh([{ ...heardTake('a', FINE), likeness }])[0]
+
+  it('is a line on the sum, not on the fit alone', () => {
+    expect(alike(0.11)?.isGoodEnough).toBe(true)
+    expect(alike(0.09)?.isGoodEnough).toBe(false)
+  })
+
+  it('is not told of a take that was not compared with what was asked', () => {
+    expect(alike(null)?.isGoodEnough).toBeNull()
   })
 })
 
 describe('the row of a judge', () => {
   it('weighs songs by how pleasant they are, and sounds by how well they are made', () => {
-    const [sound, song] = [weights, JudgeWeights.of('harbour-judge', 'music')]
+    const [sound, song] = [weights, JudgeWeights.of('counting-judge', 'music')]
 
     expect([sound.production, sound.enjoyment]).toEqual([0.06, 0])
     expect([song.production, song.enjoyment]).toEqual([0, 0.2])

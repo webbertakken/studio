@@ -16,7 +16,8 @@ export type WeighedTake = {
   readonly fit: number
   /** How well it meets the quarter of them it meets worst. */
   readonly weakest: number
-  readonly isGoodEnough: boolean
+  /** Whether its score is over the judge's line; null without likeness, as the line was measured with it. */
+  readonly isGoodEnough: boolean | null
   /** How well it meets each question, 0 to 1. */
   readonly met: Readonly<Record<string, number>>
 }
@@ -58,16 +59,17 @@ const weigh = (
       questions.map(({ id, wants }) => [id, metBy(wants, take.answers[id])]),
     )
     const fit = mean(Object.values(met))
+    const score =
+      weights.fit * fit +
+      weights.likeness * (take.likeness ?? 0) +
+      weights.production * take.production +
+      weights.enjoyment * take.enjoyment
     return {
       id: take.id,
-      score:
-        weights.fit * fit +
-        weights.likeness * (take.likeness ?? 0) +
-        weights.production * take.production +
-        weights.enjoyment * take.enjoyment,
+      score,
       fit,
       weakest: weakestOf(Object.values(met)),
-      isGoodEnough: fit >= weights.goodEnough,
+      isGoodEnough: take.likeness === null ? null : score >= weights.goodEnough,
       met,
     }
   })
@@ -77,6 +79,10 @@ const weigh = (
   )
 }
 
+/** From here on a question is met: the judge says rather what was wanted than the opposite. */
+const MET = 0.5
+const isMet = (met: number): boolean => met >= MET
+
 /** The questions a take meets best, and the one it meets worst, by id: why it stands where it stands. */
 const reasonsOf = ({ met }: Pick<WeighedTake, 'met'>) => {
   const sorted = Object.entries(met)
@@ -85,4 +91,4 @@ const reasonsOf = ({ met }: Pick<WeighedTake, 'met'>) => {
   return { best: sorted.slice(0, 2), worst: sorted.length > 2 ? (sorted.at(-1) ?? null) : null }
 }
 
-export const Weighing = { weigh, reasonsOf } as const
+export const Weighing = { weigh, reasonsOf, isMet } as const

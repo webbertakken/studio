@@ -167,7 +167,12 @@ describe('the verdict on songs', () => {
   const takes = CastingWork.takesOf(work.passes[0] ?? never()).map((id, index) => {
     const { id: _, ...heard } = heardTake(id, { q1: 0.7 + index / 100 })
     const print = printOf((at) => Math.round(127 * Math.sin((at + 1) * (index + 2) * 12.9898)))
-    return { id, idea: id.slice(0, 2), file: `${id}.mp3`, heard: { ...heard, print } }
+    return {
+      id,
+      idea: id.slice(0, 2),
+      file: `${id}.mp3`,
+      heard: { ...heard, likeness: 0.35, print },
+    }
   })
   const heard = {
     subject: 'music' as const,

@@ -89,6 +89,7 @@ const unjudged = (
 
 const UNJUDGED = 'nobody judged it'
 const REFUSED = 'it was turned down'
+const UNLIKE = 'not good enough: too little like what was asked, though it misses no question'
 
 const SUGGESTED_MOST = 4
 
@@ -148,7 +149,7 @@ const judged = (
   const held = contenders.filter(({ file }) => pooled.has(file)).slice(0, most)
   const isRefused = ({ file }: { readonly file: string }) =>
     refused?.has(file) === true && !pooled.has(file)
-  const good = contenders.filter((take) => take.isGoodEnough && !isRefused(take))
+  const good = contenders.filter((take) => take.isGoodEnough === true && !isRefused(take))
   const { chosen, left } = Differing.choose(good, {
     most,
     tooAlike: weights.tooAlike,
@@ -161,11 +162,11 @@ const judged = (
   const isIn = new Set(chosen)
   const whyLeft = (take: (typeof contenders)[number]): string => {
     if (isRefused(take)) return REFUSED
-    const worst = Object.entries(take.met).toSorted(([, one], [, other]) => one - other)[0]?.[0]
-    const missed = askOf(worst ?? null)
+    const [worst] = Object.entries(take.met).toSorted(([, one], [, other]) => one - other)
+    const missed = worst === undefined || Weighing.isMet(worst[1]) ? null : askOf(worst[0])
     return (
       left.get(take.id) ??
-      `not good enough${missed === null ? '' : `, least of all at: ${inWords(missed)}`}`
+      (missed === null ? UNLIKE : `not good enough, least of all at: ${inWords(missed)}`)
     )
   }
   return {
@@ -216,7 +217,7 @@ const BARE = { sound: SoundPrompt.bare, music: SongPrompt.bare } as const
 
 /** The ideas that are written anew: the best ones, and the best by their weakest questions, none of them twice. */
 const goingOn = (
-  { subject, work, takes, weights }: Heard,
+  { subject, work, takes }: Heard,
   weighed: readonly WeighedTake[],
 ): readonly HeardIdea[] => {
   const ideas = work.passes.flatMap((pass) => pass.ideas)
@@ -248,12 +249,16 @@ const goingOn = (
       ...one,
       mean: mean(own.map((take) => take.met[one.id] ?? 0)),
     }))
+    const worst = Math.min(...met.map((one) => one.mean))
+    // The one it meets worst is always to repair, so that the writer has something to change.
+    const isToRepair = (one: { readonly mean: number }) =>
+      !Weighing.isMet(one.mean) || one.mean === worst
     return {
       id: idea.id,
       name: idea.name,
       prompt: BARE[subject](idea.prompt),
-      keep: met.filter((one) => one.mean >= weights.goodEnough).map(inWords),
-      repair: met.filter((one) => one.mean < weights.goodEnough).map(inWords),
+      keep: met.filter((one) => !isToRepair(one)).map(inWords),
+      repair: met.filter((one) => isToRepair(one)).map(inWords),
       notes: [...new Set(own.flatMap(({ id }) => said.get(id) ?? []))].slice(0, 3),
     }
   })

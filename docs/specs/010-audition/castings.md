@@ -41,7 +41,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 | 7. Pass three | Only when fewer than ten good ones that differ stand on the shortlist                            | at most 16  |
 | 8. Shortlist  | Chosen as a set that differs                                                                     | 10          |
 
-- **Good enough** is a fit above the line that the benchmark set for the judge. The page never fills up with what is not:
+- **Good enough** is a score above the line that the benchmark set for the judge, and the score is more than the fit: it
+  holds how much a take sounds like what was asked as well. The page never fills up with what is not:
   "7 were good enough" is an honest shortlist, and says what to ask for next.
 - The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
   notes. It answers one new whole prompt, no longer than the last.

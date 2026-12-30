@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { drawn } from '../listening/drawn.fixture'
 import { JudgeWeights } from '../listening/judgeWeights'
 import { heardTake, printOf } from '../types/hearing.fixture'
 import { CastingVerdict, type StandingTake } from './castingVerdict'
@@ -36,7 +37,7 @@ const take = (
     id,
     idea: id.split('-')[0] ?? '',
     file: `${id}.wav`,
-    heard: { ...heard, change, print: printFor((made += 1)) },
+    heard: { ...heard, likeness: 0.3, change, print: printFor((made += 1)) },
   }
 }
 const all = (work = eight, fits: (id: string) => number = () => 0.9) =>
@@ -73,6 +74,16 @@ describe('the first shortlist', () => {
 
     expect(result.shortlist.map((one) => one.take.slice(0, 2))).toEqual(['1a', '1a'])
     expect(result.left['1b-1']).toMatch(/^not good enough, least of all at: Is it (dry|heavy)\?$/)
+  })
+
+  it('says of one that meets every question and is still too little that it is unlike what was asked', () => {
+    const one = take('1a-1', 0.8)
+    const unlike = { ...one, heard: one.heard && { ...one.heard, likeness: 0.05 } }
+
+    const { result } = CastingVerdict.afterHearing(heard([unlike]), none)
+
+    expect(result).toMatchObject({ shortlist: [], good: 0 })
+    expect(result.left['1a-1']).toMatch(/^not good enough: too little like what was asked/)
   })
 
   it('keeps what a person put in the pool, however it was judged', () => {
@@ -156,6 +167,50 @@ describe('what goes on', () => {
         .map((one) => one.id)
         .toSorted(),
     ).toEqual(['2a', '2b'])
+  })
+})
+
+/**
+ * What the counting judge gave sounds that were made for their brief: over 29 briefs their scores lay round 1.467, a
+ * brief 0.062 beside that and a take 0.068 beside its brief. The line of good enough lies in the middle of them.
+ */
+describe('a casting of fair takes', () => {
+  const [FAIR, OF_A_BRIEF, OF_A_TAKE] = [1.467, 0.062, 0.068]
+  const weights = JudgeWeights.of('counting-judge', 'sound')
+
+  const cast = (seed: number, brief: number) => {
+    const draw = drawn(seed)
+    const beside = () => Array.from({ length: 12 }, draw).reduce((sum, one) => sum + one, 0) - 6
+    const fair = (work: typeof eight) =>
+      CastingWork.takesOf(CastingWork.passOf(work) ?? never()).map((id) => {
+        const one = take(id, 0.6)
+        const { likeness: _, ...said } = one.heard ?? never()
+        const wanted = FAIR + brief * OF_A_BRIEF + beside() * OF_A_TAKE
+        const fit = (0.6 + 0.6 + 0.9) / 3
+        const likeness = (wanted - fit - weights.production * said.production) / weights.likeness
+        return { ...one, heard: { ...said, likeness } }
+      })
+    const before = fair(eight)
+    const first = CastingVerdict.afterHearing({ ...heard(before), weights }, none)
+    const anew = CastingWork.begin(
+      eight,
+      'sound',
+      first.goOn.map(({ id, name }) => idea(name, id)),
+    )
+    return CastingVerdict.afterHearing(
+      { ...heard([...before, ...fair(anew)], anew), weights },
+      first.result,
+    )
+  }
+
+  it.each([
+    ['whose brief is as others are', 0],
+    ['whose brief the judge gives less than most', -1],
+  ])('fills its ten in two passes and asks for no third, %s', (_, brief) => {
+    const casts = Array.from({ length: 20 }, (_unused, seed) => cast(seed, brief))
+
+    expect(casts.filter(({ result }) => result.shortlist.length < 10)).toEqual([])
+    expect(casts.filter(({ goOn }) => goOn.length > 0)).toEqual([])
   })
 })
 

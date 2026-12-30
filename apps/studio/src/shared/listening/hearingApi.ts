@@ -66,7 +66,7 @@ export const decodeHearingView: Decoder<HearingView> = Codec.object({
       score: Codec.number,
       fit: Codec.number,
       weakest: Codec.number,
-      isGoodEnough: Codec.boolean,
+      isGoodEnough: Codec.nullable(Codec.boolean),
       met: Codec.record(Codec.number),
     }),
   ),

@@ -79,7 +79,7 @@ export const heardByNobody = async (task: unknown): Promise<unknown> => {
       return {
         id,
         answers,
-        likeness: captions.length === 0 ? null : shareOf('likeness', bytes),
+        likeness: captions.length === 0 ? null : 0.15 + 0.3 * shareOf('likeness', bytes),
         production: 4 + 4 * shareOf('production', bytes),
         enjoyment: 4 + 4 * shareOf('enjoyment', bytes),
         print: printOf(bytes),

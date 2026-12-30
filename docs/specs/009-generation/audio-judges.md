@@ -102,16 +102,21 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
   can be compared by it. For a sound: `fit + 2 x likeness + 0.06 x production`. For a song:
   `fit + 2 x likeness + 0.2 x enjoyment`.
 - The weights come from the benchmark, and stand in one table by the judge they were measured with and what it hears
-  (`judgeWeights.ts`); a judge nobody has measured is weighed by the same sum.
-- **Production is no floor.** To drop the worst fifth by it took a sound he had picked as often as one he had left, so
-  it only weighs in the sum.
-- **Close scores are a tie.** A take nearer to the first of a tie than the judge's own wobble stands as its equal.
+  (`judgeWeights.ts`). A judge nobody has measured is weighed as the default is, which is a guess.
+- **Good enough is a line on the sum**: 1.46 for a sound, 2.49 for a song. For sounds it is a weak one: it keeps 59 of 100
+  takes made for a brief, and turns away 76 of 100 others. Without captions there is no likeness, so nobody says then
+  which takes are good enough.
+- **Production is no floor.** To drop the worst fifth by it cost 13 points on the right place (2 to 25), so it only
+  weighs in the sum. What is silent, clipped, cut or static is turned away by plain measuring all the same.
+- **Close scores are a tie.** A take nearer to the first of a tie than the judge's wobble, 0.03, stands as its equal: of
+  such a pair the higher one is the better about 60 times in 100.
 
 ## A set that differs
 
 - A shortlist is chosen as a set: the next take is the best one less its likeness to the nearest that is in
   (`0.7 x score - 0.3 x likeness`), by the takes' prints; at most two from one idea.
-- Two takes are **too alike** when their prints are nearer than two tries of the same words usually are.
+- Two takes are **too alike** when their prints are nearer than two tries of the same words usually are: from 0.95 on, as
+  measured for sounds. For songs that is not measured, and the same line stands.
 
 ## The judges
 
