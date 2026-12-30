@@ -31,11 +31,19 @@ const AUDITION_PRIVATE_ASSETS: PrivateAssetPolicy = {
   publicTypePrefixes: [],
 }
 
-/** Every private-asset policy the studio enforces: the bench's, Brainstorming's and Audition's. */
+/** Where the benchmark of the judges lies: its own routes read it, the cases and takes to the owner alone. */
+export const JUDGE_BENCHMARK_FOLDER = '_judge-benchmark'
+const JUDGE_BENCHMARK_PRIVATE_ASSETS: PrivateAssetPolicy = {
+  keyPrefix: JUDGE_BENCHMARK_FOLDER,
+  publicTypePrefixes: [],
+}
+
+/** Every private-asset policy the studio enforces. */
 export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   ...SOURCE_POLICIES,
   BRAINSTORM_PRIVATE_ASSETS,
   AUDITION_PRIVATE_ASSETS,
+  JUDGE_BENCHMARK_PRIVATE_ASSETS,
 ]
 
 /** Whether `project`'s jobs and files belong to their maker alone (public-api.md, Private projects). */

@@ -10,6 +10,7 @@ import { assetDownloadRoutes, storageRoutes } from '../../../server/storage'
 import { clientLogRoutes } from './routes/clientLog'
 import { favouriteRoutes } from './routes/favourites'
 import { hearingInputRoutes, hearingRoutes } from './routes/hearings'
+import { judgeBenchmarkRoutes } from './routes/judgeBenchmark'
 import { logsRoutes } from './routes/logs'
 import { modelConversionRoutes } from './routes/modelConversions'
 import { modelParameterRoutes } from './routes/modelParameters'
@@ -52,5 +53,6 @@ export default studioModule<GraphicsApp>({
         .route('/', workerAdminRoutes)
         .route('/', storageRoutes),
   },
-  routes: (api) => api.route('/', favouriteRoutes).route('/', hearingRoutes),
+  routes: (api) =>
+    api.route('/', favouriteRoutes).route('/', hearingRoutes).route('/', judgeBenchmarkRoutes),
 })

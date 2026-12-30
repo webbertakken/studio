@@ -135,7 +135,12 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
   4. **What people rated**: public sets whose licence allows the use.
 - A judge must beat the simple rivals (length, loudness, brightness, chance) or it has shown nothing.
 - The parts are never added into one number: a judge could hide deafness behind good taste.
-- The matter is private and stands outside this repository; its results are pushed to the studio by its command.
+- The matter is private and stands outside this repository. The agent of the studio's owner brings it in with
+  `yarn studio benchmark push <folder>`: `results.json`, whose shape is `shared/listening/judgeBenchmark.ts`, and
+  `audio/`, each take named by its bytes. Takes that are here already are not sent again, and a benchmark takes the place
+  of the one before only once all its takes are here.
+- It lies under `_judge-benchmark/`, which no public route reads. `GET /generation/judge-benchmark` answers a member the
+  numbers. Its cases (`…/cases/:test`) and takes (`…/takes/:file`) answer the owner and their agents alone.
 - `yarn judge-bench` in `apps/studio` has a worker's judges hear the matter, take by take, and goes on where it stopped;
   `score` measures, `notes` tests a judge's words, and `results` writes `results.json` with the schema to check it by.
 - One case in five is kept aside, by its id alone: the way of asking and the weights are chosen on those, and the scores
