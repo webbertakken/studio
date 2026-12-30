@@ -148,6 +148,12 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - `GET …/refusals`; `PUT` and `DELETE …/refusals/:moment/:file`, with `{ "why": "wrong" | "ugly" | "tiring" | "alike" }`.
 - `POST …/sounds/:moment/words` and `POST …/songs/:moment/words` answer a prompt changed by a wish, and make nothing.
 - `POST …/castings/:id/takes/:take/rescue` brings back a take that was left out.
-- An agent does all of it with `yarn studio audition cast|castings|wish|words <game> …`, by its person's access.
+- An agent does all of it with `yarn studio audition games|cast|castings|show|stop|wish|refuse|rescue|words …`, by its
+  person's access. A game is named by its name or how its id begins, a casting by its moment or how its id begins, and a
+  sound or a song by its name or how its file begins.
+- `cast` and `castings` with `--wait` end when all are done, and say on the way what changed. After the time they were
+  given they end as well, with an error that names what is still open.
+- How a game goes from its sheet to the files in it stands in
+  [Casting sounds and songs](../../instructions/casting-sounds-and-songs.md).
 - `yarn studio judge --for sound|music --brief <file> <audio>…` has any files heard, for work outside Audition.
 - Access, privacy and the queue's silence about a private game are Audition's.

@@ -18,6 +18,8 @@ export type CommandContext = {
   readonly fetchImpl: typeof fetch
   /** Prints a line at once (for progress that cannot wait for the result). */
   readonly say: (line: string) => void
+  /** Lets so many milliseconds pass between two looks; a test shortens it. */
+  readonly pause?: (milliseconds: number) => Promise<void>
   /** Opens a link in the browser; false when none could be opened. */
   readonly openBrowser: (url: string) => Promise<boolean>
 }
