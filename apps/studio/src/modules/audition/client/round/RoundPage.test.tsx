@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { OpenGame, Standing } from '../../../../shared/audition/auditionApi'
 import { docks, lamp, readSheet } from '../../../../shared/audition/harbourLights.fixture'
 import type { AuditionClient } from '../auditionClient'
+import { castingCallsOf } from '../casting/castingCalls.fixture'
 import { SoundsPage } from '../SoundsPage'
 
 const evening = {
@@ -56,9 +57,14 @@ const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: s
       game={game}
       sheet={sheet}
       moment="lamp.lit"
+      castings={[]}
+      hasJudge
       round={at}
       client={
-        { fileUrl: (_: string, name: string) => `/files/${name}` } as unknown as AuditionClient
+        {
+          fileUrl: (_: string, name: string) => `/files/${name}`,
+          castings: () => castingCallsOf(),
+        } as unknown as AuditionClient
       }
       onMoment={onMoment}
       onRound={onRound}

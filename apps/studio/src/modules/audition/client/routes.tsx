@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { studioRoute } from '../../../client/studioRoute'
 import type { GamePerson, OpenGame } from '../../../shared/audition/auditionApi'
 import type { Moment } from '../../../shared/audition/cueSheet'
+import type { CastingLine } from '../../../shared/casting/castingApi'
 import type { Role } from '../../../shared/roles'
 import { loadTeam } from '../../team/client/teamApi'
 import { Access } from './Access'
@@ -21,14 +22,21 @@ const loadGames = async () => {
   return answer.value.items
 }
 
-const loadGame = async (id: string) => {
-  const answer = await auditionClient.open(id)
+const loadGame = async (id: string, page: Tab) => {
+  // Asked together, as the page draws both at once.
+  const [answer, castings] = await Promise.all([
+    auditionClient.open(id),
+    page === 'sounds' ? auditionClient.castings(id).newest() : null,
+  ])
   if (!answer.ok) throw answer.status === 404 ? notFound() : new Error(answer.error.error)
+  if (castings?.ok === false) throw new Error(castings.error.error)
   const game = answer.value
-  if (game.game.may !== 'owns') return { game, people: [] }
+  const lines = castings?.value.items ?? []
+  const hasJudge = castings?.value.judges.sound ?? false
+  if (game.game.may !== 'owns') return { game, lines, hasJudge, people: [] }
   const people = await auditionClient.people(id)
   if (!people.ok) throw new Error(people.error.error)
-  return { game, people: people.value.items }
+  return { game, lines, hasJudge, people: people.value.items }
 }
 
 const GamesScreen = ({
@@ -79,11 +87,13 @@ const settledIn =
 
 type GameScreenProps = {
   readonly game: OpenGame
+  readonly lines: readonly CastingLine[]
+  readonly hasJudge: boolean
   readonly people: readonly GamePerson[]
   readonly shown: Shown
 }
 
-const GameScreen = ({ game, people, shown: asked }: GameScreenProps) => {
+const GameScreen = ({ game, lines, hasJudge, people, shown: asked }: GameScreenProps) => {
   const { tab, moment, round } = asked
   const navigate = useNavigate()
   const { sheet } = game
@@ -147,6 +157,8 @@ const GameScreen = ({ game, people, shown: asked }: GameScreenProps) => {
       key={id}
       {...shared}
       moment={sound.id}
+      castings={lines}
+      hasJudge={hasJudge}
       round={round}
       onMoment={(to) => show({ moment: to })}
       onLeaveRound={() => show({ tab, moment })}
@@ -172,7 +184,7 @@ const gameRoute = createRoute({
   validateSearch: shown,
   // Each page reads the game anew, as the other one may have changed it.
   loaderDeps: ({ search }) => ({ page: pageOf(search) }),
-  loader: ({ params }) => loadGame(params.game),
+  loader: ({ params, deps }) => loadGame(params.game, deps.page),
   // What is chosen lives in the page once it is open; reading the game again would only start it anew.
   staleTime: Infinity,
   gcTime: 0,

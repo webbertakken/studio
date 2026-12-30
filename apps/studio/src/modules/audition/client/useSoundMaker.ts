@@ -3,10 +3,11 @@ import type { ApiResult } from '../../../client/api'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
 import { Wav } from '../../../shared/audition/ear/wav'
 import { Take } from '../../../shared/audition/take'
-import { base64Of, Json } from '../../../shared/kernel'
+import { base64Of } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
 import { INLINE_SOUND } from '../../../shared/types/sound'
 import type { AuditionClient, SoundTask } from './auditionClient'
+import { keptIn } from './keptIn'
 import { fetchBytes } from './pageWorld'
 import {
   type Answer,
@@ -24,26 +25,6 @@ const answered = <Value, As>(result: ApiResult<Value>, as: (value: Value) => As)
 
 /** A name no other row of this game has. */
 export const newId = (): string => crypto.randomUUID().slice(0, 8)
-
-/** What this browser keeps under a key; one that keeps nothing (a private window) loses it with the page. */
-const keptIn = (key: string) => ({
-  read: () => {
-    try {
-      const parsed = Json.parse(localStorage.getItem(key) ?? '[]')
-      return parsed.ok ? parsed.value : []
-    } catch (error) {
-      telemetry.degraded('audition', 'the browser keeps nothing', { error })
-      return []
-    }
-  },
-  write: (rows: unknown) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(rows))
-    } catch (error) {
-      telemetry.degraded('audition', 'the browser keeps nothing', { error })
-    }
-  },
-})
 
 /**
  * The sound to begin from, as the queue takes it: written into the request, as no machine may open a game's files, and

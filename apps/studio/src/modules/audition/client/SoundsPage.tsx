@@ -1,15 +1,14 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRoom } from '../../../design/useRoom'
 import type { OpenGame } from '../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
+import type { CastingLine } from '../../../shared/casting/castingApi'
 import type { AuditionClient } from './auditionClient'
+import { FilmFace, Steer } from './casting/FilmFace'
+import { MomentSum } from './casting/MomentSum'
+import { useBroughtBack, useDesks } from './casting/useCasting'
+import { useFace } from './casting/useFace'
+import { useNarrow } from './casting/useNarrow'
 import { createEars, type Ears, type Known } from './ears'
 import { GameHead, type Tab, type TabCount } from './GameHead'
 import type { Command } from './keys'
@@ -19,20 +18,19 @@ import { after, fetchBytes } from './pageWorld'
 import { RoundBar } from './round/RoundBar'
 import { RoundDesk } from './round/RoundDesk'
 import { useRounds } from './round/useRounds'
-import { SoundBar } from './SoundBar'
-import { createSoundsDesk, type SoundsDesk } from './soundsDesk'
+import { Pool, SoundBar } from './SoundBar'
+import type { SoundsDesk } from './soundsDesk'
 import { createSoundShelf } from './soundShelf'
-import { SoundsRow } from './SoundsRow'
 import { Strip } from './Strip'
 import { useKeyboard } from './useKeyboard'
 import { newId, useSoundMaker } from './useSoundMaker'
 
 /**
- * One moment on the screen (docs/specs/010-audition/audition.md, The face): what happens on the left, what may be heard
- * on the right, the game as a strip above, and what is done with the sound in hand at the foot.
+ * One moment on the screen (docs/specs/010-audition/audition.md, The face): the game as a strip above, what stands at the
+ * moment in the middle, laid out by its face, and what is done with the sound in hand at the foot.
  */
 
-/** What is known of the sounds that were learnt, as each arrives; the thirty of a moment are learnt as it opens. */
+/** What is known of the sounds that were learnt, as each arrives; what stands first at a moment is learnt as it opens. */
 const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string) => {
   const { moment } = desk.get()
   const [known, setKnown] = useState<ReadonlyMap<string, Known | null>>(new Map())
@@ -49,10 +47,14 @@ const useKnown = (ears: Ears, desk: SoundsDesk, urlOf: (file: string) => string)
     },
     [ears, urlOf],
   )
+  const first = desk
+    .groups()[0]
+    ?.sounds.map(({ file }) => file)
+    .join(' ')
   useEffect(() => {
     const today = desk.today(moment)
-    learn([...desk.thirty(moment), ...(today === null ? [] : [today])].map((one) => one.file))
-  }, [desk, moment, learn])
+    learn([...(first ? first.split(' ') : []), ...(today === null ? [] : [today.file])])
+  }, [desk, moment, first, learn])
   return { known, learn }
 }
 
@@ -62,6 +64,10 @@ type Props = {
   readonly moment: string
   /** The round that stands on the screen in the place of the moment. */
   readonly round?: string | undefined
+  /** The newest casting of each moment. */
+  readonly castings: readonly CastingLine[]
+  /** Whether the studio has a judge for sounds. */
+  readonly hasJudge: boolean
   readonly client: AuditionClient
   readonly onMoment: (moment: string) => void
   /** Opens a round, from a moment that is come back to. */
@@ -84,8 +90,11 @@ export const SoundsPage = (props: Props) => {
   const [shelf] = useState(() => createSoundShelf(fetchBytes))
   const [ears] = useState(() => props.openEars?.() ?? createEars(shelf))
   const urlOf = useMemo(() => (file: string) => client.fileUrl(id, file), [client, id])
-  const [desk] = useState(() =>
-    createSoundsDesk(game, asked, {
+  const desks = useDesks(
+    game,
+    { moment: asked, lines: props.castings, hasJudge: props.hasJudge },
+    client,
+    {
       ears,
       urlOf,
       save: async (moment, choice, revision) => {
@@ -102,10 +111,14 @@ export const SoundsPage = (props: Props) => {
       clock: () => Date.now(),
       newId,
       after,
-    }),
+    },
   )
-  const state = useSyncExternalStore(desk.listen, desk.get)
+  const { desk, casting } = desks
+  useBroughtBack(desks)
+  const state = desk.get()
   const maker = useSoundMaker({ game: id, sheet, client, desk })
+  const face = useFace({ ...desks, maker, mayChoose })
+  const isNarrow = useNarrow()
   const [view, setView] = useState<PictureView>('near')
   const { known, learn } = useKnown(ears, desk, urlOf)
   const groups = useMemo(() => MomentWords.groupsOf(sheet), [sheet])
@@ -116,7 +129,8 @@ export const SoundsPage = (props: Props) => {
 
   useEffect(() => {
     if (desk.get().moment !== asked) desk.open(asked)
-  }, [desk, asked])
+    casting.open(asked)
+  }, [desk, casting, asked])
   useEffect(() => desk.leave, [desk])
 
   const { players, shown } = useRounds({
@@ -131,40 +145,43 @@ export const SoundsPage = (props: Props) => {
   })
   const inRound = shown?.commands
 
-  const commands = useMemo(
-    (): Readonly<Record<Command, () => void>> => ({
+  const { openPanel, keep, settle, onPlace: play } = face
+  const commands = useMemo((): Readonly<Partial<Record<Command, () => void>>> => {
+    const go = (to: string | null) => {
+      if (to !== null) onMoment(to)
+    }
+    const listening = {
       back: () => desk.walk(-1),
       on: () => desk.walk(1),
       all: desk.all,
       today: () => desk.press(desk.today()),
-      pool: desk.pool,
-      settle: () => {
-        const next = desk.settle()
-        if (next !== null) onMoment(next)
-      },
-      undo: () => {
-        const back = desk.undo()
-        if (back !== null) onMoment(back)
-      },
+      before: () => go(desk.neighbour(-1)),
+      after: () => go(desk.neighbour(1)),
+      left: openPanel.left,
+      words: openPanel.words,
       round: () => {
         const [first] = players
         if (first !== undefined) onRound(desk.get().moment, first.round.id)
       },
-    }),
-    [desk, players, onMoment, onRound],
+    }
+    if (!mayChoose) return listening
+    return {
+      ...listening,
+      pool: keep,
+      wish: openPanel.wish,
+      settle: () => go(settle()),
+      undo: () => go(desk.undo()),
+    }
+  }, [desk, players, openPanel, keep, settle, mayChoose, onMoment, onRound])
+  const onCommand = useCallback(
+    (command: Command) => (inRound ?? commands)[command]?.(),
+    [commands, inRound],
   )
-  const onCommand = useMemo(
-    () => (command: Command) => {
-      if (inRound !== undefined) inRound[command]?.()
-      else if (mayChoose || !['pool', 'settle', 'undo'].includes(command)) commands[command]()
+  const onPlace = useCallback(
+    (place: number) => {
+      if (inRound === undefined) play(place)
     },
-    [commands, inRound, mayChoose],
-  )
-  const onPlace = useMemo(
-    () => (place: number) => {
-      if (inRound === undefined) desk.press(desk.thirty()[place])
-    },
-    [desk, inRound],
+    [play, inRound],
   )
   useKeyboard(onPlace, onCommand)
 
@@ -193,15 +210,22 @@ export const SoundsPage = (props: Props) => {
         access={access}
       />
       <div className="app-body way-desk">
+        <MomentSum
+          place={desk.moments.indexOf(moment) + 1}
+          standings={desk.moments.map((one) => face.standing(one.id))}
+          uncast={face.uncast.length}
+          mayChoose={mayChoose}
+          hasJudge={face.hasJudge}
+          asking={face.asking}
+          onCastAll={() => void face.castAll()}
+          onStopAll={face.stopAll}
+        />
         <Strip
           rounds={players.map((one) => one.round)}
           cover={coverUrl}
           groups={groups}
           here={shown?.player.round.id ?? moment.id}
-          stateOf={(of) => {
-            const { settled: isSettled, pool } = desk.choiceAt(of)
-            return isSettled ? 'settled' : pool.length > 0 ? 'some' : 'open'
-          }}
+          stateOf={face.standing}
           urlOf={pathUrl}
           onOpen={onMoment}
           onRound={(to) => onRound(moment.id, to)}
@@ -218,33 +242,25 @@ export const SoundsPage = (props: Props) => {
           />
         ) : (
           <div className="desk-one">
-            <section className="row" data-tab="sounds" data-live aria-label={moment.name}>
-              <header className="row-head">
-                <h2>{moment.name}</h2>
-                <p>{MomentWords.metaOf(moment)}</p>
-                {desk.choiceAt(moment.id).settled ? (
-                  <span className="row-done">Settled</span>
-                ) : null}
-              </header>
-              <MomentPicture
-                key={moment.id}
-                moment={moment}
-                round={MomentWords.placesOf(sheet, moment.id)}
-                view={view}
-                onView={setView}
-                urlOf={pathUrl}
-                sounding={state.sounding}
-                onPress={desk.all}
-              />
-              <SoundsRow
-                desk={desk}
-                known={known}
-                mayChoose={mayChoose}
-                moment={moment}
-                maker={maker}
-                learn={learn}
-              />
-            </section>
+            <FilmFace
+              face={face}
+              moment={moment}
+              known={known}
+              isNarrow={isNarrow}
+              learn={learn}
+              film={
+                <MomentPicture
+                  key={moment.id}
+                  moment={moment}
+                  round={MomentWords.placesOf(sheet, moment.id)}
+                  view={view}
+                  onView={setView}
+                  urlOf={pathUrl}
+                  sounding={state.sounding}
+                  onPress={desk.all}
+                />
+              }
+            />
           </div>
         )}
       </div>
@@ -253,18 +269,31 @@ export const SoundsPage = (props: Props) => {
       </output>
       {shown === null ? (
         <SoundBar
-          state={state}
+          hand={hand}
+          isPlayingAll={state.isPlayingAll}
           isIn={isIn}
+          hasPool={desk.choiceAt(moment.id).pool.length > 0}
           mayChoose={mayChoose}
           isShut={{
             today: desk.today() === null,
             pool: hand === null || hand.kind === 'today',
             undo: !desk.canUndo(),
-            all: desk.thirty().length === 0,
+            all: desk.groups().every(({ sounds }) => sounds.length === 0),
           }}
           onCommand={onCommand}
           onBend={desk.bend}
-        />
+        >
+          {isNarrow ? (
+            <Steer face={face} />
+          ) : (
+            <Pool
+              choice={desk.choiceAt(moment.id)}
+              wish={moment.sound?.pool ?? 1}
+              mayChoose={mayChoose}
+              desk={desk}
+            />
+          )}
+        </SoundBar>
       ) : (
         <RoundBar player={shown.player} choiceAt={desk.choiceAt} onCommand={onCommand} />
       )}

@@ -20,8 +20,8 @@ const metaOf = ({ sound }: Moment): string =>
 /** How full the pool is, beside how many the game would like. */
 const poolOf = (count: number, wish: number): string => {
   const wished = `it would like ${wish}`
-  if (count === 0) return wished
-  return count < wish ? `${count} of 1 to 8, ${wished}` : `${count} of 1 to 8`
+  if (count === 0) return `nothing yet, ${wished}`
+  return count < wish ? `${count}, ${wished}` : `${count}`
 }
 
 const signed = (value: number): string => `${value > 0 ? '+' : '−'}${Math.abs(value)}`
