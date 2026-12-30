@@ -208,7 +208,7 @@ const measuredTake: Decoder<MeasuredTake> = Codec.object({
   ),
 })
 
-const heardTake: Decoder<HeardTake> = Codec.object({
+export const decodeHeardTake: Decoder<HeardTake> = Codec.object({
   id: Codec.string,
   answers: Codec.record(probability),
   likeness: Codec.nullable(Codec.number),
@@ -227,7 +227,7 @@ export const decodeAudioJudgeResult: Decoder<AudioJudgeResult> = Codec.object({
   judge: Codec.string,
   silence: Codec.record(probability),
   takes: Codec.array<HeardTake | FailedTake>((value) =>
-    isPlainObject(value) && 'failed' in value ? failedTake(value) : heardTake(value),
+    isPlainObject(value) && 'failed' in value ? failedTake(value) : decodeHeardTake(value),
   ),
   seconds: Codec.number,
 })

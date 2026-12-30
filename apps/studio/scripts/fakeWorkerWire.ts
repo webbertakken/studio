@@ -124,8 +124,10 @@ const withTimeout = <T>(promise: Promise<T>, what: string): Promise<T> =>
 export const fakeWorkerStudio = (
   studioBase: string,
   taskKinds: ReadonlyArray<string> = ['image'],
+  /** The inputs it reads beside a task's words, by kind: a job with another is never offered to it. */
+  taskInputs: Readonly<Record<string, readonly string[]>> = {},
 ) => {
-  const capabilities = { ...baseCapabilities, taskKinds }
+  const capabilities = { ...baseCapabilities, taskKinds, taskInputs }
   const wireBase = `${studioBase}/graphics/api`
   const generationBase = `${studioBase}/api/v1/generation`
 

@@ -35,14 +35,18 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 | 4. Gate       | Trimmed, set to one loudness, measured                                                           |             |
 | 5. Hearing    | Every take that is left, with notes on the best                                                  | 1 job       |
 | 6. Pass two   | Four ideas go on: the two best, and the two best by their weakest questions, rewritten           | 4 x 6: 24   |
-| 7. Pass three | Only when fewer than ten are good enough                                                         | at most 16  |
+| 7. Pass three | Only when fewer than ten good ones that differ stand on the shortlist                            | at most 16  |
 | 8. Shortlist  | Chosen as a set that differs                                                                     | 10          |
 
 - **Good enough** is a fit above the line that the benchmark set for the judge. The page never fills up with what is not:
   "7 were good enough" is an honest shortlist, and says what to ask for next.
 - The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
   notes. It answers one new whole prompt, no longer than the last.
-- A pass that lifts neither the best take nor the number that is good enough is the last.
+- A pass that lifts neither the best take nor the length of the shortlist is the last. An idea is written anew once.
+- The takes of a pass are made in turn, one of each idea first. A rewritten idea begins from the same noise as the one it
+  was, so that only its words changed.
+- All that was heard is weighed together after each hearing, so that a take of the third pass stands beside one of the
+  first.
 
 ## Music: from a brief to five
 
@@ -59,6 +63,11 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 - A casting is a row in the database and a step that can be taken again without harm. It is stepped when one of its jobs
   ends, when somebody looks at it, and by the clock every five minutes. It never needs an open page.
+- A step has the casting to itself and writes in one batch, which counts only while nobody stopped it. A job is written
+  down before it is queued, and its name is made from its casting: a step that is taken again finds it, and queues only
+  what is missing. A step that died lets go after two minutes; ten in a row end the casting as `failed`.
+- A sheet that is pushed changes nothing of a casting that runs. It follows its moment to a new name, into the first half
+  of a split; of two that a joined moment brings together the newer goes on. Without its moment it is `stopped`.
 - `writing`, `making`, `hearing`, then `done`; or `stopped` by a person; or `failed` with the reason.
 - The takes it has are shown at once: the first shortlist stands after the first hearing and may still change until the
   casting is done. A take that a person put in the pool stays.
@@ -66,11 +75,18 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   knows no first and last, so that is why a person's own press waits seconds. The oldest casting takes the free places
   first.
 - It says what it does and for how long still: "Second pass: listening to 24", "about 4 minutes".
-- When no machine is free, or none can judge, it says so and goes on once one can.
+- When no machine is free, or none can judge, it says so and goes on once one can. Without a judge in the studio, or with
+  one that says yes to every question of silence, it ends after its first pass and shows what the gate let through.
 - What failed three times is given up by the casting itself, whatever the queue still means to try: it cancels the job. A
   sound is then lost with its reason. After a hearing the takes that passed the gate are shown in the order they were
   made, and the page says that nobody has judged them.
-- The words model has a budget of the day. A casting that finds it spent waits for the next day and says so.
+- The words model has a budget of the day. A casting that finds it spent waits for the next day and says so. It asks one
+  question a pass and one more at the start; what does not read is asked again, three times in all.
+- A look reads one row of the casting, and a step a few. Its takes have a table of their own (`auditionCastingTake`);
+  those on the shortlist are copied to where the page of the game reads takes, and taken away again when they leave it
+  and nobody chose them.
+- A job that is done leaves the queue's table, and its raw file the storage, once the casting has taken it over: the
+  Library and the queue read no more for all the castings there were. What failed stays, with its reason.
 - One casting a moment runs at a time. A new one replaces a running one after a question.
 
 ## Steering
@@ -93,7 +109,10 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 ## The API and the command
 
-- `POST /audition/games/:game/castings` starts one or many; `GET` lists them; `POST …/castings/:id/stop` ends one.
+- `POST /audition/games/:game/castings` starts one or many, `{ "moments", "from"?, "anew"? }`: `from` is the idea they begin
+  at, and `anew` ends one that runs there. `GET` lists the newest of every moment, or with `?moment=` all of one;
+  `POST …/castings/:id/stop` ends one.
+- `GET …/castings/:id/progress` is for a page that looks each second: what it does, how long still, and the shortlist.
 - `GET …/castings/:id` tells the passes, every take that was heard, with its answers, its notes and why it was left out.
 - `POST …/wishes`, `DELETE …/wishes/:id`; `POST …/words` answers a prompt changed by a wish, and makes nothing.
 - An agent does all of it with `yarn studio audition cast|castings|wish|words <game> …`, by its person's access.

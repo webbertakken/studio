@@ -1,5 +1,6 @@
 import { rereadEveryApp } from '../modules/apps/server/apps'
 import { attemptDueDeliveries } from '../modules/apps/server/deliveries'
+import { Castings } from '../modules/audition/server/castings/castings'
 import { hostedGatewayOf } from '../modules/hosted/server/index'
 import { reportMissingProviderKeys } from '../modules/hosted/server/providerKeys'
 import { runHostedSweep } from '../modules/hosted/server/sweep'
@@ -20,11 +21,14 @@ const MANIFEST_REREAD_HOUR_UTC = 3
 export default {
   fetch: (request, env, context) => app.fetch(request, env, context),
   // Every five minutes: hosted calls nobody is watching still land before their provider addresses
-  // expire, and due asset deliveries are attempted again; on the hour, the provider keys this studio lacks are named in the log.
+  // expire, castings that nobody looks at go on, and due asset deliveries are attempted again; on the hour, the provider keys this studio lacks are named in the log.
   // Before all that, what has had its time is cleared and the database's size is looked at.
   scheduled: async (controller, env) => {
     await runUpkeep(env.STUDIO_DB, new Date(controller.scheduledTime))
     await runHostedSweep(() => hostedGatewayOf(env))
+    await Castings.onTheClock(env, new Date(controller.scheduledTime)).catch((error: unknown) =>
+      telemetry.incident('audition', 'the clock stepped no casting', { error }),
+    )
     if (env.STUDIO_ORIGIN && env.BETTER_AUTH_SECRET) {
       const attempted = await attemptDueDeliveries({
         db: database(env.STUDIO_DB),

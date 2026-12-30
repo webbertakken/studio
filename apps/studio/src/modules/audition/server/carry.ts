@@ -4,6 +4,7 @@ import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Database } from '../../../server/db/database'
 import type { CueSheetChange } from '../../../shared/audition/cueSheetChange'
+import { CastingStore } from './castings/castingStore'
 import { Songs } from './music'
 import { auditionSound, auditionTake } from './schema'
 import { Scripts } from './scripts'
@@ -113,6 +114,15 @@ export const carry = async (
   return [
     ...scripts,
     ...music,
+    // A casting follows into the first half of a split: it cannot run in both.
+    CastingStore.follow(
+      db,
+      gameId,
+      Object.fromEntries<string>([
+        ...copies.toReversed().flatMap(({ from, to }) => from.map((one) => [one, to] as const)),
+        ...renamed.map(({ from, to }) => [from, to] as const),
+      ]),
+    ),
     ...renamed.flatMap((one) => rename(db, gameId, one, chosenAt(one.from).length > 0)),
     ...copies.flatMap(({ from, to }) => {
       const rows = from.flatMap(chosenAt)
