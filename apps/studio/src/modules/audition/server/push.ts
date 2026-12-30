@@ -10,6 +10,7 @@ import { CueSheet } from '../../../shared/audition/cueSheet'
 import { CueSheetChange } from '../../../shared/audition/cueSheetChange'
 import { telemetry } from '../../../shared/telemetry'
 import { carry } from './carry'
+import { Castings } from './castings/castings'
 import { GameFiles } from './gameFiles'
 import { type GameRow, Games } from './games'
 import { auditionGame } from './schema'
@@ -92,6 +93,8 @@ const keep = async (
       .where(eq(auditionGame.id, game.id)),
     ...following,
   ])
+  const sounding = push.sheet.moments.flatMap((one) => (one.sound === undefined ? [] : [one.id]))
+  await Castings.afterPush({ db, now }, game.id, new Set(sounding))
   telemetry.trace('audition', 'a sheet came in', {
     game: game.id,
     moments: push.sheet.moments.length,

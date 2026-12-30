@@ -17,16 +17,17 @@ import {
   type PushDone,
   type PushLook,
   type Pulled,
-  type Standing,
   type StudioVoice,
 } from '../../../shared/audition/auditionApi'
 import { Music } from '../../../shared/audition/musicChoice'
 import { Script } from '../../../shared/audition/scriptChoice'
 import { FILE_NAME, SoundChoice } from '../../../shared/audition/soundChoice'
+import { castingRoutes } from './castings/castingRoutes'
 import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
-import { auditionDatabase, Games, noSuchGame } from './games'
+import { auditionDatabase, Games } from './games'
 import { Songs } from './music'
+import { opened } from './openedGame'
 import { Push } from './push'
 import { CHARACTERS_MOST, Recordings } from './recordings'
 import { sayLine } from './sayLine'
@@ -137,14 +138,6 @@ const filed = async <Told>(request: Request, name: string, told: z.ZodType<Told>
     data: await file.arrayBuffer(),
     ext: file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase(),
   }
-}
-
-/** The game of the address with what the caller may do with it, or the one 404. */
-const opened = async (context: Context<CallerContext>, need: Standing) => {
-  const caller = requireCaller(context.get('caller'))
-  const db = auditionDatabase(context.env.STUDIO_DB)
-  const id = context.req.param('game') ?? noSuchGame()
-  return { db, caller, ...(await Games.open(db, caller, id, need)) }
 }
 
 const personRoutes = new Hono<CallerContext>()
@@ -277,3 +270,4 @@ const personRoutes = new Hono<CallerContext>()
 export const auditionRoutes = new Hono<CallerContext>()
   .route('/', keyRoutes)
   .route('/', personRoutes)
+  .route('/', castingRoutes)

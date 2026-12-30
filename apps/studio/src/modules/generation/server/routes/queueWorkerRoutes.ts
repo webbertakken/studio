@@ -27,6 +27,7 @@ import {
   decodeConversionReport,
   ModelConversionLimits,
 } from '../../../../shared/types/modelConversion'
+import { Castings } from '../../../audition/server/castings/castings'
 import { Posters } from '../../../library/server/posters'
 import { countCompletion } from '../contribution'
 import { workerLog } from '../logging'
@@ -235,6 +236,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     // pass the gameId so the DO can fan a `jobsChanged` event out to the
     // UI (the just-uploaded image surfaces with no manual refresh).
     defer(c, notifyJobCompleted(c.env.WORKER_CONNECTIONS, workerId, claim.gameId))
+    defer(c, Castings.jobEnded(c.env, jobId))
 
     return c.json({ ok: true })
   })

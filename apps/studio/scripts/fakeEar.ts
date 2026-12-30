@@ -47,7 +47,8 @@ const answerTo = (
   { ask, wants }: { readonly ask: string; readonly wants: string },
   bytes: Uint8Array,
 ) => {
-  const met = 0.55 + 0.44 * shareOf(ask, bytes)
+  // Some takes fit better than others as a whole, and each some questions better than others.
+  const met = 0.3 + 0.45 * shareOf('fit', bytes) + 0.24 * shareOf(ask, bytes)
   return Math.round((wants === 'yes' ? met : 1 - met) * 1000) / 1000
 }
 

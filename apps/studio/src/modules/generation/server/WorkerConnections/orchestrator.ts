@@ -51,6 +51,8 @@ type OrchestratorOptions = {
   clock?: () => number
   staleHeartbeatMs?: number
   maxAttempts?: number
+  /** Told of each job that a worker answered in JSON, or failed; what it does goes on by itself. */
+  jobEnded?: (jobId: string) => void
   /** Where workers should connect (the studio's origin); announced in every welcome. */
   canonicalUrl?: string
 }
@@ -62,6 +64,7 @@ export class WorkerConnectionsOrchestrator {
   private readonly staleHeartbeatMs: number
   private readonly maxAttempts: number
   private readonly canonicalUrl: string | undefined
+  private readonly jobEnded: (jobId: string) => void
   private store: SessionStore | null = null
   private readonly sweepAlarm: SweepAlarm
   private readonly dispatch: JobDispatch
@@ -74,6 +77,7 @@ export class WorkerConnectionsOrchestrator {
     this.staleHeartbeatMs = options.staleHeartbeatMs ?? STALE_HEARTBEAT_MS_DEFAULT
     this.maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS_DEFAULT
     this.canonicalUrl = options.canonicalUrl
+    this.jobEnded = options.jobEnded ?? (() => undefined)
     this.sweepAlarm = new SweepAlarm(this.state.storage)
     this.dispatch = new JobDispatch({
       state: this.state,
@@ -557,6 +561,7 @@ export class WorkerConnectionsOrchestrator {
     const current = await this.dispatch.endJob(session.workerId, jobId)
     sendFrame(session.ws, { type: 'completeAck', jobId })
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })
+    this.jobEnded(jobId)
     if (current) await this.dispatch.offerNextFor(current)
   }
 
@@ -583,6 +588,7 @@ export class WorkerConnectionsOrchestrator {
     const current = await this.dispatch.endJob(session.workerId, jobId)
     sendFrame(session.ws, { type: 'failAck', jobId })
     broadcastToClients(this.state, { type: 'jobsChanged', gameId })
+    this.jobEnded(jobId)
     if (current) await this.dispatch.offerNextFor(current)
   }
 

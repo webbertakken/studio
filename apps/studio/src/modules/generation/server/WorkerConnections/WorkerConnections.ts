@@ -11,6 +11,7 @@
  */
 import { DurableObject } from 'cloudflare:workers'
 import { createGraphicsDatabase } from '../../../../server/db/graphicsClient'
+import { Castings } from '../../../audition/server/castings/castings'
 import type { GraphicsEnv } from '../types'
 import { notificationRoutes } from './notificationRoutes'
 import { WorkerConnectionsOrchestrator } from './orchestrator'
@@ -29,6 +30,7 @@ export class WorkerConnections extends DurableObject<GraphicsEnv> {
       state: ctx,
       env,
       repository: createRepository(database),
+      jobEnded: (jobId) => ctx.waitUntil(Castings.jobEnded(env, jobId)),
       ...(env.STUDIO_ORIGIN === undefined ? {} : { canonicalUrl: env.STUDIO_ORIGIN }),
     })
     this.notifications = notificationRoutes(this.orchestrator)

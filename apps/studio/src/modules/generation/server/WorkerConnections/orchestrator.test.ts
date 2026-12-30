@@ -51,6 +51,7 @@ function makeOrchestrator(options?: { now?: () => number; canonicalUrl?: string 
   const fakeRepository = makeFakeRepository()
   const env = {} as never // not used by the orchestrator
   const now = options?.now ?? (() => 1_000_000)
+  const jobEnded = vi.fn<(jobId: string) => void>()
   const orchestrator = new WorkerConnectionsOrchestrator({
     state: state.state,
     env,
@@ -58,9 +59,10 @@ function makeOrchestrator(options?: { now?: () => number; canonicalUrl?: string 
     clock: now,
     staleHeartbeatMs: 30_000,
     maxAttempts: 3,
+    jobEnded,
     ...(options?.canonicalUrl === undefined ? {} : { canonicalUrl: options.canonicalUrl }),
   })
-  return { orchestrator, state, fake: fakeRepository, now }
+  return { orchestrator, state, fake: fakeRepository, now, jobEnded }
 }
 
 describe('hello + welcome', () => {
@@ -732,6 +734,7 @@ describe('completeJson', () => {
     const acks = parseFrames(ctx.ws.sent).filter((f) => f.type === 'completeAck')
     expect(acks.length).toBe(1)
     expect((acks[0] as { jobId: string }).jobId).toBe(ctx.job.id)
+    expect(ctx.jobEnded).toHaveBeenCalledExactlyOnceWith(ctx.job.id)
   })
 
   it('rejects a completeJson for a job not currently owned', async () => {
@@ -762,6 +765,7 @@ describe('fail', () => {
         maxAttempts: 3,
       }),
     )
+    expect(ctx.jobEnded).toHaveBeenCalledExactlyOnceWith(ctx.job.id)
     const acks = parseFrames(ctx.ws.sent).filter((f) => f.type === 'failAck')
     expect(acks.length).toBe(1)
   })

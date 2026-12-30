@@ -17,6 +17,7 @@
     "failures": "node scripts/failures.ts",
     "worker-logs": "node scripts/worker-logs.ts",
     "fake-worker": "tsx scripts/fake-worker.ts",
+    "fake-casting": "tsx scripts/fake-casting.ts",
     "studio": "tsx cli/main.ts"
   },
   "dependencies": {
