@@ -11,7 +11,7 @@ import { z } from 'zod'
 const takeName = z.string().regex(/^[a-z]{1,2}$/)
 const task = z.enum(['sound', 'music'])
 
-const truth = z.discriminatedUnion('kind', [
+export const truth = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('order'), groups: z.array(z.array(takeName)) }),
   z.strictObject({
     kind: z.literal('labels'),
@@ -26,8 +26,8 @@ const truth = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('ratings'),
-    raters: z.unknown(),
-    scale: z.unknown(),
+    raters: z.number(),
+    scale: z.array(z.number()),
     ratings: z.record(
       takeName,
       z.object({ quality: z.number().nullish(), fit: z.number().nullish() }),

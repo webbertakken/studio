@@ -28,6 +28,15 @@ describe('the measures of the benchmark', () => {
     expect(sure?.high).toBeGreaterThan(0.6)
   })
 
+  it('gives few cases that came out alike the width they deserve', () => {
+    // Six of six: Wilson's interval begins at 6 / (6 + 1.96 squared).
+    const six = surely(Array.from({ length: 6 }, () => [1]))
+    expect(six?.method).toBe('wilson')
+    expect(six?.low).toBeCloseTo(0.61)
+    expect(six?.high).toBeCloseTo(1)
+    expect(surely([[0.4]], 'rank')).toEqual({ value: 0.4, low: -1, high: 1, method: 'whole-scale' })
+  })
+
   it('has no interval without a cluster', () => {
     expect(surely([[], []])).toBeNull()
   })

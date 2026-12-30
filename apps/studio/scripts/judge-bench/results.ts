@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { type BenchCase, isAside, type Matter, readMatter } from './matter.ts'
+import { unitId } from './hearings.ts'
+import { type BenchCase, briefKey, isAside, type Matter, readMatter, truth } from './matter.ts'
 import { heardBy, partsOfCase, resultOf, setsOf } from './report.ts'
 import { MIXES, outcomeOf, scoresOf } from './scoring.ts'
 
@@ -12,7 +13,16 @@ import { MIXES, outcomeOf, scoresOf } from './scoring.ts'
  */
 
 const task = z.enum(['sound', 'music'])
-const interval = z.strictObject({ value: z.number(), low: z.number(), high: z.number() })
+const interval = z.strictObject({
+  value: z.number(),
+  low: z.number(),
+  high: z.number(),
+  /**
+   * `bootstrap`: whole cases drawn again and again. Where every case came out alike that has no width, so a share has
+   * `wilson`, Wilson's score interval for so few cases, and a correlation the `whole-scale`.
+   */
+  method: z.enum(['bootstrap', 'wilson', 'whole-scale']),
+})
 
 const licence = z.strictObject({
   of: z.string(),
@@ -94,6 +104,16 @@ export const resultsSchema = z.strictObject({
   mixes: z.record(z.string(), z.record(z.string(), z.number())),
   /** On the cases that were not kept aside to choose the way of asking and the weights on. */
   scores: z.array(score),
+  /** Each brief by its key, with the questions every judge was asked of it. */
+  briefs: z.record(
+    z.string(),
+    z.strictObject({
+      brief: z.string(),
+      questions: z.array(
+        z.strictObject({ id: z.string(), ask: z.string(), wants: z.enum(['yes', 'no']) }),
+      ),
+    }),
+  ),
   /** Each case with the score every judge gave each take, in the order of its takes, weighed by the sum of its task. */
   cases: z.array(
     z.strictObject({
@@ -104,11 +124,23 @@ export const resultsSchema = z.strictObject({
       sure: z.string(),
       brief: z.string(),
       isAside: z.boolean(),
-      takes: z.array(z.strictObject({ take: z.string(), file: z.string(), seconds: z.number() })),
+      /** Which take is right, as the matter holds it. */
+      truth,
+      takes: z.array(
+        z.strictObject({
+          take: z.string(),
+          file: z.string(),
+          seconds: z.number(),
+          /** The key of the brief it was heard for: in wrong words each take has its own. */
+          brief: z.string(),
+        }),
+      ),
       said: z.array(
         z.strictObject({
           by: z.string(),
           scores: z.array(z.number()),
+          /** By take, the probability of yes to each question, as the judge gave it: no two judges share a scale. */
+          answers: z.array(z.record(z.string(), z.number())),
           right: z.number().nullable(),
         }),
       ),
@@ -184,14 +216,24 @@ export const resultsOf = (
     sure: one.sure,
     brief: one.brief,
     isAside: isAside(one),
-    takes: one.takes.map(({ take, file, seconds }) => ({ take, file, seconds })),
+    truth: one.truth,
+    takes: one.takes.map(({ take, file, seconds, brief }) => ({
+      take,
+      file,
+      seconds,
+      brief: briefKey(one.task, brief ?? one.brief),
+    })),
     said: judges.flatMap(({ judge, heard }) => {
       const parts = judge.tasks.includes(one.task) ? partsOfCase(matter, heard, one) : null
       if (parts === null) return []
       const given = scoresOf(parts, one.task === 'sound' ? MIXES.sum : MIXES['sum of songs'])
-      return [
-        { by: judge.model, scores: [...given], right: outcomeOf(one, one.truth, given).right },
-      ]
+      const answers = one.takes.map(({ sha256, brief }) => {
+        const key = briefKey(one.task, brief ?? one.brief)
+        const answer = heard.get(unitId({ key, sha256, variant: 'plain' }))?.said
+        return answer === undefined || 'failed' in answer ? {} : answer.answers
+      })
+      const { right } = outcomeOf(one, one.truth, given)
+      return [{ by: judge.model, scores: [...given], answers, right }]
     }),
   }))
   return resultsSchema.parse(
@@ -213,6 +255,9 @@ export const resultsOf = (
       gaps: found.gaps,
       mixes: MIXES,
       scores,
+      briefs: Object.fromEntries(
+        [...matter.asked.values()].map(({ key, brief, questions }) => [key, { brief, questions }]),
+      ),
       cases,
     }),
   )

@@ -83,18 +83,23 @@ describe('the results of the benchmark', () => {
     const takes = [heard('t0', 0.9), heard('t1', 0.2)]
     Answers.add(folder, Answers.of(judge, units, { ...result, takes }, new Date(0)))
 
-    const { scores, cases, gaps } = writeResults(folder)
+    const { scores, briefs, cases, gaps } = writeResults(folder)
 
     expect(scores.find(({ by, mix }) => by === 'a-judge' && mix === 'judge')).toMatchObject({
       set: 'set',
       cases: 2,
       unheard: 0,
       measure: 'pairs',
-      right: { value: 1 },
+      // Both cases came out alike, which two cases do not prove.
+      right: { value: 1, method: 'wilson' },
     })
     expect(scores.filter(({ mix }) => mix === 'dullness').map(({ by }) => by)).toEqual(['rival'])
     // The fit, twice the likeness of 0.2, and 0.06 of a production of 6.
-    expect(cases[0]?.said).toEqual([{ by: 'a-judge', scores: [1.66, 0.96], right: 1 }])
+    expect(cases[0]?.said).toEqual([
+      { by: 'a-judge', scores: [1.66, 0.96], answers: [{ dry: 0.9 }, { dry: 0.2 }], right: 1 },
+    ])
+    expect(cases[0]?.truth).toEqual({ kind: 'labels', labels: { a: 1, b: 0 } })
+    expect(briefs[cases[0]?.takes[0]?.brief ?? '']?.questions[0]?.ask).toBe('Is it dry?')
     expect(gaps).toEqual(['songs'])
     const written = (name: string) =>
       JSON.parse(readFileSync(join(folder, name), 'utf8')) as unknown

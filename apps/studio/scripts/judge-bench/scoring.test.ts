@@ -69,7 +69,7 @@ describe('scoring', () => {
       b: { quality: 2, fit: 2 },
       c: { quality: 3, fit: 1 },
     }
-    const truth = { kind: 'ratings', raters: 1, scale: 5, ratings } as const
+    const truth = { kind: 'ratings', raters: 1, scale: [1, 5], ratings } as const
     const told = outcomeOf({ takes }, truth, [0.1, 0.2, 0.3])
     expect(told.right).toBeCloseTo(1)
     expect(told.fits).toBeCloseTo(-1)

@@ -2,7 +2,7 @@ import { type Answer, Answers } from './answers.ts'
 import { unitId, type Variant } from './hearings.ts'
 import { log } from './log.ts'
 import { type BenchCase, briefKey, type Judge, type Matter } from './matter.ts'
-import { type Interval, mean, surely } from './measures.ts'
+import { type Interval, mean, type Scale, surely } from './measures.ts'
 import { MIXES, type Mix, type Outcome, outcomeOf, partsOf, scoresOf } from './scoring.ts'
 
 /** What the judges reached, set by set. The parts are never added into one number. */
@@ -61,7 +61,7 @@ export const resultOf = (matter: Matter, heard: Heard, cases: readonly BenchCase
     return { one, outcome: parts && outcomeOf(one, one.truth, scoresOf(parts, mix)) }
   })
   const known = told.flatMap(({ one, outcome }) => (outcome === null ? [] : [{ one, outcome }]))
-  const clusters = (value: (outcome: Outcome) => number | null | undefined) =>
+  const clusters = (value: (outcome: Outcome) => number | null | undefined, scale: Scale) =>
     surely(
       [...Map.groupBy(known, ({ one }) => clusterOf(one)).values()].map((some) =>
         some.flatMap(({ outcome }) => {
@@ -69,12 +69,13 @@ export const resultOf = (matter: Matter, heard: Heard, cases: readonly BenchCase
           return typeof number === 'number' ? [number] : []
         }),
       ),
+      scale,
     )
   const firsts = known.flatMap(({ outcome }) => (outcome.first ? [outcome.first] : []))
   return {
     cases: known.length,
     unheard: told.length - known.length,
-    right: clusters(({ right }) => right),
+    right: clusters(({ right }) => right, cases[0]?.truth.kind === 'ratings' ? 'rank' : 'share'),
     first:
       firsts.length === 0
         ? null
@@ -84,7 +85,7 @@ export const resultOf = (matter: Matter, heard: Heard, cases: readonly BenchCase
             upper: mean(firsts.map(({ upper }) => upper)),
             of: firsts.length,
           },
-    fits: clusters(({ fits }) => fits),
+    fits: clusters(({ fits }) => fits, 'rank'),
   }
 }
 

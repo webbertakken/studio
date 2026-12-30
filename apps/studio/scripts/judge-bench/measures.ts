@@ -1,6 +1,15 @@
 /** The measures of the benchmark: how far an order is right, and how sure that number is. */
 
-export type Interval = { readonly value: number; readonly low: number; readonly high: number }
+export type Interval = {
+  readonly value: number
+  readonly low: number
+  readonly high: number
+  /** How it was found: see `surely`. */
+  readonly method: 'bootstrap' | 'wilson' | 'whole-scale'
+}
+
+/** What is measured: a share of 0 to 1, or a correlation of -1 to 1. */
+export type Scale = 'share' | 'rank'
 
 /** Whether `better` stands above `worse`: 1, 0, or a half for a tie. */
 export const wins = (better: number, worse: number): number =>
@@ -41,20 +50,42 @@ const seeded = (seed: number) => () => {
 
 const DRAWS = 2_000
 
+/** Of a normal curve, for 95 of 100. */
+const Z = 1.96
+
+/** Wilson's interval of a share that was seen in `count` cases: it has a width even when all came out alike. */
+const wilson = (share: number, count: number): Interval => {
+  const below = 1 + Z ** 2 / count
+  const middle = (share + Z ** 2 / (2 * count)) / below
+  const half = (Z / below) * Math.sqrt((share * (1 - share)) / count + Z ** 2 / (4 * count ** 2))
+  return { value: share, low: middle - half, high: middle + half, method: 'wilson' }
+}
+
 /**
  * The mean of the clusters with the interval that holds 95 of 100 draws of them. Takes of one case, and cases of one
- * brief, are not independent, so whole clusters are drawn.
+ * brief, are not independent, so whole clusters are drawn. Where all clusters came out alike every draw is the same,
+ * which says nothing of how few they are: a share then has Wilson's interval, and a correlation its whole scale.
  */
-export const surely = (clusters: readonly (readonly number[])[]): Interval | null => {
+export const surely = (
+  clusters: readonly (readonly number[])[],
+  scale: Scale = 'share',
+): Interval | null => {
   const held = clusters.filter((cluster) => cluster.length > 0)
   if (held.length === 0) return null
+  const value = mean(held.flat())
+  if (new Set(held.map(mean)).size === 1) {
+    return scale === 'share'
+      ? wilson(value, held.length)
+      : { value, low: -1, high: 1, method: 'whole-scale' }
+  }
   const random = seeded(held.length)
   const draws = Array.from({ length: DRAWS }, () =>
     mean(Array.from(held, () => held[Math.floor(random() * held.length)] ?? []).flat()),
   ).toSorted((one, other) => one - other)
   return {
-    value: mean(held.flat()),
+    value,
     low: draws[Math.floor(DRAWS * 0.025)] ?? Number.NaN,
     high: draws[Math.ceil(DRAWS * 0.975) - 1] ?? Number.NaN,
+    method: 'bootstrap',
   }
 }
