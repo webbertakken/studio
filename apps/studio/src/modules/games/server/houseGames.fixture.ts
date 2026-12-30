@@ -1,5 +1,5 @@
 import { webpOf } from '../../../server/test/mediaBytes'
-import type { Item, Line, ToldGame, ToldItem } from '../../../shared/games/gamesApi'
+import type { Cursor, Item, Line, ToldGame, ToldItem } from '../../../shared/games/gamesApi'
 import { sha256Hex } from '../../../shared/kernel'
 import type { StudioWorker } from '../../../test/worker/studioWorker'
 
@@ -96,7 +96,12 @@ export const gamesOf = (studio: StudioWorker) => {
 
   const board = async (who: Who, path = '') =>
     (await done(await call(path, who), 200)).json<{
-      games: { id: string; name: string; may: string; lines: { items: Item[]; more: boolean }[] }[]
+      games: {
+        id: string
+        name: string
+        may: string
+        lines: { items: Item[]; older: Cursor | null }[]
+      }[]
     }>()
 
   return { call, send, byKey, done, addHouse, tellGames, sendFile, tellItems, board }

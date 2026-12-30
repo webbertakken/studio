@@ -5,6 +5,7 @@ import type { z } from 'zod'
 import type { Database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
 import {
+  type Cursor,
   type Item,
   type Line,
   toldGame,
@@ -159,7 +160,7 @@ const newestOf = (
     .limit(most + 1)
 
 type Asked = { readonly gameId: string; readonly line: string }
-export type Shown = Asked & { readonly items: readonly Item[]; readonly more: boolean }
+export type Shown = Asked & { readonly items: readonly Item[]; readonly older: Cursor | null }
 
 /** The newest items of each line asked for, with what was said of them to `reader`. */
 const newest = async (
@@ -176,15 +177,32 @@ const newest = async (
   const said = await Words.of(db, reader, pages.flat())
   return lines.map((asked, index) => {
     const page = pages[index] ?? []
+    const last = page.length > most ? page[most - 1] : undefined
     return {
       ...asked,
-      more: page.length > most,
+      older: last ? { at: last.at.toISOString(), item: last.item } : null,
       items: page.slice(0, most).flatMap((row) => {
         const told = read(row)
         return told ? [{ ...told, line: row.line, said: [...said(row)] }] : []
       }),
     }
   })
+}
+
+/** The same lines, with one more item in the line it is of, when it lies further back: the one that an address names. */
+const withItem = async (
+  db: Database,
+  reader: string,
+  lines: readonly Shown[],
+  asked: { readonly line: string; readonly item: string },
+): Promise<readonly Shown[]> => {
+  const at = lines.find((each) => each.line === asked.line)
+  if (!at || at.items.some((each) => each.id === asked.item)) return lines
+  const told = await one(db, at.gameId, at.line, asked.item)
+  if (!told) return lines
+  const said = await Words.of(db, reader, [{ gameId: at.gameId, ...asked }])
+  const found = { ...told, line: at.line, said: [...said({ gameId: at.gameId, ...asked })] }
+  return lines.map((each) => (each === at ? { ...at, items: [...at.items, found] } : each))
 }
 
 const NAMED_FILE = /[0-9a-f]{64}\.[a-z0-9]{2,5}/g
@@ -211,4 +229,4 @@ const clearFiles = async (db: Database, bucket: R2Bucket, now: Date): Promise<nu
   return cleared
 }
 
-export const Tells = { games, items, missingOf, one, newest, clearFiles } as const
+export const Tells = { games, items, missingOf, one, newest, withItem, clearFiles } as const

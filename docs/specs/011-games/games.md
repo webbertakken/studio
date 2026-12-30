@@ -32,7 +32,8 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 - The studio keeps the word and what the game tells; the game works out what follows, as it alone knows its ways.
 - A word is **said**, then **taken** by the game's keeper for a while at a time, then it **plays**, or is **refused** with the
   reason. One that nobody holds any more is taken again, so a keeper that died loses nothing.
-- Of one item one word is taken at a time, the oldest first. A new choice at a place stands in the stead of an open one there.
+- The oldest is taken first, and while a choice is carried out its item has no other word. A wish may take hours, and holds
+  up nothing. A new choice at a place stands in the stead of an open one there.
 - A word may be taken back until it plays. Whoever holds it hears so (`410`) when they next speak of it, and stops.
 - It ends when the game says that the result plays, not when an agent took it.
 
@@ -62,6 +63,8 @@ What a game's keeper holds itself to:
 
 - The owner gives access, to a person: one game, or all games of a house, those that come later too. Nobody has it by default.
 - What is given is to **look**, or to **look and steer**. Of two grants the one that gives more holds.
+- A game may tell what its cue sheet is called. Who may look at the game may then listen to it in
+  [Audition](../010-audition/audition.md), and who may steer it may choose there: access is given in one place.
 - An agent may do what its person may, and never gives access. The studio keeps whether the person or their agent spoke.
 - Taking access back holds at once, for the person's agents too.
 - No access, no such game and a wrong id give the same answer: `404`. Counts and sentences about work leave the game out.

@@ -121,11 +121,13 @@ describe('a word', () => {
     expect((await words()).map(({ kind }) => kind)).toEqual(['wish', 'choice'])
   })
 
-  it('is held by one keeper, one of an item at a time, the oldest first', async () => {
-    const first = await said(WISH)
-    await said(OUT)
+  it('is held by one keeper, the oldest first, and a choice has its item to itself', async () => {
+    const wish = await said(WISH)
+    const choice = await said(OUT)
+    await said(WISH)
     const crane = await said(WISH, 'crane')
-    expect((await take())?.id).toBe(first.id)
+    expect((await take())?.id).toBe(wish.id)
+    expect((await take())?.id).toBe(choice.id)
     expect((await take())?.id).toBe(crane.id)
     expect(await take()).toBeNull()
   })

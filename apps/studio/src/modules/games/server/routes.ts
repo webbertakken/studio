@@ -112,7 +112,7 @@ const cardsOf = (games: readonly OpenedGame[], shown: readonly Shown[]): readonl
     heardAt: row.toldAt.toISOString(),
     lines: linesOf(row).map((line) => {
       const found = shown.find((one) => one.gameId === row.id && one.line === line.id)
-      return { ...line, items: [...(found?.items ?? [])], more: found?.more ?? false }
+      return { ...line, items: [...(found?.items ?? [])], older: found?.older ?? null }
     }),
   }))
 
@@ -166,7 +166,10 @@ const personRoutes = new Hono<CallerContext>()
   .get('/:game', async (context) => {
     const { db, caller, row, may } = await opened(context, 'looks')
     const games = [{ row, may }]
-    const shown = await Tells.newest(db, caller.userId, linesAsked(games), { most: A_PAGE })
+    const { line, item } = context.req.query()
+    const newest = await Tells.newest(db, caller.userId, linesAsked(games), { most: A_PAGE })
+    const shown =
+      line && item ? await Tells.withItem(db, caller.userId, newest, { line, item }) : newest
     return context.json({ games: [...cardsOf(games, shown)] } satisfies Board)
   })
   .get('/:game/items', async (context) => {
@@ -177,7 +180,7 @@ const personRoutes = new Hono<CallerContext>()
     const after: After = { at: new Date(at), item }
     const lines = [{ gameId: row.id, line }]
     const [page] = await Tells.newest(db, caller.userId, lines, { most: A_PAGE, after })
-    return context.json({ items: page?.items ?? [], more: page?.more ?? false })
+    return context.json({ items: page?.items ?? [], older: page?.older ?? null })
   })
   .get('/:game/files/:file', async (context) => {
     const { row } = await opened(context, 'looks')

@@ -89,7 +89,10 @@ export const Access = ({ game, given, client, team }: Props) => {
         onClose={() => setKey(null)}
       >
         <h2 id="aud-access">Who may open this game</h2>
-        <p className="quiet">To everybody else it does not exist: no list, no search, no file.</p>
+        <p className="quiet">
+          To everybody else it does not exist: no list, no search, no file. Whoever was given the
+          game under Games may open it here as well.
+        </p>
         {members.some((member) => member.role !== 'owner') ? null : (
           <p>Nobody else is in the team yet.</p>
         )}

@@ -7,7 +7,7 @@ import {
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
-import { agentOf, appFor, joinTeam } from '../../audition/server/auditionGame.fixture'
+import { agentOf, appFor, auditionOf, joinTeam } from '../../audition/server/auditionGame.fixture'
 import { gamesOf, harbourLights, pictureName, viewOf } from './houseGames.fixture'
 
 type Who = { cookie?: string; headers?: Record<string, string> }
@@ -159,6 +159,31 @@ describe('access to games', () => {
       [null, 'looks'],
       [harbour, 'steers'],
     ])
+  })
+})
+
+describe('a game with a cue sheet', () => {
+  it('may be heard in Audition by whoever may look at it, and chosen for by whoever may steer it', async () => {
+    const audition = auditionOf(studio)
+    const { key } = await audition.add(owner.cookie!)
+    await audition.push(key)
+    const heard = async () =>
+      (
+        await audition.answerOf<{ items: { may: string }[] }>(
+          await audition.call('/games', friend),
+          200,
+        )
+      ).items.map(({ may }) => may)
+    await games.done(await give(owner, 'looks', harbour))
+    expect(await heard()).toEqual([])
+
+    await games.tellGames(house.key, harbourLights({ sheet: 'harbour-lights' }))
+    expect(await heard()).toEqual(['listens'])
+    await games.done(await give(owner, 'steers', null))
+    expect(await heard()).toEqual(['chooses'])
+    await games.done(await withdraw(null))
+    await games.done(await withdraw(harbour))
+    expect(await heard()).toEqual([])
   })
 })
 

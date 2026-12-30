@@ -25,6 +25,8 @@ const picture = z.strictObject({
   file,
   /** What is to be seen, for whoever cannot see it. */
   alt: words(200).optional(),
+  /** Its width over its height, told where it has rings, so that they stand in their places however it is cut. */
+  ratio: z.number().min(0.1).max(10).optional(),
   rings: z.array(ring).max(12).optional(),
 })
 
@@ -180,11 +182,15 @@ const item = z.object({
 })
 export type Item = z.infer<typeof item>
 
+/** Where the next older items begin. */
+const cursor = z.object({ at: z.string(), item: z.string() })
+export type Cursor = z.infer<typeof cursor>
+
 const shownLine = z.object({
   ...line.shape,
   items: z.array(item),
-  /** Whether older ones lie behind these. */
-  more: z.boolean(),
+  /** Behind what the older ones lie; null when these are all. */
+  older: cursor.nullable(),
 })
 export type ShownLine = z.infer<typeof shownLine>
 
@@ -203,7 +209,7 @@ export type GameCard = z.infer<typeof gameCard>
 export const board = z.object({ games: z.array(gameCard) })
 export type Board = z.infer<typeof board>
 
-export const olderItems = z.object({ items: z.array(item), more: z.boolean() })
+export const olderItems = z.object({ items: z.array(item), older: cursor.nullable() })
 export const saidWord = z.object({ word })
 
 /** A word as the game's own keeper takes it. */

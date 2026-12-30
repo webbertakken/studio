@@ -1,0 +1,358 @@
+// Rules: docs/specs/011-games/games.md: what the machine does is shown, a word goes in at any stop, and nothing waits for a
+// person.
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import type { GameCard, House, Item, ShownLine, Word } from '../../../shared/games/gamesApi'
+import type { OpenedStop } from './GameLines'
+import type { GamesClient } from './gamesClient'
+import { GamesPage, inOrder } from './GamesPage'
+import { GiveAccess } from './GiveAccess'
+
+const NOW = new Date('2030-01-02T12:00:00.000')
+const TEN_AGO = new Date(NOW.getTime() - 600_000 + 1000).toISOString()
+
+const word = (change: Partial<Word> = {}): Word => ({
+  id: 'w1',
+  kind: 'wish',
+  stop: 'changes',
+  place: null,
+  take: null,
+  words: 'Warmer light',
+  reach: 'item',
+  by: 'Ada',
+  mine: true,
+  byAgent: false,
+  at: TEN_AGO,
+  state: 'said',
+  heldBy: null,
+  says: null,
+  endedAt: null,
+  ...change,
+})
+
+const ferry = (change: Partial<Item> = {}): Item => ({
+  id: 'ferry',
+  line: 'views',
+  name: 'The ferry at the quay',
+  by: 'Lane 1',
+  at: TEN_AGO,
+  said: [],
+  results: [
+    { stop: 'photo', pictures: [{ file: 'photo.webp', alt: 'A quay' }], note: 'by Ada' },
+    {
+      stop: 'changes',
+      pictures: [{ file: 'a.webp' }, { file: 'b.webp' }],
+      now: { says: 'Lane 1 is at it', since: TEN_AGO },
+      places: [
+        {
+          id: 'lamp',
+          name: 'The lamp',
+          stands: 'lit',
+          takes: [
+            { id: 'lit', file: 'lit.webp', name: 'The lamp is lit' },
+            { id: 'out', file: 'out.webp', name: 'The lamp is out', by: 'Lane 1', at: TEN_AGO },
+            {
+              id: 'gone',
+              file: 'gone.webp',
+              name: 'No lamp',
+              cannot: 'the rope would hang on nothing',
+            },
+          ],
+        },
+        {
+          id: 'rope',
+          name: 'The rope',
+          stands: null,
+          takes: [
+            { id: 'long', file: 'long.webp', name: 'A long rope', why: 'It reaches the quay' },
+          ],
+        },
+      ],
+    },
+  ],
+  ...change,
+})
+
+const views = (change: Partial<ShownLine> = {}): ShownLine => ({
+  id: 'views',
+  stops: [
+    { id: 'photo', name: 'Photo' },
+    { id: 'changes', name: 'The changes' },
+    { id: 'page', name: 'On the page' },
+  ],
+  choice: { says: 'The page follows by itself.', seconds: 30 },
+  wish: { says: 'A lane hears it.' },
+  items: [ferry()],
+  older: null,
+  ...change,
+})
+
+const game = (change: Partial<GameCard> = {}): GameCard => ({
+  id: 'g1',
+  name: 'Harbour Lights',
+  may: 'owns',
+  agents: 2,
+  heardAt: TEN_AGO,
+  lines: [views()],
+  ...change,
+})
+
+const said = { ok: true, value: { word: word() } } as const
+
+const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?: string } = {}) => {
+  const client = {
+    say: vi.fn<GamesClient['say']>(async () => said),
+    takeBack: vi.fn<GamesClient['takeBack']>(async () => ({ ok: true, value: null })),
+    fileUrl: (_game: string, file: string) => `/files/${file}`,
+  }
+  const calls = { onShow: vi.fn(), onOlder: vi.fn(), onChanged: vi.fn(async () => {}) }
+  const Held = () => {
+    const [opened, setOpened] = useState<OpenedStop | null>(change.opened ?? null)
+    return (
+      <GamesPage
+        games={games}
+        names={games}
+        shown={change.shown ?? null}
+        opened={opened}
+        client={client}
+        access={<a href="/games/access">Give access</a>}
+        onOpen={setOpened}
+        now={NOW}
+        {...calls}
+      />
+    )
+  }
+  render(<Held />)
+  return { client, ...calls }
+}
+
+const CHANGES = { game: 'g1', line: 'views', item: 'ferry', stop: 'changes' }
+const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+
+describe('the page of the games', () => {
+  it('shows an item as the row of its stops, with who works where', () => {
+    page([game()])
+    expect(screen.getByText('Two agents are at work, at Harbour Lights.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Lane 1 is at it, since 11:50/ })).toBeTruthy()
+    expect(screen.getByText('On the page: not yet')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'A quay' })).toBeTruthy()
+  })
+
+  it('says so when no game is open, and when none has told of its work', () => {
+    page([])
+    expect(screen.getByText('No game is open to you yet.')).toBeTruthy()
+    page([game({ lines: [] })])
+    expect(screen.getByText('No game has told of its work yet.')).toBeTruthy()
+  })
+
+  it('puts games that agents are at first, then those with the newest work', () => {
+    const older = game({ id: 'old', agents: 0, lines: [views({ items: [ferry({ at: '2029' })] })] })
+    const newer = game({ id: 'new', agents: 0 })
+    const quiet = game({ id: 'quiet', heardAt: null, lines: [] })
+    const ids = inOrder([quiet, older, newer, game({ id: 'busy' })], NOW).map(({ id }) => id)
+    expect(ids).toEqual(['busy', 'new', 'old', 'quiet'])
+  })
+
+  it('finds one of many games by its name', async () => {
+    const many = Array.from({ length: 12 }, (_, n) => game({ id: `g${n}`, name: `Pier ${n}` }))
+    const { onShow } = page(many)
+    const find = screen.getByRole('searchbox', { name: 'Find a game' })
+    await userEvent.type(find, 'pier 11')
+    await press('Pier 11')
+    expect(onShow).toHaveBeenCalledWith('g11')
+    await userEvent.type(find, 'x')
+    expect(screen.getByText('No game by that name')).toBeTruthy()
+    await press('All games')
+    expect(onShow).toHaveBeenLastCalledWith(null)
+    const picker = screen.getByRole('combobox', { name: 'Which games' })
+    await userEvent.selectOptions(picker, 'Pier 3')
+    expect(onShow).toHaveBeenLastCalledWith('g3')
+  })
+
+  it('goes to the game for older ones, and reads them there', async () => {
+    const line = views({ older: { at: TEN_AGO, item: 'ferry' } })
+    const board = page([game({ lines: [line] })])
+    await press('Show older ones')
+    expect(board.onShow).toHaveBeenCalledWith('g1')
+    document.body.innerHTML = ''
+    const one = page([game({ lines: [line] })], { shown: 'g1' })
+    await press('Show older ones')
+    expect(one.onOlder).toHaveBeenCalledWith('g1', line)
+  })
+})
+
+describe('a stop that is open', () => {
+  it('opens and closes under its row', async () => {
+    page([game()])
+    await press(/Photo/)
+    expect(screen.getByRole('region', { name: 'The ferry at the quay: Photo' })).toBeTruthy()
+    await press(/Photo/)
+    expect(screen.queryByRole('region', { name: /: Photo/ })).toBeNull()
+  })
+
+  it('says what follows before another take is used, and uses it once', async () => {
+    const { client, onChanged } = page([game()], { opened: CHANGES })
+    await press('The lamp is out')
+    expect(screen.getByText('It takes about half a minute.')).toBeTruthy()
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Use this one' }))
+    expect(client.say).toHaveBeenCalledExactlyOnceWith(
+      { game: 'g1', line: 'views', item: 'ferry' },
+      { kind: 'choice', stop: 'changes', place: 'lamp', take: 'out' },
+    )
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('says why a take cannot stand there, and offers no press', async () => {
+    page([game()], { opened: CHANGES })
+    await press('No lamp')
+    expect(screen.getByText(/the rope would hang on nothing/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Use this one' })).toBeNull()
+  })
+
+  it('takes a wish for this one, or for all from now on', async () => {
+    const { client } = page([game()], { opened: CHANGES })
+    await press('The rope')
+    const field = screen.getByRole('textbox', { name: 'Say what should differ' })
+    await userEvent.type(field, 'Shorter{Enter}')
+    expect(client.say).toHaveBeenLastCalledWith(expect.anything(), {
+      kind: 'wish',
+      stop: 'changes',
+      place: 'rope',
+      words: 'Shorter',
+      reach: 'item',
+    })
+    expect(field).toHaveProperty('value', '')
+    await userEvent.type(field, 'Never red')
+    expect(screen.getByText('Nobody has timed it yet.')).toBeTruthy()
+    await press('For all from now on')
+    await press('Say it')
+    expect(client.say.mock.lastCall?.[1]).toMatchObject({ words: 'Never red', reach: 'line' })
+  })
+
+  it('keeps the words when they were not heard, and says why', async () => {
+    const { client } = page([game()], { opened: CHANGES })
+    client.say.mockResolvedValue({
+      ok: false,
+      status: 0,
+      error: { error: 'The studio could not be reached', code: 'unavailable' },
+    })
+    const field = screen.getByRole('textbox', { name: 'Say what should differ' })
+    await userEvent.type(field, 'Shorter{Enter}')
+    expect((await screen.findByRole('alert')).textContent).toBe('The studio could not be reached')
+    expect(field).toHaveProperty('value', 'Shorter')
+  })
+
+  it('says what became of each word, and takes back one that does not play yet', async () => {
+    const words = [
+      word({ id: 'w1', state: 'plays', says: 'On the page', by: 'Bo', mine: false, byAgent: true }),
+      word({ id: 'w2', words: 'Never red', reach: 'line' }),
+    ]
+    const lines = [views({ items: [ferry({ said: words })] })]
+    const { client } = page([game({ lines })], { opened: CHANGES })
+    const list = within(screen.getByRole('list', { name: 'What was said' }))
+    expect(list.getByText('Said by an agent. On the page')).toBeTruthy()
+    expect(list.getByText(/For all from now on. Heard 11:50/)).toBeTruthy()
+    await userEvent.click(list.getByRole('button', { name: 'Take it back' }))
+    expect(client.takeBack).toHaveBeenCalledExactlyOnceWith('g1', 'w2')
+  })
+
+  it('offers nothing to press to a person who may only look', async () => {
+    page([game({ may: 'looks', lines: [views({ items: [ferry({ said: [word()] })] })] })], {
+      opened: CHANGES,
+    })
+    await press('The lamp is out')
+    for (const name of ['Use this one', 'Take it back', 'Say it'])
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Say what should differ' })).toBeNull()
+  })
+})
+
+const HOUSE: House = {
+  id: 'h1',
+  name: 'Quayside',
+  heardAt: null,
+  games: [
+    { id: 'g1', name: 'Harbour Lights' },
+    { id: 'g2', name: 'Pier' },
+  ],
+  people: [
+    { id: 'u1', name: 'Bo', game: null, may: 'looks' },
+    { id: 'u1', name: 'Bo', game: 'g2', may: 'steers' },
+  ],
+}
+
+const access = (houses: readonly House[] = [HOUSE], members = [{ id: 'u2', name: 'Cy' }]) => {
+  const done = { ok: true, value: null } as const
+  const client = {
+    give: vi.fn<GamesClient['give']>(async () => done),
+    withdraw: vi.fn<GamesClient['withdraw']>(async () => done),
+    addHouse: vi.fn<GamesClient['addHouse']>(async () => ({
+      ok: true,
+      value: { id: 'h2', key: 'sgk_new' },
+    })),
+    rekey: vi.fn<GamesClient['rekey']>(async () => ({
+      ok: true,
+      value: { id: 'h1', key: 'sgk_again' },
+    })),
+  }
+  render(
+    <GiveAccess
+      houses={houses}
+      members={members.map((one) => ({
+        ...one,
+        email: 'cy@studio.test',
+        image: null,
+        role: 'member',
+        joinedAt: 0,
+      }))}
+      client={client}
+      onChanged={vi.fn(async () => {})}
+    />,
+  )
+  return client
+}
+
+describe('giving access', () => {
+  it('gives all games of a house, those that come later too, to look at', async () => {
+    const client = access()
+    await userEvent.selectOptions(screen.getByLabelText('To'), 'Cy')
+    await press('Give access')
+    expect(client.give).toHaveBeenCalledExactlyOnceWith('h1', 'u2', { may: 'looks', game: null })
+  })
+
+  it('gives some games to steer, one by one', async () => {
+    const client = access()
+    await userEvent.selectOptions(screen.getByLabelText('To'), 'Cy')
+    await userEvent.click(screen.getByRole('radio', { name: /Only some games/ }))
+    expect(screen.getByRole('button', { name: 'Give access' })).toHaveProperty('disabled', true)
+    for (const name of ['Harbour Lights', 'Pier', 'Harbour Lights']) await press(name)
+    await userEvent.click(screen.getByRole('radio', { name: /Look and steer/ }))
+    await press('Give access')
+    expect(client.give).toHaveBeenCalledExactlyOnceWith('h1', 'u2', { may: 'steers', game: 'g2' })
+  })
+
+  it('takes back what was given, one grant at a time', async () => {
+    const client = access()
+    await press('Take back Pier from Bo')
+    expect(client.withdraw).toHaveBeenCalledExactlyOnceWith('h1', 'u1', 'g2')
+  })
+
+  it('shows a key once: of a new house, and a new one only when it is asked for twice', async () => {
+    const client = access()
+    await userEvent.type(screen.getByLabelText('Add a house of games'), 'Pierside{Enter}')
+    expect(client.addHouse).toHaveBeenCalledExactlyOnceWith('Pierside')
+    expect(await screen.findByText('sgk_new')).toBeTruthy()
+    await press('New key')
+    expect(client.rekey).not.toHaveBeenCalled()
+    await press('Make the new key')
+    expect(await screen.findByText('sgk_again')).toBeTruthy()
+  })
+
+  it('says when there is nobody to give it to, and that a house was given to nobody', () => {
+    access([{ ...HOUSE, people: [], heardAt: new Date().toISOString() }], [])
+    expect(screen.getByText('Nobody but you sees its games.')).toBeTruthy()
+    expect(screen.getByText(/Nobody else is in the team yet/)).toBeTruthy()
+  })
+})

@@ -157,7 +157,7 @@ type Lease = { readonly by: string; readonly seconds: number }
 
 const until = ({ seconds }: Lease, now: Date): Date => new Date(now.getTime() + seconds * 1000)
 
-/** The oldest open word of these games, held for `lease`; of one item never two at a time. */
+/** The oldest open word of these games, held for `lease`. While a choice is carried out its item has no other word. */
 const take = async (
   db: Database,
   houseId: string,
@@ -184,6 +184,7 @@ const take = async (
                 eq(held.gameId, gameWord.gameId),
                 eq(held.line, gameWord.line),
                 eq(held.item, gameWord.item),
+                eq(held.kind, 'choice'),
                 eq(held.state, 'taken'),
                 gte(held.heldUntil, now),
               ),

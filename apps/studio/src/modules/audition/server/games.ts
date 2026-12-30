@@ -1,5 +1,5 @@
 // Audition's games (docs/specs/010-audition/audition.md): who may open one, what stands in it, and what was chosen.
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import { type Database, database } from '../../../server/db/database'
@@ -43,12 +43,21 @@ const STANDINGS: Readonly<Record<Standing, number>> = { listens: 0, chooses: 1, 
 
 const isPerson = (caller: Caller): boolean => caller.kind === 'member'
 
-/** Whether the person behind `caller` owns the studio: an agent may do what its person may. */
-const standing = sql<Standing | null>`CASE WHEN ${user.role} = 'owner' THEN 'owns' ELSE ${auditionAccess.may} END`
+/** Whether the person was given the game this sheet is of, under Games (docs/specs/011-games/games.md). */
+const givenAsGame = (userId: string, may: SQL) => sql`EXISTS (
+  SELECT 1 FROM gameGrant g
+  JOIN houseGame h ON h.houseId = g.houseId AND g.gameId IN ('', h.id)
+  WHERE g.userId = ${userId} AND h.sheet = ${auditionGame.sheetId} AND ${may})`
+
+/** What the person may do: all of it as the owner, else the wider of what they were given; their agent may do the same. */
+const standingOf = (userId: string) => sql<Standing | null>`CASE
+  WHEN ${user.role} = 'owner' THEN 'owns'
+  WHEN ${auditionAccess.may} = 'chooses' OR ${givenAsGame(userId, sql`g.may = 'steers'`)} THEN 'chooses'
+  WHEN ${auditionAccess.may} IS NOT NULL OR ${givenAsGame(userId, sql`1`)} THEN 'listens' END`
 
 const gamesFor = (db: Database, userId: string) =>
   db
-    .select({ row: auditionGame, may: standing })
+    .select({ row: auditionGame, may: standingOf(userId) })
     .from(auditionGame)
     .innerJoin(user, eq(user.id, userId))
     .leftJoin(

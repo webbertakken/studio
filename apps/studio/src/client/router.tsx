@@ -18,6 +18,7 @@ import { BrainstormCanvas, BrainstormList } from '../modules/brainstorm/client/B
 import { createBrainstormApi } from '../modules/brainstorm/client/brainstormApi'
 import { useWarmPictures } from '../modules/brainstorm/client/useWarmPictures'
 import { shownViewOf } from '../modules/brainstorm/client/views'
+import { gamesRoutes } from '../modules/games/client/routes'
 import { benchmarksRoute } from '../modules/generation/client/benchmarks/route'
 import {
   generationApi,
@@ -475,6 +476,7 @@ const studioPages = studioRoute.addChildren([
   brainstormsRoute,
   brainstormRoute,
   ...auditionRoutes,
+  ...gamesRoutes,
   libraryRoute,
   exploreRoute,
   reviewRoute,
