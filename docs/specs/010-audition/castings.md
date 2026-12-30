@@ -45,8 +45,13 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - **Good enough** is a score above the line that the benchmark set for the judge, and the score is more than the fit: it
   holds how much a take sounds like what was asked as well. The page never fills up with what is not:
   "7 were good enough" is an honest shortlist, and says what to ask for next.
-- The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
-  notes. It answers one new whole prompt, no longer than the last.
+- An idea is written anew by itself, in a question of its own: of two in one answer, the writer mends the first by what the
+  second missed. It gets back the brief, the words of the idea, which questions to keep, and a number for each thing to
+  change. It answers which words of the prompt go and which come in their place, and nothing else of the prompt changes.
+- A pass asks once for each idea that goes on, four for sounds and two for songs. One whose answer does not read, after the
+  three tries that every question to the writer has, is left out. Each try counts against the neurons of the day.
+- A sound that the brief names in two parts ("a soft knock of wood, then the rope lands") has both in its words: where the
+  writer leaves out the second, it is put behind the first.
 - The writer first says in one line what is wanted, and makes its questions from that line, which is the caption as well.
   Each idea has its own way to differ, named in what it is asked. Of the ideas, and of the
   questions that want yes, three quarters that read are enough.

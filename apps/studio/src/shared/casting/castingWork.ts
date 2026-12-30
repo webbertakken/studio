@@ -60,6 +60,11 @@ export const castingWork = z.object({
   passes: z.array(castPass),
   /** The ideas that go on, until the writer has written them anew. */
   goOn: z.array(heardIdea).readonly(),
+  /** Those of them that were written anew, while the others still wait. */
+  written: z
+    .array(z.object({ name: z.string(), prompt: z.string(), from: z.string() }))
+    .readonly()
+    .default([]),
   judge: z.string().nullable(),
   /** How often in a row the writer answered what does not read. */
   unread: z.number(),
@@ -71,6 +76,7 @@ const NOTHING_YET: CastingWork = {
   captions: [],
   passes: [],
   goOn: [],
+  written: [],
   judge: null,
   unread: 0,
 }
@@ -103,7 +109,7 @@ const begin = (
     hearing: null,
     isHeard: false,
   }
-  return { ...work, passes: [...work.passes, pass], goOn: [], unread: 0 }
+  return { ...work, passes: [...work.passes, pass], goOn: [], written: [], unread: 0 }
 }
 
 /** The pass a casting is at, changed. */

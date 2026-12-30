@@ -168,53 +168,98 @@ describe('the words of one sound changed by a wish', () => {
   })
 })
 
+describe('a sound in two parts', () => {
+  const inParts = (heard: string) =>
+    briefOf({}, readSheet({ moments: [{ ...docks, sound: { seconds: 1, heard } }] }))
+  const first = (brief: SoundBrief, prompt: string) => {
+    const read = SoundWriter.ideas(brief).read(
+      answer(...texts(8, '').map((_, at) => `${at + 1} | Way ${at + 1} | ${prompt}`)),
+    )
+    return read.ok ? read.value[0]?.prompt : read.violation.message
+  }
+
+  it('has its second part in the words of every idea', () => {
+    const brief = inParts('a soft knock of wood, then the rope lands.')
+
+    expect(first(brief, 'An oak block knocked on a plank.')).toBe(
+      'An oak block knocked on a plank, then the rope lands. TrackType: SFX',
+    )
+    expect(first(brief, 'An oak block on a plank, then a coil of rope dropped on it')).toBe(
+      'An oak block on a plank, then a coil of rope dropped on it. TrackType: SFX',
+    )
+  })
+
+  it('is no sound of one part', () => {
+    expect(first(inParts('a soft knock of wood'), 'An oak block knocked on a plank')).toBe(
+      'An oak block knocked on a plank. TrackType: SFX',
+    )
+  })
+})
+
 describe('an idea written anew', () => {
   const heard: HeardIdea = {
     id: '1a',
     name: 'Knot on wood',
-    prompt: 'A knot hits a plank. TrackType: SFX',
-    keep: ['Is it dry?'],
-    repair: ['Is it heavy?'],
+    prompt: 'A dry knot hits a plank, close up in a small room',
+    keep: ['Is it dry? Yes.'],
+    repair: ['Is it heavy? Yes.', 'Is there a voice? No.'],
     notes: ['Make the tail shorter.'],
   }
-  const { read, messages } = SoundWriter.rewriting(briefOf(), [heard])
+  const brief = briefOf({}, readSheet({ moments: [{ ...docks, sound: { seconds: 1 } }] }))
+  const { read, messages } = SoundWriter.rewriting(brief, heard)
+  const promptOf = (...lines: string[]) => {
+    const one = read(answer(...lines))
+    return one.ok ? one.value.prompt : one.violation.message
+  }
 
-  it('is asked with its whole words, what to keep, what to repair and the notes', () => {
+  it('is asked with its words, what to keep, and a number for each thing to change', () => {
     const words = messages[1]?.content ?? ''
 
     for (const part of [
-      'A knot hits a plank.',
-      'Is it dry?',
-      'Is it heavy?',
-      'Make the tail shorter.',
+      '"A dry knot hits a plank, close up in a small room"',
+      'must stay so: Is it dry? Yes.',
+      '1: Is it heavy? Yes.\n2: Is there a voice? No.\n3: Make the tail shorter.',
     ])
       expect(words).toContain(part)
   })
 
-  it('is read by the id of what it was; a stranger and a longer one are left out', () => {
-    const long = 'A heavy knot '.repeat(20)
-
-    const one = read(
-      answer('1A | Wet knot | A wet knot hits a plank', '9z | No | Nothing that was asked'),
-    )
-
-    expect(one.ok && [...one.value]).toEqual([
-      ['1a', { name: 'Wet knot', prompt: 'A wet knot hits a plank. TrackType: SFX' }],
-    ])
-    expect(read(answer(`1a | Long knot | ${long}`)).ok).toBe(false)
+  it('changes where the writer says so, and nowhere else', () => {
+    expect(
+      read(
+        answer(
+          '1 | "a dry knot" | "a thick, dry knot"',
+          '2. a plank | an oak beam.',
+          'NAME: Knot on oak',
+        ),
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        name: 'Knot on oak',
+        prompt: 'A thick, dry knot hits an oak beam, close up in a small room. TrackType: SFX',
+      },
+    })
   })
 
-  it('is left out when it is what it was, as the same words make the same take', () => {
-    const bare = { ...heard, prompt: 'A knot hits a plank.' }
-    const other = { ...bare, id: '1b' }
-    const { read: readBoth } = SoundWriter.rewriting(briefOf(), [bare, other])
+  it('keeps its name when it is given none', () => {
+    const one = read(answer('1 | a plank | an oak beam'))
 
-    const both = readBoth(
-      answer('1a | Knot | A knot hits a plank', '1b | Knot | A knot rolls on a plank'),
+    expect(one.ok && one.value.name).toBe('Knot on wood')
+  })
+
+  it('leaves out a change of words that do not stand there', () => {
+    expect(promptOf('1 | an iron chain | a rope', '2 | a plank | an oak beam')).toContain(
+      'A dry knot hits an oak beam',
     )
+  })
 
-    expect(both.ok && [...both.value.keys()]).toEqual(['1b'])
-    expect(readBoth(answer('1a | Wet knot | a knot, hits a plank.')).ok).toBe(false)
+  it.each([
+    ['changes nothing', '1 | a plank | a plank'],
+    ['names words that do not stand there alone', '1 | an iron chain | a rope'],
+    ['is no change at all', 'I would rather not.'],
+    ['is longer than a prompt may be', `1 | a plank | ${'a heavy plank '.repeat(20)}`],
+  ])('does not read when the answer %s', (_, line) => {
+    expect(read(answer(line)).ok).toBe(false)
   })
 })
 

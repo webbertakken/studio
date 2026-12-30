@@ -1,7 +1,8 @@
 import { CastingMatter } from '../../../../shared/casting/castingMatter'
 import { CastingWork, FAILURES_MOST } from '../../../../shared/casting/castingWork'
-import type { Asked } from '../../../../shared/casting/castingWriter'
+import type { Asked, HeardIdea } from '../../../../shared/casting/castingWriter'
 import { DAY_MS, MINUTE_MS, PlayerUid, type Result } from '../../../../shared/kernel'
+import { telemetry } from '../../../../shared/telemetry'
 import { AskWords, type WordsRefusal } from '../../../brainstorm/server/askWords'
 import type { Casting } from './castingStore'
 import type { CastingWorld } from './castingWorld'
@@ -28,13 +29,26 @@ const askWriter = async <Answer>(
 const tomorrow = (now: Date): Date =>
   new Date((Math.floor(now.getTime() / DAY_MS) + 1) * DAY_MS + MINUTE_MS)
 
+/** Nobody writes on: what was heard before stands. */
+const noFurther = (
+  { work, result }: Casting,
+  { message }: Pick<WordsRefusal, 'message'>,
+): Move => ({
+  state: result.shortlist.length > 0 ? 'done' : 'failed',
+  work: { ...work, goOn: [], written: [] },
+  waits: null,
+  wantsRoom: false,
+  isMore: false,
+  why: message,
+})
+
 /** What a casting does when the writer gave nothing: it waits, or it ends. */
 const refused = (
   { now }: CastingWorld,
   casting: Casting,
   { code, message }: WordsRefusal,
 ): Move => {
-  const { work, result } = casting
+  const { work } = casting
   const stays = { state: 'writing' as const, work, wantsRoom: false, isMore: false }
   if (code === 'wordsBudgetSpent')
     return {
@@ -52,13 +66,35 @@ const refused = (
       waits: 'The writer is asked once more.',
       wakeAt: new Date(now.getTime() + MINUTE_MS),
     }
-  // What was heard before stands, though nobody writes on.
-  return {
-    ...stays,
-    state: result.shortlist.length > 0 ? 'done' : 'failed',
-    waits: null,
-    why: message,
-  }
+  return noFurther(casting, { message })
+}
+
+/**
+ * Writes the next idea that goes on anew. Each is asked for once, so a pass asks as often as ideas go on and no more; one
+ * whose answer does not read is left out, and the pass begins with the others.
+ */
+const writeAnew = async (
+  world: CastingWorld,
+  casting: Casting,
+  [heard, ...waiting]: readonly [HeardIdea, ...HeardIdea[]],
+): Promise<Move> => {
+  const { subject, work } = casting
+  const asked = CastingMatter.writer(casting).rewriting(heard)
+  const anew = await askWriter(world, casting, 'casting rewrites', asked)
+  if (!anew.ok && anew.violation.code !== 'wordsUnreadable')
+    return refused(world, casting, anew.violation)
+  if (!anew.ok)
+    telemetry.degraded('audition', 'an idea was not written anew', {
+      casting: casting.id,
+      idea: heard.id,
+      why: anew.violation.message,
+    })
+  const written = anew.ok ? [...work.written, { ...anew.value, from: heard.id }] : work.written
+  const going = { waits: null, wantsRoom: false, isMore: true }
+  if (waiting.length > 0)
+    return { ...going, state: 'writing', work: { ...work, goOn: waiting, written } }
+  if (written.length === 0 && !anew.ok) return noFurther(casting, anew.violation)
+  return { ...going, state: 'making', work: CastingWork.begin(work, subject, written) }
 }
 
 export const writeWords = async (world: CastingWorld, casting: Casting): Promise<Move> => {
@@ -72,7 +108,8 @@ export const writeWords = async (world: CastingWorld, casting: Casting): Promise
     return { state: 'writing', work: next, waits: null, wantsRoom: false, isMore: true }
   }
   const making = { state: 'making' as const, waits: null, wantsRoom: false, isMore: true }
-  if (work.goOn.length === 0) {
+  const [next] = work.goOn
+  if (next === undefined) {
     const ideas = await askWriter(world, casting, 'casting ideas', writer.ideas())
     if (!ideas.ok) return refused(world, casting, ideas.violation)
     return {
@@ -84,15 +121,5 @@ export const writeWords = async (world: CastingWorld, casting: Casting): Promise
       ),
     }
   }
-  const asked = writer.rewriting(work.goOn)
-  const written = await askWriter(world, casting, 'casting rewrites', asked)
-  if (!written.ok) return refused(world, casting, written.violation)
-  return {
-    ...making,
-    work: CastingWork.begin(
-      work,
-      subject,
-      [...written.value].map(([from, one]) => ({ ...one, from })),
-    ),
-  }
+  return writeAnew(world, casting, [next, ...work.goOn.slice(1)])
 }

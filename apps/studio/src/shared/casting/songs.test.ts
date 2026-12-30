@@ -110,6 +110,31 @@ describe('the writer of songs', () => {
   })
 })
 
+/** What the words model answered of a song that was to be slow and to begin softly (scripts/casting-words-bench). */
+const OF_A_SONG = `1 | Slow, warm acoustic at 60 beats a minute | Slow, warm acoustic at 52 beats a minute, each chord held for two bars
+2 | A soft, dry guitar strums two chords close by | A soft, dry guitar, low and muffled, strums two chords close by, coming in one by one
+NAME: Pier Lights`
+
+describe('a song written anew', () => {
+  it('has what was missed changed, and all the rest as it was', () => {
+    const heard = {
+      id: '1a',
+      name: 'Pier Lights',
+      prompt:
+        'Slow, warm acoustic at 60 beats a minute, quiet and steady. A soft, dry guitar strums two chords close by in a small room, and a muted accordion holds chords further back.',
+      keep: ['Is it a small room? Yes.'],
+      repair: ['Is it slow? Yes.', 'Does it begin softly? Yes.'],
+      notes: [],
+    }
+
+    const one = SongWriter.rewriting(briefOf(), heard).read({ response: OF_A_SONG })
+
+    expect(one.ok && SongPrompt.bare(one.value.prompt)).toBe(
+      'Slow, warm acoustic at 52 beats a minute, each chord held for two bars, quiet and steady. A soft, dry guitar, low and muffled, strums two chords close by, coming in one by one in a small room, and a muted accordion holds chords further back.',
+    )
+  })
+})
+
 describe('the gate of songs', () => {
   const measured = (change: Partial<MeasuredTake> = {}, seam = 3): MeasuredTake => ({
     seconds: 180,

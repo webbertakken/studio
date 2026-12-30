@@ -43,8 +43,8 @@ export type HeardIdea = SoundIdea & {
 export type CastingWriter = {
   readonly questions: () => Asked<Listening>
   readonly ideas: () => Asked<readonly SoundIdea[]>
-  /** The ideas of the answer stand under the ids of those they were. */
-  readonly rewriting: (heard: readonly HeardIdea[]) => Asked<ReadonlyMap<string, SoundIdea>>
+  /** One idea alone: of two in one answer, the words model mends the first by what the second missed. */
+  readonly rewriting: (heard: HeardIdea) => Asked<SoundIdea>
   /** The words of one take changed by a wish: the rest of them stays. */
   readonly changing: (from: SoundIdea, wish: string) => Asked<SoundIdea>
 }
@@ -174,36 +174,51 @@ const ideas =
 
 const countWords = (text: string): number => text.split(/\s+/u).filter(Boolean).length
 
-const wordsAlone = (text: string): string =>
-  text
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\d]+/gu, ' ')
-    .trim()
+/** What stands in a prompt, and what takes its place. */
+type Mend = { readonly was: string; readonly becomes: string }
+
+/** Every line of `number | words that stand there | words that take their place`. */
+const mendLines = (lines: readonly string[]): readonly Mend[] =>
+  lines.flatMap((line) => {
+    const [, was, becomes] =
+      /^\W*\d{1,2}\s*[.):|]\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|?$/u.exec(line) ?? []
+    return was === undefined || becomes === undefined
+      ? []
+      : [{ was: phraseOf(was), becomes: phraseOf(becomes) }]
+  })
+
+/** Words within a sentence: without the quotes round them, and without the stop behind them. */
+const phraseOf = (words: string): string => unquoted(words).replace(/[.,;:\s]+$/u, '')
+
+/** The prompt with one mend in it; as it was when the words to change do not stand there. */
+const mendedBy = (prompt: string, { was, becomes }: Mend): string => {
+  const at = prompt.toLowerCase().indexOf(was.toLowerCase())
+  if (was === '' || at < 0) return prompt
+  const isFirst = at === 0
+  const words = isFirst ? becomes.charAt(0).toUpperCase() + becomes.slice(1) : becomes
+  return prompt.slice(0, at) + words + prompt.slice(at + was.length)
+}
 
 /**
- * Reads rewritten ideas by the id of what they were. One longer than it was, and than `most` words, is left out, and so is
- * one that was only written over: a rewritten idea begins from the same noise, so the same words make the same take.
+ * Reads what to change in the words of an idea that was heard, and changes that alone: whatever the writer does not name
+ * stays as it was. Words that do not stand in the prompt change nothing, and an answer that changes nothing does not read:
+ * a rewritten idea begins from the same noise, so the same words make the same take.
  */
-const rewritten =
-  (
-    heard: readonly HeardIdea[],
-    wording: Wording & { readonly most: number },
-  ): Read<ReadonlyMap<string, SoundIdea>> =>
+const mended =
+  (heard: HeardIdea, wording: Wording & { readonly most: number }): Read<SoundIdea> =>
   (answer) => {
-    const before = new Map(heard.map((one) => [one.id, one.prompt]))
-    const ideasById = new Map(
-      readable(answer, wording).flatMap(({ id, name: called, prompt }) => {
-        const was = before.get(id)
-        return was === undefined ||
-          wordsAlone(prompt) === wordsAlone(was) ||
-          countWords(prompt) > Math.max(wording.most, countWords(was))
-          ? []
-          : [[id, { name: called, prompt: wording.tagged(prompt) }] as const]
-      }),
-    )
-    return ideasById.size === 0
-      ? Result.fail({ message: 'none of the ideas that were heard, changed' })
-      : Result.ok(ideasById)
+    const lines = linesOf(answer)
+    const prompt = mendLines(lines).reduce(mendedBy, heard.prompt)
+    if (prompt === heard.prompt)
+      return Result.fail({ message: 'nothing that stands in the prompt' })
+    const isLonger = countWords(prompt) > Math.max(wording.most, countWords(heard.prompt))
+    if (isLonger || !wording.prompt.safeParse(prompt).success)
+      return Result.fail({ message: 'a prompt that is too long' })
+    const [called] = labelled(lines, 'NAME').map(unquoted)
+    return Result.ok({
+      name: name.safeParse(called).data ?? heard.name,
+      prompt: wording.tagged(prompt),
+    })
   }
 
 /** Reads one idea. */
@@ -218,17 +233,21 @@ const one =
 
 const NOTES_MOST = 3
 
-/** What became of each idea, as the writer is told. */
-const toldOf = (heard: readonly HeardIdea[]): readonly string[] =>
-  heard.flatMap(({ id, name: called, prompt, keep, repair, notes }) => [
-    '',
-    `${id}: ${called}. "${prompt}"`,
-    ...(keep.length === 0 ? [] : [`What is so already and must stay so: ${keep.join(' ')}`]),
-    ...(repair.length === 0 ? [] : [`What must be so and is not yet: ${repair.join(' ')}`]),
-    ...(notes.length === 0
-      ? []
-      : [`What the listener would change: ${notes.slice(0, NOTES_MOST).join(' ')}`]),
-  ])
+/** What became of an idea, as the writer is told: what is to change has a number, which its answer begins with. */
+const toldOf = ({ prompt, keep, repair, notes }: HeardIdea): readonly string[] => [
+  `"${prompt}"`,
+  '',
+  ...(keep.length === 0 ? [] : [`What is so already and must stay so: ${keep.join(' ')}`]),
+  'What is to change:',
+  ...[...repair, ...notes.slice(0, NOTES_MOST)].map((words, index) => `${index + 1}: ${words}`),
+]
+
+const MENDING = [
+  'Mend the words so that each of these comes true, and touch nothing else. For each number write one line with three parts and',
+  'a bar between them: number | words that stand in the prompt now, copied exactly | the words that take their place.',
+  'The new words are a few more or fewer than the old ones, say what is heard, and never repeat the question.',
+] as const
+const NAMING = 'Last write NAME: and what it could be called now, in one to three words.'
 
 export const Writing = {
   FREE,
@@ -237,7 +256,9 @@ export const Writing = {
   wanting,
   listening,
   ideas,
-  rewritten,
+  mended,
   one,
   toldOf,
+  MENDING,
+  NAMING,
 } as const
