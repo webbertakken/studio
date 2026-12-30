@@ -1110,6 +1110,8 @@
   }
   .ten .aud-pad-name {
     -webkit-line-clamp: 4;
+  }
+  .film-face .aud-pad-name {
     overflow-wrap: anywhere;
     hyphenate-limit-chars: 6 2 2;
   }
