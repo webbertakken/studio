@@ -1,9 +1,9 @@
-import { chmod, mkdtemp, readFile, stat, utimes, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { chmod, mkdir, mkdtemp, readdir, readFile, stat, utimes, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { sleep } from '../../src/shared/kernel'
-import { TokenFile, type StoredAgentToken } from './tokenFile'
+import { TokenFile, tokenPath, type StoredAgentToken } from './tokenFile'
 
 const token: StoredAgentToken = {
   version: 1,
@@ -21,6 +21,14 @@ let file: TokenFile
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'studio-token-'))
   file = new TokenFile(join(directory, 'secrets', 'studio-agent-token'))
+})
+
+describe('where the token lies', () => {
+  it('is among the secrets of a person, or where STUDIO_TOKEN_FILE says', () => {
+    expect(tokenPath({})).toBe(join(homedir(), '.secrets', 'studio-agent-token'))
+    expect(tokenPath({ STUDIO_TOKEN_FILE: '' })).toBe(tokenPath({}))
+    expect(tokenPath({ STUDIO_TOKEN_FILE: 'harbour/token' })).toBe(resolve('harbour/token'))
+  })
 })
 
 describe('TokenFile', () => {
@@ -46,7 +54,40 @@ describe('TokenFile', () => {
     await file.write(token)
     await writeFile(file.path, '{"nope":1}', { mode: 0o600 })
 
-    await expect(file.read()).rejects.toMatchObject({ kind: 'auth', fix: 'yarn studio auth login' })
+    await expect(file.read()).rejects.toMatchObject({
+      kind: 'auth',
+      fix: expect.stringContaining(`delete ${file.path}`) as unknown,
+    })
+  })
+
+  it('takes a token where there is none yet, or an old one, and leaves nothing of the trial', async () => {
+    await file.prove()
+    await file.write(token)
+    await file.prove()
+
+    expect(await readdir(join(directory, 'secrets'))).toEqual(['studio-agent-token'])
+    expect(await file.read()).toEqual(token)
+  })
+
+  it.each([
+    ['a file others may read', 0o640, JSON.stringify(token)],
+    ['a file that holds something else', 0o600, 'a diary'],
+  ])('takes no token over %s', async (_, mode, text) => {
+    await mkdir(join(directory, 'secrets'))
+    await writeFile(file.path, text)
+    await chmod(file.path, mode)
+
+    await expect(file.prove()).rejects.toMatchObject({ kind: 'auth' })
+    expect(await readFile(file.path, 'utf8')).toBe(text)
+  })
+
+  it('says how to name another file where nothing can be written', async () => {
+    await mkdir(join(directory, 'secrets'), { mode: 0o500 })
+    const refused = { kind: 'auth', fix: expect.stringMatching(/^STUDIO_TOKEN_FILE=/) as unknown }
+
+    await expect(file.prove()).rejects.toMatchObject(refused)
+    await expect(file.write(token)).rejects.toMatchObject(refused)
+    await expect(file.withLock(async () => 'ran')).rejects.toMatchObject(refused)
   })
 
   it('removes the token once', async () => {

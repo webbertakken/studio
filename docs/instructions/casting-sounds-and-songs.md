@@ -10,9 +10,12 @@ Commands run in a checkout of this repository. `yarn studio help audition cast` 
 ## 1. Get in
 
 1. `yarn studio auth status` says whether you are signed in; `yarn studio auth login` prints a link for your person to approve.
-2. `yarn studio audition games` lists the games your person may open. "chooses" or "owns" lets you cast.
-3. Is the game not there? Ask its owner to add it on the Audition page: that shows its key, once, and an agent cannot make one.
-4. The key lies outside the repository, as `~/.secrets/studio-audition-harbour-lights-key`. Never print it.
+2. In a sandbox `~/.secrets` cannot be written to. Name a file of your own, outside any repository, for this and every later
+   command: `export STUDIO_TOKEN_FILE=~/.cache/studio/agent-token`. It is made for you alone to read; one that
+   others can read is refused. Never print it.
+3. `yarn studio audition games` lists the games your person may open. "chooses" or "owns" lets you cast.
+4. Is the game not there? Ask its owner to add it on the Audition page: that shows its key, once, and an agent cannot make one.
+5. The key lies outside the repository, as `~/.secrets/studio-audition-harbour-lights-key`. Never print it.
 
 ## 2. Write the sheet
 
