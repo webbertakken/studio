@@ -13,6 +13,7 @@ import { isPlainObject } from '../../../../shared/kernel'
 import type { LiveStatus, PersistedHeartbeat } from './liveness'
 import { MemoryShortages } from './memoryShortages'
 import { ModelRefusals } from './modelRefusals'
+import { ModelStay } from './modelStay'
 
 /**
  * Snapshot of the job a session currently owns.  Tracked server-side so
@@ -62,6 +63,8 @@ export type SessionRecord = {
   refusedModels?: ModelRefusals
   /** The models this worker refused with `insufficient_memory` (the same section). */
   memoryShortages?: MemoryShortages
+  /** The model it made its last jobs with (worker-pool.md, "A machine stays with its model"). */
+  modelStay?: ModelStay
 }
 
 /**
@@ -82,6 +85,7 @@ export type SessionAttachment = {
   readonly claimsSettled?: boolean
   readonly refusedModels?: ModelRefusals
   readonly memoryShortages?: MemoryShortages
+  readonly modelStay?: ModelStay
 }
 
 function isCurrentJob(value: unknown): value is CurrentJob {
@@ -202,6 +206,7 @@ export function rebuildSessions(webSockets: readonly WebSocket[]): SessionStore 
       ...(MemoryShortages.isWellFormed(attachment.memoryShortages)
         ? { memoryShortages: attachment.memoryShortages }
         : {}),
+      ...(ModelStay.isWellFormed(attachment.modelStay) ? { modelStay: attachment.modelStay } : {}),
     })
   }
   return store

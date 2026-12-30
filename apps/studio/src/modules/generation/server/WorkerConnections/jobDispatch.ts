@@ -10,6 +10,7 @@ import {
 } from './candidateSelection'
 import { MemoryShortages } from './memoryShortages'
 import { ModelRefusals } from './modelRefusals'
+import { ModelStay } from './modelStay'
 import { parseModelSourceJson } from './parseModelSource'
 import { readTaskJson } from './parseTask'
 import type { WorkerConnectionsRepository } from './repository'
@@ -103,9 +104,10 @@ export class JobDispatch {
       if (fresh.currentJob) return
       // A paused worker keeps its connection but takes no new job.
       if (fresh.paused) return
+      const asking = askingOrder(fresh, this.clock())
       const candidate = (await this.repo.findQueuedJobForWorker(
         fresh.capabilities,
-        askingOrder(fresh, this.clock()),
+        asking,
         (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId, this.clock()),
         { workerId: fresh.workerId, now: this.clock() },
       )) as StoredJob | null
@@ -130,6 +132,12 @@ export class JobDispatch {
         this.freeSlot(session.workerId, candidate.id)
         continue
       }
+      telemetry.trace('dispatch', 'Offering a free worker its next job', {
+        workerId: session.workerId,
+        jobId: candidate.id,
+        model: candidate.model,
+        staysWith: asking.first,
+      })
       await this.commitOffer(reserved, candidate)
       return
     }
@@ -331,13 +339,14 @@ export class JobDispatch {
   }
 }
 
-/** What the worker's refusals make of its next offer: a model switched off there, or no memory for it. */
+/** What the worker's refusals and its last jobs make of its next offer. */
 const askingOrder = (session: SessionRecord, now: number): AskingOrder => ({
   notNow: [
     ...ModelRefusals.active(session.refusedModels, now),
     ...MemoryShortages.waiting(session.memoryShortages, now),
   ],
   last: MemoryShortages.askedLast(session.memoryShortages, now),
+  first: ModelStay.modelAt(session.modelStay, now),
 })
 
 function toConnectedWorker(session: SessionRecord, now: number): ConnectedWorker {
