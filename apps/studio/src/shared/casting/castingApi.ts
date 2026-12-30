@@ -1,17 +1,23 @@
 import { z } from 'zod'
 import { SheetFields } from '../audition/cueSheet'
+import { JUDGE_SUBJECTS, type JudgeSubject, type MeasuredTake } from '../types/audioJudge'
+import { CASTING_PLANS } from './castingPlan'
 import { type CastingResult, castingResult } from './castingVerdict'
 import { CASTING_STATES, type CastingState, CastingWork } from './castingWork'
 
 /** What the routes of castings take and answer (docs/specs/010-audition/castings.md, The API and the command). */
 
+/** Whether a casting, a wish or a refusal is of the sounds of a moment, or of the songs of a place. */
+export const castingSubject = z.enum(JUDGE_SUBJECTS)
+
 const idea = z.strictObject({
-  name: z.string().trim().min(1).max(64),
-  prompt: z.string().trim().min(1).max(1200),
+  name: z.string().trim().min(1).max(90),
+  prompt: z.string().trim().min(1).max(6000),
 })
 
-/** Castings for one moment or many; `from` is the sound in hand, whose idea they begin at. */
+/** Castings for one moment or many; `from` is the sound or the song in hand, whose idea they begin at. */
 export const askedCastings = z.strictObject({
+  subject: castingSubject.default('sound'),
   moments: z.array(SheetFields.id).min(1).max(200),
   from: idea.optional(),
   /** Ends a casting that runs there and begins anew; without it that one goes on. */
@@ -36,6 +42,7 @@ const listed = castingResult.shape.shortlist.element.extend({
 export const castingLine = z.object({
   id: z.string(),
   moment: z.string(),
+  subject: castingSubject,
   state: z.enum(CASTING_STATES),
   /** What it does, in words. */
   says: z.string(),
@@ -47,11 +54,14 @@ export const castingLine = z.object({
   wishes: z.array(z.string()),
   /** About how long still; null when it waits, or is over. */
   secondsLeft: z.number().nullable(),
-  /** How many sounds were made so far. */
+  /** How many sounds or songs were made so far. */
   made: z.number(),
   /** How many were good enough; null while nobody has judged them. */
   good: z.number().nullable(),
+  /** The best first. */
   shortlist: z.array(listed),
+  /** So many of the shortlist stand in front; the others stand behind one press. */
+  inFront: z.number(),
   /** Wishes that stand ready to press, made from the judge's own notes. */
   suggests: z.array(z.string()),
   startedAt: z.string(),
@@ -76,6 +86,15 @@ const castTake = z.object({
   answers: z.record(z.string(), z.number()).nullable(),
   heard: z.string().nullable(),
   change: z.string().nullable(),
+  /** What a page needs to play and draw a song; null for a sound, and for a song nobody measured. */
+  song: z
+    .object({
+      /** In LUFS, over the whole. */
+      level: z.number(),
+      about: z.string().nullable(),
+      shape: z.array(z.number()).nullable(),
+    })
+    .nullable(),
 })
 export type CastTake = z.infer<typeof castTake>
 
@@ -106,6 +125,7 @@ export type WholeCasting = z.infer<typeof wholeCasting>
 const NTH = ['First', 'Second', 'Third'] as const
 
 type Standing = {
+  readonly subject: JudgeSubject
   readonly state: CastingState
   readonly work: CastingWork
   readonly result: CastingResult
@@ -115,7 +135,8 @@ type Standing = {
 const count = (many: number, one: string): string => `${many} ${one}${many === 1 ? '' : 's'}`
 
 /** What a casting does, in words. */
-const says = ({ state, work, result, why }: Standing): string => {
+const says = ({ subject, state, work, result, why }: Standing): string => {
+  const one = subject === 'sound' ? 'sound' : 'song'
   const pass = CastingWork.passOf(work)
   const nth = NTH[work.passes.length - 1] ?? 'Last'
   switch (state) {
@@ -131,34 +152,45 @@ const says = ({ state, work, result, why }: Standing): string => {
       return `${nth} pass: listening to ${pass?.ready ?? 0}`
     case 'done':
       return result.good === null
-        ? `${count(result.shortlist.length, 'sound')}, judged by nobody`
-        : `${count(result.shortlist.length, 'sound')} of ${result.good} that were good enough`
+        ? `${count(result.shortlist.length, one)}, judged by nobody`
+        : `${count(result.shortlist.length, one)} of ${result.good} that were good enough`
     default:
       return why ?? state
   }
 }
 
-/** How long a sound, a hearing and the writer take, in seconds, as far as the studio has seen. */
-const SECONDS = { sound: 6, hearing: 45, writing: 8 } as const
-/** The sounds of the second pass, which a casting that is in its first still has before it. */
-const SECOND_PASS = 24
+/** So many passes a casting usually has: a third of sounds only fills up, and most have none. */
+const USUAL_PASSES = { sound: 2, music: 3 } as const
 
-/** About how long it still takes; null once it is over. A third pass is not counted, as most have none. */
-const secondsLeft = ({ state, work }: Standing): number | null => {
+/** About how long it still takes; null once it is over. */
+const secondsLeft = ({ subject, state, work }: Standing): number | null => {
+  const { ideas, tries, goOnEach, seconds } = CASTING_PLANS[subject]
   const pass = CastingWork.passOf(work)
-  const all = pass === null ? 48 : CastingWork.takesOf(pass).length
-  const come = pass === null ? 0 : pass.ready + pass.gated + pass.lost
-  const heard = SECONDS.hearing
-  const second = SECONDS.writing + SECOND_PASS * SECONDS.sound + heard
-  const after = work.passes.length < 2 ? second : 0
-  if (state === 'writing')
-    return work.goOn.length > 0
-      ? work.passes.length < 2
-        ? second
-        : SECONDS.writing + 16 * SECONDS.sound + heard
-      : SECONDS.writing + 48 * SECONDS.sound + heard + second
-  if (state === 'making') return (all - come) * SECONDS.sound + heard + after
-  return state === 'hearing' ? heard + after : null
+  /** All of a pass, by its number from 0. */
+  const whole = (nth: number): number => {
+    const takes = (nth === 0 ? ideas : 2 * goOnEach) * (tries[nth] ?? 0)
+    return seconds.writing + takes * seconds.take + seconds.hearing
+  }
+  const from = (first: number): number =>
+    Array.from({ length: Math.max(0, USUAL_PASSES[subject] - first) }, (_, nth) =>
+      whole(first + nth),
+    ).reduce((sum, one) => sum + one, 0)
+  const begun = work.passes.length
+  if (state === 'writing') return whole(begun) + from(begun + 1)
+  if (state === 'hearing') return seconds.hearing + from(begun)
+  if (state !== 'making' || pass === null) return null
+  const open = CastingWork.takesOf(pass).length - pass.ready - pass.gated - pass.lost
+  return open * seconds.take + seconds.hearing + from(begun)
 }
 
-export const CastingWords = { says, secondsLeft } as const
+/** What a musician would say of a song by its measures: "112 beats a minute · E minor"; null when neither is clear. */
+const about = (measured: MeasuredTake | null): string | null => {
+  const { bpm = null, key = null } = measured?.music ?? {}
+  const parts = [
+    ...(bpm === null ? [] : [`${Math.round(bpm)} beats a minute`]),
+    ...(key === null ? [] : [key]),
+  ]
+  return parts.length === 0 ? null : parts.join(' · ')
+}
+
+export const CastingWords = { says, secondsLeft, about } as const

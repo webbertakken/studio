@@ -32,6 +32,13 @@ export const FailedOn = {
   with: (workerId: string, now: number): SQL =>
     sql`json_patch(coalesce(${graphicsJobs.failedOn}, '{}'), ${JSON.stringify({ [workerId]: now })})`,
 
+  /** Whether a job never failed on `workerId`, or so long ago that it has it again as anybody. */
+  isNotRecentSql: (workerId: string, now: number): SQL => {
+    const path = `$.${JSON.stringify(workerId)}`
+    return sql`coalesce(CASE WHEN json_valid(${graphicsJobs.failedOn})
+      THEN json_extract(${graphicsJobs.failedOn}, ${path}) END, 0) <= ${now - LEFT_TO_OTHERS_MS}`
+  },
+
   /** Whether the job failed on `workerId` so lately that others come first. */
   isRecent: (failedOn: FailedOn, workerId: string, now: number): boolean => {
     const failedAt = failedOn[workerId]

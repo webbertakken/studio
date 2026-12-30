@@ -2,6 +2,7 @@
 import { integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../../server/auth/schema'
 import { CASTING_STATES } from '../../../../shared/casting/castingWork'
+import { JUDGE_SUBJECTS } from '../../../../shared/types/audioJudge'
 import { auditionGame } from '../schema'
 
 const moment = (name: string) => integer(name, { mode: 'timestamp_ms' })
@@ -12,7 +13,7 @@ export const auditionCasting = sqliteTable('auditionCasting', {
     .notNull()
     .references(() => auditionGame.id),
   momentId: text('momentId').notNull(),
-  subject: text('subject', { enum: ['sound'] }).notNull(),
+  subject: text('subject', { enum: JUDGE_SUBJECTS }).notNull(),
   state: text('state', { enum: CASTING_STATES }).notNull(),
   brief: text('brief').notNull(),
   work: text('work').notNull(),
@@ -67,6 +68,8 @@ export const auditionWish = sqliteTable('auditionWish', {
     .notNull()
     .references(() => user.id),
   madeAt: moment('madeAt').notNull(),
+  /** Of sounds or of songs (migration 0039). */
+  subject: text('subject', { enum: JUDGE_SUBJECTS }).notNull(),
 })
 
 export const auditionRefusal = sqliteTable('auditionRefusal', {
@@ -82,4 +85,5 @@ export const auditionRefusal = sqliteTable('auditionRefusal', {
     .notNull()
     .references(() => user.id),
   refusedAt: moment('refusedAt').notNull(),
+  subject: text('subject', { enum: JUDGE_SUBJECTS }).notNull(),
 })

@@ -1,7 +1,9 @@
 import type { CastingLine, CastTake, WholeCasting } from '../../../../shared/casting/castingApi'
 import { CastingWords } from '../../../../shared/casting/castingApi'
+import { CastingMatter } from '../../../../shared/casting/castingMatter'
+import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
 import { CastingWork } from '../../../../shared/casting/castingWork'
-import { SoundBrief } from '../../../../shared/casting/soundBrief'
+import type { HeardTake } from '../../../../shared/types/audioJudge'
 import type { Casting, CastingStore } from './castingStore'
 import { storedHeard } from './storedHeard'
 
@@ -13,10 +15,12 @@ const ideaOf = (take: string): string => take.split('-')[0] ?? ''
 
 /** From the casting's one row, so that a page may look each second. */
 export const lineOf = (casting: Casting): CastingLine => {
-  const { id, momentId, state, waits, why, brief, work, result, startedAt, endedAt } = casting
+  const { id, momentId, subject, state, waits, why, brief, work, result, startedAt, endedAt } =
+    casting
   return {
     id,
     moment: momentId,
+    subject,
     state,
     says: CastingWords.says(casting),
     waits,
@@ -31,10 +35,22 @@ export const lineOf = (casting: Casting): CastingLine => {
         ? []
         : [{ ...one, name: made.name, prompt: made.prompt, idea: ideaOf(one.take) }]
     }),
+    inFront: CASTING_PLANS[subject].inFront,
     suggests: result.suggests.filter((one) => !brief.wishes.includes(one)),
     startedAt: startedAt.toISOString(),
     endedAt: endedAt?.toISOString() ?? null,
   }
+}
+
+const songOf = (heard: HeardTake | null): CastTake['song'] => {
+  const music = heard?.measured?.music
+  return heard === null || heard.measured === null || !music
+    ? null
+    : {
+        level: heard.measured.loudness,
+        about: CastingWords.about(heard.measured),
+        shape: music.shape === null ? null : [...music.shape],
+      }
 }
 
 const takeOf = ({ result }: Casting, row: TakeRow): CastTake => {
@@ -49,12 +65,13 @@ const takeOf = ({ result }: Casting, row: TakeRow): CastTake => {
     answers: heard?.answers ?? null,
     heard: heard?.heard ?? null,
     change: heard?.change ?? null,
+    song: songOf(heard),
   }
 }
 
 export const wholeOf = (casting: Casting, rows: readonly TakeRow[]): WholeCasting => ({
   ...lineOf(casting),
-  brief: SoundBrief.words(casting.brief),
+  brief: CastingMatter.words(casting),
   questions: casting.work.questions,
   judge: casting.work.judge,
   passes: casting.work.passes.map(({ ideas, ready, gated, lost }) => ({

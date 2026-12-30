@@ -24,6 +24,7 @@ import {
   noteClaimOver,
   releaseClaim,
   settleStaleClaimsHeldBy,
+  type AskedFrom,
   type AskingOrder,
   type QueuedJobNotice,
   type QueuedJobRow,
@@ -58,6 +59,7 @@ export type WorkerConnectionsRepository = {
     capabilities: WorkerCapabilities,
     asking: AskingOrder,
     isLeftToOthers: (job: QueuedJobRow) => boolean,
+    from?: AskedFrom,
   ): Promise<QueuedJobRow | null>
 
   claimJobForWorker(args: { jobId: string; gameId: string; workerId: string }): Promise<boolean>
@@ -201,8 +203,8 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
         .run()
     },
 
-    findQueuedJobForWorker(capabilities, asking, isLeftToOthers) {
-      return findQueuedJobForWorker(database, capabilities, asking, isLeftToOthers)
+    findQueuedJobForWorker(capabilities, asking, isLeftToOthers, from) {
+      return findQueuedJobForWorker(database, capabilities, asking, isLeftToOthers, from)
     },
 
     claimJobForWorker(args) {

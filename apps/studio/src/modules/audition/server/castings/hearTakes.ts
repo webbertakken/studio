@@ -1,31 +1,33 @@
 import { and, eq } from 'drizzle-orm'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
+import { CastingMatter } from '../../../../shared/casting/castingMatter'
 import {
   type CastingResult,
   CastingVerdict,
   type StandingTake,
 } from '../../../../shared/casting/castingVerdict'
 import { type CastPass, CastingWork, FAILURES_MOST } from '../../../../shared/casting/castingWork'
-import { SoundBrief } from '../../../../shared/casting/soundBrief'
+import { SongGate } from '../../../../shared/casting/songGate'
 import { JudgeWeights } from '../../../../shared/listening/judgeWeights'
 import { telemetry } from '../../../../shared/telemetry'
-import { AudioJudgeResult, JudgeLimits } from '../../../../shared/types/audioJudge'
-import { SOUND_MODEL_ID } from '../../../../shared/types/sound'
+import { AudioJudgeResult, type HeardTake, JudgeLimits } from '../../../../shared/types/audioJudge'
 import { Hearings } from '../../../generation/server/hearings/hearings'
-import { auditionSound } from '../schema'
-import { storedChoiceOf } from '../storedChoice'
 import { CastingJobs } from './castingJobs'
-import { type Casting, CastingStore, FIRST_PLACE } from './castingStore'
+import { type Casting, CastingStore } from './castingStore'
 import { type CastingWorld, waitsLong } from './castingWorld'
 import type { Move } from './move'
+import { shelfOf } from './shelves'
 import { Steering } from './steering'
 import { storedHeard } from './storedHeard'
 
 /**
- * The hearing of a pass (docs/specs/010-audition/castings.md, Sounds): one job with every take the gate let through.
- * What the judge says makes the shortlist, and tells which ideas go on. Without a judge they stand as they were made.
+ * The hearing of a pass (docs/specs/010-audition/castings.md, Sounds; Music): one job with every take the gate let
+ * through. What the judge says makes the shortlist, and tells which ideas go on. Songs are gated only then, by what was
+ * measured as they were heard. Without a judge the takes stand as they were made.
  */
+
+const TAKES = { sound: 'sounds', music: 'songs' } as const
 
 /** The best of a hearing the judge writes notes on. */
 const NOTES = 12
@@ -33,8 +35,8 @@ const NOTES = 12
 type TakeRow = Awaited<ReturnType<typeof CastingStore.takes>>[number]
 
 const standingOf = (rows: readonly TakeRow[]): readonly StandingTake[] =>
-  rows.flatMap(({ id, file, heard }) =>
-    file === null
+  rows.flatMap(({ id, file, why, heard }) =>
+    file === null || why !== null
       ? []
       : [
           {
@@ -47,17 +49,17 @@ const standingOf = (rows: readonly TakeRow[]): readonly StandingTake[] =>
   )
 
 /** The files the pool of its moment holds. */
-const pooledOf = async ({ db }: CastingWorld, { gameId, momentId }: Casting) => {
-  const row = await db
-    .select()
-    .from(auditionSound)
-    .where(and(eq(auditionSound.gameId, gameId), eq(auditionSound.momentId, momentId)))
-    .get()
-  return new Set(row === undefined ? [] : storedChoiceOf(row).pool.map((one) => one.take))
+const pooledOf = async ({ db }: CastingWorld, { subject, gameId, momentId }: Casting) => {
+  const chosen = await shelfOf(subject).chosen(db, gameId, [momentId])
+  return new Set(chosen.get(momentId)?.map(({ file }) => file))
 }
 
 /** What a new shortlist changes on the page of its game. */
-const listing = (casting: Casting, work: CastingWork, result: CastingResult) => {
+const listing = (
+  casting: Casting,
+  work: CastingWork,
+  { result, takes }: { readonly result: CastingResult; readonly takes: readonly TakeRow[] },
+) => {
   const before = new Set(casting.result.shortlist.map(({ file }) => file))
   const now = new Set(result.shortlist.map(({ file }) => file))
   return {
@@ -65,8 +67,9 @@ const listing = (casting: Casting, work: CastingWork, result: CastingResult) => 
     listed: result.shortlist.flatMap(({ take, file }, index) => {
       const made = CastingWork.takeOf(work, casting.id, take)
       if (made === null || before.has(file)) return []
-      const { name, prompt, seed } = made
-      return [{ file, place: FIRST_PLACE + index, name, prompt, seed, model: SOUND_MODEL_ID }]
+      const row = takes.find(({ id }) => id === take)
+      const measured = storedHeard(row?.heard ?? null)?.measured ?? null
+      return [{ ...made, file, index, seconds: row?.seconds ?? null, measured }]
     }),
     dropped: [...before].filter((file) => !now.has(file)),
   }
@@ -78,9 +81,11 @@ const unjudged = async (
   casting: Casting,
   work: CastingWork,
   why: string,
+  heard?: readonly TakeRow[],
 ): Promise<Move> => {
   const made = work.passes.flatMap(CastingWork.takesOf)
-  const takes = standingOf(await CastingStore.takes(db, casting.id)).toSorted(
+  const rows = heard ?? (await CastingStore.takes(db, casting.id))
+  const takes = standingOf(rows).toSorted(
     (one, other) => made.indexOf(one.id) - made.indexOf(other.id),
   )
   telemetry.degraded('audition', 'a casting goes on unjudged', { casting: casting.id, why })
@@ -91,7 +96,10 @@ const unjudged = async (
     wantsRoom: false,
     why,
     isMore: false,
-    ...listing(casting, work, CastingVerdict.unjudged(takes, casting.result)),
+    ...listing(casting, work, {
+      result: CastingVerdict.unjudged(casting.subject, takes, casting.result),
+      takes: rows,
+    }),
   }
 }
 
@@ -103,10 +111,15 @@ const ask = async (
 ): Promise<Move> => {
   const { db, env } = world
   const { id, work } = casting
-  if (pass.ready === 0) return nothingToHear(world, casting, pass)
-  const judge = await Hearings.judgeFor(env.STUDIO_DB, 'sound')
+  if (pass.ready === 0) return nothingToHear(casting, pass, await CastingStore.takes(db, id))
+  const judge = await Hearings.judgeFor(env.STUDIO_DB, casting.subject)
   if (judge === null)
-    return unjudged(world, casting, work, 'The studio has no judge for sounds yet.')
+    return unjudged(
+      world,
+      casting,
+      work,
+      `The studio has no judge for ${TAKES[casting.subject]} yet.`,
+    )
   // One that is asked again goes on in the place of the one that failed.
   const hasPlace =
     failures > 0 || (await CastingStore.reserve(db, casting, { kept: 0, wanted: 1 })) > 0
@@ -133,9 +146,10 @@ const ask = async (
 
 const queueHearing = async (
   { db, env }: CastingWorld,
-  { id, gameId, brief, work, startedBy }: Casting,
+  casting: Casting,
   job: string,
 ): Promise<void> => {
+  const { id, gameId, subject, work, startedBy } = casting
   const takes = standingOf(await CastingStore.takes(db, id, work.passes.length))
   if (env.STUDIO_ORIGIN === undefined) throw new Error('STUDIO_ORIGIN is not set')
   await Hearings.queue(
@@ -145,8 +159,8 @@ const queueHearing = async (
       id: job,
       project: AUDITION_FOLDER,
       judge: work.judge ?? '',
-      subject: 'sound',
-      brief: SoundBrief.words(brief),
+      subject,
+      brief: CastingMatter.words(casting),
       questions: work.questions,
       captions: work.captions,
       notes: Math.min(NOTES, JudgeLimits.notes),
@@ -161,18 +175,17 @@ const queueHearing = async (
 
 /** The gate let nothing through: what stood before stands, and without any the casting has failed. */
 const nothingToHear = (
-  { db }: CastingWorld,
-  casting: Casting,
+  { subject, work, result }: Casting,
   pass: CastPass,
-): Promise<Move> | Move => {
-  const { work, result } = casting
+  takes: readonly TakeRow[],
+): Move => {
   const over = { work, waits: null, wantsRoom: false, isMore: false }
   if (result.shortlist.length > 0) return { ...over, state: 'done' }
-  return CastingStore.takes(db, casting.id).then((rows) => ({
+  return {
     ...over,
-    state: 'failed' as const,
-    why: `None of ${pass.gated + pass.lost} sounds could be used: ${mostCommon(rows.flatMap(({ why }) => why ?? []))}.`,
-  }))
+    state: 'failed',
+    why: `None of ${pass.gated + pass.lost} ${TAKES[subject]} could be used: ${mostCommon(takes.flatMap(({ why }) => why ?? []))}.`,
+  }
 }
 
 const mostCommon = (reasons: readonly string[]): string =>
@@ -180,38 +193,74 @@ const mostCommon = (reasons: readonly string[]): string =>
     ([, one], [, other]) => other.length - one.length,
   )[0]?.[0] ?? 'nothing came'
 
+/** What is plainly wrong with the songs of a hearing, by take: nothing for sounds, which were gated before it. */
+const gatedNow = (casting: Casting, heard: readonly HeardTake[]): ReadonlyMap<string, string> => {
+  if (casting.subject !== 'music') return new Map()
+  const { cue } = casting.brief
+  const unmeasured = heard.filter(({ measured }) => measured === null).length
+  if (unmeasured > 0)
+    telemetry.degraded('audition', 'songs were not measured', { casting: casting.id, unmeasured })
+  return new Map(
+    heard.flatMap(({ id, measured }) => {
+      const fault = measured === null ? null : SongGate.faultOf(measured, cue)
+      return fault === null ? [] : [[id, fault] as const]
+    }),
+  )
+}
+
 /** What a hearing that was answered makes of the casting. */
 const judge = async (
   world: CastingWorld,
   casting: Casting,
+  pass: CastPass,
   result: AudioJudgeResult,
 ): Promise<Move> => {
-  const heard = new Map(
-    AudioJudgeResult.heardOf(result).map((said) => [said.id, JSON.stringify(said)]),
-  )
-  const [rows, pooled, refusals] = await Promise.all([
+  const said = AudioJudgeResult.heardOf(result)
+  const heard = new Map(said.map((one) => [one.id, JSON.stringify(one)]))
+  const faults = gatedNow(casting, said)
+  const [before, pooled, refusals] = await Promise.all([
     CastingStore.takes(world.db, casting.id),
     pooledOf(world, casting),
     Steering.refusals(world.db, casting.gameId, casting.momentId),
   ])
   const refused = new Set(refusals.map(({ file }) => file))
+  const now: CastPass = {
+    ...pass,
+    hearing: null,
+    isHeard: true,
+    ready: pass.ready - faults.size,
+    gated: pass.gated + faults.size,
+  }
   const work: CastingWork = {
-    ...CastingWork.inPass(casting.work, { hearing: null, isHeard: true }),
+    ...CastingWork.inPass(casting.work, now),
     // Of one judge and the same questions every silence answers the same.
     silence: casting.work.passes.length === 1 ? result.silence : casting.work.silence,
   }
-  const takes = standingOf(rows.map((row) => ({ ...row, heard: heard.get(row.id) ?? row.heard })))
+  const rows = before.map((row) => ({
+    ...row,
+    heard: heard.get(row.id) ?? row.heard,
+    why: faults.get(row.id) ?? row.why,
+  }))
+  const takes = standingOf(rows)
+  if (takes.length === 0)
+    return { ...nothingToHear({ ...casting, work }, now, rows), heard, turnedAway: faults }
+  const { subject } = casting
   const verdict = CastingVerdict.afterHearing(
-    { work, takes, pooled, refused, weights: JudgeWeights.of(work.judge ?? '') },
+    { subject, work, takes, pooled, refused, weights: JudgeWeights.of(work.judge ?? '') },
     casting.result,
   )
   if (verdict === null)
-    return unjudged(
-      world,
-      casting,
-      work,
-      'The judge says yes to every question, whatever it hears.',
-    )
+    return {
+      ...(await unjudged(
+        world,
+        casting,
+        work,
+        'The judge says yes to every question, whatever it hears.',
+        rows,
+      )),
+      heard,
+      turnedAway: faults,
+    }
   const goesOn = verdict.goOn.length > 0
   return {
     state: goesOn ? 'writing' : 'done',
@@ -219,8 +268,9 @@ const judge = async (
     waits: null,
     wantsRoom: false,
     heard,
+    turnedAway: faults,
     isMore: goesOn,
-    ...listing(casting, work, verdict.result),
+    ...listing(casting, work, { result: verdict.result, takes: rows }),
   }
 }
 
@@ -247,7 +297,7 @@ export const hearTakes = async (world: CastingWorld, casting: Casting): Promise<
   const answer = row.status === 'done' ? Hearings.answerOf(row) : null
   if (answer?.ok === true)
     return {
-      ...(await judge(world, casting, answer.value.result)),
+      ...(await judge(world, casting, pass, answer.value.result)),
       takenOver: [hearing.job],
     }
   const failures = hearing.failures + (answer === null ? row.attempts : 1)

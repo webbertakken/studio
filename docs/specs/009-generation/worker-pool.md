@@ -158,8 +158,10 @@ runtime answers `ping` with `pong` without waking the object.
   advertises every kind through its synthetic engine, which is no promise it runs the real engine
   (a worker whose convert engine cannot run, off Linux x86_64, was offered a `model_convert` job). A
   worker that reports no `modelEngines` (older versions) takes any engine, as before. A job whose task has an optional input an older worker would ignore (`initAudioUrl` of a sound) goes only to a worker whose `taskInputs` name it for the kind. A free worker
-  looks through the 50 oldest jobs that fit its kinds and VRAM for the first whose engine it runs,
-  so one job for another engine never blocks the jobs behind it.
+  looks through the 50 oldest jobs it can do: its kinds, its VRAM, its engines and the inputs it reads are part of the
+  query, so jobs it can do nothing with never hide the ones behind them, however many they are. Whether a job that
+  failed on it is left to others is asked of those 50; when that is so of them all, one more look passes over what failed
+  on it lately. A look reads every queued job once, as they are put in order, and none that is over.
 - **Turns** (round robin): among eligible workers, the one offered a job least recently wins; a
   worker never offered one goes first, then the earliest connection. The session stamps
   `lastOfferedAt` when it reserves a job and keeps it through hibernation, so a batch submitted one

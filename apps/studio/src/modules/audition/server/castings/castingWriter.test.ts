@@ -7,27 +7,25 @@ import { castingStudio } from './test/castingStudio'
 let harbour: Awaited<ReturnType<typeof castingStudio>>
 let game: string
 let asked: string[]
-let answers: (words: string) => unknown
+let answers: (words: string) => string
 
-const eight = (words: string) => Array.from({ length: 8 }, (_, index) => `${words} ${index + 1}`)
+const eight = (line: (nth: number) => string) =>
+  Array.from({ length: 8 }, (_, index) => line(index + 1)).join('\n')
 
 /** A writer that does as it is told. */
-const writes = (words: string): unknown => {
-  if (words.includes('"listen"'))
-    return {
-      listen: eight('Is it dry'),
-      never: ['Is there a voice?', 'Is there music?'],
-      captions: ['a dry knock on wood'],
-    }
-  if (words.includes('["id", "name", "prompt"]'))
-    return {
-      ideas: ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h'].map((id) => [
-        id,
-        `Drier ${id}`,
-        'A drier knot hits a plank.',
-      ]),
-    }
-  return { ideas: eight('Knot').map((name) => [name, `${name} hits a wet plank, close by.`]) }
+const writes = (words: string): string => {
+  if (words.includes('Begin each with YES:'))
+    return [
+      eight((nth) => `YES: Is it dry ${nth}?`),
+      'NO: Is there a voice?',
+      'NO: Is there music?',
+      'SOUND: a dry knock on wood',
+    ].join('\n')
+  if (words.includes('Write each of them anew'))
+    return ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h']
+      .map((id) => `${id} | Drier ${id} | A drier knot hits a plank.`)
+      .join('\n')
+  return eight((nth) => `${nth} | Knot ${nth} | Knot ${nth} hits a wet plank, close by.`)
 }
 
 const step = (id: string) => Castings.step(harbour.studio.env, id)
@@ -40,7 +38,7 @@ beforeAll(async () => {
   const run = async (_: string, input: { messages: { content: string }[] }) => {
     const words = input.messages.at(-1)?.content ?? ''
     asked.push(words)
-    return { response: JSON.stringify(answers(words)) }
+    return { response: answers(words) }
   }
   harbour = await castingStudio({ AI: { run } as unknown as Ai })
 })
@@ -60,7 +58,7 @@ describe('the writer of a casting', () => {
     expect(asked).toHaveLength(3)
     expect(asked[2]).toContain('What the listener would change: Make it drier.')
     const { questions, passes } = await whole(id)
-    expect(questions[0]).toEqual({ id: 'q1', ask: 'Is it dry 1', wants: 'yes' })
+    expect(questions[0]).toEqual({ id: 'q1', ask: 'Is it dry 1?', wants: 'yes' })
     expect(passes[0]?.ideas[0]?.name).toBe('Knot 1')
     expect(passes[1]?.ideas).toHaveLength(4)
     expect(passes[1]?.ideas[0]).toMatchObject({

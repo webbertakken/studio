@@ -32,6 +32,8 @@ it, neither a sheet, a line, a prompt nor a picture.
 - A moment the game cannot play yet says in `waits` what it waits for. Nothing is made for it by itself.
 - A scene's hit has `at` in seconds, `until` for a held sound, its moment, `where` as parts of the picture from 0 to 1, a
   spoken `line` when it is the narrator's, and the pitch and gain the game plays it with.
+- A place with music says in `theme` what its songs are of, and in `setting` what goes on while they play. Both stand in the
+  brief of its [castings](./castings.md).
 - A line has an id of its own, never one made of its words: a reworded line keeps its recordings.
 - A line's direction, as `[whispers]`, is for the voice alone: it is sent and counted with the words and never shown.
 - A moment without a picture says so; the picture of another moment never stands in for it.
