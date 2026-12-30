@@ -234,10 +234,25 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
 
 ### Music
 
-- The places with music stand in the strip. A place says how long a player hears it on end, how many songs the game would
-  like there, and what plays before it.
+The page is that of Sounds: a place in the strip says where it stands, what happens is on the left, what is said of a song
+on the right, the songs under both.
+
+**The songs**
+
+- A place says how long a player hears it on end, how many songs the game would like there, and what plays before it.
 - Each song is a row: its name, what a musician would say of it, its length and its shape. A press or its number plays it.
   A press on the shape plays from that second. The next song follows at its end.
+- The songs of a casting stand in the judge's order, five and then three more behind one press. They are not mixed as the ten
+  are: a song lasts minutes, so the one that fits the place best comes first. The mark of each row says how well it fits.
+- The page says why the first stands first: the two questions it meets best, and the one it meets least.
+- No row moves as a song is pressed. What is said of it stands beside the film, as high as that, and scrolls when it is
+  longer; on a narrow page it stands under the rows.
+- While a song is in hand no casting moves a row either: the page says that the judge has a new order, and one press shows it.
+- Songs that were brought back and those of the castings before stand under the newest. The songs from before any casting
+  stay behind one press, and stand in front where no casting found anything.
+
+**Hearing a song**
+
 - One song is heard at a time. Each keeps its place: a song that was left goes on from there, whatever was heard since, and
   the browser remembers it until the song was heard to its end.
 - A song is heard under the game: a filmed round of that place plays over it again and again, with its sounds and its
@@ -250,14 +265,36 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
   - **Coming from** the place before: the song chosen there, or else its first, goes over into this one as the sheet says.
 - While a song plays, a step to another song keeps the way it is heard: from loudest part to loudest part, or from thirty
   seconds to thirty seconds. After its thirty seconds the next song has its own, so all of them pass by without a press.
-- The game plays the songs that were put in in turn, in that order. `Enter` settles the place, with the song in hand when
-  nothing was put in.
 - A song made with ACE Music names it with a link wherever it is played, here and in the round, as its licence asks. The
   game does the same.
 
-`1` to `0` play a song, `Space` plays or holds, `Z` and `X` go back and on, `C` changes between the game and the song
-alone, `L` plays its loudest part and `K` all of it in 30 seconds, `V` puts the song in hand in or takes it out, and
-`Backspace` undoes. `,` and `.` go to the place before and the place after.
+**A casting on the page, and saying what is wanted**
+
+- Both are as in Sounds, with the same words, states and presses. A casting of songs takes about 21 minutes for 20 songs, and
+  the page says so before the press. The songs that stood there stay to be heard meanwhile.
+- A wish is for the songs of this place, for the song in hand, or for the music of the whole game.
+- "Its words" can be changed by hand or by a wish, and new songs are cast from them. There are no other ways to more of a
+  song.
+
+**The choice**
+
+- What the game plays stands in the bar, in the order it plays them, each with a way out. `Enter` settles the place, with
+  the song in hand when nothing was kept.
+- A song that is turned down leaves it. Keeping it takes that back.
+
+| Key                | What it does                                                   |
+| ------------------ | -------------------------------------------------------------- |
+| `1` to `0`         | plays a song, by its row; `Q` to `P` the rows after the tenth  |
+| `Space`            | plays, or holds                                                |
+| `Z`, `X`           | back, on                                                       |
+| `L`                | its loudest part                                               |
+| `K`                | all of it in 30 seconds                                        |
+| `C`                | under the game, or alone                                       |
+| `V`                | keeps the song in hand, or takes it out                        |
+| `A`, `S`, `D`, `F` | turns it down: the wrong thing, ugly, tiring, too like another |
+| `/`, `N`, `M`      | says what is wanted, its words, where the songs came from      |
+
+`Enter`, `Backspace`, `B`, `,` and `.` do what they do in Sounds.
 
 ### The round
 

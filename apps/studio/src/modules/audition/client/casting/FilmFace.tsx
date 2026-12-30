@@ -16,9 +16,9 @@ import { LeftOut } from './leftOut'
 import { LeftOutPanel } from './LeftOutPanel'
 import { Notes } from './Notes'
 import { Panel } from './Panel'
+import { Steer } from './Steer'
 import { RowBefore, Ten, titleOf } from './TenRow'
 import type { Face } from './useFace'
-import { StandingWishes, WishForm } from './WishForm'
 import { WordsPanel } from './WordsPanel'
 
 /**
@@ -32,39 +32,6 @@ type Props = Pick<PadsProps, 'known'> & {
   readonly film: ReactNode
   readonly isNarrow: boolean
   readonly learn: (files: readonly string[]) => void
-}
-
-/** What was asked for, and the one place to ask. */
-export const Steer = ({ face }: { readonly face: Face }) => {
-  if (!face.mayChoose || face.opened !== null) return null
-  const { line, wishes, isBehind, casting, asking, isRunning, field, wish, openPanel, cast } = face
-  const asked = new Set(wishes.map(({ words }) => words.toLowerCase()))
-  const source = face.desk.source()
-  return (
-    <div className="cast-steer">
-      <StandingWishes
-        subject="sound"
-        hasJudge={face.hasJudge}
-        wishes={wishes}
-        mayChoose={face.mayChoose}
-        onTakeBack={(one) => void casting.takeBack(one)}
-        onCast={isBehind && asking === null ? cast : null}
-      />
-      <WishForm
-        subject="sound"
-        field={field}
-        text={face.draft}
-        onText={face.setDraft}
-        ready={(line?.suggests ?? []).filter((one) => !asked.has(one.toLowerCase())).slice(0, 3)}
-        hand={source?.name ?? null}
-        isRunning={isRunning}
-        hasJudge={face.hasJudge}
-        asking={asking}
-        onWish={wish}
-        onGame={openPanel.game}
-      />
-    </div>
-  )
 }
 
 /** The ways to more of the sound in hand; on a phone with how it is bent, as its bar has no room for that. */
@@ -362,7 +329,7 @@ export const FilmFace = ({ face, moment, film, known, isNarrow, learn }: Props) 
         ) : (
           <Opened face={face} />
         )}
-        {isNarrow ? null : <Steer face={face} />}
+        {isNarrow ? null : <Steer subject="sound" face={face} />}
       </div>
       <FirstSounds face={face} known={known} />
       {isNarrow ? (

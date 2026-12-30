@@ -2,8 +2,7 @@ import { PenLine } from 'lucide-react'
 import { handsFree } from '../handsFree'
 import type { DeskState } from '../soundsDesk'
 import { FitMark, fitWordsOf } from './FitMark'
-import { JudgeNotes } from './JudgeNotes'
-import type { SaidOfSound } from './momentFacts'
+import { JudgeNotes, type JudgeSaid } from './JudgeNotes'
 import { Refuse, type RefuseProps } from './Refuse'
 import type { Fit } from './theTen'
 
@@ -12,7 +11,7 @@ import type { Fit } from './theTen'
 type Props = RefuseProps & {
   readonly hand: NonNullable<DeskState['hand']>
   /** What the judge said of it; null when nobody judged it. */
-  readonly heard: SaidOfSound['heard'] | null
+  readonly heard: JudgeSaid | null
   readonly fit: Fit | null
   readonly mayChoose: boolean
   readonly onMore: () => void

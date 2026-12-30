@@ -1,8 +1,7 @@
-import type { SoundIdea } from '../../../../shared/audition/auditionApi'
 import { SoundPrompt } from '../../../../shared/audition/soundPrompt'
 import type { RefusedFor } from '../../../../shared/casting/steering'
 import type { SoundMaker } from '../soundMaker'
-import { CastingWords } from './castingWords'
+import { castingStepsOf } from './castingSteps'
 import type { LeftTake } from './leftOut'
 import { factsOf } from './momentFacts'
 import type { Desks } from './useCasting'
@@ -18,6 +17,13 @@ export type CastingActions = ReturnType<typeof castingActionsOf>
 export const castingActionsOf = (desks: Desks, maker: SoundMaker) => {
   const { desk, casting, learnLeft } = desks
   const here = () => desk.get().moment
+  const steps = castingStepsOf({
+    subject: 'sound',
+    casting,
+    here,
+    say: desk.say,
+    game: () => factsOf(desks),
+  })
 
   /** Brings a take back that a casting left out; answers whether it stands there. */
   const rescue = async (take: Pick<LeftTake, 'id' | 'file'>): Promise<boolean> => {
@@ -38,30 +44,8 @@ export const castingActionsOf = (desks: Desks, maker: SoundMaker) => {
     desk.pool(wasRefused)
   }
 
-  /** What is said when `Enter` finds no other moment that waits. */
-  const nothingNext = (): string => {
-    if (factsOf(desks).open.length === 0) return 'Every moment is settled.'
-    return casting.running().length > 0
-      ? 'No other moment waits for you. The rest is being cast.'
-      : 'No other moment has sounds to hear.'
-  }
-
   return {
-    cast: () => void casting.cast(here()),
-    stop: () => void casting.stop(here()),
-    stopAll: () => void casting.stopAll(),
-    castAll: async (): Promise<void> => {
-      const { uncast } = factsOf(desks)
-      const begun = await casting.castAll(uncast)
-      if (begun !== null)
-        desk.say(
-          `${CastingWords.count(begun, 'moment')} being cast, ${CastingWords.costOf('sound', uncast.length).takes}. It goes on without this page.`,
-        )
-    },
-    lookWhole: async (): Promise<boolean> => {
-      const { line } = factsOf(desks)
-      return line === null || (await casting.lookWhole(line.id)) !== null
-    },
+    ...steps,
     /** Keeps the sound that a key means, or takes it out; one that was turned down is taken back in the same step. */
     keep: () => void keep(),
     /** Turns the sound a key means down; the same reason once more takes that back. */
@@ -90,24 +74,11 @@ export const castingActionsOf = (desks: Desks, maker: SoundMaker) => {
     },
     wish: (words: string, scope: Exclude<Scope, 'game'>): Promise<boolean> => {
       const source = scope === 'one' ? desk.source() : null
-      return source === null
-        ? casting.wish(here(), words)
-        : casting.wish(here(), words, { name: source.name, prompt: source.prompt })
-    },
-    /** Asks for the whole game; answers whether it was kept. */
-    askGame: async (words: string, isAnew: boolean): Promise<boolean> => {
-      const { open } = factsOf(desks)
-      const begun = await casting.wishForGame(words, isAnew ? open : [])
-      if (begun === null) return false
-      desk.say(
-        begun === 0
-          ? 'Asked. Every casting from now on knows of it.'
-          : `Asked. ${CastingWords.count(begun, 'moment')} cast anew; what you kept stays.`,
+      return steps.wish(
+        words,
+        source === null ? null : { name: source.name, prompt: source.prompt },
       )
-      return true
     },
-    changeWords: async (from: SoundIdea, words: string): Promise<string | null> =>
-      (await casting.changeWords(here(), from, words))?.prompt ?? null,
     /** Ten of words that were written here, in a row of their own. */
     tenOfWords: (prompt: string) => {
       const [row, source] = [desk.begin('words', 0), desk.source()]
@@ -128,7 +99,7 @@ export const castingActionsOf = (desks: Desks, maker: SoundMaker) => {
         desk.settle((id) => standing(id) === 'waits') ??
         // Of those that are being cast the first good ones can be heard already.
         desk.settle((id) => desk.takesAt(id).length > 0)
-      if (next === null) desk.say(nothingNext())
+      if (next === null) desk.say(steps.nothingNext())
       return next
     },
   } as const

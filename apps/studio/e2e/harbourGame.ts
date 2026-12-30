@@ -246,7 +246,7 @@ export type Told = {
 /** Answers the calls for castings from what is told, which a test may change as it goes. */
 export const tellCastings = async (
   page: Page,
-  { id }: HarbourGame,
+  { id }: Pick<HarbourGame, 'id'>,
   told: Partial<Omit<Told, 'asked'>> = {},
 ): Promise<Told> => {
   const at: Told = {
@@ -272,24 +272,26 @@ export const tellCastings = async (
       at.wishes = at.wishes.filter((one) => one.id !== asked)
       return gone(route)
     }
-    const { words, moment } = route.request().postDataJSON() as Pick<Wish, 'words' | 'moment'>
+    const { words, moment, subject } = route.request().postDataJSON() as Omit<Wish, 'id' | 'madeAt'>
     const wish = {
       id: `wish-${(count += 1)}`,
       words,
       moment,
-      subject: 'sound' as const,
+      subject,
       madeAt: '2026-12-30T01:10:00.000Z',
     }
     at.wishes = [...at.wishes, wish]
     return route.fulfill({ status: 201, json: wish })
   }
-  const castingsOf = (route: Route, moment: string | null) => {
+  const castingsOf = (route: Route, asked: URLSearchParams) => {
+    const moment = asked.get('moment')
+    const lines = [...at.lines, ...(moment === null ? [] : at.earlier)].filter(
+      ({ subject }) => subject === asked.get('subject'),
+    )
     if (route.request().method() === 'GET')
       return items(
         route,
-        moment === null
-          ? at.lines
-          : [...at.lines, ...at.earlier].filter((one) => one.moment === moment),
+        lines.filter((one) => moment === null || one.moment === moment),
       )
     const { moments } = route.request().postDataJSON() as { moments: string[] }
     const begun = moments.map((one) => ({ id: `casting-${(count += 1)}`, moment: one }))
@@ -336,26 +338,33 @@ export const tellCastings = async (
   // The page of the game holds no take that a casting left out.
   await page.route(`**${API}/games/${id}`, async (route) => {
     const answer = await route.fetch()
-    const game = (await answer.json()) as { takes: Record<string, { file: string }[]> }
+    type Held = Record<string, { file: string }[]>
+    const game = (await answer.json()) as { takes: Held; songs: Held }
     const left = new Set(at.whole?.takes.map(({ file }) => file))
-    const takes = Object.entries(game.takes).map(
-      ([moment, all]) => [moment, all.filter(({ file }) => !left.has(file))] as const,
-    )
-    await route.fulfill({ json: { ...game, takes: Object.fromEntries(takes) } })
+    const without = (held: Held) =>
+      Object.fromEntries(
+        Object.entries(held).map(([moment, all]) => [
+          moment,
+          all.filter(({ file }) => !left.has(file)),
+        ]),
+      )
+    await route.fulfill({
+      json: { ...game, takes: without(game.takes), songs: without(game.songs) },
+    })
   })
-  const calls = `**${API}/games/${id}/{castings,wishes,refusals,sounds}{,/**,?*}`
+  const calls = `**${API}/games/${id}/{castings,wishes,refusals,sounds,songs}{,/**,?*}`
   await page.route(calls, async (route) => {
     const url = new URL(route.request().url())
     const [kind, ...rest] = url.pathname.split(`/games/${id}/`)[1]?.split('/') ?? []
     const method = route.request().method()
+    if (kind === 'songs' && rest[1] !== 'words') return route.fallback()
     if (kind === 'sounds' && rest[1] !== 'words' && rest[1] !== 'hearings') return route.fallback()
     if (method !== 'GET') at.asked.push(`${method} ${[kind, ...rest].join('/')}`)
+    if (kind === 'songs') return changedWords(route)
     if (kind === 'sounds') return rest[1] === 'hearings' ? hearingOf(route) : changedWords(route)
     if (kind === 'wishes') return wishesOf(route, rest[0])
     if (kind === 'refusals') return method === 'GET' ? items(route, at.refusals) : gone(route)
-    return rest.length === 0
-      ? castingsOf(route, url.searchParams.get('moment'))
-      : oneCasting(route, rest)
+    return rest.length === 0 ? castingsOf(route, url.searchParams) : oneCasting(route, rest)
   })
   return at
 }

@@ -13,7 +13,8 @@ type BlockProps = {
   readonly kind: string
   readonly icon: ReactNode
   readonly title: string
-  readonly says: string
+  /** null where there is room for one line alone. */
+  readonly says: string | null
   readonly children?: ReactNode
 }
 
@@ -22,7 +23,7 @@ const Block = ({ kind, icon, title, says, children }: BlockProps) => (
     {icon}
     <p>
       <b>{title}</b>
-      <span>{says}</span>
+      {says === null ? null : <span>{says}</span>}
     </p>
     {children ? <div className="cast-acts">{children}</div> : null}
   </div>
@@ -40,9 +41,11 @@ type RunningProps = {
   readonly asking: Asking | null
   readonly isCut: boolean
   readonly onStop: () => void
+  /** Whether it stands beside what is read, and says in one line how far it is and what it costs. */
+  readonly isBrief?: boolean
 }
 
-const Running = ({ line, mayChoose, asking, isCut, onStop }: RunningProps) => {
+const Running = ({ line, mayChoose, asking, isCut, onStop, isBrief = false }: RunningProps) => {
   const { says, waits, secondsLeft, shortlist } = line
   const found = shortlist.length
   const left = secondsLeft === null ? null : CastingWords.about(secondsLeft)
@@ -58,11 +61,17 @@ const Running = ({ line, mayChoose, asking, isCut, onStop }: RunningProps) => {
       <Block
         kind={isCut ? 'cut' : waits === null ? 'runs' : 'waits'}
         icon={isCut ? <WifiOff aria-hidden /> : waits === null ? null : <Hourglass aria-hidden />}
-        title={isCut ? 'No answer from the studio' : (waits ?? says)}
-        says={
+        title={
           isCut
-            ? 'The casting goes on there. This page looks again by itself.'
-            : `${left === null ? `${says}. ` : `${left.charAt(0).toUpperCase()}${left.slice(1)} left. `}${good} It goes on without this page.`
+            ? 'No answer from the studio'
+            : (waits ?? (isBrief && left !== null ? `${says}, ${left} left` : says))
+        }
+        says={
+          isBrief
+            ? null
+            : isCut
+              ? 'The casting goes on there. This page looks again by itself.'
+              : `${left === null ? `${says}. ` : `${left.charAt(0).toUpperCase()}${left.slice(1)} left. `}${good} It goes on without this page.`
         }
       >
         {mayChoose ? (
@@ -100,6 +109,7 @@ type Props = Omit<RunningProps, 'line'> & {
 
 export const CastingFace = (props: Props) => {
   const { subject, line, mayChoose, asking, before, lacks, hasJudge, onCast, onLeftOut } = props
+  const { isBrief = false } = props
   const cost = CastingWords.costOf(subject, 1, hasJudge)
   const { one, at, all, shows } = SUBJECT_WORDS[subject]
   const cast = (words: string) =>
@@ -112,7 +122,8 @@ export const CastingFace = (props: Props) => {
         {...handsFree}
         onClick={onCast}
       >
-        <Sparkles aria-hidden /> {asking === 'cast' ? 'Asked' : words} <small>{cost.takes}</small>
+        <Sparkles aria-hidden /> {asking === 'cast' ? 'Asked' : words}{' '}
+        <small>{isBrief ? `${cost.made}, ${cost.takes}` : cost.takes}</small>
       </button>
     ) : null
 
@@ -122,11 +133,15 @@ export const CastingFace = (props: Props) => {
         kind="offer"
         icon={null}
         title={before > 0 ? `This ${at} was never cast` : `No ${one}s here yet`}
-        says={`${lacks === undefined ? '' : `The game waits for: ${lacks}. `}${
-          hasJudge
-            ? `A casting makes ${cost.made}, has them listened to, and shows ${shows}.`
-            : `The studio has no judge for ${one}s yet: a casting makes ${cost.made} and shows the first ${all} that can be used, judged by nobody.`
-        }`}
+        says={
+          isBrief
+            ? null
+            : `${lacks === undefined ? '' : `The game waits for: ${lacks}. `}${
+                hasJudge
+                  ? `A casting makes ${cost.made}, has them listened to, and shows ${shows}.`
+                  : `The studio has no judge for ${one}s yet: a casting makes ${cost.made} and shows the first ${all} that can be used, judged by nobody.`
+              }`
+        }
       >
         {cast(`Cast this ${at}`)}
       </Block>

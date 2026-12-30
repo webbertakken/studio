@@ -6,7 +6,7 @@ import type { ChosenMusic, OpenGame, Song } from '../../../../shared/audition/au
 import { harbour, lamp, readSheet, storm } from '../../../../shared/audition/harbourLights.fixture'
 import type { MusicChoice } from '../../../../shared/audition/musicChoice'
 import type { SaveAnswer } from '../choiceKeeper'
-import { createMusicDesk } from './musicDesk'
+import { createMusicDesk, type SongBoard } from './musicDesk'
 import type { DeckState, SongDeck } from './songDeck'
 import type { Spot } from './songSpots'
 
@@ -90,9 +90,10 @@ type Asked = {
   readonly music?: Record<string, ChosenMusic>
   readonly answer?: SaveAnswer
   readonly spots?: readonly Spot[]
+  readonly board?: SongBoard
 }
 
-const open = ({ at = 'harbour', music = {}, answer, spots = [] }: Asked = {}) => {
+const open = ({ at = 'harbour', music = {}, answer, spots = [], board }: Asked = {}) => {
   const kept = { spots, now: 0 }
   const game: OpenGame = {
     game: { id: 'g', name: 'Harbour Lights', may: 'chooses', pushedAt: null },
@@ -119,6 +120,7 @@ const open = ({ at = 'harbour', music = {}, answer, spots = [] }: Asked = {}) =>
     look: async () => theirs,
     spots: { read: () => kept.spots, write: (now) => void (kept.spots = now) },
     now: () => kept.now,
+    ...(board === undefined ? {} : { board: () => board }),
   })
   const passages = () =>
     played.last()?.passages.map(({ song, from }) => [song.file, from] as const) ?? []
@@ -195,6 +197,61 @@ describe('a song', () => {
     desk.press(tide.file)
     last()?.onLost()
     expect(desk.get().notice).toBe('This song could not be loaded. Press it again.')
+  })
+})
+
+describe('the songs of a casting', () => {
+  const [bell, fog, quay] = [songOf('Bell'), songOf('Fog'), songOf('Quay')]
+  const board: SongBoard = {
+    shortlist: [bell.file, fog.file, ferry.file],
+    inFront: 2,
+    back: [quay.file],
+    earlier: [],
+    isCast: (file) => file === ferry.file,
+    isWhole: true,
+  }
+  const cast = (change: Partial<SongBoard> = {}) => {
+    const opened = open({ board: { ...board, ...change } })
+    opened.desk.know('harbour', [bell, fog, quay])
+    return opened
+  }
+  const seen = ({ desk }: Pick<ReturnType<typeof open>, 'desk'>) =>
+    desk.rows().map((one) => one.title)
+
+  it('stand in the judge’s order, and what is behind a press is heard once it is seen', () => {
+    const { desk, last } = cast()
+    expect(desk.groups().map(({ id, isShown }) => [id, isShown])).toEqual([
+      ['front', true],
+      ['more', false],
+      ['back', true],
+      ['before', false],
+    ])
+    expect(seen({ desk })).toEqual(['Bell', 'Fog', 'Quay'])
+    desk.fold('more')
+    expect(seen({ desk })).toEqual(['Bell', 'Fog', 'Last ferry', 'Quay'])
+    desk.press(fog.file)
+    last()?.onEnd?.()
+    expect(desk.inHand()?.title).toBe('Last ferry')
+    desk.fold('more')
+    expect(seen({ desk })).toEqual(['Bell', 'Fog', 'Quay'])
+  })
+
+  it('call no song one from before while the castings of the place are not all known', () => {
+    const { desk } = cast({ isWhole: false })
+    expect(desk.groups().map(({ id }) => id)).not.toContain('before')
+  })
+
+  it('leave the songs from before in front where they found nothing', () => {
+    const { desk } = cast({ shortlist: [], back: [] })
+    expect(seen({ desk })).toEqual(['Low tide'])
+    expect(desk.groups()[0]).toMatchObject({ id: 'before', isFolding: false })
+  })
+
+  it('are kept like any other, and one that is not known does not stand there', () => {
+    const { desk } = cast({ shortlist: [bell.file, 'unknown.mp3'] })
+    expect(seen({ desk })).toEqual(['Bell', 'Quay'])
+    desk.turn(bell.file)
+    expect(desk.choiceAt('harbour').pool).toEqual([bell.file])
   })
 })
 
@@ -337,7 +394,7 @@ describe('the choice', () => {
   it('settles with the song in hand, and goes to the next place that has a song', () => {
     const { desk } = open()
     expect(desk.settle()).toBeNull()
-    expect(desk.get().notice).toBe('Put a song in first.')
+    expect(desk.get().notice).toBe('Keep a song first.')
     desk.press(tide.file)
     expect(desk.settle()).toBe('storm')
     expect(desk.choiceAt('harbour')).toMatchObject({ pool: [tide.file], settled: true })

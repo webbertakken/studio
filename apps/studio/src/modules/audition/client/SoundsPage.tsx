@@ -4,8 +4,9 @@ import type { OpenGame } from '../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
 import type { CastingLine } from '../../../shared/casting/castingApi'
 import type { AuditionClient } from './auditionClient'
-import { FilmFace, Steer } from './casting/FilmFace'
+import { FilmFace } from './casting/FilmFace'
 import { MomentSum } from './casting/MomentSum'
+import { Steer } from './casting/Steer'
 import { useBroughtBack, useDesks } from './casting/useCasting'
 import { useFace } from './casting/useFace'
 import { useNarrow } from './casting/useNarrow'
@@ -285,7 +286,7 @@ export const SoundsPage = (props: Props) => {
           onBend={desk.bend}
         >
           {isNarrow ? (
-            <Steer face={face} />
+            <Steer subject="sound" face={face} />
           ) : (
             <Pool
               choice={desk.choiceAt(moment.id)}

@@ -20,8 +20,35 @@ export type MusicState = DeckState & {
   readonly choices: Readonly<Record<string, ChosenMusic>>
   /** Whether a song is heard by itself, and not under the game. */
   readonly isAlone: boolean
+  /** The groups that stand open though they are folded at first, by place and group. */
+  readonly unfolded: readonly string[]
   /** What the person should know: a refusal, or something that was not saved. */
   readonly notice: string | null
+}
+
+/** The groups of songs that are no casting before the newest. */
+export const SONG_GROUPS = { front: 'front', more: 'more', back: 'back', before: 'before' } as const
+/** Those that stand behind one press, as long as a casting has songs in front of them. */
+const FOLDED: readonly string[] = [SONG_GROUPS.more, SONG_GROUPS.before]
+
+export type SongGroup = {
+  readonly id: string
+  readonly songs: readonly Song[]
+  /** Whether it stands behind a press, and whether that was given. */
+  readonly isFolding: boolean
+  readonly isShown: boolean
+}
+
+/** What castings put at a place, by files: the newest shortlist, what was brought back, and those before it. */
+export type SongBoard = {
+  readonly shortlist: readonly string[]
+  readonly inFront: number
+  readonly back: readonly string[]
+  readonly earlier: readonly { readonly id: string; readonly files: readonly string[] }[]
+  /** Whether a song came of a casting, so that it is none from before. */
+  readonly isCast: (file: string) => boolean
+  /** Whether all castings of the place are known yet: until then nothing is said to be from before. */
+  readonly isWhole: boolean
 }
 
 /** A filmed round that plays on under a song. */
@@ -35,6 +62,8 @@ export type MusicWorld = {
   /** The game as the studio holds it now: asked for when somebody else chose first. */
   readonly look: () => Promise<OpenGame | null>
   readonly spots: KeptSpots
+  /** What castings put at a place; null where there was none. */
+  readonly board?: (place: string) => SongBoard | null
   readonly now: () => number
 }
 
@@ -75,9 +104,12 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     hand: null,
     choices: game.music,
     isAlone: false,
+    unfolded: [],
     notice: null,
   }
   let songs = game.songs
+  /** Songs that castings made and the page of the game does not hold, by place. */
+  let made: OpenGame['songs'] = {}
   const spots = createSongSpots(world.spots)
   /** What a song that comes in from another one was asked to come from. */
   let comingFrom: Before | null = null
@@ -109,9 +141,51 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     clash: 'Somebody else chose here meanwhile. This is their choice.',
   })
 
-  const songsAt = (place = state.place): readonly Song[] => songs[place] ?? []
-  const songOf = (file: string | null): Song | undefined =>
-    songsAt().find((one) => one.file === file)
+  const songAt = (place: string, file: string | null): Song | undefined =>
+    songs[place]?.find((one) => one.file === file) ?? made[place]?.find((one) => one.file === file)
+  const songOf = (file: string | null) => songAt(state.place, file)
+
+  /** The songs as they stand at a place: what castings found, the newest first, then those from before any casting. */
+  const groups = (place = state.place): readonly SongGroup[] => {
+    const board = world.board?.(place) ?? null
+    const standing = (id: string, files: readonly string[]) => ({
+      id,
+      songs: files.flatMap((file) => songAt(place, file) ?? []),
+    })
+    const cast =
+      board === null
+        ? []
+        : [
+            standing(SONG_GROUPS.front, board.shortlist.slice(0, board.inFront)),
+            standing(SONG_GROUPS.more, board.shortlist.slice(board.inFront)),
+            standing(SONG_GROUPS.back, board.back),
+            ...board.earlier.map(({ id, files }) => standing(id, files)),
+          ].filter((one) => one.songs.length > 0)
+    const stands = new Set(cast.flatMap((one) => one.songs.map(({ file }) => file)))
+    const before = {
+      id: SONG_GROUPS.before,
+      songs:
+        board?.isWhole === false
+          ? []
+          : (songs[place] ?? []).filter(
+              ({ file }) => !stands.has(file) && board?.isCast(file) !== true,
+            ),
+    }
+    return [...cast, ...(before.songs.length > 0 ? [before] : [])].map((one) => {
+      const isFolding = cast.length > 0 && FOLDED.includes(one.id)
+      return {
+        ...one,
+        isFolding,
+        isShown: !isFolding || state.unfolded.includes(`${place}/${one.id}`),
+      }
+    })
+  }
+
+  const songsAt = (place = state.place): readonly Song[] =>
+    groups(place).flatMap((group) => group.songs)
+  /** The songs whose rows are seen now, from the first to the last. */
+  const rows = (): readonly Song[] =>
+    groups().flatMap((group) => (group.isShown ? group.songs : []))
 
   const befores = (place = state.place): readonly Before[] =>
     (places.find((one) => one.id === place)?.music?.after ?? []).flatMap((change) => {
@@ -168,7 +242,7 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
 
   /** The song before or after the one in hand, or the first from either end. */
   const beside = (by: 1 | -1): Song | undefined => {
-    const all = songsAt()
+    const all = rows()
     const here = all.findIndex((one) => one.file === state.hand)
     return all[here === -1 ? (by === 1 ? 0 : all.length - 1) : here + by]
   }
@@ -198,7 +272,7 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
 
   /** What is played when no song is named: the one in hand, else the one that was left last, else the first. */
   const nextUp = (): string | undefined => {
-    const all = songsAt().map(({ file }) => file)
+    const all = rows().map(({ file }) => file)
     return state.hand ?? spots.lastOf(all) ?? all[0]
   }
 
@@ -206,9 +280,6 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     hold()
     set({ place, hand: null, notice: null })
   }
-
-  const turn = (file: string) =>
-    keeper.step(state.place, Music.turn(keeper.choiceAt(state.place), file))
 
   const offs = [
     deck.listen(() => {
@@ -233,7 +304,29 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     },
     get: () => state,
     choiceAt: keeper.at,
+    groups,
+    rows,
     songsAt,
+    songOf,
+    /** The songs that the page of the game holds at a place, however they came, by their files. */
+    heldAt: (place: string): readonly string[] => (songs[place] ?? []).map(({ file }) => file),
+    /** Learns songs that castings made, so that they can be heard and kept. */
+    know: (place: string, come: readonly Song[]) => {
+      const fresh = come.filter(({ file }) => songAt(place, file) === undefined)
+      if (fresh.length === 0) return
+      made = { ...made, [place]: [...(made[place] ?? []), ...fresh] }
+      set({})
+    },
+    /** Shows a group that stands behind a press, or folds it away again. */
+    fold: (group: string) => {
+      const one = `${state.place}/${group}`
+      const { unfolded } = state
+      set({
+        unfolded: unfolded.includes(one)
+          ? unfolded.filter((other) => other !== one)
+          : [...unfolded, one],
+      })
+    },
     befores,
     /** The song in hand. */
     inHand: (): Song | null => songOf(state.hand) ?? null,
@@ -269,23 +362,27 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
       set({ isAlone: !state.isAlone })
       follow()
     },
-    /** Puts a song in behind the others, or takes it out. */
-    turn: (file = meant()) => {
+    /** The song that a key means now. */
+    meant,
+    /** Puts a song in behind the others, or takes it out; `joins` the step before it when both are one press. */
+    turn: (file = meant(), joins = false) => {
       if (file === null) set({ notice: 'Press a song first.' })
-      else turn(file)
+      else keeper.step(state.place, Music.turn(keeper.choiceAt(state.place), file), joins)
     },
+    say: (notice: string) => set({ notice }),
+    did: keeper.did,
     /** Settles the place and answers the next that is open, or null when it holds no song or none is left. */
-    settle: (): string | null => {
+    settle: (waits = (place: string) => songsAt(place).length > 0): string | null => {
       const { place, hand } = state
       if (keeper.at(place).pool.length === 0) {
         if (hand === null) {
-          set({ notice: 'Put a song in first.' })
+          set({ notice: 'Keep a song first.' })
           return null
         }
-        turn(hand)
+        keeper.step(place, Music.turn(keeper.choiceAt(place), hand))
       }
       if (!keeper.at(place).settled) keeper.step(place, Music.settle(keeper.choiceAt(place)))
-      return nextOpen(places, place, ({ id }) => !keeper.at(id).settled && songsAt(id).length > 0)
+      return nextOpen(places, place, ({ id }) => !keeper.at(id).settled && waits(id))
     },
     undo: keeper.undo,
     canUndo: keeper.canUndo,
