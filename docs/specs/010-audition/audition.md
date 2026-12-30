@@ -235,20 +235,27 @@ In the round `Space` plays or holds, `Z` and `X` play one place, `C` changes sid
 - The places with music stand in the strip. A place says how long a player hears it on end, how many songs the game would
   like there, and what plays before it.
 - Each song is a row: its name, what a musician would say of it, its length and its shape. A press or its number plays it.
-  A press on the shape plays from that second. A held song goes on where it was held, and the next one follows at its end.
+  A press on the shape plays from that second. The next song follows at its end.
+- One song is heard at a time. Each keeps its place: a song that was left goes on from there, whatever was heard since, and
+  the browser remembers it until the song was heard to its end.
 - A song is heard under the game: a filmed round of that place plays over it again and again, with its sounds and its
   narrator. One press plays the song alone, in the same second. A place that no round was filmed of is heard alone.
-- A song of minutes is judged in seconds, by itself:
+- A song of minutes is judged in seconds:
+  - **Loudest part**: it plays on from where it is loudest over ten seconds, which its shape marks. This is heard under the
+    game too; the others are heard by themselves;
   - **All of it in 30 seconds**: six places from its first second to its last;
   - **Where the loop closes**: its last six seconds and its first six, as the game's own player joins them;
   - **Coming from** the place before: the song chosen there, or else its first, goes over into this one as the sheet says.
+- While a song plays, a step to another song keeps the way it is heard: from loudest part to loudest part, or from thirty
+  seconds to thirty seconds. After its thirty seconds the next song has its own, so all of them pass by without a press.
 - The game plays the songs that were put in in turn, in that order. `Enter` settles the place, with the song in hand when
   nothing was put in.
 - A song made with ACE Music names it with a link wherever it is played, here and in the round, as its licence asks. The
   game does the same.
 
 `1` to `0` play a song, `Space` plays or holds, `Z` and `X` go back and on, `C` changes between the game and the song
-alone, `V` puts the song in hand in or takes it out, and `Backspace` undoes.
+alone, `L` plays its loudest part and `K` all of it in 30 seconds, `V` puts the song in hand in or takes it out, and
+`Backspace` undoes. `,` and `.` go to the place before and the place after.
 
 ### The round
 
