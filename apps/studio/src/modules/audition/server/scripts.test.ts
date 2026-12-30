@@ -68,6 +68,9 @@ describe("the narrator's lines", () => {
     })
     expect((await write([gap])).status).toBe(409)
     expect((await write([gap], { revision: 1 })).status).toBe(200)
+    // Sent again, as its answer may have got lost, it is the same choice.
+    expect(await (await write([gap], { revision: 1 })).json()).toEqual({ revision: 2 })
+    expect((await write([home], { revision: 1 })).status).toBe(409)
   })
 
   it('belong to a moment that speaks', async () => {

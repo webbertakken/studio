@@ -22,8 +22,10 @@ export type MusicState = DeckState & {
   readonly isAlone: boolean
   /** The groups that stand open though they are folded at first, by place and group. */
   readonly unfolded: readonly string[]
-  /** What the person should know: a refusal, or something that was not saved. */
+  /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
+  /** What the person reads as long as a choice of theirs does not stand in the studio. */
+  readonly unsaved: string | null
 }
 
 /** The groups of songs that are no casting before the newest. */
@@ -65,6 +67,8 @@ export type MusicWorld = {
   /** What castings put at a place; null where there was none. */
   readonly board?: (place: string) => SongBoard | null
   readonly now: () => number
+  /** Calls back after so many milliseconds; answers how to call it off. */
+  readonly after: (milliseconds: number, then: () => void) => () => void
 }
 
 /** What plays before a place, and how it goes over into it. */
@@ -106,6 +110,7 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
     isAlone: false,
     unfolded: [],
     notice: null,
+    unsaved: null,
   }
   let songs = game.songs
   /** Songs that castings made and the page of the game does not hold, by place. */
@@ -125,7 +130,8 @@ export const createMusicDesk = (game: OpenGame, first: string, world: MusicWorld
   const keeper = createChoiceKeeper<MusicChoice>({
     get: () => state.choices,
     set: (change) => set(change),
-    say: (notice) => set({ notice }),
+    unsaved: (unsaved) => set({ unsaved }),
+    after: world.after,
     none: NOTHING,
     bare: (kept) => {
       const { revision: _, ...choice } = kept

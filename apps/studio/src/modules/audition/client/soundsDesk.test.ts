@@ -185,14 +185,21 @@ describe('the choice of a moment', () => {
     desk.pool()
     await settled()
     expect(names()).toEqual(['a0'])
-    expect(desk.get().notice).toBe('Not saved: The studio could not be reached')
+    const waits = 'Not saved yet, and tried again by itself: The studio could not be reached'
+    expect(desk.get().unsaved).toBe(waits)
+    desk.open('lamp.lit')
+    expect(desk.get().unsaved).toBe(waits)
+    desk.open('boat.docks')
     desk.press(desk.thirty()[1])
     desk.pool()
     await settled()
-    expect(save.mock.calls.at(-1)?.slice(1)).toEqual([
-      expect.objectContaining({ pool: [expect.anything(), expect.anything()] }),
-      0,
+    // What was sent may have landed, so it goes again first, and the newer choice on top of it.
+    expect(save.mock.calls.map(([, { pool }, revision]) => [pool.length, revision])).toEqual([
+      [1, 0],
+      [1, 0],
+      [2, 1],
     ])
+    expect(desk.get().unsaved).toBeNull()
   })
 
   it('never holds today’s sound, which the game has already', async () => {

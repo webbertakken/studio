@@ -32,8 +32,10 @@ export type ScriptState = VoiceState & {
   readonly begun: Readonly<Record<string, string>>
   readonly saying: Saying | null
   readonly isSayingAll: boolean
-  /** What the person should know: a refusal, or something that was not saved. */
+  /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
+  /** What the person reads as long as a choice of theirs does not stand in the studio. */
+  readonly unsaved: string | null
 }
 
 export type ScriptWorld = VoiceWorld & {
@@ -71,6 +73,7 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
     voice: null,
     beingSaid: new Set(),
     notice: null,
+    unsaved: null,
   }
   let callOff: (() => void) | null = null
   let rest: (() => void) | null = null
@@ -89,7 +92,8 @@ export const createScriptDesk = (game: OpenGame, first: string, world: ScriptWor
   const keeper = createChoiceKeeper<ScriptChoice>({
     get: () => state.choices,
     set: (change) => set(change),
-    say: (notice) => set({ notice }),
+    unsaved: (unsaved) => set({ unsaved }),
+    after: world.after,
     none: NOTHING,
     bare: (kept) => {
       const { revision: _, ...choice } = kept

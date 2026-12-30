@@ -282,11 +282,25 @@ describe('choosing', () => {
     const { revision } = before.sounds['boat.docks']!
     const late = await audition.choose(game, owner, 'boat.docks', {
       files: [file],
+      settled: false,
       revision: revision - 1,
     })
     expect(late.status).toBe(409)
     const strange = await audition.choose(game, owner, 'lamp.lit', { files: [file] })
     expect(strange.status).toBe(400)
+  })
+
+  it('takes a choice that is sent twice once, so that a lost answer makes it nobody else’s', async () => {
+    const before = await audition.answerOf<OpenGame>(
+      await audition.call(`/games/${game}`, owner),
+      200,
+    )
+    const { revision } = before.sounds['boat.docks']!
+    const send = (settled: boolean) =>
+      audition.choose(game, owner, 'boat.docks', { files: [file], settled, revision })
+    expect(await (await send(false)).json()).toEqual({ revision: revision + 1 })
+    expect(await (await send(false)).json()).toEqual({ revision: revision + 1 })
+    expect((await send(true)).status).toBe(409)
   })
 
   it('keeps every sound that was made while refining, however many', async () => {

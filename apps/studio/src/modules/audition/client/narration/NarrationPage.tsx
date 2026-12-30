@@ -8,6 +8,7 @@ import { GameHead, type Tab, type TabCount } from '../GameHead'
 import type { Command } from '../keys'
 import { MomentPicture } from '../MomentPicture'
 import { MomentWords } from '../momentWords'
+import { Notice } from '../Notice'
 import { after, fetchBytes } from '../pageWorld'
 import { RoundPlan } from '../round/roundPlan'
 import { createSoundShelf } from '../soundShelf'
@@ -266,9 +267,7 @@ export const NarrationPage = (props: Props) => {
           />
         </div>
       </div>
-      <output className="aud-notice">
-        {state.notice === null ? null : <span>{state.notice}</span>}
-      </output>
+      <Notice notice={state.notice} unsaved={state.unsaved} />
       <ScriptBar
         voice={voice}
         languages={sheet.languages}

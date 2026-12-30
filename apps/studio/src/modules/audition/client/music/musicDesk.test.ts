@@ -120,6 +120,7 @@ const open = ({ at = 'harbour', music = {}, answer, spots = [], board }: Asked =
     look: async () => theirs,
     spots: { read: () => kept.spots, write: (now) => void (kept.spots = now) },
     now: () => kept.now,
+    after: () => () => undefined,
     ...(board === undefined ? {} : { board: () => board }),
   })
   const passages = () =>

@@ -30,7 +30,7 @@ import { Songs } from './music'
 import { Recordings } from './recordings'
 import { auditionAccess, auditionGame, auditionSound, auditionTake } from './schema'
 import { Scripts } from './scripts'
-import { storedChoiceOf } from './storedChoice'
+import { storedChoiceOf, takesChoice } from './storedChoice'
 
 export type GameRow = typeof auditionGame.$inferSelect
 
@@ -237,7 +237,15 @@ const choose = async (
     .onConflictDoUpdate({
       target: [auditionSound.gameId, auditionSound.momentId],
       set: kept,
-      setWhere: eq(auditionSound.revision, revision),
+      setWhere: takesChoice(
+        auditionSound.revision,
+        revision,
+        and(
+          eq(auditionSound.pool, kept.pool),
+          eq(auditionSound.more, kept.more),
+          eq(auditionSound.settled, kept.settled),
+        ),
+      ),
     })
     .returning({ revision: auditionSound.revision })
   return row?.revision ?? refuse(409, 'conflict', 'Somebody chose here since; look again')

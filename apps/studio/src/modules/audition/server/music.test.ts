@@ -81,6 +81,13 @@ describe('the songs of a place', () => {
     expect((await choose([], { revision: 1 })).status).toBe(400)
   })
 
+  it('are chosen once by a choice that is sent twice, as its answer may have got lost', async () => {
+    const first = await file()
+    expect(await (await choose([first])).json()).toEqual({ revision: 1 })
+    expect(await (await choose([first])).json()).toEqual({ revision: 1 })
+    expect((await choose([first], { settled: false })).status).toBe(409)
+  })
+
   it('are refused on an older reading, and changed by nobody who may only listen', async () => {
     const first = await file()
     await choose([first])
