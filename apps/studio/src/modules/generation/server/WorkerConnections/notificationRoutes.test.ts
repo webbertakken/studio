@@ -44,9 +44,11 @@ describe('notificationRoutes', () => {
       modelSource: null,
     }
 
+    const completed = { workerId: 'w1', jobId: 'j0', gameId: 'adhoc' }
+
     const answers = [
       await send(routes, 'POST', '/notify-job-created', job),
-      await send(routes, 'POST', '/notify-job-completed', { workerId: 'w1', gameId: 'adhoc' }),
+      await send(routes, 'POST', '/notify-job-completed', completed),
       await send(routes, 'POST', '/notify-worker-deleted', { workerId: 'w2' }),
       await send(routes, 'POST', '/notify-worker-paused', { workerId: 'w3', paused: true }),
       await send(routes, 'POST', '/notify-worker-paused', { workerId: 'w4' }),
@@ -54,7 +56,7 @@ describe('notificationRoutes', () => {
 
     expect(answers.map((answer) => answer.status)).toStrictEqual([204, 204, 204, 204, 204])
     expect(notified.notifyJobCreated).toHaveBeenCalledWith(job)
-    expect(notified.notifyJobCompleted).toHaveBeenCalledWith('w1', 'adhoc')
+    expect(notified.notifyJobCompleted).toHaveBeenCalledWith(completed)
     expect(notified.disconnectWorker).toHaveBeenCalledWith('w2')
     expect(notified.setWorkerPaused.mock.calls).toStrictEqual([
       ['w3', true],

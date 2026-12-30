@@ -11,7 +11,7 @@
 import { requireDecodedBody, requireOk } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import type { QueuedJobNotice } from './candidateSelection'
-import { DoMessage } from './doMessages'
+import { type CompletedJob, DoMessage } from './doMessages'
 import type { LiveWorker } from './liveness'
 
 const DO_NAME = 'global'
@@ -43,14 +43,13 @@ export async function notifyJobCreated(
 
 export async function notifyJobCompleted(
   namespace: DurableObjectNamespace,
-  workerId: string,
-  gameId?: string,
+  job: CompletedJob,
 ): Promise<void> {
   try {
     await stub(namespace).fetch('https://do/notify-job-completed', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workerId, gameId }),
+      body: JSON.stringify(job),
     })
   } catch (error) {
     telemetry.transient('doClient', 'notifyJobCompleted failed', { error })

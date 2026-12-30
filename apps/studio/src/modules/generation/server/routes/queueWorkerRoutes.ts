@@ -235,7 +235,10 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     // the same worker gets offered the next queued job immediately, and
     // pass the gameId so the DO can fan a `jobsChanged` event out to the
     // UI (the just-uploaded image surfaces with no manual refresh).
-    defer(c, notifyJobCompleted(c.env.WORKER_CONNECTIONS, workerId, claim.gameId))
+    defer(
+      c,
+      notifyJobCompleted(c.env.WORKER_CONNECTIONS, { workerId, jobId, gameId: claim.gameId }),
+    )
     defer(c, Castings.jobEnded(c.env, jobId))
 
     return c.json({ ok: true })

@@ -197,7 +197,8 @@ runtime answers `ping` with `pong` without waking the object.
   notifications from offering one idle worker several jobs.
 - **Committing** (`commitOffer`) parses the row's `task` and `modelSource`. If `model`, `task` or
   `modelSource` is missing the job is failed with no retry and never offered; otherwise the worker
-  receives `offer` and the UI receives `jobsChanged`.
+  receives `offer` and the UI receives `jobsChanged`. A job that is not offered after all frees the
+  worker's slot at once, so its next idle heartbeat brings it another.
 
 ## Outcomes
 
@@ -222,6 +223,10 @@ A handler acts on the session as it is after its awaits, never on the copy it be
 end (`endJob`) frees the worker's slot only while the slot still holds that job. An offer
 (`offerNextFor`) reads the slot afresh before it reserves. A stale copy written back once wiped an
 offer made meanwhile: the worker's accept of it was "unknown", and its session was closed.
+
+A session whose socket closed during an await has ended, and no handler writes it back: a worker that
+went would stand among the connected ones until the sweep, and every job offered to it would lose a
+try. What the handler claimed for it goes back on the queue.
 
 A heartbeat also patches the session as it is after its D1 write. Writing back its earlier copy kept
 a rejected job on PCWebber's slot, and the worker was offered nothing for 15 minutes.
@@ -378,21 +383,22 @@ worker's session in the Durable Object. A studio restart (every deploy) drops ev
 close reaching the session, so the "socket closes" release never runs and the row stays claimed
 forever: nothing else ever looks at it again.
 
-- The worker is the one who knows. The first heartbeat of a session in which the worker reports no
+- The worker is the one who knows. A heartbeat in which the worker reports no
   job (`currentJobId: null`) while the session holds no offer settles every claim D1 still pins on
   that worker (`settleStaleClaimsHeldBy`, `candidateSelection.ts`), then offers the next job as
   usual.
 - A claim younger than a minute (`STALE_CLAIM_GRACE_MS`) is left alone: its offer may still be on
-  its way.
+  its way. A later heartbeat settles it.
 - A claim at most a day old (`STALE_CLAIM_REQUEUE_MAX_AGE_MS`) goes back to `queued` with no attempt
   counted: losing its worker is not the job's fault. An older one, or one with no claim time, fails
   with the reason: a day-old job has nobody waiting on it, and reviving months-old jobs would spend
   the GPU on them.
-- It runs once per session (`claimsSettled`, kept through hibernation), not on every heartbeat, and
-  finds the claims by status among the jobs claimed now, so its cost does not grow with what the
-  worker has made. A failed settle is logged (`transient`) and tried again on the next idle
-  heartbeat. Each settle that changes a job is traced (`workerConnections`, "stale claims settled")
-  with the jobs it re-queued and failed.
+- It runs on the idle heartbeats of a session's first minute and once more after it: every claim of an
+  older session is past the grace by then (`claimsSettled`, kept through hibernation). It finds the
+  claims by status among the jobs claimed now, so its cost does not grow with what the worker has
+  made. A failed settle is logged (`transient`) and tried again on the next idle heartbeat. Each
+  settle that changes a job is traced (`workerConnections`, "stale claims settled") with the jobs it
+  re-queued and failed.
 - A worker that never comes back keeps its claims until it reconnects, or the operator deletes it.
 
 ## Machine id

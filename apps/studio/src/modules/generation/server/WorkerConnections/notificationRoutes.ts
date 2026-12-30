@@ -44,8 +44,8 @@ export function notificationRoutes(orchestrator: NotifiedOrchestrator): Hono {
       notified(context.req.raw, DoMessage.jobCreated, (job) => orchestrator.notifyJobCreated(job)),
     )
     .post('/notify-job-completed', (context) =>
-      notified(context.req.raw, DoMessage.jobCompleted, ({ workerId, gameId }) =>
-        orchestrator.notifyJobCompleted(workerId, gameId),
+      notified(context.req.raw, DoMessage.jobCompleted, (job) =>
+        orchestrator.notifyJobCompleted(job),
       ),
     )
     .get('/live-workers', () => Response.json({ workers: orchestrator.liveWorkers() }))
