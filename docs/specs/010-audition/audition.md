@@ -115,8 +115,9 @@ Sounds, Music and Narration keep what a person chooses in the same way
 - Each choice is saved as it is made. There is nothing to press.
 - One that does not get through (no connection, a busy studio) goes again by itself: after a second, then after twice as
   long each time, 15 seconds at most. It goes at once when another choice gets through.
-- As long as a choice does not stand in the studio the page says so, whatever is done meanwhile, and stops as it does.
-- A choice that the studio refuses (the person may only listen, the game is gone) is not sent again. The page says why.
+- As long as a choice does not stand in the studio, "Not saved yet, tried again by itself" stands beside the name of the
+  game, whatever is done meanwhile. There it covers nothing, and nothing moves as it comes and goes.
+- A choice that the studio refuses (the person may only listen, the game is gone) is not sent again: "Not saved", and why.
 - What was sent without an answer may have landed. It goes again unchanged, before anything newer, and the studio counts
   a choice that comes twice on one revision once. So a lost answer never reads as somebody else's choice.
 - A choice made on what somebody else changed since gives way to theirs, and the page says so.

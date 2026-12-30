@@ -1,7 +1,7 @@
 import type { ChosenMusic, OpenGame, Song } from '../../../../shared/audition/auditionApi'
 import type { Moment, MomentMusic } from '../../../../shared/audition/cueSheet'
 import { Music, type MusicChoice } from '../../../../shared/audition/musicChoice'
-import { createChoiceKeeper, nextOpen, type SaveAnswer } from '../choiceKeeper'
+import { createChoiceKeeper, nextOpen, type NotSaved, type SaveAnswer } from '../choiceKeeper'
 import type { RoundPlayer } from '../round/roundPlayer'
 import { songsChosenAt } from '../round/roundPlayers'
 import type { DeckState, SongDeck } from './songDeck'
@@ -24,8 +24,8 @@ export type MusicState = DeckState & {
   readonly unfolded: readonly string[]
   /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
-  /** What the person reads as long as a choice of theirs does not stand in the studio. */
-  readonly unsaved: string | null
+  /** Why a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: NotSaved | null
 }
 
 /** The groups of songs that are no casting before the newest. */

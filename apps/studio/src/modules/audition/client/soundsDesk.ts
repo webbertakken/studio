@@ -9,7 +9,7 @@ import {
   type Way,
 } from '../../../shared/audition/soundChoice'
 import { SoundPrompt } from '../../../shared/audition/soundPrompt'
-import { createChoiceKeeper, nextOpen, type SaveAnswer } from './choiceKeeper'
+import { createChoiceKeeper, nextOpen, type NotSaved, type SaveAnswer } from './choiceKeeper'
 import type { Ears, Voice } from './ears'
 import { type HeldSound, MomentChoice } from './momentChoice'
 import { SoundRows } from './soundRows'
@@ -66,8 +66,8 @@ export type DeskState = {
   readonly isThrough: boolean
   /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
-  /** What the person reads as long as a choice of theirs does not stand in the studio. */
-  readonly unsaved: string | null
+  /** Why a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: NotSaved | null
 }
 
 export type DeskWorld = {

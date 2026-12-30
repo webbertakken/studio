@@ -1,7 +1,11 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
+import type { NotSaved } from './choiceKeeper'
 
-/** The head of a game: which one it is, its matters with how many moments are settled, and who may open it. */
+/**
+ * The head of a game: which one it is, whether what was chosen is saved, its matters with how many moments are settled,
+ * and who may open it.
+ */
 
 export const TABS = { sounds: 'Sounds', narration: 'Narration', music: 'Music' } as const
 export type Tab = keyof typeof TABS
@@ -12,13 +16,33 @@ type Props = {
   readonly name: string
   readonly cover: string | null
   readonly here: Tab
+  /** Why a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: NotSaved | null
   readonly tabs: readonly TabCount[]
   readonly onTab: (tab: Tab) => void
   readonly onGames: () => void
   readonly access: ReactNode
 }
 
-export const GameHead = ({ name, cover, here, tabs, onTab, onGames, access }: Props) => (
+const Unsaved = ({ why, isTriedAgain }: NotSaved) => (
+  <>
+    <CloudOff aria-hidden />
+    <span>
+      <b>
+        {isTriedAgain ? (
+          <>
+            Not saved yet<i>, tried again by itself</i>
+          </>
+        ) : (
+          'Not saved'
+        )}
+      </b>
+      <small>{why}</small>
+    </span>
+  </>
+)
+
+export const GameHead = ({ name, cover, here, unsaved, tabs, onTab, onGames, access }: Props) => (
   <header className="app-head">
     <div className="app-first">
       <button type="button" className="app-game" title="Another game" onClick={onGames}>
@@ -26,6 +50,7 @@ export const GameHead = ({ name, cover, here, tabs, onTab, onGames, access }: Pr
         <h1>{name}</h1>
         <ChevronDown aria-hidden />
       </button>
+      <output className="app-unsaved">{unsaved === null ? null : <Unsaved {...unsaved} />}</output>
     </div>
     <div className="app-tabs" role="tablist" aria-label="What is chosen">
       {tabs.map(({ tab, settled, of }) => (

@@ -185,10 +185,10 @@ describe('the choice of a moment', () => {
     desk.pool()
     await settled()
     expect(names()).toEqual(['a0'])
-    const waits = 'Not saved yet, and tried again by itself: The studio could not be reached'
-    expect(desk.get().unsaved).toBe(waits)
+    const waits = { why: 'The studio could not be reached', isTriedAgain: true }
+    expect(desk.get().unsaved).toEqual(waits)
     desk.open('lamp.lit')
-    expect(desk.get().unsaved).toBe(waits)
+    expect(desk.get().unsaved).toEqual(waits)
     desk.open('boat.docks')
     desk.press(desk.thirty()[1])
     desk.pool()

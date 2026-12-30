@@ -14,6 +14,9 @@ export type SaveAnswer =
   | { readonly ok: true; readonly revision: number }
   | { readonly ok: false; readonly status: number; readonly why: string }
 
+/** A choice does not stand in the studio: why, and whether it goes again by itself. */
+export type NotSaved = { readonly why: string; readonly isTriedAgain: boolean }
+
 type Refused = Extract<SaveAnswer, { readonly ok: false }>
 
 type Choices<Choice> = Readonly<Record<string, Kept<Choice>>>
@@ -24,8 +27,8 @@ type KeeperWorld<Choice> = {
     readonly choices: Choices<Choice>
     readonly notice?: string | null
   }) => void
-  /** Tells what the person reads while a choice does not stand in the studio; null once every one does. */
-  readonly unsaved: (why: string | null) => void
+  /** Tells that a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: (now: NotSaved | null) => void
   /** What stands at a moment where nobody chose. */
   readonly none: Kept<Choice>
   /** A choice as it is saved: its count goes beside it. */
@@ -91,12 +94,9 @@ export const createChoiceKeeper = <Choice>(world: KeeperWorld<Choice>) => {
     if (now === null) unsaved.delete(moment)
     else unsaved.set(moment, now)
     const all = [...unsaved.values()]
-    const refused = all.find(({ tries }) => tries === 0)
-    const [waiting] = all
-    if (refused !== undefined) world.unsaved(`Not saved: ${refused.why}`)
-    else if (waiting !== undefined)
-      world.unsaved(`Not saved yet, and tried again by itself: ${waiting.why}`)
-    else world.unsaved(null)
+    // One that was refused is told first: only the person can do something about it.
+    const told = all.find(({ tries }) => tries === 0) ?? all[0]
+    world.unsaved(told === undefined ? null : { why: told.why, isTriedAgain: told.tries > 0 })
   }
 
   const refuse = (moment: string, { status, why }: Refused) => {

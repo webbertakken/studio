@@ -15,7 +15,6 @@ import { GameHead, type Tab, type TabCount } from './GameHead'
 import type { Command } from './keys'
 import { MomentPicture, type PictureView } from './MomentPicture'
 import { MomentWords } from './momentWords'
-import { Notice } from './Notice'
 import { after, fetchBytes } from './pageWorld'
 import { RoundBar } from './round/RoundBar'
 import { RoundDesk } from './round/RoundDesk'
@@ -206,6 +205,7 @@ export const SoundsPage = (props: Props) => {
         name={name}
         cover={coverUrl}
         here="sounds"
+        unsaved={state.unsaved}
         tabs={tabs.map((one) => (one.tab === 'sounds' ? { ...one, settled } : one))}
         onTab={props.onTab}
         onGames={onGames}
@@ -267,7 +267,9 @@ export const SoundsPage = (props: Props) => {
           </div>
         )}
       </div>
-      <Notice notice={state.notice} unsaved={state.unsaved} />
+      <output className="aud-notice">
+        {state.notice === null ? null : <span>{state.notice}</span>}
+      </output>
       {shown === null ? (
         <SoundBar
           hand={hand}

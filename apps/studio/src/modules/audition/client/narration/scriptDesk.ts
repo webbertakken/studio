@@ -6,7 +6,7 @@ import {
   type ScriptChoice,
   type StandingLine,
 } from '../../../../shared/audition/scriptChoice'
-import { createChoiceKeeper, nextOpen, type SaveAnswer } from '../choiceKeeper'
+import { createChoiceKeeper, nextOpen, type NotSaved, type SaveAnswer } from '../choiceKeeper'
 import type { Ears } from '../ears'
 import { createVoiceDesk, type VoiceState, type VoiceWorld } from './voiceDesk'
 
@@ -34,8 +34,8 @@ export type ScriptState = VoiceState & {
   readonly isSayingAll: boolean
   /** What the person should know once: a refusal, or that something is missing. */
   readonly notice: string | null
-  /** What the person reads as long as a choice of theirs does not stand in the studio. */
-  readonly unsaved: string | null
+  /** Why a choice does not stand in the studio; null once every one does. */
+  readonly unsaved: NotSaved | null
 }
 
 export type ScriptWorld = VoiceWorld & {

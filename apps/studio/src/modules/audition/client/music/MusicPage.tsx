@@ -9,7 +9,6 @@ import { useNarrow } from '../casting/useNarrow'
 import { GameHead, type Tab, type TabCount } from '../GameHead'
 import { MomentPicture } from '../MomentPicture'
 import { MomentWords } from '../momentWords'
-import { Notice } from '../Notice'
 import { RoundFilm } from '../round/RoundFilm'
 import { RoundPlan } from '../round/roundPlan'
 import type { RoundPlayer } from '../round/roundPlayer'
@@ -145,6 +144,7 @@ export const MusicPage = (props: Props) => {
         name={name}
         cover={coverUrl}
         here="music"
+        unsaved={state.unsaved}
         tabs={tabs.map((one) => (one.tab === 'music' ? { ...one, settled } : one))}
         onTab={props.onTab}
         onGames={props.onGames}
@@ -204,7 +204,9 @@ export const MusicPage = (props: Props) => {
           />
         </div>
       </div>
-      <Notice notice={state.notice} unsaved={state.unsaved} />
+      <output className="aud-notice">
+        {state.notice === null ? null : <span>{state.notice}</span>}
+      </output>
       <MusicBar
         hasHand={song !== null}
         playing={state.playing}

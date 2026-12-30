@@ -1,17 +1,18 @@
 // Rules: audition.md, Saving: a choice that did not get through goes again by itself until it stands in the
 // studio, the page says so as long as it does not, and an answer that got lost never makes a choice somebody else's.
 import { describe, expect, it, vi } from 'vitest'
-import { createChoiceKeeper, type Kept, type SaveAnswer } from './choiceKeeper'
+import { createChoiceKeeper, type Kept, type NotSaved, type SaveAnswer } from './choiceKeeper'
 
 type Choice = { readonly pool: readonly string[] }
 
 const UNREACHABLE: SaveAnswer = { ok: false, status: 0, why: 'The studio could not be reached' }
-const WAITS = 'Not saved yet, and tried again by itself: The studio could not be reached'
+const WAITS: NotSaved = { why: 'The studio could not be reached', isTriedAgain: true }
+const REFUSED: NotSaved = { why: 'You may only listen', isTriedAgain: false }
 
 const keeperOf = () => {
   let choices: Readonly<Record<string, Kept<Choice>>> = {}
   let notice: string | null = null
-  let unsaved: string | null = null
+  let unsaved: NotSaved | null = null
   let clock = 0
   let waiting: { readonly at: number; readonly run: () => void }[] = []
   /** What stands in the studio, which counts a choice that comes twice once. */
@@ -37,8 +38,8 @@ const keeperOf = () => {
       choices = change.choices
       if (change.notice !== undefined) notice = change.notice
     },
-    unsaved: (why) => {
-      unsaved = why
+    unsaved: (now) => {
+      unsaved = now
     },
     none: { pool: [], revision: 0 },
     bare: ({ pool }) => ({ pool }),
@@ -161,10 +162,10 @@ describe('a choice that did not get through', () => {
     save.mockResolvedValueOnce({ ok: false, status: 403, why: 'You may only listen' })
     keeper.step('docks', { pool: ['a'] })
     await settled()
-    expect([said().unsaved, waits()]).toEqual(['Not saved: You may only listen', []])
+    expect([said().unsaved, waits()]).toEqual([REFUSED, []])
     keeper.step('lamp', { pool: ['b'] })
     await settled()
-    expect(said().unsaved).toBe('Not saved: You may only listen')
+    expect(said().unsaved).toEqual(REFUSED)
     keeper.step('docks', { pool: ['a', 'c'] })
     await settled()
     expect([said().unsaved, stands('docks')]).toEqual([null, ['a', 'c']])
@@ -217,9 +218,10 @@ describe('a choice that somebody else made first', () => {
     meanwhile.mockResolvedValueOnce(null)
     keeper.step('docks', { pool: ['mine'] })
     await settled()
-    expect(said().unsaved).toBe(
-      'Not saved yet, and tried again by itself: Somebody chose here since; look again',
-    )
+    expect(said().unsaved).toEqual({
+      why: 'Somebody chose here since; look again',
+      isTriedAgain: true,
+    })
     expect(keeper.choiceAt('docks')).toEqual({ pool: ['mine'] })
     await pass(1000)
     expect(said()).toEqual({ notice: 'Somebody else chose here.', unsaved: null })

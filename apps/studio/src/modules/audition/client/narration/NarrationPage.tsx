@@ -8,7 +8,6 @@ import { GameHead, type Tab, type TabCount } from '../GameHead'
 import type { Command } from '../keys'
 import { MomentPicture } from '../MomentPicture'
 import { MomentWords } from '../momentWords'
-import { Notice } from '../Notice'
 import { after, fetchBytes } from '../pageWorld'
 import { RoundPlan } from '../round/roundPlan'
 import { createSoundShelf } from '../soundShelf'
@@ -210,6 +209,7 @@ export const NarrationPage = (props: Props) => {
         name={name}
         cover={coverUrl}
         here="narration"
+        unsaved={state.unsaved}
         tabs={tabs.map((one) =>
           one.tab === 'narration'
             ? { ...one, settled: desk.moments.filter((of) => desk.choiceAt(of.id).settled).length }
@@ -267,7 +267,9 @@ export const NarrationPage = (props: Props) => {
           />
         </div>
       </div>
-      <Notice notice={state.notice} unsaved={state.unsaved} />
+      <output className="aud-notice">
+        {state.notice === null ? null : <span>{state.notice}</span>}
+      </output>
       <ScriptBar
         voice={voice}
         languages={sheet.languages}
