@@ -1,6 +1,7 @@
 // The generation module's calls from the app: runs (jobs), machines (workers) and their joins.
 import { callDecoded, jsonBody } from '../../../client/api'
 import { Codec } from '../../../shared/kernel'
+import type { JudgeRole } from '../../../shared/types/judgeRoles'
 import {
   decodeModelParametersView,
   type ParameterValue,
@@ -96,7 +97,7 @@ export const loadModelRoles = async () => {
   return result.value
 }
 
-export const setRoleDefault = (role: ModelRole, modelId: string) =>
+export const setRoleDefault = (role: ModelRole | JudgeRole, modelId: string) =>
   callDecoded(`${BASE}/model-roles/defaults/${role}`, decodeAnything, {
     method: 'PUT',
     ...jsonBody({ modelId }),

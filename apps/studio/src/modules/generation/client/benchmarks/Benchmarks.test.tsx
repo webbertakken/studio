@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { JudgeBenchmark, judgeBenchmark } from '../../../../shared/listening/judgeBenchmark'
 import { harbourBenchmark } from '../../../../shared/listening/judgeBenchmark.fixture'
 import { Benchmarks, type BenchmarksPlace } from './Benchmarks'
-import type { LoadedBenchmark, ReadCases } from './benchmarksApi'
+import type { ChooseJudge, LoadedBenchmark, ReadCases } from './benchmarksApi'
 
 const whole = judgeBenchmark.parse(harbourBenchmark({ files: [`${'a'.repeat(64)}.flac`] }))
 const NOBODY = { sound: null, music: null }
@@ -21,8 +21,15 @@ const readCases: ReadCases = async (test) => {
 const Page = ({
   start = { subject: 'sound', opened: null },
   read = readCases,
+  choose = async () => ({ ok: true, value: undefined }),
+  onChosen = async () => undefined,
   ...loaded
-}: Partial<LoadedBenchmark> & { start?: BenchmarksPlace; read?: ReadCases }) => {
+}: Partial<LoadedBenchmark> & {
+  start?: BenchmarksPlace
+  read?: ReadCases
+  choose?: ChooseJudge
+  onChosen?: () => Promise<void>
+}) => {
   const [place, setPlace] = useState(start)
   return (
     <Benchmarks
@@ -33,6 +40,8 @@ const Page = ({
       place={place}
       onMove={setPlace}
       readCases={read}
+      chooseJudge={choose}
+      onChosen={onChosen}
     />
   )
 }
@@ -81,6 +90,46 @@ describe('who judges', () => {
     render(<Page numbers={null} />)
 
     expect(screen.getByText(/No benchmark was brought in yet/)).toBeDefined()
+  })
+})
+
+describe('switching a judge on', () => {
+  const button = () => screen.queryByRole('button', { name: 'Let it listen to sounds' })
+
+  it('is one press of the owner, and the page is read again', async () => {
+    const choose = vi.fn<ChooseJudge>(async () => ({ ok: true, value: undefined }))
+    const onChosen = vi.fn(async () => undefined)
+    render(<Page choose={choose} onChosen={onChosen} />)
+
+    await userEvent.click(button() ?? never())
+
+    expect(choose).toHaveBeenCalledExactlyOnceWith('sound', 'harbour-ear')
+    expect(onChosen).toHaveBeenCalledOnce()
+  })
+
+  it('says why when the studio refuses', async () => {
+    const error = { error: 'The studio does not know this judge', code: 'unavailable' } as const
+    render(<Page choose={async () => ({ ok: false, status: 400, error })} />)
+
+    await userEvent.click(button() ?? never())
+
+    expect(screen.getByRole('alert').textContent).toBe('The studio does not know this judge')
+  })
+
+  it('is offered for songs by itself, and where another judge than the chosen one listens', () => {
+    render(
+      <Page start={{ subject: 'music', opened: null }} defaults={{ sound: null, music: 'gull' }} />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Let Harbour Ear listen to songs' })).toBeDefined()
+  })
+
+  it('is not offered to a member, nor for the judge that listens already', () => {
+    const { rerender } = render(<Page opensCases={false} />)
+    expect(button()).toBeNull()
+
+    rerender(<Page defaults={{ sound: 'harbour-ear', music: null }} />)
+    expect(button()).toBeNull()
   })
 })
 

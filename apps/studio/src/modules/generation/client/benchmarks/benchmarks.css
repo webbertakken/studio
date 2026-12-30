@@ -22,6 +22,11 @@
   text-wrap: pretty;
 }
 
+.bench-choice > button {
+  align-self: flex-start;
+  margin-top: var(--space-sm);
+}
+
 .bench-reading {
   display: flex;
   flex-direction: column;
