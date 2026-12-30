@@ -548,6 +548,43 @@ dashboard's log viewer reads. A message is kept up to 4,000 characters.
 The table is indexed by machine and by job, each with the time. A query names one of the two, or goes machine by machine
 as `yarn workspace @studio/app worker-logs` does; one by time alone reads the whole table and holds up the queue.
 
+## Lending
+
+A machine can lend its processor to another machine of the pool, which then runs work of its own there.
+The studio is only the way between them: neither has to be on the other's network, nor open a port.
+What is lent, to whom and for what is the business of the two programs. The first is Spinner, whose long test runs go to
+such a machine ([studio-worker, Lend to Spinner](https://github.com/webbertakken/studio-worker/blob/main/docs/runtime/lend-to-spinner.md)).
+
+- **The studio's owner allows it**, no agent and no machine: on the machine's card, **May lend to**, or by
+  `PUT /workers/:id/lending` with `{ "mayLendTo": worker | null }` (`studioWorkers.mayLendTo`, migration 0041).
+  It names one other machine, and no machine may lend before that. It decides no job of the studio.
+- **A pass opens the road and nothing else.** It is the hexadecimal HMAC-SHA256 of `studio-worker lending pass v1` under
+  the hexadecimal SHA-256 of the worker's token. So the worker makes it of its token, the studio of the hash it keeps,
+  and it ends with that token. Whoever holds only a pass can do nothing as that worker.
+- The machine that is lent to opens `GET /workers/:id/lending/main` and waits there, one connection for as long as it wants
+  lenders. For each connection of a lender (`GET /workers/:id/lending/lend`) the studio tells it
+  `{ open, lender }`, and it opens `GET /workers/:id/lending/main/<connection>`. All are WebSockets with the pass as Bearer.
+- **The studio joins two connections and reads neither.** It says `{ "joined": true }` to both, and from then on passes each
+  message on as it is. What goes along is TLS between the two machines, with a certificate that the studio does not have.
+  It sees who calls, when, and how many bytes.
+- **It holds nothing.** A lender that speaks before it is joined is ended (`nobody-there`). How much may be on its way is
+  counted by the two ends, at most 4 MB each way.
+- When one end closes, the other hears `{ "ended": why }` and is closed. The word comes first, for a client hears of a
+  close only once its TCP connection ends.
+- One machine waits at a time: a second connection takes the place of the first (`replaced`).
+  A lender has at most 16 connections (default).
+- A machine that may lend no more, or that is removed, has every connection ended at once (`not-allowed`).
+- `LendingRoad` is a Durable Object of its own for each machine that is lent to, so its bytes pass by no worker's session.
+  It sleeps between two messages, and no timer runs in it: Cloudflare counts its messages and the moments it is awake.
+
+| Refusal              | Status | When                                                    |
+| -------------------- | ------ | ------------------------------------------------------- |
+| `not-allowed`        | 403    | the owner has not let this machine lend                 |
+| `nobody-lends`       | 403    | no machine may lend to this one                         |
+| `main-away`          | 503    | the machine that is lent to does not wait at the moment |
+| `too-many`           | 429    | the lender has 16 connections                           |
+| `no-such-connection` | 404    | the lender is gone, or its connection was taken already |
+
 ## Relocation
 
 The studio can move to another host; workers follow by themselves, once they run a version that can.

@@ -11,6 +11,7 @@ import { database } from './db/database'
 import type { StudioEnv } from './env'
 import { runUpkeep } from './upkeep'
 
+export { LendingRoad } from '../modules/generation/server/lending/LendingRoad'
 export { WorkerConnections } from '../modules/generation/server/WorkerConnections/WorkerConnections'
 
 const app = createApp()

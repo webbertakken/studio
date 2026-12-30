@@ -85,6 +85,12 @@ export const generationApi = {
       method: 'PUT',
       ...jsonBody({ uid }),
     }),
+  /** Says which machine another may lend its processor to; null for none. */
+  setMayLendTo: (workerId: string, mayLendTo: string | null) =>
+    callDecoded(`${BASE}/workers/${workerId}/lending`, decodeAnything, {
+      method: 'PUT',
+      ...jsonBody({ mayLendTo }),
+    }),
   remove: (workerId: string) =>
     callDecoded(`${BASE}/workers/${workerId}`, decodeAnything, { method: 'DELETE' }),
 } as const

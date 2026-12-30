@@ -11,6 +11,7 @@ import { clientLogRoutes } from './routes/clientLog'
 import { favouriteRoutes } from './routes/favourites'
 import { hearingInputRoutes, hearingRoutes } from './routes/hearings'
 import { judgeBenchmarkRoutes } from './routes/judgeBenchmark'
+import { lendingAdminRoutes, lendingRoadRoutes } from './routes/lending'
 import { logsRoutes } from './routes/logs'
 import { modelConversionRoutes } from './routes/modelConversions'
 import { modelParameterRoutes } from './routes/modelParameters'
@@ -36,7 +37,8 @@ export default studioModule<GraphicsApp>({
   // cannot send a Bearer header on a WebSocket; a judge's takes, opened by the key in their address.
   publicRoutes: (api) =>
     api.route('/', assetDownloadRoutes).route('/', realtimeRoutes).route('/', hearingInputRoutes),
-  wireRoutes: (wire) => wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes),
+  wireRoutes: (wire) =>
+    wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes).route('/', lendingRoadRoutes),
   appRoutes: {
     scopes: { read: 'jobs:read', write: 'jobs:run' },
     routes: (api) =>
@@ -51,6 +53,7 @@ export default studioModule<GraphicsApp>({
         .route('/', runRoutes)
         .route('/', modelConversionRoutes)
         .route('/', workerAdminRoutes)
+        .route('/', lendingAdminRoutes)
         .route('/', storageRoutes),
   },
   routes: (api) =>

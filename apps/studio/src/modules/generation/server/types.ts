@@ -14,6 +14,8 @@ export type GraphicsEnv = StudioAuthEnv & {
    * WebSocket session.  See `WorkerConnections/`.
    */
   WORKER_CONNECTIONS: DurableObjectNamespace
+  /** One object for each machine that others lend their processor to (`lending/LendingRoad.ts`). */
+  LENDING_ROAD: DurableObjectNamespace
   /**
    * Cloudflare Rate Limiting binding for the unauthenticated
    * `POST /workers/register-request` route.  Configured in

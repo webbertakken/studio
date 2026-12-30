@@ -280,6 +280,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   machine with an optional reason and resumes it.
 - The owner says on a machine's card whom it belongs to: nobody, until a member is chosen. It says whose
   the machine is and changes no job's place ([shared machines](../009-generation/worker-pool.md)).
+- Below that the owner says which other machine it may lend its processor to: none, until one is chosen
+  ([worker-pool.md](../009-generation/worker-pool.md#lending)).
 - The owner removes a machine that is offline and holds no job (Webber, 23 December 2026). Remove asks once, in the
   card, and says that the machine leaves the studio and asks to join again if it comes back (default).
 
