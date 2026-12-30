@@ -16,33 +16,44 @@ import { SoundBrief } from './soundBrief'
 const FOLEY = [
   'You are a foley artist who has recorded the sounds of many games.',
   'You think of real things that can be struck, dropped, torn, plucked, rubbed or blown, and record them close by.',
-  'You answer with one JSON object and nothing else.',
+  'You answer in plain lines, in the form you are asked for, and write nothing else.',
 ].join(' ')
 
 const LISTENER = [
   'You prepare a listening test. A listener hears one short recording, knows nothing else, and answers yes or no.',
-  'You answer with one JSON object and nothing else.',
+  'You answer in plain lines, in the form you are asked for, and write nothing else.',
 ].join(' ')
+
+/** What a prompt says of a sound's course: one that is held must not come and go. */
+const runs = ({ cue }: SoundBrief): string =>
+  cue.loop ? 'that it goes on evenly without a beginning or an end' : 'how it begins and ends'
 
 const YES = 8
 const NO = 2
-const { CAPTIONS, asking } = Writing
+const { asking } = Writing
 
 const questions = (brief: SoundBrief): Asked<Listening> => ({
   messages: asking(LISTENER, [
     SoundBrief.words(brief),
     '',
-    `Write ${YES} questions to which the right sound answers yes, and ${NO} to which it answers no.`,
-    'Each asks one thing that can be heard in this one recording: what sounds, what happens to it, its material, its',
-    'size, its weight, how it begins, how it ends, the room, the mood. Never ask how often it comes, how loud it is,',
-    'nor anything of the game, the screen or a player. At most 15 words each. No two may ask the same.',
-    'The two that want no name what would spoil it, such as a voice or music.',
-    `Then write ${CAPTIONS} captions of the right sound, as a sound library labels a recording, at most 15 words each.`,
+    `First write what the right recording sounds like, in one line of 15 to 30 words: what sounds, what happens to it, ${runs(brief)},`,
+    'how large it is, the room. Begin with SOUND:',
+    `Then write ${YES} questions to which that recording answers yes. Each asks one thing of the line you wrote, in words`,
+    'anybody knows. All of them must be true of one and the same recording. Begin each with YES:',
+    `Then write ${NO} questions to which it answers no: what would spoil it, such as a voice or music. Begin each with NO:`,
+    'A question has at most 12 words. Never ask how loud or how often it is, how many seconds it lasts, or of anything a',
+    'recording cannot tell: the game, the screen, the player, or other sounds of the place.',
     '',
-    `Answer: {"listen": [${YES} questions], "never": [${NO} questions], "captions": [${CAPTIONS} captions]}`,
+    'For a letter that is stamped in a post office, the answer would begin like this:',
+    'SOUND: A heavy rubber stamp comes down once on a stack of paper, short and dull, on a wooden desk in a small room.',
+    'YES: Is it one single thud?',
+    'YES: Is something soft pressed on paper?',
+    'YES: Is it dull rather than bright?',
+    'NO: Does it ring on after the thud?',
   ]),
   maxTokens: 700,
-  read: Writing.listening({ yes: YES, no: NO }),
+  temperature: Writing.FREE.questions,
+  read: Writing.listening({ label: 'SOUND', yes: YES, no: NO }),
   fixed: () => ({
     questions: Writing.numbered([
       ...Writing.wanting('yes', [
@@ -71,13 +82,30 @@ const WORDING = {
   tagged: SoundPrompt.tagged,
 } as const
 
-/** How ideas may differ (castings.md, Sounds). */
-const AXES = ['what sounds', 'what happens to it', 'its matter', 'its room', 'its manner'] as const
+/** How ideas may differ (castings.md, Sounds): each has its own way, as a small model left to itself writes one eight times. */
+const WAYS = [
+  'the THING itself, exactly as the brief has it heard',
+  'the THING, made of another material',
+  'the THING, larger and heavier',
+  'the THING, smaller and lighter',
+  'the THING, moved in another way: slower, pressed, rolled, let go',
+  'the THING in another room',
+  'another real thing whose recording anybody would take for the THING',
+  'one more such thing, which nobody would think of first',
+] as const
 
-const HOW_A_PROMPT_READS = [
-  `prompt: one or two sentences of at most ${WORDS_MOST} words, as a sound library labels a recording: the object and its`,
-  'material, what is done to it and how fast it is over, then the microphone and the room. Only what is heard.',
-  'Never a word of the game itself, never what to leave out, never music, never speech.',
+const howAPromptReads = (brief: SoundBrief): readonly string[] => [
+  `prompt: one sentence of 12 to ${WORDS_MOST} words, as a sound library labels a recording: the thing and its material, what`,
+  `is done to it, ${runs(brief)}, how close and in what room. Only what is heard.`,
+  'Never a brand or a kind of microphone, never a number, never a word of the game, never what to leave out, no music, no',
+  'speech. The recording must still be what the brief asks for: whoever hears it alone would name that.',
+]
+
+const FORM = 'One line each, three parts with a bar between them:'
+const EXAMPLE = [
+  'For a letter that is stamped in a post office, two lines would be:',
+  '1 | Stamp on paper | A heavy rubber stamp pressed once onto a stack of paper, short and dull, close up in a small room.',
+  '2 | Cork on leather | A thick cork knocked once on a leather book, soft and dead at once, close up on a wooden desk.',
 ]
 
 const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
@@ -92,14 +120,19 @@ const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
             `Begin at this one, which he has in hand: ${begins.name}. It was asked for with: "${begins.prompt}"`,
             'The first idea is that one with his wishes in it. The others stay near it.',
           ]),
-      `Write ${FIRST_IDEAS} ideas for the sound of this moment. Each differs from the first in one of these alone, and`,
-      `each of these is used: ${AXES.join(', ')}. No two may be the same thing in other words.`,
+      'First write the thing that is heard, in the words of the brief, on one line. Begin with THING:',
+      `Then write ${FIRST_IDEAS} ideas for its recording:`,
+      ...WAYS.map((way, index) => `${index + 1}: ${way}`),
+      "When the moment is only on the screen, as a press or a purchase, think of a small real thing of the game's world.",
       'name: one to three words, what a person would call the sound, such as "Knot on wood". No two alike.',
-      ...HOW_A_PROMPT_READS,
+      ...howAPromptReads(brief),
       '',
-      `Answer: {"ideas": [["name", "prompt"], ...]}, ${FIRST_IDEAS} of them.`,
+      ...EXAMPLE,
+      '',
+      `${FORM} number | name | prompt. Write THING: and then ${FIRST_IDEAS} lines.`,
     ]),
     maxTokens: 1_000,
+    temperature: Writing.FREE.ideas,
     read: Writing.ideas(FIRST_IDEAS, WORDING),
     fixed: () =>
       Array.from({ length: FIRST_IDEAS }, (_, index) => ({
@@ -124,11 +157,12 @@ const rewriting = (
     'Write each of them anew: one whole prompt that keeps what is right and repairs what is not heard.',
     'It is no longer than it was. Change the thing, its material or how it is moved, never only the adjectives.',
     'name: one to three words, what a person would call the sound now.',
-    ...HOW_A_PROMPT_READS,
+    ...howAPromptReads(brief),
     '',
-    `Answer: {"ideas": [["id", "name", "prompt"], ...]}, for ${heard.map((one) => one.id).join(', ')}.`,
+    `${FORM} id | name | prompt. Write ${heard.length} lines, one for each of ${heard.map((one) => one.id).join(', ')}.`,
   ]),
   maxTokens: 600,
+  temperature: Writing.FREE.rewriting,
   read: Writing.rewritten(heard, { ...WORDING, most: WORDS_MOST }),
   fixed: () =>
     new Map(
@@ -151,11 +185,12 @@ const changing = (brief: SoundBrief, from: SoundIdea, wish: string): Asked<Sound
     `He wishes: ${wish}`,
     'Write its prompt anew, so that the wish comes true. Whatever the wish does not touch stays as it is.',
     'name: one to three words, what a person would call the sound now.',
-    ...HOW_A_PROMPT_READS,
+    ...howAPromptReads(brief),
     '',
-    'Answer: {"name": "...", "prompt": "..."}',
+    `${FORM} 1 | name | prompt. Write one line.`,
   ]),
   maxTokens: 200,
+  temperature: Writing.FREE.rewriting,
   read: Writing.one(WORDING),
   fixed: () => ({
     name: from.name,

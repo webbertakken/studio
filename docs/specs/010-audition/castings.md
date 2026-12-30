@@ -45,6 +45,10 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   "7 were good enough" is an honest shortlist, and says what to ask for next.
 - The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
   notes. It answers one new whole prompt, no longer than the last.
+- The writer first says in one line what is wanted, and makes its questions from that line, which is the caption as well.
+  Each idea has its own way to differ, named in what it is asked. Six ideas that read are enough of eight.
+- It answers in plain lines, never in JSON, and is asked at a low temperature: 0.15 for questions, 0.4 for ideas, 0.3 for
+  rewrites. `apps/studio/scripts/casting-words-bench` shows what it writes, and why.
 - A pass that lifts neither the best take nor the length of the shortlist is the last. An idea is written anew once.
 - The takes of a pass are made in turn, one of each idea first. A rewritten idea begins from the same noise as the one it
   was, so that only its words changed.

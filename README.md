@@ -15,6 +15,7 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 - `yarn workspace @studio/app fake-worker`: a protocol-only worker proves registration, a job and its asset locally.
 - `yarn workspace @studio/app fake-casting`: the same worker makes and hears a whole casting of sounds locally, or of songs
   with `music`.
+- `yarn workspace @studio/app casting-words`: what the writer of a casting really writes ([bench](apps/studio/scripts/casting-words-bench/README.md)).
 - `e2e/connected-app.spec.ts` proves a locally attached app (its frame, server token, delivery); it runs with
   `E2E_BASE_URL=http://localhost:5400`, `STUDIO_E2E_APP_ORIGIN` and `STUDIO_E2E_APP_SECRET`, else it skips.
 
