@@ -196,6 +196,7 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
 - `GET /jobs/counts` counts the whole queue, with the filters of `/jobs/all`: one count for each project, state and last
   machine. A list never says how many jobs there are; this does. It counts what the caller may list, so another's
   [private job](../003-system-architecture/public-api.md#private-projects) counts only while a machine is busy with it.
+  The index `graphicsJobsCounted` holds all it asks, so a count reads no job itself.
 
 ## Resolved failures
 

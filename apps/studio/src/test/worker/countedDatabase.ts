@@ -14,7 +14,13 @@ export const countedDatabase = (database: D1Database) => {
       get: (target, name) => {
         if (name === 'bind') return (...values: unknown[]) => counting(target.bind(...values))
         if (name === 'all' || name === 'run') return async () => add(await target.all())
-        // `raw` tells no cost, so its rows come from `all`: every column needs a name of its own.
+        // `first` and `raw` tell no cost, so their rows come from `all`: every column needs a name of its own.
+        if (name === 'first') {
+          return async (column?: string) => {
+            const [row] = add(await target.all()).results
+            return (column === undefined ? row : row?.[column]) ?? null
+          }
+        }
         if (name === 'raw') {
           return async () => add(await target.all()).results.map((row) => Object.values(row))
         }
