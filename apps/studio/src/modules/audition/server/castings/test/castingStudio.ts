@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { StudioEnv } from '../../../../../server/env'
 import { Wav } from '../../../../../shared/audition/ear/wav'
 import {
   docks,
@@ -19,7 +20,11 @@ import type {
 import { heardTake, printOf } from '../../../../../shared/types/hearing.fixture'
 import type { WorkerMusicTaskPayload } from '../../../../../shared/types/music'
 import type { WorkerSoundTaskPayload } from '../../../../../shared/types/sound'
-import { OWNER_EMAIL, startStudioWorker } from '../../../../../test/worker/studioWorker'
+import {
+  OWNER_EMAIL,
+  startMemoryStudio,
+  type startStudioWorker,
+} from '../../../../../test/worker/studioWorker'
 import { auditionOf } from '../../auditionGame.fixture'
 import { CastingJobs } from '../castingJobs'
 import { Castings } from '../castings'
@@ -30,15 +35,17 @@ const JUDGE = 'harbour-judge'
 /** Low, so that a casting of ninety sounds takes a test no time. */
 const RATE = 8_000
 
+/** After so long nothing of a strike is heard. */
+const STRUCK_SECONDS = 0.35
+
 /** A short strike whose tone is its seed's: no two sound alike. */
-const strike = (seed: number, seconds = 1) =>
-  Wav.write({
-    rate: RATE,
-    samples: Float32Array.from({ length: RATE * seconds }, (_, index) => {
-      const at = index / RATE
-      return 0.5 * Math.exp(-at / 0.04) * Math.sin(2 * Math.PI * (300 + (seed % 2_000)) * at)
-    }),
-  })
+const strike = (seed: number, seconds = 1) => {
+  const samples = new Float32Array(RATE * seconds)
+  const turn = (2 * Math.PI * (300 + (seed % 2_000))) / RATE
+  for (let at = 0; at < Math.min(samples.length, RATE * STRUCK_SECONDS); at += 1)
+    samples[at] = 0.5 * Math.exp(-at / RATE / 0.04) * Math.sin(turn * at)
+  return Wav.write({ rate: RATE, samples })
+}
 /** An MP3 that no other words and no other seed give. */
 const song = ({ caption, seed }: WorkerMusicTaskPayload) =>
   new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...new TextEncoder().encode(`${seed} ${caption}`)])
@@ -111,8 +118,12 @@ const answerTo = (
 const songAs = (change: Partial<MeasuredTake> | null) =>
   change === null ? null : measuredSong(change)
 
-export const castingStudio = async (overrides: Parameters<typeof startStudioWorker>[0] = {}) => {
-  const studio = await startStudioWorker({ WORKER_CONNECTIONS: hub, ...overrides })
+/** A whole casting asks its database five hundred times, so it lies in memory, but for `start: startStudioWorker`. */
+export const castingStudio = async (
+  overrides: Partial<StudioEnv> = {},
+  { start = startMemoryStudio }: { readonly start?: typeof startStudioWorker } = {},
+) => {
+  const studio = await start({ WORKER_CONNECTIONS: hub, ...overrides })
   const { STUDIO_DB: db, STUDIO_ASSETS: bucket } = studio.env
   const owner = { cookie: await studio.signIn(OWNER_EMAIL) }
   const audition = auditionOf(studio)
