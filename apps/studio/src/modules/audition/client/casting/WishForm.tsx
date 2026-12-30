@@ -29,6 +29,7 @@ type Props = {
   /** The name of the sound in hand, when new ones can begin from it. */
   readonly hand: string | null
   readonly isRunning: boolean
+  readonly hasJudge: boolean
   readonly asking: Asking | null
   /** Asks; answers whether it was taken, so that words that were refused are not lost. */
   readonly onWish: (words: string, scope: Exclude<Scope, 'game'>) => Promise<boolean>
@@ -36,7 +37,7 @@ type Props = {
 }
 
 export const WishForm = (props: Props) => {
-  const { field, text, onText, ready, hand, isRunning, asking, onWish, onGame } = props
+  const { field, text, onText, ready, hand, isRunning, hasJudge, asking, onWish, onGame } = props
   const [asked, setScope] = useState<Scope>('ten')
   const form = useRef<HTMLFormElement>(null)
   /** Where the focus was before he came here; Escape gives it back. */
@@ -123,7 +124,7 @@ export const WishForm = (props: Props) => {
               'See what it means'
             ) : (
               <>
-                Ten new ones <small>{CastingWords.costOf(1).takes}</small>
+                Ten new ones <small>{CastingWords.costOf(1, hasJudge).takes}</small>
               </>
             )}
           </button>
@@ -163,6 +164,9 @@ export const WishForm = (props: Props) => {
           ))}
         </span>
       )}
+      {isOpen && !hasJudge && scope !== 'game' ? (
+        <p className="cast-quiet">No judge is chosen yet: nobody will have heard the new ones.</p>
+      ) : null}
       {isOpen && isRunning && scope !== 'game' ? (
         <p className="cast-quiet">
           The casting that runs here ends. What it found stays under the new ones.
@@ -175,13 +179,20 @@ export const WishForm = (props: Props) => {
 type StandingProps = {
   readonly wishes: readonly Wish[]
   readonly mayChoose: boolean
+  readonly hasJudge: boolean
   readonly onTakeBack: (wish: Wish) => void
   /** Casts the moment with what stands here now; null when its ten know of it already. */
   readonly onCast: (() => void) | null
 }
 
 /** What was asked for and still holds, each with a way back. */
-export const StandingWishes = ({ wishes, mayChoose, onTakeBack, onCast }: StandingProps) => (
+export const StandingWishes = ({
+  wishes,
+  mayChoose,
+  hasJudge,
+  onTakeBack,
+  onCast,
+}: StandingProps) => (
   <>
     {wishes.length === 0 ? null : (
       <ul className="wish-standing" aria-label="What was asked for">
@@ -213,7 +224,8 @@ export const StandingWishes = ({ wishes, mayChoose, onTakeBack, onCast }: Standi
           ? 'What these were cast with was taken back.'
           : 'These sounds were cast before you asked.'}{' '}
         <button type="button" className="cast-link" {...handsFree} onClick={onCast}>
-          Cast ten new ones, {CastingWords.costOf(1).takes}
+          Cast ten new ones{hasJudge ? '' : ', judged by nobody'},{' '}
+          {CastingWords.costOf(1, hasJudge).takes}
         </button>
       </p>
     )}

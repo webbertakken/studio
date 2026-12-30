@@ -66,6 +66,8 @@ type Props = {
   readonly round?: string | undefined
   /** The newest casting of each moment. */
   readonly castings: readonly CastingLine[]
+  /** Whether the studio has a judge for sounds. */
+  readonly hasJudge: boolean
   readonly client: AuditionClient
   readonly onMoment: (moment: string) => void
   /** Opens a round, from a moment that is come back to. */
@@ -88,24 +90,29 @@ export const SoundsPage = (props: Props) => {
   const [shelf] = useState(() => createSoundShelf(fetchBytes))
   const [ears] = useState(() => props.openEars?.() ?? createEars(shelf))
   const urlOf = useMemo(() => (file: string) => client.fileUrl(id, file), [client, id])
-  const desks = useDesks(game, { moment: asked, lines: props.castings }, client, {
-    ears,
-    urlOf,
-    save: async (moment, choice, revision) => {
-      const kept = await client.choose(id, moment, choice, revision)
-      return kept.ok
-        ? { ok: true, revision: kept.value.revision }
-        : { ok: false, status: kept.status, why: kept.error.error }
+  const desks = useDesks(
+    game,
+    { moment: asked, lines: props.castings, hasJudge: props.hasJudge },
+    client,
+    {
+      ears,
+      urlOf,
+      save: async (moment, choice, revision) => {
+        const kept = await client.choose(id, moment, choice, revision)
+        return kept.ok
+          ? { ok: true, revision: kept.value.revision }
+          : { ok: false, status: kept.status, why: kept.error.error }
+      },
+      look: async () => {
+        const looked = await client.open(id)
+        return looked.ok ? looked.value : null
+      },
+      now: () => performance.now(),
+      clock: () => Date.now(),
+      newId,
+      after,
     },
-    look: async () => {
-      const looked = await client.open(id)
-      return looked.ok ? looked.value : null
-    },
-    now: () => performance.now(),
-    clock: () => Date.now(),
-    newId,
-    after,
-  })
+  )
   const { desk, casting } = desks
   useBroughtBack(desks)
   const state = desk.get()
@@ -208,6 +215,7 @@ export const SoundsPage = (props: Props) => {
           standings={desk.moments.map((one) => face.standing(one.id))}
           uncast={face.uncast.length}
           mayChoose={mayChoose}
+          hasJudge={face.hasJudge}
           asking={face.asking}
           onCastAll={() => void face.castAll()}
           onStopAll={face.stopAll}

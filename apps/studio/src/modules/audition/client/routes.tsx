@@ -32,10 +32,11 @@ const loadGame = async (id: string, page: Tab) => {
   if (castings?.ok === false) throw new Error(castings.error.error)
   const game = answer.value
   const lines = castings?.value.items ?? []
-  if (game.game.may !== 'owns') return { game, lines, people: [] }
+  const hasJudge = castings?.value.judges.sound ?? false
+  if (game.game.may !== 'owns') return { game, lines, hasJudge, people: [] }
   const people = await auditionClient.people(id)
   if (!people.ok) throw new Error(people.error.error)
-  return { game, lines, people: people.value.items }
+  return { game, lines, hasJudge, people: people.value.items }
 }
 
 const GamesScreen = ({
@@ -87,11 +88,12 @@ const settledIn =
 type GameScreenProps = {
   readonly game: OpenGame
   readonly lines: readonly CastingLine[]
+  readonly hasJudge: boolean
   readonly people: readonly GamePerson[]
   readonly shown: Shown
 }
 
-const GameScreen = ({ game, lines, people, shown: asked }: GameScreenProps) => {
+const GameScreen = ({ game, lines, hasJudge, people, shown: asked }: GameScreenProps) => {
   const { tab, moment, round } = asked
   const navigate = useNavigate()
   const { sheet } = game
@@ -156,6 +158,7 @@ const GameScreen = ({ game, lines, people, shown: asked }: GameScreenProps) => {
       {...shared}
       moment={sound.id}
       castings={lines}
+      hasJudge={hasJudge}
       round={round}
       onMoment={(to) => show({ moment: to })}
       onLeaveRound={() => show({ tab, moment })}

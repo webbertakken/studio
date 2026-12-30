@@ -1,13 +1,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { z } from 'zod'
 import type { OpenGame, Take } from '../../../../shared/audition/auditionApi'
 import { THIRTY } from '../../../../shared/audition/soundChoice'
 import type { CastingLine } from '../../../../shared/casting/castingApi'
 import { SOUND_MODEL_ID } from '../../../../shared/types/sound'
 import type { AuditionClient } from '../auditionClient'
+import { keptIn } from '../keptIn'
 import { after } from '../pageWorld'
 import { type Board, createSoundsDesk, type DeskWorld, type SoundsDesk } from '../soundsDesk'
 import { type CastingDesk, createCastingDesk } from './castingDesk'
 import { CastingWords } from './castingWords'
+import { createMoreHearings, type MoreHearings } from './moreHearings'
 import { TheTen } from './theTen'
 
 /** Joins the castings of a game to its sounds: what they found can be heard, kept and turned down like any other. */
@@ -42,40 +45,52 @@ export type Desks = {
   readonly casting: CastingDesk
   /** Takes the thirty from before out at a moment, or folds them away for null. */
   readonly foldThirty: (moment: string | null) => void
+  /** What a judge said of the rows of ten that were made here. */
+  readonly hearings: MoreHearings
   /** Learns a take that a casting left out, so that it can be heard. */
   readonly learnLeft: (take: Pick<Take, 'file' | 'name' | 'prompt'>) => void
 }
 
+const hearingIds = z.record(z.string(), z.string())
+/** Where the hearings of this browser's rows are found; one that keeps nothing loses them with the page. */
+const keptHearings = (key: string) => {
+  const kept = keptIn(key)
+  return {
+    read: () => hearingIds.safeParse(kept.read()).data ?? {},
+    write: kept.write,
+  }
+}
+
+const isSeen = () => document.visibilityState === 'visible'
+
 const openDesks = (
   game: OpenGame,
-  { moment, lines }: { readonly moment: string; readonly lines: readonly CastingLine[] },
+  first: Parameters<typeof createCastingDesk>[0],
   client: AuditionClient,
   world: Omit<DeskWorld, 'board'>,
 ): Desks => {
+  const calls = client.castings(game.game.id)
   let thirtyAt: string | null = null
   const seen = new WeakSet<CastingLine>()
-  const casting: CastingDesk = createCastingDesk(
-    { moment, lines },
-    {
-      calls: client.castings(game.game.id),
-      say: (notice) => desk.say(notice),
-      did: (at, back) => desk.did(at, back),
-      nameOf: (id) => desk.moments.find((one) => one.id === id)?.name ?? id,
-      now: () => performance.now(),
-      clock: () => new Date(),
-      after,
-      isSeen: () => document.visibilityState === 'visible',
-      onSeen: (told) => {
-        document.addEventListener('visibilitychange', told)
-        window.addEventListener('online', told)
-        return () => {
-          document.removeEventListener('visibilitychange', told)
-          window.removeEventListener('online', told)
-        }
-      },
+  const casting: CastingDesk = createCastingDesk(first, {
+    calls,
+    say: (notice) => desk.say(notice),
+    did: (at, back) => desk.did(at, back),
+    nameOf: (id) => desk.moments.find((one) => one.id === id)?.name ?? id,
+    now: () => performance.now(),
+    clock: () => new Date(),
+    after,
+    isSeen,
+    onSeen: (told) => {
+      document.addEventListener('visibilitychange', told)
+      window.addEventListener('online', told)
+      return () => {
+        document.removeEventListener('visibilitychange', told)
+        window.removeEventListener('online', told)
+      }
     },
-  )
-  const desk: SoundsDesk = createSoundsDesk(game, moment, {
+  })
+  const desk: SoundsDesk = createSoundsDesk(game, first.moment, {
     ...world,
     board: (at) => boardOf(casting, at, at === thirtyAt),
   })
@@ -89,9 +104,16 @@ const openDesks = (
   }
   learn()
   casting.listen(learn)
+  const hearings = createMoreHearings({
+    calls,
+    kept: keptHearings(`audition.hearings.${game.game.id}`),
+    after,
+    isSeen,
+  })
   return {
     desk,
     casting,
+    hearings,
     foldThirty: (at) => {
       thirtyAt = at
     },
@@ -103,7 +125,12 @@ export const useDesks = (...opened: Parameters<typeof openDesks>): Desks => {
   const [desks] = useState(() => openDesks(...opened))
   useSyncExternalStore(desks.desk.listen, desks.desk.get)
   useSyncExternalStore(desks.casting.listen, desks.casting.get)
+  useSyncExternalStore(desks.hearings.listen, desks.hearings.get)
   useEffect(() => desks.casting.start(), [desks])
+  useEffect(() => {
+    desks.hearings.open()
+    return desks.hearings.leave
+  }, [desks])
   return desks
 }
 

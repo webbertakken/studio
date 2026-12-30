@@ -22,10 +22,27 @@ type Opened = Panel & { readonly moment: string }
 
 type World = Desks & { readonly maker: SoundMaker; readonly mayChoose: boolean }
 
+/** Has each row that stands whole heard: those that came while the page is open, and those whose hearing goes on. */
+const useRowsHeard = ({ desk, hearings, casting, maker, mayChoose }: World) => {
+  const [openedAt] = useState(() => Date.now())
+  const { moment } = desk.get()
+  const { more } = desk.choiceAt(moment)
+  const { hasJudge } = casting.get()
+  const making = maker.get().rows
+  useEffect(() => {
+    const rows = Map.groupBy(more, ({ row }) => row.id)
+    for (const [id, sounds] of rows) {
+      if (making.some((one) => one.id === id)) continue
+      const isNew = mayChoose && hasJudge && (sounds[0]?.row.at ?? 0) >= openedAt
+      void hearings.hear(moment, sounds, isNew)
+    }
+  }, [more, making, moment, hearings, hasJudge, mayChoose, openedAt])
+}
+
 export type Face = ReturnType<typeof useFace>
 
 export const useFace = (world: World) => {
-  const { desk, casting, maker, mayChoose, foldThirty } = world
+  const { desk, casting, hearings, maker, mayChoose, foldThirty } = world
   const [opened, setOpened] = useState<Opened | null>(null)
   const [thirtyAt, setThirtyAt] = useState<string | null>(null)
   const [isMissing, setMissing] = useState(false)
@@ -62,7 +79,7 @@ export const useFace = (world: World) => {
         if (isTakeInHand()) toggle('words')
       },
       left: () => {
-        if (factsOf({ desk, casting }).line === null) return
+        if (factsOf({ desk, casting, hearings }).line === null) return
         toggle('left')
         setMissing(false)
       },
@@ -73,12 +90,12 @@ export const useFace = (world: World) => {
         setTimeout(() => field.current?.focus())
       },
     } as const
-  }, [desk, casting, actions, mayChoose])
+  }, [desk, casting, hearings, actions, mayChoose])
 
   /** What a place of the keyboard means: the thirty alone take all of it, a ten its two upper rows. */
   const onPlace = useMemo(
     () => (place: number) => {
-      const { isAlone, ten, groups } = factsOf({ desk, casting })
+      const { isAlone, ten, groups } = factsOf({ desk, casting, hearings })
       if (isAlone) {
         desk.press(desk.thirty()[place])
         return
@@ -90,15 +107,16 @@ export const useFace = (world: World) => {
       else if (place < 2 * HAND_PLACES.row)
         desk.press((place < HAND_PLACES.row ? ten : second)?.sounds[place % HAND_PLACES.row])
     },
-    [desk, casting, actions, open, mayChoose],
+    [desk, casting, hearings, actions, open, mayChoose],
   )
 
-  const facts = factsOf({ desk, casting })
+  const facts = factsOf({ desk, casting, hearings })
   const state = desk.get()
   const { moment, hand } = state
   const isOfHand = opened?.panel === 'more' || opened?.panel === 'words'
   const isGone = opened?.moment !== moment || (isOfHand && (hand === null || hand.kind === 'today'))
   const hasThirty = thirtyAt === moment
+  useRowsHeard(world)
   // A casting that goes on while its takes are read has more to show after each of its steps.
   const isLeftOpen = !isGone && opened?.panel === 'left'
   const step = facts.line?.state
@@ -106,7 +124,7 @@ export const useFace = (world: World) => {
     if (isLeftOpen && step !== undefined)
       void actions.lookWhole().then((isThere) => setMissing(!isThere))
   }, [isLeftOpen, step, actions])
-  const { asking, isCut } = casting.get()
+  const { asking, isCut, hasJudge } = casting.get()
 
   return {
     ...facts,
@@ -118,6 +136,8 @@ export const useFace = (world: World) => {
     mayChoose,
     asking,
     isCut,
+    hasJudge,
+    hearings: hearings.get(),
     isMissing,
     field,
     tools,

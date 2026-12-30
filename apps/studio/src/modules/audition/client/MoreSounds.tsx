@@ -4,6 +4,7 @@ import { OtherWords } from '../../../shared/audition/otherWords'
 import { TEN } from '../../../shared/audition/otherWords'
 import type { SoundRow, Way } from '../../../shared/audition/soundChoice'
 import { SoundNames } from '../../../shared/audition/soundNames'
+import type { RowHearings } from './casting/moreHearings'
 import type { Known } from './ears'
 import { handsFree } from './handsFree'
 import { MomentWords } from './momentWords'
@@ -28,6 +29,8 @@ const WAYS: Readonly<Record<Way, { readonly name: string; readonly takes: string
 const IN_ORDER = ['bend', 'again', 'words'] as const
 
 type Props = Pick<PadsProps, 'desk' | 'known' | 'onKeep' | 'saidOf'> & {
+  /** What a judge said of the rows. */
+  readonly hearings: RowHearings
   /** Whether the row under the ten is played by the second row of the keyboard. */
   readonly hasKeys: boolean
   readonly maker: SoundMaker
@@ -212,6 +215,7 @@ type RowProps = Props & {
 
 const MoreRow = (props: RowProps) => {
   const { row, desk, known, onKeep, saidOf, maker, learn, takeNames, hasKeys } = props
+  const hearing = props.hearings[row.id]
   const [place, isNear] = useComesNear<HTMLDivElement>()
   const source = desk.sourceOf(row)
   const files = [...new Set([...(source ? [source] : []), ...row.sounds].map((one) => one.file))]
@@ -230,6 +234,8 @@ const MoreRow = (props: RowProps) => {
           {source === null ? <b>{row.from}</b> : null}
           <span className="more-asked">{askedOf(row)}</span>
           {bent === null ? null : <span>{bent}</span>}
+          {hearing === null ? <span className="more-waits">A judge listens to them.</span> : null}
+          {hearing?.state === 'failed' ? <span>No judge could hear them.</span> : null}
           {row.making?.waits ? <span className="more-waits">{row.making.waits}</span> : null}
           <button
             type="button"

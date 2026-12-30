@@ -40,8 +40,10 @@ const COMMAND = {
   Record<Command, { label: ReactNode; key: string; icon: ReactNode; onlyDesk?: boolean }>
 >
 type Shown = keyof typeof COMMAND
-const LISTENING: readonly Shown[] = ['back', 'all', 'on', 'today']
+/** Those that are always seen stand together; what a sound in hand brings comes before them, undoing after. */
+const LISTENING: readonly Shown[] = ['today', 'back', 'on', 'all']
 const CHOOSING: readonly Shown[] = ['pool', 'settle', 'undo']
+const OF_HAND: ReadonlySet<Shown> = new Set(['today', 'back', 'on'])
 
 type SlideProps = {
   readonly label: string
@@ -178,10 +180,17 @@ export const SoundBar = (props: Props) => {
   return (
     <section className="aud-bar" data-tab="sounds" aria-label="What can be done now">
       {props.children}
-      <Slides hand={hand} onBend={onBend} />
+      <div className="aud-bend" data-away={hand === null || undefined}>
+        <Slides hand={hand} onBend={onBend} />
+      </div>
       <div className="aud-commands">
         {[...LISTENING, ...(mayChoose ? CHOOSING : [])].map((command) => {
           const { label, key, icon, ...rest } = shown[command]
+          const isOff = isShut[command] === true
+          // What cannot be done now keeps its room, so that nothing jumps as it comes.
+          const isAway = OF_HAND.has(command)
+            ? hand === null || (command === 'today' && isOff)
+            : command === 'undo' && isOff
           return (
             <button
               key={command}
@@ -189,7 +198,9 @@ export const SoundBar = (props: Props) => {
               className="aud-command"
               data-only={'onlyDesk' in rest ? 'desk' : undefined}
               data-primary={(command === 'pool' && hand !== null) || undefined}
-              disabled={isShut[command] === true}
+              data-command={command}
+              data-away={isAway || undefined}
+              disabled={isOff || isAway}
               {...handsFree}
               onClick={() => onCommand(command)}
             >

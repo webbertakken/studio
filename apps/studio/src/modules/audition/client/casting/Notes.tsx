@@ -4,6 +4,7 @@ import { REFUSED_FOR, type Refusal, type RefusedFor } from '../../../../shared/c
 import { handsFree } from '../handsFree'
 import type { DeskState } from '../soundsDesk'
 import { FIT_WORDS, FitMark } from './FitMark'
+import type { SaidOfSound } from './momentFacts'
 import type { Fit } from './theTen'
 
 /** What is said of the sound in hand (docs/specs/010-audition/audition.md, The notes), and what can be done with it. */
@@ -57,7 +58,7 @@ const Refuse = ({ refusal, hasKeys, onRefuse, onForgive }: RefuseProps) => (
 type Props = RefuseProps & {
   readonly hand: NonNullable<DeskState['hand']>
   /** What the judge said of it; null when nobody judged it. */
-  readonly heard: Listed | null
+  readonly heard: SaidOfSound['heard'] | null
   readonly fit: Fit | null
   readonly mayChoose: boolean
   readonly onMore: () => void
@@ -89,7 +90,7 @@ export const Notes = (props: Props) => {
           <FitMark fit={fit} /> {FIT_WORDS[fit]}
         </p>
       )}
-      {heard === null || heard.rank === null ? (
+      {heard === null ? (
         <p className="cast-quiet cast-words">{hand.words}</p>
       ) : (
         <dl>

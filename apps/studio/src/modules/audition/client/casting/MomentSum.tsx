@@ -13,6 +13,8 @@ type Props = {
   /** The open moments that have no ten and are not being cast. */
   readonly uncast: number
   readonly mayChoose: boolean
+  /** Whether anybody would judge what is cast: hours of sounds that nobody heard are not offered. */
+  readonly hasJudge: boolean
   readonly asking: Asking | null
   readonly onCastAll: () => void
   readonly onStopAll: () => void
@@ -26,7 +28,7 @@ const Count = (props: { readonly standing: MomentStanding; readonly children: Re
 )
 
 export const MomentSum = (props: Props) => {
-  const { place, standings, uncast, mayChoose, asking, onCastAll, onStopAll } = props
+  const { place, standings, uncast, mayChoose, hasJudge, asking, onCastAll, onStopAll } = props
   const count = (standing: MomentStanding) => standings.filter((one) => one === standing).length
   const [waits, cast, done, empty] = [count('waits'), count('cast'), count('done'), count('empty')]
   const cost = CastingWords.costOf(uncast)
@@ -45,7 +47,10 @@ export const MomentSum = (props: Props) => {
       )}
       <Count standing="done">{done} done</Count>
       {empty === 0 ? null : <Count standing="empty">{empty} empty</Count>}
-      {mayChoose && uncast > 1 ? (
+      {mayChoose && uncast > 1 && !hasJudge ? (
+        <p>No judge for sounds is chosen yet, so casting all {uncast} is not offered.</p>
+      ) : null}
+      {mayChoose && uncast > 1 && hasJudge ? (
         <button
           type="button"
           className="cast-button"

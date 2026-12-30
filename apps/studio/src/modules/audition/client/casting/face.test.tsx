@@ -128,6 +128,7 @@ describe('where a casting stands', () => {
       answers: null,
       heard: null,
       change: null,
+      song: null,
     }
     const passes = [
       {
@@ -160,6 +161,84 @@ describe('where a casting stands', () => {
     await waitFor(() => expect(kept()).toEqual(['Rope, try 2']))
     expect(calls.rescue).toHaveBeenCalledWith('casting', '1a-2')
     expect(screen.getByRole('region', { name: 'Brought back' })).toBeTruthy()
+  })
+})
+
+describe('without a judge', () => {
+  const unjudged = () => openPage('owns', {}, [], castingCallsOf([], {}, false), false)
+
+  it('says before a press that nobody will judge, and offers no hours of it', async () => {
+    const { user, calls } = unjudged()
+    expect(document.querySelector('.cast-state')?.textContent).toMatch(
+      /no judge for sounds yet.*48 sounds/,
+    )
+    expect(none(/^Cast 2 open/)).toBeNull()
+    expect(screen.getByText(/casting all 2 is not offered/)).toBeTruthy()
+    await user.type(field(), 'no bells')
+    expect(screen.getByText(/nobody will have heard the new ones/)).toBeTruthy()
+    await user.click(screen.getByRole('radio', { name: 'The whole game' }))
+    await user.click(button('See what it means'))
+    expect(screen.queryByRole('radio', { name: /open moments anew/ })).toBeNull()
+    await user.click(button('Ask it'))
+    expect(calls.begin).not.toHaveBeenCalled()
+  })
+
+  it('leaves ten more as they are', async () => {
+    const { user, calls } = unjudged()
+    await user.keyboard('1')
+    await user.click(button(/More like it/))
+    await user.click(button(/Ten more/))
+    expect(
+      await screen.findByRole('button', { name: /^Rope 0, higher, not heard yet$/ }),
+    ).toBeTruthy()
+    expect(calls.hearMore).not.toHaveBeenCalled()
+  })
+})
+
+describe('ten more of a sound', () => {
+  it('are heard by a judge, and have their mark once he heard them', async () => {
+    const calls = castingCallsOf([], {
+      moreHeard: async () => {
+        const [, sounds = []] = vi.mocked(calls.hearMore).mock.lastCall ?? []
+        const said = sounds.map(({ id }, index) => ({
+          id,
+          fits: index !== 0,
+          misses: index === 0 ? { ask: 'Is it dry?', wants: 'yes' as const } : null,
+          heard: 'A rope.',
+          change: null,
+        }))
+        return { ok: true, value: { state: 'done', why: null, sounds: said } }
+      },
+    })
+    const { user } = openPage('owns', {}, [], calls)
+    await user.keyboard('1')
+    await user.click(button(/More like it/))
+    await user.click(button(/Ten more/))
+    await waitFor(() => expect(calls.hearMore).toHaveBeenCalledTimes(1))
+    await user.click(await screen.findByRole('button', { name: /^Rope 0, higher, not heard yet$/ }))
+    expect(
+      await screen.findByRole('button', { name: /^Rope 0, higher, misses something/ }),
+    ).toBeTruthy()
+    expect(screen.getByText('Meets least').nextSibling?.textContent).toBe('Is it dry?')
+    expect(button(/^Rope 0, lower, not heard yet$/)).toBeTruthy()
+  })
+})
+
+describe('the bar', () => {
+  const seen = () =>
+    [...document.querySelectorAll('.aud-command:not([data-away])')].map(
+      (one) => one.querySelector('span')?.textContent,
+    )
+
+  it('holds three things at rest, and more once there is something to do with them', async () => {
+    const { user } = cast()
+    expect(seen()).toEqual(['Play all', 'Keep', 'Skip'])
+    expect(document.querySelector('.aud-bend')?.hasAttribute('data-away')).toBe(true)
+    await user.keyboard('x')
+    expect(seen()).toEqual(['Back', 'On', 'Play all', 'Keep', 'Skip'])
+    expect(document.querySelector('.aud-bend')?.hasAttribute('data-away')).toBe(false)
+    await user.keyboard('v')
+    expect(seen()).toEqual(['Back', 'On', 'Play all', 'Take it out', 'Next moment', 'Undo'])
   })
 })
 

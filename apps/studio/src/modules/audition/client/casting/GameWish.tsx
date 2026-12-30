@@ -11,19 +11,21 @@ type Props = {
   /** How many moments are open, and how many are settled and keep what they have. */
   readonly open: number
   readonly settled: number
+  readonly hasJudge: boolean
   readonly asking: Asking | null
   readonly onAsk: (isAnew: boolean) => void
   readonly onClose: () => void
 }
 
-export const GameWish = ({ words, open, settled, asking, onAsk, onClose }: Props) => {
-  const [isAnew, setAnew] = useState(open > 0)
+export const GameWish = ({ words, open, settled, hasJudge, asking, onAsk, onClose }: Props) => {
+  const mayCast = open > 0 && hasJudge
+  const [isAnew, setAnew] = useState(mayCast)
   const cost = CastingWords.costOf(open)
   return (
     <Panel title="For the whole game" note={`“${words}”`} onClose={onClose}>
       <fieldset className="game-wish">
         <legend className="visually-hidden">What it changes</legend>
-        {open === 0 ? null : (
+        {!mayCast ? null : (
           <label>
             <input type="radio" name="game-wish" checked={isAnew} onChange={() => setAnew(true)} />
             <span>
@@ -43,6 +45,11 @@ export const GameWish = ({ words, open, settled, asking, onAsk, onClose }: Props
           </span>
         </label>
       </fieldset>
+      {open > 0 && !hasJudge ? (
+        <p className="cast-quiet">
+          The studio has no judge for sounds yet, so casting the open moments anew is not offered.
+        </p>
+      ) : null}
       <footer>
         <span className="cast-quiet">
           {settled === 0

@@ -15,19 +15,20 @@ import type { Scope } from './WishForm'
 
 export type CastingActions = ReturnType<typeof castingActionsOf>
 
-export const castingActionsOf = ({ desk, casting, learnLeft }: Desks, maker: SoundMaker) => {
+export const castingActionsOf = (desks: Desks, maker: SoundMaker) => {
+  const { desk, casting, learnLeft } = desks
   const here = () => desk.get().moment
 
   /** Brings a take back that a casting left out; answers whether it stands there. */
   const rescue = async (take: Pick<LeftTake, 'id' | 'file'>): Promise<boolean> => {
-    const { whole } = factsOf({ desk, casting })
+    const { whole } = factsOf(desks)
     return whole !== null && (await casting.rescue(whole, take)) !== null
   }
 
   const keep = async (): Promise<void> => {
     const sound = desk.meant()
     if (sound === null || sound.kind === 'today') return
-    const { moment, whole, back } = factsOf({ desk, casting })
+    const { moment, whole, back } = factsOf(desks)
     const left = back.includes(sound.file)
       ? undefined
       : whole?.takes.find((one) => one.file === sound.file && !one.isListed)
@@ -39,7 +40,7 @@ export const castingActionsOf = ({ desk, casting, learnLeft }: Desks, maker: Sou
 
   /** What is said when `Enter` finds no other moment that waits. */
   const nothingNext = (): string => {
-    if (factsOf({ desk, casting }).open.length === 0) return 'Every moment is settled.'
+    if (factsOf(desks).open.length === 0) return 'Every moment is settled.'
     return casting.running().length > 0
       ? 'No other moment waits for you. The rest is being cast.'
       : 'No other moment has sounds to hear.'
@@ -50,7 +51,7 @@ export const castingActionsOf = ({ desk, casting, learnLeft }: Desks, maker: Sou
     stop: () => void casting.stop(here()),
     stopAll: () => void casting.stopAll(),
     castAll: async (): Promise<void> => {
-      const { uncast } = factsOf({ desk, casting })
+      const { uncast } = factsOf(desks)
       const begun = await casting.castAll(uncast)
       if (begun !== null)
         desk.say(
@@ -58,7 +59,7 @@ export const castingActionsOf = ({ desk, casting, learnLeft }: Desks, maker: Sou
         )
     },
     lookWhole: async (): Promise<boolean> => {
-      const { line } = factsOf({ desk, casting })
+      const { line } = factsOf(desks)
       return line === null || (await casting.lookWhole(line.id)) !== null
     },
     /** Keeps the sound that a key means, or takes it out; one that was turned down is taken back in the same step. */
@@ -95,7 +96,7 @@ export const castingActionsOf = ({ desk, casting, learnLeft }: Desks, maker: Sou
     },
     /** Asks for the whole game; answers whether it was kept. */
     askGame: async (words: string, isAnew: boolean): Promise<boolean> => {
-      const { open } = factsOf({ desk, casting })
+      const { open } = factsOf(desks)
       const begun = await casting.wishForGame(words, isAnew ? open : [])
       if (begun === null) return false
       desk.say(
@@ -122,7 +123,7 @@ export const castingActionsOf = ({ desk, casting, learnLeft }: Desks, maker: Sou
     },
     /** Settles what holds a sound, and answers the next moment that waits; null, and said, when none does. */
     settle: (): string | null => {
-      const { standing } = factsOf({ desk, casting })
+      const { standing } = factsOf(desks)
       const next =
         desk.settle((id) => standing(id) === 'waits') ??
         // Of those that are being cast the first good ones can be heard already.

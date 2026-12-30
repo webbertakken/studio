@@ -29,6 +29,8 @@ export type CastingState = {
   /** The takes that were left out and brought back, by moment. */
   readonly back: ByMoment<readonly string[]>
   readonly asking: Asking | null
+  /** Whether anybody judges the sounds of a casting that begins now. */
+  readonly hasJudge: boolean
   /** The studio does not answer: what runs goes on there, and the page looks again by itself. */
   readonly isCut: boolean
 }
@@ -53,6 +55,8 @@ const LOOK_MS = { here: 1000, elsewhere: 3000, most: 15_000 } as const
 /** Every so many looks one goes to a moment that is not on the screen. */
 const ELSEWHERE_EVERY = 4
 
+const isOfSounds = ({ subject }: Pick<Wish, 'subject'>): boolean => subject === 'sound'
+
 const isRunning = (line: CastingLine): boolean => !CastingWords.isOver(line)
 
 const without = <Value>(all: ByMoment<Value>, key: string): ByMoment<Value> =>
@@ -61,7 +65,11 @@ const without = <Value>(all: ByMoment<Value>, key: string): ByMoment<Value> =>
 export type CastingDesk = ReturnType<typeof createCastingDesk>
 
 export const createCastingDesk = (
-  first: { readonly moment: string; readonly lines: readonly CastingLine[] },
+  first: {
+    readonly moment: string
+    readonly lines: readonly CastingLine[]
+    readonly hasJudge: boolean
+  },
   world: CastingDeskWorld,
 ) => {
   const { calls } = world
@@ -74,6 +82,7 @@ export const createCastingDesk = (
     refusals: [],
     back: {},
     asking: null,
+    hasJudge: first.hasJudge,
     isCut: false,
   }
   const listeners = new Set<() => void>()
@@ -177,14 +186,17 @@ export const createCastingDesk = (
     const earlier = answer.value.items.filter(
       (one) => one.id !== newest && one.shortlist.length > 0,
     )
-    set({ earlier: { ...state.earlier, [moment]: earlier } })
+    set({
+      earlier: { ...state.earlier, [moment]: earlier },
+      hasJudge: answer.value.judges.sound,
+    })
   }
 
   const steering = async (): Promise<void> => {
     const [wishes, refusals] = await Promise.all([calls.wishes(), calls.refusals()])
     set({
-      ...(wishes.ok ? { wishes: wishes.value.items } : {}),
-      ...(refusals.ok ? { refusals: refusals.value.items } : {}),
+      ...(wishes.ok ? { wishes: wishes.value.items.filter(isOfSounds) } : {}),
+      ...(refusals.ok ? { refusals: refusals.value.items.filter(isOfSounds) } : {}),
     })
   }
 
@@ -192,6 +204,8 @@ export const createCastingDesk = (
   const begunLine = (id: string, moment: string): CastingLine => ({
     id,
     moment,
+    subject: 'sound',
+    inFront: 10,
     state: 'writing',
     says: 'Writing what to listen for',
     waits: null,
@@ -256,7 +270,10 @@ export const createCastingDesk = (
   ): Promise<void> => {
     const before = state.refusals
     const others = before.filter((one) => one.moment !== moment || one.file !== file)
-    set({ refusals: why === undefined ? others : [...others, { moment, file, name, why }] })
+    set({
+      refusals:
+        why === undefined ? others : [...others, { moment, file, name, why, subject: 'sound' }],
+    })
     const answer =
       why === undefined ? await calls.forgive(moment, file) : await calls.refuse(moment, file, why)
     if (answered(answer, 'Not kept') === null && !answer.ok) set({ refusals: before })

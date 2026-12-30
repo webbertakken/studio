@@ -820,6 +820,16 @@
 }
 
 /* The bar */
+.audition [data-away] {
+  visibility: hidden;
+}
+.aud-bar[data-tab='sounds']
+  :is([data-command='all'], [data-command='pool'], [data-command='settle']) {
+  width: 104px;
+}
+.aud-bar[data-tab='sounds'] .aud-command[data-primary] {
+  padding-inline: 10px;
+}
 .aud-bar[data-tab='sounds'] .pool {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -919,7 +929,7 @@
     order: 1;
     min-height: 0;
   }
-  .film-face > .face-rows {
+  .film-face > :is(.face-pool, .face-rows) {
     order: 2;
   }
   .film-face:has(.cast-panel) .face-side {
@@ -962,22 +972,22 @@
     max-width: none;
     font-size: 1rem;
   }
-  .face-ten .pool {
+  .face-pool .pool {
     display: flex;
     gap: 10px;
     min-height: 0;
   }
-  .face-ten .pool .side-word span {
+  .face-pool .pool .side-word span {
     white-space: nowrap;
   }
-  .face-ten .pool-sounds {
+  .face-pool .pool-sounds {
     flex: 1;
     flex-wrap: nowrap;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .face-ten .pool-sound {
+  .face-pool .pool-sound {
     flex: none;
   }
   .only-narrow {
@@ -991,6 +1001,13 @@
   }
   .aud-bar[data-tab='sounds'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .aud-bar[data-tab='sounds'] .aud-commands {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .aud-bar[data-tab='sounds'] .aud-commands .aud-command[data-command] {
+    width: auto;
+    padding-inline: 2px;
   }
   .moment-sum {
     gap: 2px 12px;

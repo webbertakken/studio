@@ -6,6 +6,8 @@ export const FIT_WORDS: Readonly<Record<Fit, string>> = {
   best: 'Among those that fit the moment best',
   well: 'Fits the moment, not the closest of these',
   least: 'Among those that fit the moment least',
+  fits: 'Fits the moment',
+  misses: 'Misses something the moment asks for',
 }
 
 export const FitMark = ({ fit }: { readonly fit: Fit }) => (
@@ -14,7 +16,7 @@ export const FitMark = ({ fit }: { readonly fit: Fit }) => (
       cx="6"
       cy="6"
       r="4.75"
-      fill={fit === 'best' ? 'currentColor' : 'none'}
+      fill={fit === 'best' || fit === 'fits' ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth="1.5"
     />

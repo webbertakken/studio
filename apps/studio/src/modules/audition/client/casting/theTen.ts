@@ -25,8 +25,11 @@ const mixed = ({ id, shortlist, good }: Pick<CastingLine, 'id' | 'shortlist' | '
           drawn(`${id} ${one.take}`) - drawn(`${id} ${other.take}`),
       )
 
-/** How well a sound fits its moment beside the others of its ten. */
-export type Fit = 'best' | 'well' | 'least'
+/**
+ * How well a sound fits its moment beside the others of its ten; of ten that were made from a sound in hand, only
+ * whether it is what the moment asks for.
+ */
+export type Fit = 'best' | 'well' | 'least' | 'fits' | 'misses'
 
 /** The three that fit best, the three that fit least, and those between; null when nobody judged them. */
 const fitOf = (shortlist: readonly Listed[], file: string): Fit | null => {

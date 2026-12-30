@@ -42,6 +42,7 @@ export const Steer = ({ face }: { readonly face: Face }) => {
   return (
     <div className="cast-steer">
       <StandingWishes
+        hasJudge={face.hasJudge}
         wishes={wishes}
         mayChoose={face.mayChoose}
         onTakeBack={(one) => void casting.takeBack(one)}
@@ -54,6 +55,7 @@ export const Steer = ({ face }: { readonly face: Face }) => {
         ready={(line?.suggests ?? []).filter((one) => !asked.has(one.toLowerCase())).slice(0, 3)}
         hand={source?.name ?? null}
         isRunning={isRunning}
+        hasJudge={face.hasJudge}
         asking={asking}
         onWish={wish}
         onGame={openPanel.game}
@@ -131,6 +133,7 @@ const Opened = ({ face }: { readonly face: Face }) => {
     <GameWish
       words={opened.words}
       open={face.open.length}
+      hasJudge={face.hasJudge}
       settled={desk.moments.length - face.open.length}
       asking={asking}
       onAsk={(isAnew) => void askGame(opened.words, isAnew)}
@@ -153,6 +156,7 @@ const Casting = ({ face, moment, isNarrow }: SideProps) => {
       line={line}
       before={desk.thirty().length}
       lacks={moment.waits}
+      hasJudge={face.hasJudge}
       mayChoose={mayChoose}
       asking={asking}
       isCut={isCut}
@@ -167,7 +171,7 @@ const Casting = ({ face, moment, isNarrow }: SideProps) => {
 const Side = ({ face, moment, isNarrow }: SideProps) => {
   const { state, desk, line, ten, mayChoose } = face
   const { hand } = state
-  const heard = hand === null ? null : face.heardOf(hand.file)
+  const heard = hand === null ? null : face.heardOf(hand)
   const outcome = line === null ? null : CastingWords.outcomeOf(line)
   return state.isThrough && ten !== null && line !== null ? (
     <After
@@ -230,6 +234,7 @@ const RowsBelow = ({ face, known, learn }: Pick<Props, 'face' | 'known' | 'learn
         saidOf={saidOf}
         maker={maker}
         learn={learn}
+        hearings={face.hearings}
         hasKeys={!isAlone && hasMade}
       />
       {groups.map(({ id, sounds }) => {
@@ -302,9 +307,8 @@ const TitleRow = ({ face, moment }: Pick<Props, 'face' | 'moment'>) => {
   )
 }
 
-/** The ten, or the thirty while they stand alone; on a phone with the pool under them. */
-const FirstSounds = (props: Pick<Props, 'face' | 'moment' | 'known' | 'isNarrow'>) => {
-  const { face, moment, known, isNarrow } = props
+/** The ten, or the thirty while they stand alone. */
+const FirstSounds = ({ face, known }: Pick<Props, 'face' | 'known'>) => {
   const { desk, ten, isAlone, isRunning, mayChoose, saidOf } = face
   const pads = { desk, known, mayChoose, onKeep: face.keep, saidOf }
   const thirty = isAlone ? desk.thirty() : []
@@ -321,14 +325,6 @@ const FirstSounds = (props: Pick<Props, 'face' | 'moment' | 'known' | 'isNarrow'
           sounds={ten?.sounds ?? []}
           isRunning={isRunning}
           keysFrom={isAlone ? null : 0}
-        />
-      ) : null}
-      {isNarrow ? (
-        <Pool
-          choice={desk.choiceAt(moment.id)}
-          wish={moment.sound?.pool ?? 1}
-          mayChoose={mayChoose}
-          desk={desk}
         />
       ) : null}
     </div>
@@ -360,7 +356,17 @@ export const FilmFace = ({ face, moment, film, known, isNarrow, learn }: Props) 
         )}
         {isNarrow ? null : <Steer face={face} />}
       </div>
-      <FirstSounds face={face} moment={moment} known={known} isNarrow={isNarrow} />
+      <FirstSounds face={face} known={known} />
+      {isNarrow ? (
+        <div className="face-pool">
+          <Pool
+            choice={desk.choiceAt(moment.id)}
+            wish={moment.sound?.pool ?? 1}
+            mayChoose={face.mayChoose}
+            desk={desk}
+          />
+        </div>
+      ) : null}
       <RowsBelow face={face} known={known} learn={learn} />
     </section>
   )

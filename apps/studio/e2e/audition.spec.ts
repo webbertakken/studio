@@ -215,6 +215,30 @@ test('ten that were cast are heard, kept, turned down and cast anew', async ({
   expect(told.asked.slice(-2)).toEqual(['POST wishes', 'POST castings'])
 })
 
+test('without a judge the page says so before a press, and with one ten more are heard', async ({
+  page,
+}, testInfo) => {
+  await signIn(page)
+  const game = await harbourGame(page.request, { thirty: ['boat.docks'] })
+  const told = await tellCastings(page, game, { hasJudge: false })
+  await page.goto(`/audition/${game.id}`)
+  await expect(page.getByText(/The studio has no judge for sounds yet/)).toBeVisible()
+  await expect(page.getByText(/casting all 2 is not offered/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Undo/ })).toBeHidden()
+  await check(page, 'no-judge', testInfo)
+
+  told.hasJudge = true
+  await page.reload()
+  await page.getByRole('button', { name: /^Rope on wood 1,/ }).click()
+  await page.getByRole('button', { name: 'More like it' }).click()
+  await page.getByRole('button', { name: /^Ten more/ }).click()
+  const more = page.locator('.more-row .thirty-one .aud-pad')
+  await expect.poll(() => told.asked.filter((one) => one.endsWith('/hearings')).length).toBe(1)
+  await more.nth(1).click()
+  await expect(more.nth(1)).toHaveAccessibleName(/misses something the moment asks for$/)
+  await check(page, 'more-heard', testInfo)
+})
+
 test('a line is said again, and the one before it can be taken back', async ({
   page,
 }, testInfo) => {

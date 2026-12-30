@@ -90,13 +90,14 @@ type Props = Omit<RunningProps, 'line'> & {
   readonly before: number
   /** What the game still lacks to play the moment at all. */
   readonly lacks: string | undefined
+  readonly hasJudge: boolean
   readonly onCast: () => void
   readonly onLeftOut: () => void
 }
 
 export const CastingFace = (props: Props) => {
-  const { line, mayChoose, asking, before, lacks, onCast, onLeftOut } = props
-  const cost = CastingWords.costOf(1)
+  const { line, mayChoose, asking, before, lacks, hasJudge, onCast, onLeftOut } = props
+  const cost = CastingWords.costOf(1, hasJudge)
   const cast = (words: string) =>
     mayChoose ? (
       <button
@@ -117,7 +118,11 @@ export const CastingFace = (props: Props) => {
         kind="offer"
         icon={null}
         title={before > 0 ? 'This moment was never cast' : 'No sounds here yet'}
-        says={`${lacks === undefined ? '' : `The game waits for: ${lacks}. `}A casting makes ${cost.sounds} sounds, has them listened to, and shows the ten that fit best and differ.`}
+        says={`${lacks === undefined ? '' : `The game waits for: ${lacks}. `}${
+          hasJudge
+            ? `A casting makes ${cost.sounds} sounds, has them listened to, and shows the ten that fit best and differ.`
+            : `The studio has no judge for sounds yet: a casting makes ${cost.sounds} sounds and shows the first ten that can be used, judged by nobody.`
+        }`}
       >
         {cast('Cast this moment')}
       </Block>

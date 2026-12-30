@@ -28,7 +28,7 @@ const deskWith = (lines: readonly CastingLine[], change: Partial<CastingCalls> =
   const say = vi.fn()
   const page = { isSeen: true, told: () => {} }
   const desk = createCastingDesk(
-    { moment: 'boat.docks', lines },
+    { moment: 'boat.docks', lines, hasJudge: true },
     {
       calls,
       say,
@@ -173,7 +173,12 @@ describe('casting', () => {
   it('shows what somebody else began meanwhile', async () => {
     const { desk } = deskWith([], {
       begin: async () => ok({ begun: [], running: ['boat.docks'] }),
-      newest: async () => ok({ items: [making({ id: 'theirs' })], nextCursor: null }),
+      newest: async () =>
+        ok({
+          items: [making({ id: 'theirs' })],
+          judges: { sound: true, music: true },
+          nextCursor: null,
+        }),
     })
     await desk.cast('boat.docks')
     expect(desk.get().newest['boat.docks']?.id).toBe('theirs')

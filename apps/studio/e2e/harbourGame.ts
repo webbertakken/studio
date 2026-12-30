@@ -6,6 +6,7 @@ import type { SoundIdea } from '../src/shared/audition/auditionApi'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
 import type { CastingLine, WholeCasting } from '../src/shared/casting/castingApi'
+import type { AskedMoreHeard } from '../src/shared/casting/moreHeard'
 import type { Refusal, Wish } from '../src/shared/casting/steering'
 
 const API = '/api/v1/audition'
@@ -147,6 +148,8 @@ export const castingOf = (
 ): CastingLine => ({
   id: 'casting-1',
   moment: 'boat.docks',
+  subject: 'sound',
+  inFront: 10,
   state: 'done',
   says: `${count} sounds of ${count + 14} that were good enough`,
   waits: null,
@@ -196,6 +199,7 @@ export const wholeOf = (game: HarbourGame, line: CastingLine): WholeCasting => {
     answers: null,
     heard: null,
     change: null,
+    song: null,
   })
   return {
     ...line,
@@ -232,6 +236,7 @@ export type Told = {
   wishes: Wish[]
   refusals: Refusal[]
   whole: WholeCasting | null
+  hasJudge: boolean
   /** How the newest casting of each moment goes on when it is looked at. */
   progress?: (id: string) => CastingLine
   /** Every call that changed something, as method and path. */
@@ -250,12 +255,15 @@ export const tellCastings = async (
     wishes: [],
     refusals: [],
     whole: null,
+    hasJudge: true,
     asked: [],
     ...told,
   }
   let count = 1
   const items = (route: Route, all: readonly unknown[]) =>
-    route.fulfill({ json: { items: all, nextCursor: null } })
+    route.fulfill({
+      json: { items: all, judges: { sound: at.hasJudge, music: at.hasJudge }, nextCursor: null },
+    })
   const gone = (route: Route) => route.fulfill({ status: 204, body: '' })
   const wishesOf = (route: Route, asked: string | undefined) => {
     const method = route.request().method()
@@ -265,7 +273,13 @@ export const tellCastings = async (
       return gone(route)
     }
     const { words, moment } = route.request().postDataJSON() as Pick<Wish, 'words' | 'moment'>
-    const wish = { id: `wish-${(count += 1)}`, words, moment, madeAt: '2026-12-30T01:10:00.000Z' }
+    const wish = {
+      id: `wish-${(count += 1)}`,
+      words,
+      moment,
+      subject: 'sound' as const,
+      madeAt: '2026-12-30T01:10:00.000Z',
+    }
     at.wishes = [...at.wishes, wish]
     return route.fulfill({ status: 201, json: wish })
   }
@@ -298,6 +312,21 @@ export const tellCastings = async (
     const nothing = { brief: '', questions: [], judge: null, passes: [], takes: [] }
     return route.fulfill({ json: at.whole ?? { ...line, ...nothing } })
   }
+  let row: AskedMoreHeard['sounds'] = []
+  const hearingOf = (route: Route) => {
+    if (route.request().method() === 'POST') {
+      row = (route.request().postDataJSON() as AskedMoreHeard).sounds
+      return route.fulfill({ status: 201, json: { id: at.hasJudge ? 'hearing' : null } })
+    }
+    const sounds = row.map(({ id: sound }, index) => ({
+      id: sound,
+      fits: index % 3 !== 1,
+      misses: index % 3 === 1 ? { ask: 'Is it recorded close by?', wants: 'yes' } : null,
+      heard: HEARD[index] ?? 'A knock.',
+      change: null,
+    }))
+    return route.fulfill({ json: { state: 'done', why: null, sounds } })
+  }
   const changedWords = (route: Route) => {
     const { from, wish } = route.request().postDataJSON() as { from: SoundIdea; wish: string }
     return route.fulfill({
@@ -319,6 +348,7 @@ export const tellCastings = async (
     const url = new URL(route.request().url())
     const [kind, ...rest] = url.pathname.split(`/games/${id}/`)[1]?.split('/') ?? []
     const method = route.request().method()
+    if (kind === 'sounds' && rest[1] === 'hearings') return hearingOf(route)
     if (kind === 'sounds' && rest[1] !== 'words') return route.fallback()
     if (method !== 'GET') at.asked.push(`${method} ${[kind, ...rest].join('/')}`)
     if (kind === 'sounds') return changedWords(route)

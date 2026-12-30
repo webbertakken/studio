@@ -58,6 +58,7 @@ const open = (sounds: OpenGame['sounds'] = {}, may: Standing = 'owns', round?: s
       sheet={sheet}
       moment="lamp.lit"
       castings={[]}
+      hasJudge
       round={at}
       client={
         {
