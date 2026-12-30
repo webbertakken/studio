@@ -43,6 +43,8 @@ export const castingLine = z.object({
   waits: z.string().nullable(),
   /** Why it ended as it did, when that needs saying. */
   why: z.string().nullable(),
+  /** The wishes it was cast with, the newest last. */
+  wishes: z.array(z.string()),
   /** About how long still; null when it waits, or is over. */
   secondsLeft: z.number().nullable(),
   /** How many sounds were made so far. */
@@ -50,6 +52,8 @@ export const castingLine = z.object({
   /** How many were good enough; null while nobody has judged them. */
   good: z.number().nullable(),
   shortlist: z.array(listed),
+  /** Wishes that stand ready to press, made from the judge's own notes. */
+  suggests: z.array(z.string()),
   startedAt: z.string(),
   endedAt: z.string().nullable(),
 })

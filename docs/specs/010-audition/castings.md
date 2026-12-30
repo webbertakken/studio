@@ -94,11 +94,15 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - **A wish** for the moment: ten new ones are cast from it. For the sound in hand: they begin at its idea.
 - **A wish for the whole game** holds for every moment that is still open. The person chooses whether they are cast anew
   now, and sees how many and how long.
-- Up to four wishes stand ready to press, made from the judge's own notes and never from thin air.
+- Up to four wishes stand ready to press: what the judge would change most often, in its own words and never from thin
+  air. The words model is not asked for them.
 - **The words** a take was made from can be read, written anew by hand, or changed by a wish; old and new stand side by
   side before anything is made.
 - The three ways to more of one sound stay as they are ([Audition](./audition.md), Sounds). Their ten are heard as well.
-- A refusal may say why in one press: the wrong thing, ugly, tiring, too like another.
+- A refusal may say why in one press: the wrong thing, ugly, tiring, too like another. It leaves the shortlist of a casting
+  that runs at the next hearing, and stands in every later brief of its moment until it is taken back.
+- A wish and a refusal follow their moment when a sheet renames it; a wish goes into every part of a split.
+- A take that was left out can be brought back: it then stands where the page of the game finds it, and can be chosen.
 
 ## What it learns
 
@@ -114,7 +118,10 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   `POST …/castings/:id/stop` ends one.
 - `GET …/castings/:id/progress` is for a page that looks each second: what it does, how long still, and the shortlist.
 - `GET …/castings/:id` tells the passes, every take that was heard, with its answers, its notes and why it was left out.
-- `POST …/wishes`, `DELETE …/wishes/:id`; `POST …/words` answers a prompt changed by a wish, and makes nothing.
+- `GET` and `POST …/wishes`, `DELETE …/wishes/:id`; a wish without a moment holds for the whole game.
+- `GET …/refusals`; `PUT` and `DELETE …/refusals/:moment/:file`, with `{ "why": "wrong" | "ugly" | "tiring" | "alike" }`.
+- `POST …/sounds/:moment/words` answers a prompt changed by a wish, and makes nothing.
+- `POST …/castings/:id/takes/:take/rescue` brings back a take that was left out.
 - An agent does all of it with `yarn studio audition cast|castings|wish|words <game> …`, by its person's access.
 - `yarn studio judge --for sound|music --brief <file> <audio>…` has any files heard, for work outside Audition.
 - Access, privacy and the queue's silence about a private game are Audition's.
