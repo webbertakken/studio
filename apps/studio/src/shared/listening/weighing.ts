@@ -1,7 +1,5 @@
-import { AudioJudgeResult, type HeardTake, type JudgeQuestion } from '../types/audioJudge'
+import { AudioJudgeResult, type JudgeQuestion } from '../types/audioJudge'
 import type { JudgeWeights } from './judgeWeights'
-import { Prints } from './prints'
-import type { Taste } from './taste'
 
 /**
  * From what a judge answered to an order (docs/specs/009-generation/audio-judges.md, "From answers to an order"). The
@@ -12,73 +10,32 @@ export type WeighedTake = {
   readonly id: string
   /** 1 for the best; takes in a tie share a rank. */
   readonly rank: number
+  /** Its own number, whoever is heard beside it: takes of two hearings can be compared by it. */
   readonly score: number
   /** How well it meets its questions, 0 to 1. */
   readonly fit: number
   /** How well it meets the quarter of them it meets worst. */
   readonly weakest: number
-  /** Among the worst fifth of the hearing by production: it falls away. */
-  readonly isPoor: boolean
-  readonly isGoodEnough: boolean
-  /** How well it meets each question that counts, 0 to 1. */
+  /** Whether its score is over the judge's line; null without likeness, as the line was measured with it. */
+  readonly isGoodEnough: boolean | null
+  /** How well it meets each question, 0 to 1. */
   readonly met: Readonly<Record<string, number>>
-}
-
-export type Weighed = {
-  /** The best first. Empty when no question counted: then the judge has told nothing. */
-  readonly takes: readonly WeighedTake[]
-  /** The questions that counted; the judge says yes to the others whatever it hears. */
-  readonly counted: readonly string[]
 }
 
 type Asked = {
   readonly questions: readonly JudgeQuestion[]
   readonly weights: JudgeWeights
-  readonly taste?: Taste
 }
-
-/** From this probability on, a judge says yes. */
-const YES = 0.5
-/** The share of a hearing that falls away by production. */
-const POOR_SHARE = 0.2
 
 const mean = (numbers: readonly number[]): number =>
   numbers.reduce((sum, one) => sum + one, 0) / Math.max(1, numbers.length)
 
-/**
- * How far an answer meets its question. What silence gave is no hearing, so it is taken off the "yes", for what must
- * not be heard as well: a judge that leans to yes would else find a voice everywhere.
- */
-const metBy = (wants: JudgeQuestion['wants'], yes: number, ofSilence: number): number => {
-  const heard = Math.max(0, (yes - ofSilence) / (1 - ofSilence))
-  return wants === 'yes' ? heard : 1 - heard
-}
-
-/** Each value's place among all of them: the share that lies under it, those equal to it counted half. */
-const placesOf = (values: readonly number[]): readonly number[] =>
-  values.map((value) =>
-    values.length < 2
-      ? 0.5
-      : (values.filter((other) => other < value).length +
-          (values.filter((other) => other === value).length - 1) / 2) /
-        (values.length - 1),
-  )
+/** How far an answer meets its question; one that was not answered says neither yes nor no. */
+const metBy = (wants: JudgeQuestion['wants'], yes = 0.5): number =>
+  wants === 'yes' ? yes : 1 - yes
 
 const weakestOf = (met: readonly number[]): number =>
   mean(met.toSorted((one, other) => one - other).slice(0, Math.ceil(met.length / 4)))
-
-/** The mean of the parts that are there, each by its weight. */
-const weighted = (parts: readonly { readonly value: number | null; readonly weight: number }[]) => {
-  const there = parts.flatMap(({ value, weight }) => (value === null ? [] : [{ value, weight }]))
-  const whole = there.reduce((sum, { weight }) => sum + weight, 0)
-  return there.reduce((sum, { value, weight }) => sum + value * weight, 0) / whole
-}
-
-/** The production under which a take falls away: so many lie under it, and never one of those equal to it. */
-const poorUnder = (takes: readonly HeardTake[]): number => {
-  const sorted = takes.map((take) => take.production).toSorted((one, other) => one - other)
-  return sorted[Math.floor(sorted.length * POOR_SHARE)] ?? -Infinity
-}
 
 /** Ranks of a list with the best first: whoever is nearer to the first of a tie than the wobble is in it. */
 const ranked = <Take extends { readonly score: number }>(
@@ -92,49 +49,39 @@ const ranked = <Take extends { readonly score: number }>(
   })
 }
 
+/** The takes that were heard, the best first. Every question counts, whatever the judge says of silence. */
 const weigh = (
-  result: Pick<AudioJudgeResult, 'silence' | 'takes'>,
-  { questions, weights, taste }: Asked,
-): Weighed => {
-  const counted = questions.filter(({ id }) => (result.silence[id] ?? 0) < YES)
-  const takes = AudioJudgeResult.heardOf(result)
-  if (counted.length === 0) return { takes: [], counted: [] }
-  const likenesses = placesOf(takes.map((take) => take.likeness ?? 0))
-  const enjoyments = placesOf(takes.map((take) => take.enjoyment))
-  const liked =
-    taste === undefined ? [] : placesOf(takes.map(({ print }) => taste.of(Prints.read(print))))
-  const poor = poorUnder(takes)
-  const weighed = takes.map((take, index) => {
+  result: Pick<AudioJudgeResult, 'takes'>,
+  { questions, weights }: Asked,
+): readonly WeighedTake[] => {
+  const weighed = AudioJudgeResult.heardOf(result).map((take) => {
     const met = Object.fromEntries(
-      counted.map(({ id, wants }) => [
-        id,
-        metBy(wants, take.answers[id] ?? 0, result.silence[id] ?? 0),
-      ]),
+      questions.map(({ id, wants }) => [id, metBy(wants, take.answers[id])]),
     )
-    const [fit, weakest] = [mean(Object.values(met)), weakestOf(Object.values(met))]
-    const score = weighted([
-      { value: fit, weight: weights.fit },
-      { value: weakest, weight: weights.weakest },
-      {
-        value: take.likeness === null ? null : (likenesses[index] ?? null),
-        weight: weights.likeness,
-      },
-      { value: enjoyments[index] ?? null, weight: weights.enjoyment },
-      { value: liked[index] ?? null, weight: weights.fit * (taste?.share ?? 0) },
-    ])
+    const fit = mean(Object.values(met))
+    const score =
+      weights.fit * fit +
+      weights.likeness * (take.likeness ?? 0) +
+      weights.production * take.production +
+      weights.enjoyment * take.enjoyment
     return {
       id: take.id,
       score,
       fit,
-      weakest,
-      isPoor: take.production < poor,
-      isGoodEnough: fit >= weights.goodEnough,
+      weakest: weakestOf(Object.values(met)),
+      isGoodEnough: take.likeness === null ? null : score >= weights.goodEnough,
       met,
     }
   })
-  const sorted = weighed.toSorted((one, other) => other.score - one.score)
-  return { takes: ranked(sorted, weights.wobble), counted: counted.map(({ id }) => id) }
+  return ranked(
+    weighed.toSorted((one, other) => other.score - one.score),
+    weights.wobble,
+  )
 }
+
+/** From here on a question is met: the judge says rather what was wanted than the opposite. */
+const MET = 0.5
+const isMet = (met: number): boolean => met >= MET
 
 /** The questions a take meets best, and the one it meets worst, by id: why it stands where it stands. */
 const reasonsOf = ({ met }: Pick<WeighedTake, 'met'>) => {
@@ -144,4 +91,4 @@ const reasonsOf = ({ met }: Pick<WeighedTake, 'met'>) => {
   return { best: sorted.slice(0, 2), worst: sorted.length > 2 ? (sorted.at(-1) ?? null) : null }
 }
 
-export const Weighing = { weigh, reasonsOf } as const
+export const Weighing = { weigh, reasonsOf, isMet } as const

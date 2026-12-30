@@ -147,8 +147,8 @@ export const hearingRoutes = new Hono<GraphicsApp>()
       order: answer?.ok
         ? Weighing.weigh(answer.value.result, {
             questions: task.value.questions,
-            weights: JudgeWeights.of(row.model ?? ''),
-          }).takes
+            weights: JudgeWeights.of(row.model, task.value.subject),
+          })
         : [],
     }
     return c.json(view)

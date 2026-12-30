@@ -106,7 +106,7 @@ describe('a casting from the first question to the ten', () => {
   it('makes a third pass while fewer than ten are good enough', async () => {
     const id = await begin()
     await harbour.finish(id, {
-      fit: (take) => (take.startsWith('1') ? 0.3 : take.startsWith('2a') ? 0.8 : 0.4),
+      fit: (take) => (take.startsWith('1') ? 0.3 : take.startsWith('2a') ? 0.8 : 0.35),
     })
 
     const { passes, shortlist, says, state } = await harbour.whole(game.id, id)
