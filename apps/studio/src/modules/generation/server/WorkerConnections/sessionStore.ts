@@ -168,6 +168,7 @@ export class SessionStore {
       ...(record.claimsSettled ? { claimsSettled: true } : {}),
       ...(record.refusedModels ? { refusedModels: record.refusedModels } : {}),
       ...(record.memoryShortages ? { memoryShortages: record.memoryShortages } : {}),
+      ...(record.modelStay ? { modelStay: record.modelStay } : {}),
     } satisfies SessionAttachment)
   }
 

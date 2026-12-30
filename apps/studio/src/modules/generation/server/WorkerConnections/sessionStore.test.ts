@@ -531,6 +531,19 @@ describe('the model a worker stays with, in the attachment', () => {
     expect(wokenWith(modelStay)?.modelStay).toEqual(modelStay)
   })
 
+  it('is written with the session, so it survives the hibernation after', () => {
+    const socket = makeFakeSocket()
+    socket.raw.serializeAttachment(attachment)
+    const store = rebuildSessions([socket.ws])
+    const session = store.get('w')
+    if (session === undefined) throw new Error('the session was not rebuilt')
+    const modelStay = { model: 'ace-music-v1-flash', since: 1000 }
+
+    store.upsert({ ...session, modelStay })
+
+    expect(rebuildSessions([socket.ws]).get('w')?.modelStay).toEqual(modelStay)
+  })
+
   it.each([
     [undefined],
     ['ace-music-v1-flash'],
