@@ -170,6 +170,19 @@ describe('a choice that did not get through', () => {
     await settled()
     expect([said().unsaved, stands('docks')]).toEqual([null, ['a', 'c']])
   })
+
+  it('is told ahead of one that only waits, as only the person can mend it', async () => {
+    const { keeper, save, settled, said } = keeperOf()
+    save.mockImplementation(async (moment) =>
+      moment === 'docks' ? UNREACHABLE : { ok: false, status: 403, why: REFUSED.why },
+    )
+    keeper.step('docks', { pool: ['a'] })
+    await settled()
+    expect(said().unsaved).toEqual(WAITS)
+    keeper.step('lamp', { pool: ['b'] })
+    await settled()
+    expect(said().unsaved).toEqual(REFUSED)
+  })
 })
 
 describe('an answer that got lost', () => {
