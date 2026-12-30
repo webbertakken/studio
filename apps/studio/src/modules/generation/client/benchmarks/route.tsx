@@ -1,9 +1,9 @@
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { SettingsNav } from '../../../../client/screens/SettingsNav'
 import { studioRoute } from '../../../../client/studioRoute'
 import { Benchmarks, type BenchmarksPlace } from './Benchmarks'
-import { loadBenchmark, readCases } from './benchmarksApi'
+import { chooseJudge, loadBenchmark, readCases } from './benchmarksApi'
 
 /** The page of the benchmark; its address names the number whose cases are open, so that a link opens what was seen. */
 
@@ -26,6 +26,7 @@ export const benchmarksRoute = createRoute({
   loader: loadBenchmark,
   component: function BenchmarksRoute() {
     const navigate = useNavigate()
+    const router = useRouter()
     const { for: subject = 'sound', test, judge } = benchmarksRoute.useSearch()
     const opened = test === undefined || judge === undefined ? null : { test, judge }
     return (
@@ -42,6 +43,8 @@ export const benchmarksRoute = createRoute({
             })
           }
           readCases={readCases}
+          chooseJudge={chooseJudge}
+          onChosen={() => router.invalidate()}
         />
       </>
     )

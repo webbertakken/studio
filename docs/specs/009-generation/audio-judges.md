@@ -121,7 +121,8 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
 ## The judges
 
 - Two roles, `judge_sound` and `judge_music`, each with one default for the whole studio, which its owner chooses
-  (`yarn studio defaults set judge_sound <model> --reason <why>`). A judge is a model of the registry of kind
+  in person: the page of the [benchmark](#benchmark) has a button for the judge that it chose. An agent never holds the
+  owner's role, so `yarn studio defaults set judge_sound <model>` is refused. A judge is a model of the registry of kind
   `audio_judge`; its pipeline's name ends in `_judge`, so another judge needs no release of the studio.
 - Three candidates a role were benchmarked; the choice and its numbers stand under [Benchmark](#benchmark).
 - A studio holds the counting judge from the start (`migrations/0040_seed_counting_judge.sql`), without a role: it hears

@@ -1,10 +1,12 @@
+import { useSettle } from '../../../../client/useSettle'
+import { Pill } from '../../../../design/controls'
 // Models > Benchmarks (audio-judges.md, Benchmark): for each of the two jobs the judges side by side, how sure each number
 // is, which one judges and why, and what was left out. A member reads the numbers; the owner opens the cases behind them.
 import { BenchmarkReading } from '../../../../shared/listening/benchmarkReading'
 import type { BenchedJudge, BenchNumbers } from '../../../../shared/listening/judgeBenchmark'
 import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { JUDGE_SUBJECTS } from '../../../../shared/types/audioJudge'
-import type { LoadedBenchmark, ReadCases } from './benchmarksApi'
+import type { ChooseJudge, LoadedBenchmark, ReadCases } from './benchmarksApi'
 import { Cases } from './Cases'
 import { JudgesTable } from './JudgesTable'
 import type { OpenedCell } from './MarkCell'
@@ -21,6 +23,9 @@ type BenchmarksProps = LoadedBenchmark & {
   readonly place: BenchmarksPlace
   readonly onMove: (place: BenchmarksPlace) => void
   readonly readCases: ReadCases
+  readonly chooseJudge: ChooseJudge
+  /** Reads again who judges. */
+  readonly onChosen: () => Promise<void>
 }
 
 const Subjects = ({ place, onMove }: Pick<BenchmarksProps, 'place' | 'onMove'>) => (
@@ -39,15 +44,39 @@ const Subjects = ({ place, onMove }: Pick<BenchmarksProps, 'place' | 'onMove'>) 
   </div>
 )
 
+/** Has the judge that the benchmark chose listen from now on: the owner's press alone, as no agent chooses a judge. */
+const SwitchOn = ({
+  words,
+  choose,
+  onChosen,
+}: {
+  readonly words: string
+  readonly choose: () => ReturnType<ChooseJudge>
+  readonly onChosen: () => Promise<void>
+}) => {
+  const { refusal, busy, settle } = useSettle(onChosen)
+  return (
+    <>
+      <Pill variant="primary" disabled={busy} onClick={() => void settle(choose)}>
+        {words}
+      </Pill>
+      {refusal === undefined ? null : <p role="alert">{refusal}</p>}
+    </>
+  )
+}
+
 /** Who judges, and why. The studio's own choice goes before the benchmark's, and says so when they differ. */
 const Choice = ({
   numbers,
   subject,
   current,
+  switchOn,
 }: {
   readonly numbers: BenchNumbers
   readonly subject: JudgeSubject
   readonly current: string | null
+  /** Null for who may not choose. */
+  readonly switchOn: Pick<BenchmarksProps, 'chooseJudge' | 'onChosen'> | null
 }) => {
   const choice = numbers.choices.find(({ role }) => role === `judge_${subject}`)
   const nameOf = (model: string) => {
@@ -71,6 +100,14 @@ const Choice = ({
             <p>The benchmark chose {nameOf(choice.model)} instead.</p>
           ) : null}
           <p>{choice.why}</p>
+          {switchOn === null || current === choice.model ? null : (
+            <SwitchOn
+              key={subject}
+              words={`Let ${current === null ? 'it' : nameOf(choice.model)} listen to ${songs}`}
+              choose={() => switchOn.chooseJudge(subject, choice.model)}
+              onChosen={switchOn.onChosen}
+            />
+          )}
         </>
       )}
     </section>
@@ -159,6 +196,8 @@ export const Benchmarks = ({
   place,
   onMove,
   readCases,
+  chooseJudge,
+  onChosen,
 }: BenchmarksProps) => {
   if (numbers === null)
     return (
@@ -176,7 +215,12 @@ export const Benchmarks = ({
   return (
     <div className="benchmarks">
       <Subjects place={place} onMove={onMove} />
-      <Choice numbers={numbers} subject={subject} current={current} />
+      <Choice
+        numbers={numbers}
+        subject={subject}
+        current={current}
+        switchOn={opensCases ? { chooseJudge, onChosen } : null}
+      />
       <div className="bench-reading">
         <Key />
         <p className="quiet type-label">Each judge is weighed the way that suits it best.</p>
