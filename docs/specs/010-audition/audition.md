@@ -103,6 +103,7 @@ One moment stands on the screen: what happens on the left, what is said of a sou
 - The bar at the foot holds at rest what is in the game, "Play all", "Keep" and "Skip". With a sound in hand come its pitch,
   length and loudness, back, on, and today's sound; "Undo" comes once there is something to undo. Each keeps its room, so
   that nothing jumps, and every key works whether or not its button is seen.
+- No sound moves as one is pressed: the film is as high as what is said of any sound beside it.
 - On a phone the picture stands above the ten, five in a row, the notes under them, and the bar holds the wish and what
   the thumb needs: play all, keep, next.
 
