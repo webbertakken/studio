@@ -6,9 +6,9 @@ __metadata:
   cacheKey: 10c0
 
 "@fontsource-variable/archivo@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/archivo@npm:6.0.0"
-  checksum: 10c0/84ff0b57ae44bc24e1adeb70cbcd45c0bb4e1410231d2e22b68aa095dea501190db1357bfe5017b65703d43eecb7607db020675ee63882aec2ed8f451ce6840a
+  version: 6.0.1
+  resolution: "@fontsource-variable/archivo@npm:6.0.1"
+  checksum: 10c0/b04ec2652bd1f4df489fe1225693ec94d6284f3ccb2738f18b7f4cb28feafe0d739fe0fc1eb69ca0591ce252d3265f67ee26c61e25ce5315d44a707b43ba008f
   languageName: node
   linkType: hard
 
@@ -20,51 +20,51 @@ __metadata:
   linkType: hard
 
 "@fontsource-variable/geist-mono@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/geist-mono@npm:6.0.0"
-  checksum: 10c0/f51eedd3d9ae12ed5bc3895a9993f46e6bc5fdc392bc436685bbf3d0fe2f66a03a538f0149b5729141ee31fc9f5980fc8d020ad3d0e9ac3d874d822c926e567d
+  version: 6.0.1
+  resolution: "@fontsource-variable/geist-mono@npm:6.0.1"
+  checksum: 10c0/cbda6c21e8de0bb48c5e12cea800b86c9dfeeb7159b1d4998f2b5792e00b97b456607891bdb4ebb14e3dc3ac1ac6af015b9c30b9ede604d06b3c99968450c736
   languageName: node
   linkType: hard
 
 "@fontsource-variable/geist@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/geist@npm:6.0.0"
-  checksum: 10c0/b84206ab9096527df82de9266df3017f7d8563f887ca41347e2ab3976c3aaaf14bdee0476d2553d7d31005fcdb9f7e3115db8c3dfc8d234af8cc1c9cb0b5b957
+  version: 6.0.1
+  resolution: "@fontsource-variable/geist@npm:6.0.1"
+  checksum: 10c0/9015feec1cb0a43df71f6f3e1081aef360daffb1cdc4262eafe7445d8645e54d4798b84452be227a46b6f7420385b40373766971cbfd9975d9cffb9be1e66378
   languageName: node
   linkType: hard
 
 "@fontsource-variable/hanken-grotesk@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/hanken-grotesk@npm:6.0.0"
-  checksum: 10c0/e07968c3cdafb685263c677cf1f7dbe4ecc430aa0f1b50538fc2aa4cea353c501adfcd8c303b68f913cc15ef305cfea87c53b770317a6fd8b99a9390625d3b15
+  version: 6.0.1
+  resolution: "@fontsource-variable/hanken-grotesk@npm:6.0.1"
+  checksum: 10c0/89afb473e6cb5b69a0aa3b19ad2a31cb9cc4e1844f48287aa9463902308d725eaf19610ffda632c32de29134afec165b59897b754aa00243199ac69e595fa2b8
   languageName: node
   linkType: hard
 
 "@fontsource-variable/inter@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/inter@npm:6.0.0"
-  checksum: 10c0/416730c2570e681b087e342d4ee2e33cc9e8c104d884e93955a55259cfbc702f3b8b89187056fadbfb57f5a62109ac6e557bec1131922abd041b2b3c8572ca04
+  version: 6.0.1
+  resolution: "@fontsource-variable/inter@npm:6.0.1"
+  checksum: 10c0/665781305f25155885b01501fea3dd1f2efb64ad21da1f96dcc65984234204562447c1c063c59c2c70fd91ba3c935074d4762650e9db1d950069032f3a7a3820
   languageName: node
   linkType: hard
 
 "@fontsource-variable/libre-franklin@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/libre-franklin@npm:6.0.0"
-  checksum: 10c0/ea39493d71739ab77d31a09ebe2553757263088062b495ccb24534949cac053aa2ab663ba73f77445a418dc208753903eea8108e8d54b67ad244a943767cd337
+  version: 6.0.1
+  resolution: "@fontsource-variable/libre-franklin@npm:6.0.1"
+  checksum: 10c0/3e6333e6b7b0721d11842c19d6f42558046e92814dedb69d0ef2688722d6077998206ee0c8390f836b59a65d6429ba1614cca4406a434496936a35a61d327813
   languageName: node
   linkType: hard
 
 "@fontsource-variable/mona-sans@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/mona-sans@npm:6.0.0"
-  checksum: 10c0/cfff5180702944c06c2ce2926e6ec1307e7ba0b6ea1c02fe1ec3b1fd92d77add932a0c0b1ed7c7a879dc939ca113a605686d6c213a565c8220ed0451e7d92a19
+  version: 6.0.1
+  resolution: "@fontsource-variable/mona-sans@npm:6.0.1"
+  checksum: 10c0/265a6cc3751d34af68772b0ef8ef181aa2b99707418b629ce3db6c690346cd8664e969fb9fb549f1f29cef3da115de41895979b41a490647856826e4f17b77d8
   languageName: node
   linkType: hard
 
 "@fontsource/barlow-semi-condensed@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource/barlow-semi-condensed@npm:6.0.0"
-  checksum: 10c0/ce6a9f0da9590116d269ff3a3e2efae88ccba9836906c24fa1e316beaff33f41c2befe369ff468f042882a79d836a2d3f73a2ec99f937c01a585c0533ac73bc8
+  version: 6.0.1
+  resolution: "@fontsource/barlow-semi-condensed@npm:6.0.1"
+  checksum: 10c0/cfc9a75c177d9bd12994cc62359aa77803ecab151ed4fb2e19e7cfa832dd559fc8317a57b03cf9a8eff1dc60245bd10fec6f58bd091b3773e6ef1fede09a4243
   languageName: node
   linkType: hard
 
@@ -830,9 +830,9 @@ __metadata:
   linkType: soft
 
 "tar@npm:^8.0.2":
-  version: 8.1.10
-  resolution: "tar@npm:8.1.10"
-  checksum: 10c0/04b9b0c845696115011ecb7b1d2bf79e8e2ca039d480105b2ad2a048cf487a0396c9c2f6ece2cbbca0eaa19c41cdab607606d2991ebbb74edf78a7eca16403ae
+  version: 8.2.2
+  resolution: "tar@npm:8.2.2"
+  checksum: 10c0/9a1e16ef4807cdb84dba9629dd55a23fa96fb1031cc2f6a51df464b58fe70a330c5d7cf9dd52fdd64948a2c996ca1dd7f4373247906637462b1e70f6572a29ba
   languageName: node
   linkType: hard
 

@@ -17,6 +17,12 @@ function openExceptions(yaml: string): string[] {
     .filter((line) => line !== '' && !exact.test(line))
 }
 
+/** The names under `npmScopes`. */
+function scopes(yaml: string): string[] {
+  const [, list = ''] = /^npmScopes:(.*(?:\n(?:[ \t#].*)?)*)/m.exec(yaml) ?? []
+  return [...list.matchAll(/^ {2}([\w.-]+):/gm)].map((match) => match[1] ?? '')
+}
+
 /** The tags a lock file asks for a version by, except `latest`: Yarn holds a version behind any other to no age. */
 function tagsAskedFor(lock: string): string[] {
   const asked = (lock.match(/^\S.*:$/gm) ?? []).join('\n')
@@ -29,7 +35,14 @@ describe('the age of a package', () => {
   it('holds back every version younger than three days, in every scope', () => {
     const ages = [...settings.matchAll(/npmMinimalAgeGate: *(.*)/g)].map((match) => match[1])
 
-    expect(ages).toEqual(['3d'])
+    // Yarn gives a scope that names no age one day, whatever stands above it.
+    expect(ages).toEqual(['3d', ...scopes(settings).map(() => '3d')])
+  })
+
+  it('knows the scopes of the settings', () => {
+    const yaml = "npmScopes:\n  a:\n    npmRegistryServer: 'x'\n\n  b:\n    c: 1\nd: 2"
+
+    expect(scopes(yaml)).toEqual(['a', 'b'])
   })
 
   it('names one exact version in each exception', () => {
