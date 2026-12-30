@@ -6,6 +6,9 @@ import { resolve } from 'node:path'
 import { worker } from '../../../cloudflare.config.ts'
 import { createApp } from '../../server/app'
 import type { StudioEnv } from '../../server/env'
+import { asyncD1, D1_WORKER } from './asyncD1'
+import { memoryD1 } from './memoryD1'
+import { memoryR2 } from './memoryR2'
 
 const appRoot = resolve(import.meta.dirname, '../../..')
 
@@ -21,11 +24,15 @@ const {
   AUTH_RATE_LIMIT,
 } = worker.env
 
-const applyMigrations = async (db: D1Database) => {
+const migrations = async (): Promise<readonly string[]> => {
   const folder = resolve(appRoot, 'migrations')
   const files = (await readdir(folder)).filter((file) => file.endsWith('.sql')).toSorted()
-  for (const file of files) {
-    const statements = (await readFile(resolve(folder, file), 'utf8'))
+  return Promise.all(files.map((file) => readFile(resolve(folder, file), 'utf8')))
+}
+
+const migrateD1 = async (db: D1Database) => {
+  for (const file of await migrations()) {
+    const statements = file
       .split('--> statement-breakpoint')
       .map((statement) => statement.trim())
       .filter(Boolean)
@@ -39,8 +46,11 @@ type StudioRequest = Omit<RequestInit, 'cf'> & {
   readonly cf?: unknown
 }
 
-export type StudioWorker = Awaited<ReturnType<typeof startStudioWorker>>
+type Bindings = Pick<StudioEnv, 'STUDIO_DB' | 'STUDIO_ASSETS'> & Partial<StudioEnv>
 
+export type StudioWorker = Awaited<ReturnType<typeof studioOn>>
+
+/** The studio on a real D1 and R2. */
 export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
   const runtime = new Miniflare({
     // Never announced to the machine's other dev servers: a test stands alone.
@@ -59,21 +69,32 @@ export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
           },
           manifest: {
             mainModule: 'index.js',
-            modules: { 'index.js': { type: 'esm', contents: 'export default {}' } },
+            modules: { 'index.js': { type: 'esm', contents: D1_WORKER } },
           },
         },
       },
     ],
   })
   const bindings = await runtime.getBindings<StudioEnv>()
-  await applyMigrations(bindings.STUDIO_DB)
-  const env: StudioEnv = {
-    ...bindings,
+  const db = asyncD1((body) => runtime.dispatchFetch(TEST_ORIGIN, { method: 'POST', body }))
+  await migrateD1(db)
+  return studioOn({ ...bindings, STUDIO_DB: db, ...overrides }, () => runtime.dispose())
+}
+
+/** The studio with its D1 and its bucket in the memory of the test: for tests that ask them hundreds of times. */
+export const startMemoryStudio = async (overrides: Partial<StudioEnv> = {}) => {
+  const db = memoryD1()
+  for (const file of await migrations()) await db.exec(file)
+  return studioOn({ STUDIO_DB: db, STUDIO_ASSETS: memoryR2(), ...overrides }, async () => undefined)
+}
+
+const studioOn = (bindings: Bindings, dispose: () => Promise<void>) => {
+  const env = {
     MODE: 'development',
     STUDIO_ORIGIN: TEST_ORIGIN,
     STUDIO_OWNER_EMAIL: OWNER_EMAIL,
-    ...overrides,
-  }
+    ...bindings,
+  } as StudioEnv
   const app = createApp()
 
   /** Sends requests whose work after the answer goes to `waitUntil`. */
@@ -110,5 +131,5 @@ export const startStudioWorker = async (overrides: Partial<StudioEnv> = {}) => {
     return cookie
   }
 
-  return { env, request, requestWith, signIn, dispose: () => runtime.dispose() }
+  return { env, request, requestWith, signIn, dispose }
 }

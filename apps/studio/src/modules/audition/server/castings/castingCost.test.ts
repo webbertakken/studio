@@ -2,6 +2,7 @@
 // castings and jobs there have been, and the page of a game reads no more for the castings that were made in it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { countedDatabase } from '../../../../test/worker/countedDatabase'
+import { startStudioWorker } from '../../../../test/worker/studioWorker'
 import { auditionDatabase, Games } from '../games'
 import { Castings } from './castings'
 import { CastingStore } from './castingStore'
@@ -32,7 +33,7 @@ const read = async () => {
 }
 
 beforeAll(async () => {
-  harbour = await castingStudio()
+  harbour = await castingStudio({}, { start: startStudioWorker })
   game = (await harbour.game()).id
   casting = (await harbour.cast(game)).begun[0]?.id ?? ''
   const numbers = (most: number) =>
@@ -90,5 +91,34 @@ describe('what a casting costs, in rows read', () => {
     expect(withCastings).toBe(await read())
     const listed = await harbour.db.prepare('SELECT count(*) AS n FROM auditionTake').first('n')
     expect(listed).toBe(10)
+  })
+})
+
+/** The other tests of castings keep their database in memory, so here one of each kind runs whole on the real one. */
+describe('on the real D1 and the real bucket', () => {
+  it('sounds are cast to their end', async () => {
+    const { id } = await harbour.game()
+    const cast = (await harbour.cast(id)).begun[0]?.id ?? ''
+
+    await harbour.finish(cast)
+
+    const { state, shortlist, passes } = await harbour.whole(id, cast)
+    expect(state).toBe('done')
+    expect(shortlist).toHaveLength(10)
+    expect(passes).toHaveLength(2)
+  })
+
+  it('songs are cast to their end', async () => {
+    await harbour.setJudge(true, 'music')
+    const { id } = await harbour.musicGame()
+    const asked = { subject: 'music', moments: ['harbour'] }
+    const cast = (await harbour.cast(id, asked)).begun[0]?.id ?? ''
+
+    await harbour.finish(cast)
+
+    const { state, shortlist, passes } = await harbour.whole(id, cast)
+    expect(state).toBe('done')
+    expect(shortlist).toHaveLength(8)
+    expect(passes).toHaveLength(3)
   })
 })

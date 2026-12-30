@@ -59,6 +59,7 @@
         "**/*.test.tsx",
         "**/e2e/**",
         "**/test/*.ts",
+        "**/test/worker/*.ts",
         "**/kernel/fabric/testing/*.ts"
       ],
       // Tests mock loosely and branch on what they read (as minis does); the unsafe rules stay on.
