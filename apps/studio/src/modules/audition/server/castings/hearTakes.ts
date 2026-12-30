@@ -233,8 +233,6 @@ const judge = async (
   }
   const work: CastingWork = {
     ...CastingWork.inPass(casting.work, now),
-    // Of one judge and the same questions every silence answers the same.
-    silence: casting.work.passes.length === 1 ? result.silence : casting.work.silence,
   }
   const rows = before.map((row) => ({
     ...row,
@@ -246,21 +244,9 @@ const judge = async (
     return { ...nothingToHear({ ...casting, work }, now, rows), heard, turnedAway: faults }
   const { subject } = casting
   const verdict = CastingVerdict.afterHearing(
-    { subject, work, takes, pooled, refused, weights: JudgeWeights.of(work.judge ?? '') },
+    { subject, work, takes, pooled, refused, weights: JudgeWeights.of(work.judge, subject) },
     casting.result,
   )
-  if (verdict === null)
-    return {
-      ...(await unjudged(
-        world,
-        casting,
-        work,
-        'The judge says yes to every question, whatever it hears.',
-        rows,
-      )),
-      heard,
-      turnedAway: faults,
-    }
   const goesOn = verdict.goOn.length > 0
   return {
     state: goesOn ? 'writing' : 'done',

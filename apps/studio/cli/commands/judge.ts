@@ -127,16 +127,15 @@ const settled = async (context: CommandContext, id: string): Promise<HearingView
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
-/** How well a take fits, and whether that is enough; a take without a place was judged by a judge that hears nothing. */
-const fitOf = (take: HearingView['order'][number] | undefined): string => {
-  if (take === undefined) return '-'
-  const wants = [take.isGoodEnough ? '' : ' too little', take.isPoor ? ' poorly made' : ''].join('')
-  return `${percent(take.fit)}${wants}`
-}
+/** What a take stands at, and whether that is enough; a take that was not heard has no place. */
+const scoreOf = (take: HearingView['order'][number] | undefined): string =>
+  take === undefined
+    ? '-'
+    : `${take.score.toFixed(2)}${take.isGoodEnough === false ? ' too little' : ''}`
 
 /**
  * What the judge said, a line a file and the best first: how sure it is of "yes" to each question, and under them what
- * silence gave. Takes of one place are a tie.
+ * silence gave, which is taken off nothing. Takes of one place are a tie.
  */
 const linesOf = ({ model, questions, result, order }: HearingView): string[] => {
   if (result === null) return ['The judge said nothing']
@@ -152,6 +151,7 @@ const linesOf = ({ model, questions, result, order }: HearingView): string[] => 
       [
         'place',
         'take',
+        'score',
         'fit',
         'weakest',
         ...questions.map((one) => one.id),
@@ -162,7 +162,8 @@ const linesOf = ({ model, questions, result, order }: HearingView): string[] => 
       ...heard.map((take) => [
         String(placed.get(take.id)?.rank ?? '-'),
         take.id,
-        fitOf(placed.get(take.id)),
+        scoreOf(placed.get(take.id)),
+        percent(placed.get(take.id)?.fit ?? 0),
         percent(placed.get(take.id)?.weakest ?? 0),
         ...questions.map((one) => percent(take.answers[one.id] ?? 0)),
         take.production.toFixed(1),
@@ -174,12 +175,18 @@ const linesOf = ({ model, questions, result, order }: HearingView): string[] => 
         '(silence)',
         '-',
         '-',
+        '-',
         ...questions.map((one) => percent(result.silence[one.id] ?? 0)),
         '-',
         '-',
         '-',
       ],
     ]),
+    ...(order.some((take) => take.isGoodEnough === null)
+      ? [
+          'Which are good enough is told only of what is described as well: add --caption "a dry knock on wood"',
+        ]
+      : []),
     ...failed.map((take) => `${take.id} was not heard: ${take.failed}`),
   ]
 }

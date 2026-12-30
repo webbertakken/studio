@@ -47,7 +47,7 @@ export type HearingView = {
   readonly questions: readonly JudgeQuestion[]
   readonly error: string | null
   readonly result: AudioJudgeResult | null
-  /** The takes from the best to the worst, as the studio weighs the answers; empty when no question counted. */
+  /** The takes from the best to the worst, as the studio weighs the answers. */
   readonly order: readonly WeighedTake[]
 }
 
@@ -66,8 +66,7 @@ export const decodeHearingView: Decoder<HearingView> = Codec.object({
       score: Codec.number,
       fit: Codec.number,
       weakest: Codec.number,
-      isPoor: Codec.boolean,
-      isGoodEnough: Codec.boolean,
+      isGoodEnough: Codec.nullable(Codec.boolean),
       met: Codec.record(Codec.number),
     }),
   ),

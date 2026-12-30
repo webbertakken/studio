@@ -6,8 +6,9 @@
   grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
   gap: 10px 28px;
 }
+/* As high as the notes of a sound and the offer to cast are together, so no pad moves as one is pressed. */
 .film-face[data-alone] {
-  --film: clamp(200px, 25dvh, 320px);
+  --film: clamp(272px, 25dvh, 320px);
 }
 .film-face > :is(.row-head, .face-ten, .face-rows) {
   grid-column: 1 / -1;
@@ -861,6 +862,19 @@
     padding-inline: 7px;
   }
 }
+@media (min-width: 761px) and (max-width: 1200px) {
+  .film-face[data-alone] {
+    --film: 320px;
+  }
+  .film-face[data-alone] .cast-when {
+    max-width: none;
+    font-size: 1.125rem;
+  }
+  /* Read before a sound was pressed; the button that casts stays. */
+  .cast-notes:has(> header) + .cast-state[data-kind='offer'] :is(p > span, small) {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .wish-well {
     flex-wrap: wrap;
@@ -899,6 +913,20 @@
     --film: clamp(180px, 26dvh, 320px);
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
+  .film-face[data-alone] {
+    --film: 380px;
+  }
+  /* The notes of a cast sound are taller than the film here, so they stand under the ten, where they push none away. */
+  .film-face:not([data-alone]) > :is(.face-film, .face-side) {
+    grid-column: 1 / -1;
+  }
+  .film-face:not([data-alone], :has(.cast-panel)) > .face-side {
+    order: 1;
+    min-height: 0;
+  }
+  .film-face:not([data-alone]) > :is(.face-pool, .face-rows) {
+    order: 2;
+  }
   .cast-panel {
     max-height: none;
     overflow: visible;
@@ -909,6 +937,23 @@
   .words-pair {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+}
+
+/* A thumb's buttons are higher, and so is what stands beside the film. */
+@media (pointer: coarse) and (min-width: 761px) {
+  .film-face[data-alone] {
+    --film: 320px;
+  }
+}
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1100px) {
+  .film-face[data-alone] {
+    --film: 412px;
+  }
+}
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 900px) {
+  .film-face[data-alone] {
+    --film: 480px;
   }
 }
 

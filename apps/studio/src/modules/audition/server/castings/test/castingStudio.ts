@@ -98,6 +98,7 @@ const answerTo = (
     ])
     return {
       ...heardTake(id, Object.fromEntries<number>(answers)),
+      likeness: 0.35,
       print: printOf((index) => Math.round(127 * Math.sin((index + 1) * (hash(id) + 1) * 12.9898))),
       heard: 'A knock on wood.',
       change: 'Make it drier.',

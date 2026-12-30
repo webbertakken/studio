@@ -5,7 +5,14 @@
 // said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
 // Music: a song is really heard, from any second and from its loudest part, goes on where it was left, and is there again
 // once its place is settled.
-import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
 import { castingOf, harbourGame, tellCastings, wholeOf } from './harbourGame'
@@ -29,6 +36,15 @@ const struck = (pitch: number, seconds = 0.5): Buffer =>
       ),
     }),
   )
+
+/** Where something stands in what scrolls, in whole pixels. */
+const topOf = async (shown: Locator): Promise<number> =>
+  shown.evaluate((element) => {
+    let scrolled = 0
+    for (let up = element.parentElement; up !== null; up = up.parentElement)
+      scrolled += up.scrollTop
+    return Math.round(element.getBoundingClientRect().top + scrolled)
+  })
 
 /** The invented game, without its pictures; answers its id. */
 const pushedGame = async (request: APIRequestContext, change: object = {}): Promise<string> => {
@@ -175,8 +191,10 @@ test('ten that were cast are heard, kept, turned down and cast anew', async ({
   await expect(pads.first()).toHaveAccessibleName(/not heard yet$/)
   await check(page, 'ten', testInfo)
 
+  const atRest = await topOf(pads.first())
   await pads.first().click()
   await expect(pads.first()).toHaveAccessibleName(/fit/i)
+  expect(await topOf(pads.first()), 'no pad moves as one is pressed').toBe(atRest)
   await page.getByRole('button', { name: 'Keep', exact: false }).click()
   await expect(kept).toHaveCount(1)
   await page.getByRole('button', { name: /^Ugly/ }).click()
@@ -227,10 +245,18 @@ test('without a judge the page says so before a press, and with one ten more are
   await expect(page.getByText(/casting all 2 is not offered/)).toBeVisible()
   await expect(page.getByRole('button', { name: /^Undo/ })).toBeHidden()
   await check(page, 'no-judge', testInfo)
+  const first = page
+    .getByRole('group', { name: 'The thirty from before' })
+    .locator('.aud-pad')
+    .first()
+  const atRest = await topOf(first)
+  await first.click()
+  await expect(page.getByRole('region', { name: 'The sound in hand' })).toBeAttached()
+  expect(await topOf(first), 'no pad moves as one is pressed').toBe(atRest)
 
   told.hasJudge = true
   await page.reload()
-  await page.getByRole('button', { name: /^Rope on wood 1,/ }).click()
+  await first.click()
   await page.getByRole('button', { name: 'More like it' }).click()
   await page.getByRole('button', { name: /^Ten more/ }).click()
   const more = page.locator('.more-row .thirty-one .aud-pad')

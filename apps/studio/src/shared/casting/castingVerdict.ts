@@ -3,8 +3,7 @@ import { SongPrompt } from '../audition/songPrompt'
 import { SoundPrompt } from '../audition/soundPrompt'
 import { Differing } from '../listening/differing'
 import type { JudgeWeights } from '../listening/judgeWeights'
-import type { Taste } from '../listening/taste'
-import { type Weighed, type WeighedTake, Weighing } from '../listening/weighing'
+import { type WeighedTake, Weighing } from '../listening/weighing'
 import type { HeardTake, JudgeSubject } from '../types/audioJudge'
 import { CASTING_PLANS } from './castingPlan'
 import type { CastIdea, CastingWork } from './castingWork'
@@ -89,8 +88,8 @@ const unjudged = (
 }
 
 const UNJUDGED = 'nobody judged it'
-const POORLY_MADE = 'it sounds poorly made'
 const REFUSED = 'it was turned down'
+const UNLIKE = 'not good enough: too little like what was asked, though it misses no question'
 
 const SUGGESTED_MOST = 4
 
@@ -118,37 +117,30 @@ type Heard = {
   readonly pooled: ReadonlySet<string>
   /** The files he turned down since. */
   readonly refused?: ReadonlySet<string> | undefined
-  readonly taste?: Taste | undefined
 }
 
 const heardOf = (takes: readonly StandingTake[]) =>
   takes.flatMap(({ heard, ...take }) => (heard === null ? [] : [{ ...take, heard }]))
 
-const weigh = ({ work, takes, weights, taste }: Heard): Weighed =>
+const weigh = ({ work, takes, weights }: Heard): readonly WeighedTake[] =>
   Weighing.weigh(
-    {
-      silence: work.silence,
-      takes: heardOf(takes).map(({ id, heard }) => ({ id, ...heard })),
-    },
-    { questions: work.questions, weights, ...(taste === undefined ? {} : { taste }) },
+    { takes: heardOf(takes).map(({ id, heard }) => ({ id, ...heard })) },
+    { questions: work.questions, weights },
   )
 
 /** A question in one line, for the writer and for why a take is left out. */
 const inWords = ({ ask, wants }: z.infer<typeof listenedFor>): string =>
   wants === 'yes' ? ask : `${ask} (it must not be)`
 
-const isGood = (take: WeighedTake): boolean => take.isGoodEnough && !take.isPoor
-
-/** The shortlist of everything heard so far, or null when the judge's answers tell nothing. */
+/** The shortlist of everything heard so far. */
 const judged = (
   heard: Heard,
-): { readonly result: CastingResult; readonly weighed: Weighed } | null => {
+): { readonly result: CastingResult; readonly weighed: readonly WeighedTake[] } => {
   const weighed = weigh(heard)
-  if (weighed.counted.length === 0) return null
   const { work, takes, weights, pooled, refused, subject } = heard
   const most = CASTING_PLANS[subject].shortlist
   const standing = new Map(heardOf(takes).map((one) => [one.id, one]))
-  const contenders = weighed.takes.flatMap((take) => {
+  const contenders = weighed.flatMap((take) => {
     const stands = standing.get(take.id)
     return stands === undefined
       ? []
@@ -157,7 +149,7 @@ const judged = (
   const held = contenders.filter(({ file }) => pooled.has(file)).slice(0, most)
   const isRefused = ({ file }: { readonly file: string }) =>
     refused?.has(file) === true && !pooled.has(file)
-  const good = contenders.filter((take) => isGood(take) && !isRefused(take))
+  const good = contenders.filter((take) => take.isGoodEnough === true && !isRefused(take))
   const { chosen, left } = Differing.choose(good, {
     most,
     tooAlike: weights.tooAlike,
@@ -170,12 +162,11 @@ const judged = (
   const isIn = new Set(chosen)
   const whyLeft = (take: (typeof contenders)[number]): string => {
     if (isRefused(take)) return REFUSED
-    if (take.isPoor) return POORLY_MADE
-    const worst = Object.entries(take.met).toSorted(([, one], [, other]) => one - other)[0]?.[0]
-    const missed = askOf(worst ?? null)
+    const [worst] = Object.entries(take.met).toSorted(([, one], [, other]) => one - other)
+    const missed = worst === undefined || Weighing.isMet(worst[1]) ? null : askOf(worst[0])
     return (
       left.get(take.id) ??
-      `not good enough${missed === null ? '' : `, least of all at: ${inWords(missed)}`}`
+      (missed === null ? UNLIKE : `not good enough, least of all at: ${inWords(missed)}`)
     )
   }
   return {
@@ -226,13 +217,13 @@ const BARE = { sound: SoundPrompt.bare, music: SongPrompt.bare } as const
 
 /** The ideas that are written anew: the best ones, and the best by their weakest questions, none of them twice. */
 const goingOn = (
-  { subject, work, takes, weights }: Heard,
-  weighed: Weighed,
+  { subject, work, takes }: Heard,
+  weighed: readonly WeighedTake[],
 ): readonly HeardIdea[] => {
   const ideas = work.passes.flatMap((pass) => pass.ideas)
   const wereWritten = new Set(ideas.map(({ from }) => from))
   const ideaOf = new Map(takes.map(({ id, idea }) => [id, idea]))
-  const byIdea = Map.groupBy(weighed.takes, ({ id }) => ideaOf.get(id))
+  const byIdea = Map.groupBy(weighed, ({ id }) => ideaOf.get(id))
   const open = ideas.flatMap((idea): readonly WeighedIdea[] => {
     const own = byIdea.get(idea.id)
     return own === undefined || wereWritten.has(idea.id)
@@ -254,15 +245,20 @@ const goingOn = (
     .slice(0, each)
   const said = new Map(heardOf(takes).map(({ id, heard }) => [id, heard.change]))
   return [...best, ...byWeakest].map(({ idea, takes: own }) => {
-    const met = work.questions
-      .filter(({ id }) => weighed.counted.includes(id))
-      .map((one) => ({ ...one, mean: mean(own.map((take) => take.met[one.id] ?? 0)) }))
+    const met = work.questions.map((one) => ({
+      ...one,
+      mean: mean(own.map((take) => take.met[one.id] ?? 0)),
+    }))
+    const worst = Math.min(...met.map((one) => one.mean))
+    // The one it meets worst is always to repair, so that the writer has something to change.
+    const isToRepair = (one: { readonly mean: number }) =>
+      !Weighing.isMet(one.mean) || one.mean === worst
     return {
       id: idea.id,
       name: idea.name,
       prompt: BARE[subject](idea.prompt),
-      keep: met.filter((one) => one.mean >= weights.goodEnough).map(inWords),
-      repair: met.filter((one) => one.mean < weights.goodEnough).map(inWords),
+      keep: met.filter((one) => !isToRepair(one)).map(inWords),
+      repair: met.filter((one) => isToRepair(one)).map(inWords),
       notes: [...new Set(own.flatMap(({ id }) => said.get(id) ?? []))].slice(0, 3),
     }
   })
@@ -271,7 +267,7 @@ const goingOn = (
 /** Whether the last pass brought a better best take than all before it, or a longer shortlist. */
 const hasLifted = (
   { work, takes, weights }: Heard,
-  weighed: Weighed,
+  weighed: readonly WeighedTake[],
   counts: { readonly now: number; readonly before: number },
 ): boolean => {
   const last = new Set(work.passes.at(-1)?.ideas.map(({ id }) => id))
@@ -279,7 +275,7 @@ const hasLifted = (
   const bestOf = (isLast: boolean) =>
     Math.max(
       0,
-      ...weighed.takes
+      ...weighed
         .filter(({ id }) => last.has(ideaOf.get(id) ?? '') === isLast)
         .map(({ score }) => score),
     )
@@ -292,11 +288,9 @@ export type Verdict = {
   readonly goOn: readonly HeardIdea[]
 }
 
-/** What comes of the last hearing; null when the judge told nothing, whatever it answered. */
-const afterHearing = (heard: Heard, before: CastingResult): Verdict | null => {
-  const verdict = judged(heard)
-  if (verdict === null) return null
-  const { result, weighed } = verdict
+/** What comes of the last hearing. */
+const afterHearing = (heard: Heard, before: CastingResult): Verdict => {
+  const { result, weighed } = judged(heard)
   const { tries, shortlist, isWhole } = CASTING_PLANS[heard.subject]
   const pass = heard.work.passes.length
   const counts = { now: result.shortlist.length, before: before.shortlist.length }
