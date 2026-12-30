@@ -41,7 +41,7 @@ describe('the brief of a moment', () => {
     expect(words.length).toBeLessThanOrEqual(JudgeLimits.brief)
     expect(words.endsWith('- drier, less metal\n- softer')).toBe(true)
     expect(words).toContain('Iron clank (ugly)')
-    expect(words).toContain('He likes: Knot on wood')
+    expect(words).toContain('and is none of them: Knot on wood')
   })
 
   it('names the moments of its family, and is none without a sound', () => {
@@ -85,10 +85,17 @@ describe('the questions of a casting', () => {
   })
 
   it.each([
-    ['too few', [...listen.slice(1), ...never, wanted]],
-    ['one asked twice', [...listen.slice(1), 'YES: IS IT DRY 2?', ...never, wanted]],
+    ['came twice', 'YES: IS IT DRY 2?'],
+    ['asks nothing', 'YES: It is dry.'],
+  ])('read without one that %s, while six are left', (_, line) => {
+    const asked = read(answer(...listen.slice(2), line, ...never, wanted))
+
+    expect(asked.ok && asked.value.questions.filter(({ wants }) => wants === 'yes')).toHaveLength(6)
+  })
+
+  it.each([
+    ['too few', [...listen.slice(3), ...never, wanted]],
     ['one too long', [...listen, `NO: ${'Is it'.repeat(80)}?`, 'NO: Is there a voice?', wanted]],
-    ['one that asks nothing', [...listen.slice(1), 'YES: It is dry.', ...never, wanted]],
     ['no word of what is wanted', [...listen, ...never]],
     ['nothing of the kind', ['I cannot do that']],
   ])('do not read with %s', (_, lines) => {
@@ -122,6 +129,14 @@ describe('the ideas of a casting', () => {
 
     expect(ideas.ok && ideas.value.map((one) => one.name)).toEqual(texts(6, 'Rope'))
     expect(read(answer(...six.slice(1))).ok).toBe(false)
+  })
+
+  it('are kept from the names of what was kept or turned down, which say nothing of a sound', () => {
+    const told = (since: Parameters<typeof briefOf>[0]) =>
+      SoundWriter.ideas(briefOf(since)).messages[1]?.content
+
+    expect(told({ liked: ['Knot on wood'] })).toContain('none of them stands in a prompt')
+    expect(told({})).not.toContain('none of them stands in a prompt')
   })
 
   it('begin at the sound in hand when there is one', () => {

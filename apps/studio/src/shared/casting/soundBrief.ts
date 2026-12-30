@@ -82,7 +82,12 @@ const ofSheet = (brief: SoundBrief): readonly string[] => [
 
 /** The brief as a judge and a writer read it. */
 const words = (brief: SoundBrief): string =>
-  BriefWords.whole(ofSheet(brief), brief, { liked: list('He likes', brief.liked.slice(-12)) })
+  BriefWords.whole(ofSheet(brief), brief, {
+    liked: list(
+      'He has kept these, by the names they were given; what comes is as fitting and is none of them',
+      brief.liked.slice(-12),
+    ),
+  })
 
 /** The idea the first ones begin at, as a writer is told. */
 const beginsAt = ({ from }: SoundBrief): SoundIdea | null =>

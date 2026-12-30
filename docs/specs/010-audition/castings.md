@@ -24,7 +24,7 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   often, how long, what plays with it, and the hint. For music also the place's `theme` and `setting`, how long a player
   hears it on end, and which place's music it follows.
 - The wishes stand after it, the newest last, the game's before the moment's. A wish wins over the sheet.
-- What is in the pool is named as "he likes", what he refused with a reason as "he does not like". Of songs, what is in is
+- What is in the pool is named as what he has kept, by names that say nothing of a sound, what he refused with a reason as "he does not like". Of songs, what is in is
   named as what plays there already: the next ones belong with them and repeat none of them.
 - The brief of a casting is kept as it was, so that a shortlist can say what it was made for.
 
@@ -47,7 +47,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
   notes. It answers one new whole prompt, no longer than the last.
 - The writer first says in one line what is wanted, and makes its questions from that line, which is the caption as well.
-  Each idea has its own way to differ, named in what it is asked. Six ideas that read are enough of eight.
+  Each idea has its own way to differ, named in what it is asked. Of the ideas, and of the
+  questions that want yes, three quarters that read are enough.
 - It answers in plain lines, never in JSON, and is asked at a low temperature: 0.15 for questions, 0.4 for ideas, 0.3 for
   rewrites. `apps/studio/scripts/casting-words-bench` shows what it writes, and why.
 - A pass that lifts neither the best take nor the length of the shortlist is the last. An idea is written anew once.

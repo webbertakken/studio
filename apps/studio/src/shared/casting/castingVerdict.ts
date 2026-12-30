@@ -128,7 +128,11 @@ const weigh = ({ work, takes, weights }: Heard): readonly WeighedTake[] =>
     { questions: work.questions, weights },
   )
 
-/** A question in one line, for the writer and for why a take is left out. */
+/** A question with the answer that is wanted, as the writer is told. */
+const answered = ({ ask, wants }: z.infer<typeof listenedFor>): string =>
+  `${ask} ${wants === 'yes' ? 'Yes' : 'No'}.`
+
+/** A question in one line, for why a take is left out. */
 const inWords = ({ ask, wants }: z.infer<typeof listenedFor>): string =>
   wants === 'yes' ? ask : `${ask} (it must not be)`
 
@@ -257,8 +261,8 @@ const goingOn = (
       id: idea.id,
       name: idea.name,
       prompt: BARE[subject](idea.prompt),
-      keep: met.filter((one) => !isToRepair(one)).map(inWords),
-      repair: met.filter((one) => isToRepair(one)).map(inWords),
+      keep: met.filter((one) => !isToRepair(one)).map(answered),
+      repair: met.filter((one) => isToRepair(one)).map(answered),
       notes: [...new Set(own.flatMap(({ id }) => said.get(id) ?? []))].slice(0, 3),
     }
   })
@@ -300,4 +304,4 @@ const afterHearing = (heard: Heard, before: CastingResult): Verdict => {
   return { result, goOn: isOver ? [] : goingOn(heard, weighed) }
 }
 
-export const CastingVerdict = { none: NOTHING_YET, afterHearing, unjudged } as const
+export const CastingVerdict = { none: NOTHING_YET, afterHearing, unjudged, answered } as const

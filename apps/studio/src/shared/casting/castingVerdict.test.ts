@@ -129,8 +129,8 @@ describe('what goes on', () => {
       id: '1a',
       name: 'Knot',
       prompt: 'Knot on a wet plank.',
-      keep: ['Is it dry?', 'Is there a voice? (it must not be)'],
-      repair: ['Is it heavy?'],
+      keep: ['Is it dry? Yes.', 'Is there a voice? No.'],
+      repair: ['Is it heavy? Yes.'],
       notes: ['Make a heavier.'],
     })
   })
