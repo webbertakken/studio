@@ -6,7 +6,12 @@ import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
 import { CastingMatter } from '../../../../shared/casting/castingMatter'
 import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
 import { castingResult, CastingVerdict } from '../../../../shared/casting/castingVerdict'
-import { type CastingState, castingWork, CastingWork } from '../../../../shared/casting/castingWork'
+import {
+  type CastingState,
+  castingWork,
+  CastingWork,
+  type FiledSong,
+} from '../../../../shared/casting/castingWork'
 import { parseStored } from '../../../../shared/storedJson'
 import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { auditionCasting, auditionCastingTake } from './schema'
@@ -52,6 +57,8 @@ export type NewCasting = {
   readonly gameId: string
   readonly momentId: string
   readonly startedBy: string
+  /** The songs it begins with. */
+  readonly filed?: readonly FiledSong[] | undefined
 } & CastingMatter
 
 /** Begins them all in this order, but for a moment that has one already; answers which began. */
@@ -61,13 +68,13 @@ const begin = async (
   now: Date,
 ): Promise<ReadonlySet<string>> => {
   const at = now.getTime()
-  const [work, result] = [JSON.stringify(CastingWork.none), JSON.stringify(CastingVerdict.none)]
+  const result = JSON.stringify(CastingVerdict.none)
   // Every column, in the order of the table: an insert of a select names none.
   const [first, ...rest] = castings.map(
-    ({ id, gameId, momentId, subject, brief, startedBy }, index) =>
+    ({ id, gameId, momentId, subject, brief, startedBy, filed = [] }, index) =>
       db.insert(auditionCasting)
         .select(sql`SELECT ${id}, ${gameId}, ${momentId}, ${subject}, 'writing',
-        ${JSON.stringify(brief)}, ${work}, ${result}, NULL, NULL, 1, 0, 0, 0, 0, ${at}, 0, 1, ${startedBy}, ${at + index}, NULL
+        ${JSON.stringify(brief)}, ${JSON.stringify({ ...CastingWork.none, filed })}, ${result}, NULL, NULL, 1, 0, 0, 0, 0, ${at}, 0, 1, ${startedBy}, ${at + index}, NULL
       WHERE NOT EXISTS (SELECT 1 FROM auditionCasting
         WHERE gameId = ${gameId} AND momentId = ${momentId} AND subject = ${subject}
           AND endedAt IS NULL)`),

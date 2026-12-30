@@ -112,6 +112,8 @@ const cast: Command = {
     open: 'every moment that is not settled, instead of naming them',
     for: `${FOR} alone; without it whatever each moment has`,
     from: 'begin at a sound or a song that is there: its name, or how its file begins; for one moment',
+    filed:
+      'begin with the songs that lie there: they are heard and put in order before any is made',
     anew: 'ends a casting that runs there and begins again, with every wish since',
     wait: WAIT,
   },
@@ -119,8 +121,12 @@ const cast: Command = {
     const fix = 'yarn studio audition cast <game> <moment>'
     const game = await gameOf(context, operand(context, cast, 0, 'the game'))
     const moments = context.operands.slice(1)
-    const [subject, seconds] = [subjectOf(context, fix), waitOf(context, fix)]
+    const seconds = waitOf(context, fix)
+    const isFiled = context.args.flags.filed === true
+    const subject = isFiled ? 'music' : subjectOf(context, fix)
     const isOpen = context.args.flags.open === true
+    if (isFiled && textFlag(context, 'from') !== null)
+      throw usage('--from begins at one song, --filed at all that lie there', fix)
     if (isOpen === moments.length > 0)
       throw usage('Name the moments, or say --open for all that are not settled', fix)
     const opened = await openedGame(context, game)
@@ -148,6 +154,7 @@ const cast: Command = {
           subject: one,
           moments: own,
           anew: context.args.flags.anew === true,
+          filed: isFiled,
           ...(from === null ? {} : { from: { name: from.name, prompt: from.prompt } }),
         },
         by(begunCastings),

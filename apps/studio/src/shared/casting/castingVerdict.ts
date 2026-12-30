@@ -6,7 +6,7 @@ import type { JudgeWeights } from '../listening/judgeWeights'
 import { type WeighedTake, Weighing } from '../listening/weighing'
 import type { HeardTake, JudgeSubject } from '../types/audioJudge'
 import { CASTING_PLANS } from './castingPlan'
-import type { CastIdea, CastingWork } from './castingWork'
+import { type CastIdea, CastingWork } from './castingWork'
 import type { HeardIdea } from './castingWriter'
 
 /**
@@ -55,7 +55,7 @@ const NOTHING_YET: CastingResult = { shortlist: [], left: {}, good: null, sugges
 
 /** Nobody judged them: the first ones in the order they were made, each file once. */
 const unjudged = (
-  subject: JudgeSubject,
+  most: number,
   takes: readonly StandingTake[],
   before: CastingResult,
 ): CastingResult => {
@@ -67,7 +67,7 @@ const unjudged = (
     }
   }
   const apart = [...new Map(takes.toReversed().map((one) => [one.file, one])).values()].toReversed()
-  const first = new Set(apart.slice(0, CASTING_PLANS[subject].shortlist))
+  const first = new Set(apart.slice(0, most))
   return {
     shortlist: [...first].map(({ id, file }) => ({
       take: id,
@@ -142,7 +142,7 @@ const judged = (
 ): { readonly result: CastingResult; readonly weighed: readonly WeighedTake[] } => {
   const weighed = weigh(heard)
   const { work, takes, weights, pooled, refused, subject } = heard
-  const most = CASTING_PLANS[subject].shortlist
+  const most = CastingWork.shortlistOf(work, subject)
   const standing = new Map(heardOf(takes).map((one) => [one.id, one]))
   const contenders = weighed.flatMap((take) => {
     const stands = standing.get(take.id)

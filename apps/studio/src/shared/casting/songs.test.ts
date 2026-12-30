@@ -167,6 +167,12 @@ describe('the gate of songs', () => {
     expect(SongGate.faultOf(take, cue)).toBe(fault)
   })
 
+  it('asks no length and no loop of a song that nobody asked for here', () => {
+    expect(SongGate.faultOf(measured({ seconds: 88 }, 45), null)).toBeNull()
+    expect(SongGate.faultOf(measured({ seconds: 291 }), null)).toBe('too long')
+    expect(SongGate.faultOf(measured({ loudness: -60 }), null)).toBe('silent')
+  })
+
   it('has what a musician would say of a song: its pace and its key, as far as they are clear', () => {
     const { music } = measured()
     const without = (change: object) => measured({ music: music && { ...music, ...change } })

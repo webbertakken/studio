@@ -119,7 +119,27 @@ const onceMore = (casting: Casting, work: CastingWork): Move | null => {
   }
 }
 
-/** The questions and the ideas a casting begins with. */
+/** The songs it begins with lie there already: they are heard at once. */
+const hearFiled = (work: CastingWork): Move => {
+  const next = CastingWork.beginFiled(work)
+  const takes = next.passes.flatMap(CastingWork.takesOf)
+  return {
+    state: 'hearing',
+    work: next,
+    waits: null,
+    wantsRoom: false,
+    isMore: true,
+    takes: work.filed.map(({ file, seconds }, index) => ({
+      id: takes[index] ?? '',
+      file,
+      seconds,
+      why: null,
+      heard: null,
+    })),
+  }
+}
+
+/** The questions and the ideas a casting begins with; one that begins with filed songs needs no ideas. */
 const writeFirst = async (world: CastingWorld, casting: Casting): Promise<Move> => {
   const { subject, work } = casting
   const writer = CastingMatter.writer(casting)
@@ -133,12 +153,15 @@ const writeFirst = async (world: CastingWorld, casting: Casting): Promise<Move> 
       fixed: () => ({ listening: asked.fixed() }),
     })
   }
-  const asked = writer.ideas()
-  wanted.set('ideas', {
-    ...asked,
-    read: (answer) => Result.map(asked.read(answer), (ideas) => ({ ideas })),
-    fixed: () => ({ ideas: asked.fixed() }),
-  })
+  const isFiled = work.filed.length > 0
+  if (!isFiled) {
+    const asked = writer.ideas()
+    wanted.set('ideas', {
+      ...asked,
+      read: (answer) => Result.map(asked.read(answer), (ideas) => ({ ideas })),
+      fixed: () => ({ ideas: asked.fixed() }),
+    })
+  }
 
   const came = await askAll(world, casting, 'casting begins', wanted)
   if (!came.ok) return noFurther(casting, came.violation.message)
@@ -154,6 +177,7 @@ const writeFirst = async (world: CastingWorld, casting: Casting): Promise<Move> 
       known = { ...known, questions: [...questions], captions: [...captions] }
     }
   }
+  if (isFiled && known.questions.length > 0) return hearFiled(known)
   if (ideas === null || known.questions.length === 0)
     return onceMore(casting, known) ?? noFurther(casting, UNREADABLE)
   return {

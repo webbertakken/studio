@@ -92,7 +92,10 @@ Push again whenever the game changes. A moment that is renamed says its old id i
 6. Fewer than ten, or none? Mend `heard`, `when` or `hint` in the sheet, push, and `cast ... --anew`.
 7. Then cast all that is open: `yarn studio audition cast "Harbour Lights" --open`, and wait again.
 8. `--for sound` or `--for music` casts one kind alone.
-9. One that goes the wrong way: `yarn studio audition stop "Harbour Lights" boat.docks`. What it shows by then stays.
+9. Songs that you have already: file each with `POST /api/v1/audition/games/<game>/songs`, then
+   `yarn studio audition cast "Harbour Lights" harbour --filed` has the judge hear them, put them in order, and make
+   eight new ones from the best.
+10. One that goes the wrong way: `yarn studio audition stop "Harbour Lights" boat.docks`. What it shows by then stays.
 
 ## 5. Steer
 

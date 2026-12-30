@@ -13,6 +13,7 @@ import {
 } from '../../../shared/audition/auditionApi'
 import { licenceOf } from '../../../shared/audition/licences'
 import { Music, type MusicChoice, SONGS_MOST } from '../../../shared/audition/musicChoice'
+import type { FiledSong } from '../../../shared/casting/castingWork'
 import { parseStored } from '../../../shared/storedJson'
 import { auditionMusic, auditionSong } from './schema'
 import { takesChoice } from './storedChoice'
@@ -65,6 +66,22 @@ const read = async (db: Database, gameId: string) => {
       ]),
     ),
   }
+}
+
+/** The songs that lie at each of these places, in the order they were made. */
+const lying = async (
+  db: Database,
+  gameId: string,
+  momentIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly FiledSong[]>> => {
+  const wanted = new Set(momentIds)
+  const made = (await songs(db, gameId)).filter(({ momentId }) => wanted.has(momentId))
+  return new Map(
+    [...Map.groupBy(made, ({ momentId }) => momentId)].map(([place, rows]) => [
+      place,
+      rows.map(({ file, title, prompt, seconds }) => ({ file, name: title, prompt, seconds })),
+    ]),
+  )
 }
 
 /** The files of the songs that are in at each of these places, in the order they play. */
@@ -245,4 +262,4 @@ const carry = async (
   ]
 }
 
-export const Songs = { read, pools, add, choose, settled, carry } as const
+export const Songs = { read, lying, pools, add, choose, settled, carry } as const
