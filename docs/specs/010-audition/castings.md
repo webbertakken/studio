@@ -121,6 +121,13 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - **The words** a take was made from can be read, written anew by hand, or changed by a wish; old and new stand side by
   side before anything is made.
 - The three ways to more of one sound stay as they are ([Audition](./audition.md), Sounds). Their ten are heard as well.
+  - `POST …/sounds/:moment/hearings` takes the row, `{ "sounds": [{ "id", "take", "semitones", "stretch" }] }`, 10 at most, once
+    it stands. It answers the hearing's `id`, or `null` when the studio has no judge for sounds: the row then stays as it is.
+  - `GET …/sounds/:moment/hearings/:id` answers `hearing`, `done` or `failed`, and of each sound whether it `fits` the moment,
+    the question it `misses` most when it does not, and the judge's words. The best stands first.
+  - They are asked what the newest casting of the moment asked; without one the writer asks anew. A bent sound is heard as it
+    is bent.
+  - No sound of the ten is taken away or moved: the person asked for them.
 - A refusal may say why in one press: the wrong thing, ugly, tiring, too like another. It leaves the shortlist of a casting
   that runs at the next hearing, and stands in every later brief of its moment until it is taken back.
 - A wish and a refusal follow their moment when a sheet renames it; a wish goes into every part of a split.
