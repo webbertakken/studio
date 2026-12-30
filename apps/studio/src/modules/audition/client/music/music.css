@@ -150,7 +150,8 @@
 .song {
   --at: 0%;
   display: grid;
-  grid-template-columns: 44px minmax(0, 27fr) minmax(0, 60fr) 4.5ch 116px;
+  /* The second holds the tempo, the key and the maker of a song in one line. */
+  grid-template-columns: 44px minmax(272px, 27fr) minmax(0, 60fr) 4.5ch 116px;
   gap: 0 16px;
   align-items: center;
   height: 54px;
@@ -205,6 +206,9 @@
 }
 .song-maker {
   flex: none;
+  /* As high as a finger needs, without making its line higher. */
+  padding-block: 3px;
+  margin-block: -3px;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -380,7 +384,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .song {
-    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 4.5ch 44px;
+    grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) 4.5ch 44px;
+    height: 72px;
+  }
+  /* The maker has a line of its own, in every row, so that no row differs from the next. */
+  .song-name p {
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .song-about {
+    flex: 1 1 calc(100% - 30px);
   }
   .song-in {
     width: 44px;
@@ -485,9 +498,10 @@
   }
   .song {
     grid-template-columns: 44px minmax(0, 1fr) 4.5ch 44px;
-    grid-template-rows: 22px 20px 28px;
+    grid-template-rows: 22px auto 28px;
     gap: 1px 10px;
-    height: 88px;
+    height: auto;
+    min-height: 102px;
     padding: 6px 2px;
   }
   .song .line-play {
@@ -504,6 +518,13 @@
     grid-row: 2;
     grid-column: 2 / 4;
     min-width: 0;
+  }
+  .song-name .song-about {
+    white-space: normal;
+  }
+  /* The shape of the song begins right under it. */
+  .song-name .song-maker {
+    margin-block-end: 0;
   }
   .song-in {
     grid-row: 1 / 3;
@@ -543,6 +564,12 @@
   .audition .wave input[type='range'] {
     top: -8px;
     height: var(--target-min);
+  }
+}
+/* On a phone the maker of the song stands right above its shape, so the thumb finds it from below. */
+@media (pointer: coarse) and (max-width: 760px) {
+  .audition .wave input[type='range'] {
+    top: -2px;
   }
 }
 @media (forced-colors: active) {

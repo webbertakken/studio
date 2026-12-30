@@ -179,9 +179,11 @@ export const SongFace = ({ face, moment, film, isInRound, isNarrow }: Props) => 
       <div className="song-side" data-open={opened !== null || undefined}>
         {opened === null ? (
           <>
-            <div className="song-said">
+            {/* A region with a name takes focus, so that a keyboard scrolls notes longer than their place. */}
+            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+            <section className="song-said" aria-label="What is said of the song" tabIndex={0}>
               <SongNotes face={face} moment={moment} isNarrow={isNarrow} />
-            </div>
+            </section>
             <RefuseSong face={face} isNarrow={isNarrow} />
             {isNarrow ? null : casting}
           </>

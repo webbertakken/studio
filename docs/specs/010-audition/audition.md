@@ -257,11 +257,12 @@ on the right, the songs under both.
 - A place says how long a player hears it on end, how many songs the game would like there, and what plays before it.
 - Each song is a row: its name, what a musician would say of it, its length and its shape. A press or its number plays it.
   A press on the shape plays from that second. The next song follows at its end.
+- What a musician would say of a song is never cut off. On a narrow page its maker stands on a line below, in every row.
 - The songs of a casting stand in the judge's order, five and then three more behind one press. They are not mixed as the ten
   are: a song lasts minutes, so the one that fits the place best comes first. The mark of each row says how well it fits.
 - The page says why the first stands first: the two questions it meets best, and the one it meets least.
 - No row moves as a song is pressed. What is said of it stands beside the film, as high as that, and scrolls when it is
-  longer; on a narrow page it stands under the rows.
+  longer, by keyboard as well; on a narrow page it stands under the rows.
 - While a song is in hand no casting moves a row either: the page says that the judge has a new order, and one press shows it.
 - Songs that were brought back and those of the castings before stand under the newest. The songs from before any casting
   stay behind one press, and stand in front where no casting found anything.
