@@ -348,10 +348,9 @@ export const tellCastings = async (
     const url = new URL(route.request().url())
     const [kind, ...rest] = url.pathname.split(`/games/${id}/`)[1]?.split('/') ?? []
     const method = route.request().method()
-    if (kind === 'sounds' && rest[1] === 'hearings') return hearingOf(route)
-    if (kind === 'sounds' && rest[1] !== 'words') return route.fallback()
+    if (kind === 'sounds' && rest[1] !== 'words' && rest[1] !== 'hearings') return route.fallback()
     if (method !== 'GET') at.asked.push(`${method} ${[kind, ...rest].join('/')}`)
-    if (kind === 'sounds') return changedWords(route)
+    if (kind === 'sounds') return rest[1] === 'hearings' ? hearingOf(route) : changedWords(route)
     if (kind === 'wishes') return wishesOf(route, rest[0])
     if (kind === 'refusals') return method === 'GET' ? items(route, at.refusals) : gone(route)
     return rest.length === 0
