@@ -1,5 +1,6 @@
-/** Five invented moments of Harbour Lights, a game that does not exist, each hard for a writer in another way. */
+/** Invented moments of Harbour Lights, a game that does not exist, each hard for a writer in another way. */
 import { CueSheet } from '../../src/shared/audition/cueSheet'
+import type { Since } from '../../src/shared/casting/briefWords'
 
 const moments = [
   {
@@ -70,3 +71,13 @@ const reading = CueSheet.read({
 if (!reading.ok) throw new Error(reading.faults.join('\n'))
 
 export const BENCH_SHEET = reading.sheet
+
+/** The moment of `boat.docks+held`: what a person kept, turned down and asked since goes with its brief. */
+export const HELD: Partial<Since> = {
+  liked: ['Oak knuckle', 'Rope on planks'],
+  refused: [
+    { name: 'Chain on cleat', why: 'ugly' },
+    { name: 'Crate drop', why: 'tiring' },
+  ],
+  wishes: ['softer, as if the wood is wet'],
+}

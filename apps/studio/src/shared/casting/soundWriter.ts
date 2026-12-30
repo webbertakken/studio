@@ -123,6 +123,12 @@ const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
       'First write the thing that is heard, in the words of the brief, on one line. Begin with THING:',
       `Then write ${FIRST_IDEAS} ideas for its recording:`,
       ...WAYS.map((way, index) => `${index + 1}: ${way}`),
+      'When the brief has one thing after another, the THING is all of it, and every idea has all of it.',
+      ...(brief.liked.length + brief.refused.length === 0
+        ? []
+        : [
+            'The names of what he has or turned down are only names: none of them stands in a prompt.',
+          ]),
       "When the moment is only on the screen, as a press or a purchase, think of a small real thing of the game's world.",
       'name: one to three words, what a person would call the sound, such as "Knot on wood". No two alike.',
       ...howAPromptReads(brief),
@@ -154,7 +160,7 @@ const rewriting = (
     'These ideas were recorded, and a listener heard them:',
     ...Writing.toldOf(heard),
     '',
-    'Write each of them anew: one whole prompt that keeps what is right and repairs what is not heard.',
+    'Write each of them anew: one whole prompt that keeps what is right and repairs what is not so yet.',
     'It is no longer than it was. Change the thing, its material or how it is moved, never only the adjectives.',
     'name: one to three words, what a person would call the sound now.',
     ...howAPromptReads(brief),

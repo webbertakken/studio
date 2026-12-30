@@ -32,7 +32,7 @@ export type Listening = {
 /** An idea that was heard, and what became of it: what the writer gets back. */
 export type HeardIdea = SoundIdea & {
   readonly id: string
-  /** The questions its takes meet, and those they do not. */
+  /** The questions its takes meet, and those they do not, each with the answer that is wanted. */
   readonly keep: readonly string[]
   readonly repair: readonly string[]
   /** What the judge would change. */
@@ -107,6 +107,9 @@ const wanting = (wants: JudgeQuestion['wants'], asks: readonly string[]): readon
 const ask = z.string().min(8).max(JudgeLimits.ask).endsWith('?')
 const caption = z.string().min(8).max(JudgeLimits.caption)
 
+/** So large a share of what was asked for is enough: one line that went wrong, or came twice, is no reason to ask anew. */
+const ENOUGH = 0.75
+
 /**
  * Reads `yes` questions that want yes and `no` that want no; `always` are asked besides, whatever the writer says. The
  * line behind `label` says what is wanted: the questions were made from it, and it is the caption as well.
@@ -134,7 +137,7 @@ const listening =
     const captions = labelled(lines, label)
       .map(unquoted)
       .filter((one) => caption.safeParse(one).success)
-    if (listen.length < yes || never.length < no || captions.length === 0)
+    if (listen.length < yes * ENOUGH || never.length < no || captions.length === 0)
       return Result.fail({
         message: `${listen.length} of ${yes} questions, ${never.length} of ${no}, ${captions.length === 0 ? 'and no' : 'and a'} line of what is wanted`,
       })
@@ -158,9 +161,6 @@ const readable = (answer: unknown, { prompt }: Wording): readonly Line[] =>
   ideaLines(linesOf(answer)).filter(
     (line) => name.safeParse(line.name).success && prompt.safeParse(line.prompt).success,
   )
-
-/** A casting begins with so large a share of the ideas it asked for: one that went wrong is no reason to ask anew. */
-const ENOUGH = 0.75
 
 /** Reads up to `count` ideas that are called apart. */
 const ideas =
@@ -212,8 +212,8 @@ const toldOf = (heard: readonly HeardIdea[]): readonly string[] =>
   heard.flatMap(({ id, name: called, prompt, keep, repair, notes }) => [
     '',
     `${id}: ${called}. "${prompt}"`,
-    ...(keep.length === 0 ? [] : [`What is right and must stay: ${keep.join(' ')}`]),
-    ...(repair.length === 0 ? [] : [`What is not heard yet: ${repair.join(' ')}`]),
+    ...(keep.length === 0 ? [] : [`What is so already and must stay so: ${keep.join(' ')}`]),
+    ...(repair.length === 0 ? [] : [`What must be so and is not yet: ${repair.join(' ')}`]),
     ...(notes.length === 0
       ? []
       : [`What the listener would change: ${notes.slice(0, NOTES_MOST).join(' ')}`]),
