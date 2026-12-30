@@ -1,25 +1,28 @@
 import { ArrowUp, Undo2 } from 'lucide-react'
 import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react'
 import type { Wish } from '../../../../shared/casting/steering'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { handsFree } from '../handsFree'
 import type { Asking } from './castingDesk'
 import { CastingWords } from './castingWords'
+import { SUBJECT_WORDS } from './subjectWords'
 
 /**
  * The one place to say what is wanted (docs/specs/010-audition/audition.md, Saying what is wanted): a line at rest; as
  * he types it says for what, and has the judge's own words ready.
  */
 
-export type Scope = 'ten' | 'one' | 'game'
-const SCOPES: Readonly<Record<Scope, string>> = {
-  ten: 'All ten',
-  one: 'This sound',
+export type Scope = 'all' | 'one' | 'game'
+const scopeWords = (subject: JudgeSubject): Readonly<Record<Scope, string>> => ({
+  all: SUBJECT_WORDS[subject].wishForAll,
+  one: `This ${SUBJECT_WORDS[subject].one}`,
   game: 'The whole game',
-}
+})
 const WORDS_MOST = 300
 const WORDS_LEAST = 2
 
 type Props = {
+  readonly subject: JudgeSubject
   readonly field: RefObject<HTMLInputElement | null>
   /** What was typed so far: it stays while something else stands in the place of this form. */
   readonly text: string
@@ -37,16 +40,18 @@ type Props = {
 }
 
 export const WishForm = (props: Props) => {
-  const { field, text, onText, ready, hand, isRunning, hasJudge, asking, onWish, onGame } = props
-  const [asked, setScope] = useState<Scope>('ten')
+  const { subject, field, text, onText, ready, hand } = props
+  const { isRunning, hasJudge, asking, onWish, onGame } = props
+  const { wish: example, anew } = SUBJECT_WORDS[subject]
+  const [asked, setScope] = useState<Scope>('all')
   const form = useRef<HTMLFormElement>(null)
   /** Where the focus was before he came here; Escape gives it back. */
   const cameFrom = useRef<HTMLElement>(null)
   const [isUsed, setUsed] = useState(false)
-  const scope = asked === 'one' && hand === null ? 'ten' : asked
+  const scope = asked === 'one' && hand === null ? 'all' : asked
   const words = text.trim()
   const isOpen = isUsed || words !== ''
-  const scopes: readonly Scope[] = hand === null ? ['ten', 'game'] : ['ten', 'one', 'game']
+  const scopes: readonly Scope[] = hand === null ? ['all', 'game'] : ['all', 'one', 'game']
 
   const send = async () => {
     if (words.length < WORDS_LEAST || asking !== null) return
@@ -104,7 +109,7 @@ export const WishForm = (props: Props) => {
           value={text}
           maxLength={WORDS_MOST}
           aria-label="Say what you want to hear instead"
-          placeholder="Say what you want: drier, less metal"
+          placeholder={`Say what you want: ${example}`}
           enterKeyHint="send"
           onKeyDown={onKeyDown}
           onChange={(event) => onText(event.target.value)}
@@ -124,7 +129,7 @@ export const WishForm = (props: Props) => {
               'See what it means'
             ) : (
               <>
-                Ten new ones <small>{CastingWords.costOf(1, hasJudge).takes}</small>
+                {anew} <small>{CastingWords.costOf(subject, 1, hasJudge).takes}</small>
               </>
             )}
           </button>
@@ -141,7 +146,7 @@ export const WishForm = (props: Props) => {
                 checked={scope === one}
                 onChange={() => setScope(one)}
               />
-              {SCOPES[one]}
+              {scopeWords(subject)[one]}
             </label>
           ))}
         </fieldset>
@@ -177,6 +182,7 @@ export const WishForm = (props: Props) => {
 }
 
 type StandingProps = {
+  readonly subject: JudgeSubject
   readonly wishes: readonly Wish[]
   readonly mayChoose: boolean
   readonly hasJudge: boolean
@@ -187,6 +193,7 @@ type StandingProps = {
 
 /** What was asked for and still holds, each with a way back. */
 export const StandingWishes = ({
+  subject,
   wishes,
   mayChoose,
   hasJudge,
@@ -222,10 +229,10 @@ export const StandingWishes = ({
       <p className="wish-behind">
         {wishes.length === 0
           ? 'What these were cast with was taken back.'
-          : 'These sounds were cast before you asked.'}{' '}
+          : `These ${SUBJECT_WORDS[subject].one}s were cast before you asked.`}{' '}
         <button type="button" className="cast-link" {...handsFree} onClick={onCast}>
-          Cast ten new ones{hasJudge ? '' : ', judged by nobody'},{' '}
-          {CastingWords.costOf(1, hasJudge).takes}
+          {SUBJECT_WORDS[subject].castAnew}
+          {hasJudge ? '' : ', judged by nobody'}, {CastingWords.costOf(subject, 1, hasJudge).takes}
         </button>
       </p>
     )}

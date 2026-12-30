@@ -1,6 +1,7 @@
 import { ChevronDown, ListMusic } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Moment } from '../../../../shared/audition/cueSheet'
+import { SoundPrompt } from '../../../../shared/audition/soundPrompt'
 import { handsFree } from '../handsFree'
 import { MomentWords } from '../momentWords'
 import { Asking, MoreSounds } from '../MoreSounds'
@@ -42,6 +43,7 @@ export const Steer = ({ face }: { readonly face: Face }) => {
   return (
     <div className="cast-steer">
       <StandingWishes
+        subject="sound"
         hasJudge={face.hasJudge}
         wishes={wishes}
         mayChoose={face.mayChoose}
@@ -49,6 +51,7 @@ export const Steer = ({ face }: { readonly face: Face }) => {
         onCast={isBehind && asking === null ? cast : null}
       />
       <WishForm
+        subject="sound"
         field={field}
         text={face.draft}
         onText={face.setDraft}
@@ -101,11 +104,14 @@ const Opened = ({ face }: { readonly face: Face }) => {
     return source === null ? null : (
       <WordsPanel
         key={source.file}
-        sound={source}
+        subject="sound"
+        take={source}
+        bare={SoundPrompt.bare}
+        makes={{ what: 'Ten from the new words', takes: 'about 1 min' }}
         mayChoose={mayChoose}
         isAsking={asking !== null || maker.get().asking !== null}
         onChange={face.changeWords}
-        onTen={(prompt) => {
+        onMake={(prompt) => {
           face.tenOfWords(prompt)
           openPanel.close()
         }}
@@ -131,6 +137,7 @@ const Opened = ({ face }: { readonly face: Face }) => {
     )
   return 'words' in opened ? (
     <GameWish
+      subject="sound"
       words={opened.words}
       open={face.open.length}
       hasJudge={face.hasJudge}
@@ -153,6 +160,7 @@ const Casting = ({ face, moment, isNarrow }: SideProps) => {
   if (isRead && !state.isThrough && !isNarrow) return null
   return (
     <CastingFace
+      subject="sound"
       line={line}
       before={desk.thirty().length}
       lacks={moment.waits}
@@ -336,7 +344,7 @@ export const FilmFace = ({ face, moment, film, known, isNarrow, learn }: Props) 
   return (
     <section className="film-face" aria-label={moment.name} data-alone={isAlone || undefined}>
       <output className="visually-hidden">
-        {moment.name}: {CastingWords.newsOf(face.line, desk.thirty().length)}
+        {moment.name}: {CastingWords.newsOf('sound', face.line, desk.thirty().length)}
       </output>
       <TitleRow face={face} moment={moment} />
       <div className="face-film">{film}</div>

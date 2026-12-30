@@ -1,7 +1,9 @@
 import type { ApiResult } from '../../../../client/api'
 import type { SoundIdea } from '../../../../shared/audition/auditionApi'
 import type { CastingLine, CastTake, WholeCasting } from '../../../../shared/casting/castingApi'
+import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
 import type { Refusal, RefusedFor, Wish } from '../../../../shared/casting/steering'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import type { CastingCalls } from './castingClient'
 import { CastingWords } from './castingWords'
 
@@ -29,7 +31,7 @@ export type CastingState = {
   /** The takes that were left out and brought back, by moment. */
   readonly back: ByMoment<readonly string[]>
   readonly asking: Asking | null
-  /** Whether anybody judges the sounds of a casting that begins now. */
+  /** Whether anybody judges what a casting makes that begins now. */
   readonly hasJudge: boolean
   /** The studio does not answer: what runs goes on there, and the page looks again by itself. */
   readonly isCut: boolean
@@ -55,8 +57,6 @@ const LOOK_MS = { here: 1000, elsewhere: 3000, most: 15_000 } as const
 /** Every so many looks one goes to a moment that is not on the screen. */
 const ELSEWHERE_EVERY = 4
 
-const isOfSounds = ({ subject }: Pick<Wish, 'subject'>): boolean => subject === 'sound'
-
 const isRunning = (line: CastingLine): boolean => !CastingWords.isOver(line)
 
 const without = <Value>(all: ByMoment<Value>, key: string): ByMoment<Value> =>
@@ -66,6 +66,8 @@ export type CastingDesk = ReturnType<typeof createCastingDesk>
 
 export const createCastingDesk = (
   first: {
+    /** Of the sounds or of the songs: the page of the one knows nothing of the other. */
+    readonly subject: JudgeSubject
     readonly moment: string
     readonly lines: readonly CastingLine[]
     readonly hasJudge: boolean
@@ -73,6 +75,8 @@ export const createCastingDesk = (
   world: CastingDeskWorld,
 ) => {
   const { calls } = world
+  const { subject } = first
+  const isOfThese = (one: Pick<Wish, 'subject'>): boolean => one.subject === subject
   let state: CastingState = {
     moment: first.moment,
     newest: Object.fromEntries(first.lines.map((line) => [line.moment, line])),
@@ -188,15 +192,15 @@ export const createCastingDesk = (
     )
     set({
       earlier: { ...state.earlier, [moment]: earlier },
-      hasJudge: answer.value.judges.sound,
+      hasJudge: answer.value.judges[subject],
     })
   }
 
   const steering = async (): Promise<void> => {
     const [wishes, refusals] = await Promise.all([calls.wishes(), calls.refusals()])
     set({
-      ...(wishes.ok ? { wishes: wishes.value.items.filter(isOfSounds) } : {}),
-      ...(refusals.ok ? { refusals: refusals.value.items.filter(isOfSounds) } : {}),
+      ...(wishes.ok ? { wishes: wishes.value.items.filter(isOfThese) } : {}),
+      ...(refusals.ok ? { refusals: refusals.value.items.filter(isOfThese) } : {}),
     })
   }
 
@@ -204,8 +208,8 @@ export const createCastingDesk = (
   const begunLine = (id: string, moment: string): CastingLine => ({
     id,
     moment,
-    subject: 'sound',
-    inFront: 10,
+    subject,
+    inFront: CASTING_PLANS[subject].inFront,
     state: 'writing',
     says: 'Writing what to listen for',
     waits: null,
@@ -213,7 +217,7 @@ export const createCastingDesk = (
     wishes: state.wishes
       .filter((one) => one.moment === null || one.moment === moment)
       .map(({ words }) => words),
-    secondsLeft: CastingWords.secondsWhole,
+    secondsLeft: CastingWords.secondsWhole(subject),
     made: 0,
     good: null,
     shortlist: [],
@@ -271,8 +275,7 @@ export const createCastingDesk = (
     const before = state.refusals
     const others = before.filter((one) => one.moment !== moment || one.file !== file)
     set({
-      refusals:
-        why === undefined ? others : [...others, { moment, file, name, why, subject: 'sound' }],
+      refusals: why === undefined ? others : [...others, { moment, file, name, why, subject }],
     })
     const answer =
       why === undefined ? await calls.forgive(moment, file) : await calls.refuse(moment, file, why)

@@ -26,7 +26,7 @@ const loadGame = async (id: string, page: Tab) => {
   // Asked together, as the page draws both at once.
   const [answer, castings] = await Promise.all([
     auditionClient.open(id),
-    page === 'sounds' ? auditionClient.castings(id).newest() : null,
+    page === 'sounds' ? auditionClient.castings(id, 'sound').newest() : null,
   ])
   if (!answer.ok) throw answer.status === 404 ? notFound() : new Error(answer.error.error)
   if (castings?.ok === false) throw new Error(castings.error.error)

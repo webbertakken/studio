@@ -211,6 +211,7 @@ export const SoundsPage = (props: Props) => {
       />
       <div className="app-body way-desk">
         <MomentSum
+          subject="sound"
           place={desk.moments.indexOf(moment) + 1}
           standings={desk.moments.map((one) => face.standing(one.id))}
           uncast={face.uncast.length}

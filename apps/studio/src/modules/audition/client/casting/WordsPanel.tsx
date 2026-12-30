@@ -1,21 +1,27 @@
 import { RotateCcw } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
 import type { SoundIdea } from '../../../../shared/audition/auditionApi'
-import { SoundPrompt } from '../../../../shared/audition/soundPrompt'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { handsFree } from '../handsFree'
 import { Panel } from './Panel'
+import { SUBJECT_WORDS } from './subjectWords'
 import { WordChanges } from './wordChanges'
 
-/** What a sound was asked for with, and those words changed: by hand or by a wish, old and new side by side. */
+/** What a sound or a song was asked for with, and those words changed: by hand or by a wish, old and new side by side. */
 
 type Props = {
-  readonly sound: SoundIdea
+  readonly subject: JudgeSubject
+  readonly take: SoundIdea
+  /** The words as a person reads them, without what is always asked for. */
+  readonly bare: (prompt: string) => string
+  /** What is made of new words, and how long that takes. */
+  readonly makes: { readonly what: string; readonly takes: string }
   readonly mayChoose: boolean
-  /** The words model is asked, or ten are asked for. */
+  /** The words model is asked, or what is made of them. */
   readonly isAsking: boolean
   /** Changes words by a wish; null when that failed, which the page says. */
   readonly onChange: (from: SoundIdea, wish: string) => Promise<string | null>
-  readonly onTen: (prompt: string) => void
+  readonly onMake: (prompt: string) => void
   readonly onClose: () => void
 }
 
@@ -36,8 +42,9 @@ const Pieces = ({
   </p>
 )
 
-export const WordsPanel = ({ sound, mayChoose, isAsking, onChange, onTen, onClose }: Props) => {
-  const before = SoundPrompt.bare(sound.prompt)
+export const WordsPanel = (props: Props) => {
+  const { subject, take, bare, makes, mayChoose, isAsking, onChange, onMake, onClose } = props
+  const before = bare(take.prompt)
   const [after, setAfter] = useState(before)
   const [wish, setWish] = useState('')
   const id = useId()
@@ -46,20 +53,20 @@ export const WordsPanel = ({ sound, mayChoose, isAsking, onChange, onTen, onClos
   const change = async (event: FormEvent) => {
     event.preventDefault()
     if (wish.trim().length < 2 || isAsking) return
-    const changed = await onChange({ name: sound.name, prompt: after }, wish.trim())
+    const changed = await onChange({ name: take.name, prompt: after }, wish.trim())
     if (changed === null) return
-    setAfter(SoundPrompt.bare(changed))
+    setAfter(bare(changed))
     setWish('')
   }
 
   if (!mayChoose)
     return (
-      <Panel title={`The words of “${sound.name}”`} onClose={onClose}>
+      <Panel title={`The words of “${take.name}”`} onClose={onClose}>
         <p className="words-text">{before}</p>
       </Panel>
     )
   return (
-    <Panel title={`The words of “${sound.name}”`} onClose={onClose}>
+    <Panel title={`The words of “${take.name}”`} onClose={onClose}>
       <form className="words-ask" onSubmit={(event) => void change(event)}>
         <label htmlFor={`${id}-wish`}>Change them by asking</label>
         <input
@@ -67,7 +74,7 @@ export const WordsPanel = ({ sound, mayChoose, isAsking, onChange, onTen, onClos
           type="text"
           value={wish}
           maxLength={300}
-          placeholder="make it wood, not glass"
+          placeholder={SUBJECT_WORDS[subject].otherWords}
           onChange={(event) => setWish(event.target.value)}
         />
         <button type="submit" className="cast-button" disabled={wish.trim().length < 2 || isAsking}>
@@ -115,9 +122,9 @@ export const WordsPanel = ({ sound, mayChoose, isAsking, onChange, onTen, onClos
           data-primary
           disabled={isSame || isAsking || after.trim() === ''}
           {...handsFree}
-          onClick={() => onTen(after.trim())}
+          onClick={() => onMake(after.trim())}
         >
-          Ten from the new words <small>about 1 min</small>
+          {makes.what} <small>{makes.takes}</small>
         </button>
       </footer>
     </Panel>

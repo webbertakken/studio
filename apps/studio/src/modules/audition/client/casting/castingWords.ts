@@ -2,6 +2,8 @@ import { type CastingLine, CastingWords as Work } from '../../../../shared/casti
 import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
 import { CastingVerdict } from '../../../../shared/casting/castingVerdict'
 import { CastingWork } from '../../../../shared/casting/castingWork'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
+import { SUBJECT_WORDS } from './subjectWords'
 
 /** What the page says of castings, in plain words (docs/specs/010-audition/audition.md, A casting on the page). */
 
@@ -24,46 +26,59 @@ const about = (seconds: number): string => {
 const count = (many: number, one: string): string => `${many} ${one}${many === 1 ? '' : 's'}`
 
 /** About how long a whole casting takes that has not begun, in seconds. */
-const SECONDS_WHOLE =
+const secondsWhole = (subject: JudgeSubject): number =>
   Work.secondsLeft({
-    subject: 'sound',
+    subject,
     state: 'writing',
     work: CastingWork.none,
     result: CastingVerdict.none,
     why: null,
   }) ?? 0
 
-const { ideas: IDEAS, tries: TRIES, goOnEach, seconds: SECONDS } = CASTING_PLANS.sound
-const FIRST_PASS = IDEAS * (TRIES[0] ?? 0)
-/** The sounds of its first and its second pass; most castings have no third. */
-const SOUNDS = FIRST_PASS + 2 * goOnEach * (TRIES[1] ?? 0)
+/** How many a casting makes in its first pass, and in all; a third pass counts where every casting has one. */
+const madeOf = (subject: JudgeSubject): { readonly first: number; readonly all: number } => {
+  const { ideas, tries, goOnEach, isWhole } = CASTING_PLANS[subject]
+  const [first = 0, ...later] = tries
+  const usual = isWhole ? later : later.slice(0, 1)
+  return {
+    first: ideas * first,
+    all: ideas * first + usual.reduce((sum, each) => sum + 2 * goOnEach * each, 0),
+  }
+}
 
 /**
  * What casting so many moments costs: one after the other, as one machine makes them. Without a judge a casting ends
  * after its first pass, as nobody says what to make of it.
  */
 const costOf = (
+  subject: JudgeSubject,
   moments: number,
   hasJudge = true,
-): { readonly sounds: number; readonly takes: string } => ({
-  sounds: moments * (hasJudge ? SOUNDS : FIRST_PASS),
-  takes: about(moments * (hasJudge ? SECONDS_WHOLE : SECONDS.writing + FIRST_PASS * SECONDS.take)),
-})
+): { readonly made: string; readonly takes: string } => {
+  const { first, all } = madeOf(subject)
+  const { writing, take } = CASTING_PLANS[subject].seconds
+  const made = moments * (hasJudge ? all : first)
+  return {
+    made: `${made.toLocaleString('en')} ${SUBJECT_WORDS[subject].one}s`,
+    takes: about(moments * (hasJudge ? secondsWhole(subject) : writing + first * take)),
+  }
+}
 
 const isOver = ({ state }: Pick<CastingLine, 'state'>): boolean =>
   state === 'done' || state === 'stopped' || state === 'failed'
 
-/** What came of a casting that did not simply find ten, and what a person may make of it. */
+/** What came of a casting that did not simply find all it shows, and what a person may make of it. */
 export type Outcome = {
   readonly kind: 'fewer' | 'none' | 'unjudged' | 'stopped' | 'failed'
   readonly title: string
   readonly says: string
 }
 
-/** null while it runs, and when ten good ones stand there. */
+/** null while it runs, and when as many good ones stand there as it shows. */
 const outcomeOf = (line: CastingLine): Outcome | null => {
   if (!isOver(line)) return null
-  const { state, why, shortlist, made, good } = line
+  const { subject, state, why, shortlist, made, good } = line
+  const { one, all } = SUBJECT_WORDS[subject]
   const found = shortlist.length
   if (state === 'failed') return { kind: 'failed', title: 'This casting failed', says: why ?? '' }
   if (state === 'stopped')
@@ -82,30 +97,29 @@ const outcomeOf = (line: CastingLine): Outcome | null => {
     return {
       kind: 'none',
       title: 'None was good enough',
-      says: `The judge heard ${count(made, 'sound')}. Say what you want in other words, or hear what was left out.`,
+      says: `The judge heard ${count(made, one)}. Say what you want in other words, or hear what was left out.`,
     }
-  if (found < 10)
+  if (found < CASTING_PLANS[subject].shortlist)
     return {
       kind: 'fewer',
-      title: `${count(found, 'sound')} fitted, not ten`,
+      title: `${count(found, one)} fitted, not ${all}`,
       says: `The judge heard ${made}. The others fit less, or are too like these.`,
     }
   return null
 }
 
 /** What a screen reader is told as it changes: where a casting stands, never each sound that is made. */
-const newsOf = (line: CastingLine | null, before: number): string => {
-  if (line === null)
-    return before === 0 ? 'nothing to hear yet' : `${count(before, 'sound')} to hear`
-  const found =
-    line.shortlist.length === 0 ? '' : `, ${count(line.shortlist.length, 'sound')} to hear`
+const newsOf = (subject: JudgeSubject, line: CastingLine | null, before: number): string => {
+  const { one } = SUBJECT_WORDS[subject]
+  if (line === null) return before === 0 ? 'nothing to hear yet' : `${count(before, one)} to hear`
+  const found = line.shortlist.length === 0 ? '' : `, ${count(line.shortlist.length, one)} to hear`
   if (!isOver(line)) return `${line.waits ?? 'being cast'}${found}`
   return `${outcomeOf(line)?.title ?? 'cast'}${found}`
 }
 
 export const CastingWords = {
   newsOf,
-  secondsWhole: SECONDS_WHOLE,
+  secondsWhole,
   about,
   count,
   costOf,
