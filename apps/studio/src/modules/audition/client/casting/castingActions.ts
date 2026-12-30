@@ -55,7 +55,7 @@ export const castingActionsOf = (desks: Desks, maker: SoundMaker) => {
       const begun = await casting.castAll(uncast)
       if (begun !== null)
         desk.say(
-          `${CastingWords.count(begun, 'moment')} being cast, ${CastingWords.costOf(uncast.length).takes}. It goes on without this page.`,
+          `${CastingWords.count(begun, 'moment')} being cast, ${CastingWords.costOf('sound', uncast.length).takes}. It goes on without this page.`,
         )
     },
     lookWhole: async (): Promise<boolean> => {

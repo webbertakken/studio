@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ApiResult } from '../../../../client/api'
 import type { CastingLine } from '../../../../shared/casting/castingApi'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { castingCallsOf } from './castingCalls.fixture'
 import type { CastingCalls } from './castingClient'
 import { createCastingDesk } from './castingDesk'
@@ -20,7 +21,11 @@ const settle = async () => {
   for (let turn = 0; turn < 12; turn += 1) await Promise.resolve()
 }
 
-const deskWith = (lines: readonly CastingLine[], change: Partial<CastingCalls> = {}) => {
+const deskWith = (
+  lines: readonly CastingLine[],
+  change: Partial<CastingCalls> = {},
+  subject: JudgeSubject = 'sound',
+) => {
   let count = 0
   const calls = castingCallsOf(lines, change)
   const waits: { readonly after: number; readonly run: () => void }[] = []
@@ -28,7 +33,7 @@ const deskWith = (lines: readonly CastingLine[], change: Partial<CastingCalls> =
   const say = vi.fn()
   const page = { isSeen: true, told: () => {} }
   const desk = createCastingDesk(
-    { moment: 'boat.docks', lines, hasJudge: true },
+    { subject, moment: 'boat.docks', lines, hasJudge: true },
     {
       calls,
       say,
@@ -61,6 +66,48 @@ const deskWith = (lines: readonly CastingLine[], change: Partial<CastingCalls> =
   }
   return { desk, calls, waits, steps, say, page, pass }
 }
+
+describe('the songs of a game', () => {
+  it('are cast and steered by themselves: what is said of its sounds is not heard here', async () => {
+    const wish = { id: 'w', moment: null, madeAt: '2026-12-30T01:00:00.000Z' }
+    const refusal = { moment: 'harbour', file: fileOf(1), name: 'Low Tide', why: null }
+    const { desk } = deskWith(
+      [],
+      {
+        wishes: async () =>
+          ok({
+            items: [
+              { ...wish, words: 'less metal', subject: 'sound' },
+              { ...wish, words: 'no drums', subject: 'music' },
+            ],
+            nextCursor: null,
+          }),
+        refusals: async () =>
+          ok({
+            items: [
+              { ...refusal, subject: 'sound' },
+              { ...refusal, file: fileOf(2), subject: 'music' },
+            ],
+            nextCursor: null,
+          }),
+      },
+      'music',
+    )
+    desk.start()
+    await settle()
+
+    await desk.cast('harbour')
+
+    expect(desk.get().wishes.map(({ words }) => words)).toEqual(['no drums'])
+    expect(desk.refusalOf('harbour', fileOf(1))).toBeNull()
+    expect(desk.refusalOf('harbour', fileOf(2))).not.toBeNull()
+    expect(desk.get().newest.harbour).toMatchObject({
+      subject: 'music',
+      inFront: 5,
+      wishes: ['no drums'],
+    })
+  })
+})
 
 describe('looking at what runs', () => {
   it('asks for one progress at a time, each second for the moment on the screen', async () => {

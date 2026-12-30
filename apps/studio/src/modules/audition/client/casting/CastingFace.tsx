@@ -1,9 +1,11 @@
 import { CircleAlert, Hourglass, Sparkles, Square, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { CastingLine } from '../../../../shared/casting/castingApi'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { handsFree } from '../handsFree'
 import type { Asking } from './castingDesk'
 import { CastingWords } from './castingWords'
+import { SUBJECT_WORDS } from './subjectWords'
 
 /** Where the casting of a moment stands, and what can be done about it (audition.md, A casting on the page). */
 
@@ -27,10 +29,10 @@ const Block = ({ kind, icon, title, says, children }: BlockProps) => (
 )
 
 /** How much of a casting is behind it, 0 to 1. */
-const partOf = ({ secondsLeft }: CastingLine): number =>
+const partOf = ({ subject, secondsLeft }: CastingLine): number =>
   secondsLeft === null
     ? 0
-    : Math.min(1, Math.max(0.02, 1 - secondsLeft / CastingWords.secondsWhole))
+    : Math.min(1, Math.max(0.02, 1 - secondsLeft / CastingWords.secondsWhole(subject)))
 
 type RunningProps = {
   readonly line: CastingLine
@@ -47,7 +49,7 @@ const Running = ({ line, mayChoose, asking, isCut, onStop }: RunningProps) => {
   const good =
     found === 0
       ? 'The first good ones stand here as soon as they are heard.'
-      : `${CastingWords.count(found, 'sound')} to hear already.`
+      : `${CastingWords.count(found, SUBJECT_WORDS[line.subject].one)} to hear already.`
   return (
     <>
       <span className="cast-line" aria-hidden>
@@ -85,8 +87,9 @@ const Running = ({ line, mayChoose, asking, isCut, onStop }: RunningProps) => {
 }
 
 type Props = Omit<RunningProps, 'line'> & {
+  readonly subject: JudgeSubject
   readonly line: CastingLine | null
-  /** How many sounds the moment has from before any casting. */
+  /** How many the moment has from before any casting. */
   readonly before: number
   /** What the game still lacks to play the moment at all. */
   readonly lacks: string | undefined
@@ -96,8 +99,9 @@ type Props = Omit<RunningProps, 'line'> & {
 }
 
 export const CastingFace = (props: Props) => {
-  const { line, mayChoose, asking, before, lacks, hasJudge, onCast, onLeftOut } = props
-  const cost = CastingWords.costOf(1, hasJudge)
+  const { subject, line, mayChoose, asking, before, lacks, hasJudge, onCast, onLeftOut } = props
+  const cost = CastingWords.costOf(subject, 1, hasJudge)
+  const { one, at, all, shows } = SUBJECT_WORDS[subject]
   const cast = (words: string) =>
     mayChoose ? (
       <button
@@ -117,14 +121,14 @@ export const CastingFace = (props: Props) => {
       <Block
         kind="offer"
         icon={null}
-        title={before > 0 ? 'This moment was never cast' : 'No sounds here yet'}
+        title={before > 0 ? `This ${at} was never cast` : `No ${one}s here yet`}
         says={`${lacks === undefined ? '' : `The game waits for: ${lacks}. `}${
           hasJudge
-            ? `A casting makes ${cost.sounds} sounds, has them listened to, and shows the ten that fit best and differ.`
-            : `The studio has no judge for sounds yet: a casting makes ${cost.sounds} sounds and shows the first ten that can be used, judged by nobody.`
+            ? `A casting makes ${cost.made}, has them listened to, and shows ${shows}.`
+            : `The studio has no judge for ${one}s yet: a casting makes ${cost.made} and shows the first ${all} that can be used, judged by nobody.`
         }`}
       >
-        {cast('Cast this moment')}
+        {cast(`Cast this ${at}`)}
       </Block>
     )
   if (!CastingWords.isOver(line)) return <Running {...props} line={line} />

@@ -11,6 +11,7 @@ import { type Board, createSoundsDesk, type DeskWorld, type SoundsDesk } from '.
 import { type CastingDesk, createCastingDesk } from './castingDesk'
 import { CastingWords } from './castingWords'
 import { createMoreHearings, type MoreHearings } from './moreHearings'
+import { SeenPage } from './seenPage'
 import { TheTen } from './theTen'
 
 /** Joins the castings of a game to its sounds: what they found can be heard, kept and turned down like any other. */
@@ -61,35 +62,28 @@ const keptHearings = (key: string) => {
   }
 }
 
-const isSeen = () => document.visibilityState === 'visible'
-
 const openDesks = (
   game: OpenGame,
-  first: Parameters<typeof createCastingDesk>[0],
+  first: Omit<Parameters<typeof createCastingDesk>[0], 'subject'>,
   client: AuditionClient,
   world: Omit<DeskWorld, 'board'>,
 ): Desks => {
-  const calls = client.castings(game.game.id)
+  const calls = client.castings(game.game.id, 'sound')
   let thirtyAt: string | null = null
   const seen = new WeakSet<CastingLine>()
-  const casting: CastingDesk = createCastingDesk(first, {
-    calls,
-    say: (notice) => desk.say(notice),
-    did: (at, back) => desk.did(at, back),
-    nameOf: (id) => desk.moments.find((one) => one.id === id)?.name ?? id,
-    now: () => performance.now(),
-    clock: () => new Date(),
-    after,
-    isSeen,
-    onSeen: (told) => {
-      document.addEventListener('visibilitychange', told)
-      window.addEventListener('online', told)
-      return () => {
-        document.removeEventListener('visibilitychange', told)
-        window.removeEventListener('online', told)
-      }
+  const casting: CastingDesk = createCastingDesk(
+    { subject: 'sound', ...first },
+    {
+      calls,
+      say: (notice) => desk.say(notice),
+      did: (at, back) => desk.did(at, back),
+      nameOf: (id) => desk.moments.find((one) => one.id === id)?.name ?? id,
+      now: () => performance.now(),
+      clock: () => new Date(),
+      after,
+      ...SeenPage,
     },
-  })
+  )
   const desk: SoundsDesk = createSoundsDesk(game, first.moment, {
     ...world,
     board: (at) => boardOf(casting, at, at === thirtyAt),
@@ -108,7 +102,7 @@ const openDesks = (
     calls,
     kept: keptHearings(`audition.hearings.${game.game.id}`),
     after,
-    isSeen,
+    isSeen: SeenPage.isSeen,
   })
   return {
     desk,

@@ -5,7 +5,7 @@ import type { SoundMaker } from '../soundMaker'
 import { BACK_GROUP } from '../soundsDesk'
 import { castingActionsOf } from './castingActions'
 import { factsOf } from './momentFacts'
-import { REASONS } from './Notes'
+import { REASONS } from './Refuse'
 import type { Desks } from './useCasting'
 
 /**

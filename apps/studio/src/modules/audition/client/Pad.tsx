@@ -1,7 +1,7 @@
 import { Ban, Check, Plus, X } from 'lucide-react'
 import { memo } from 'react'
 import { REFUSED_FOR, type RefusedFor } from '../../../shared/casting/steering'
-import { FIT_WORDS, FitMark } from './casting/FitMark'
+import { FitMark, fitWordsOf } from './casting/FitMark'
 import type { Fit } from './casting/theTen'
 import { handsFree } from './handsFree'
 import { Outline } from './Outline'
@@ -41,7 +41,7 @@ const labelOf = ({ sound, isIn, isHeard, refused, fit }: Props): string =>
     isIn ? 'in the pool' : null,
     isHeard ? null : 'not heard yet',
     refusedWords(refused),
-    fit == null ? null : FIT_WORDS[fit].toLowerCase(),
+    fit == null ? null : fitWordsOf('sound')[fit].toLowerCase(),
   ]
     .filter((word) => word !== null)
     .join(', ')
