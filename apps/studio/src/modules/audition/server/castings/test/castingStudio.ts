@@ -1,14 +1,23 @@
 import { createHash } from 'node:crypto'
 import { Wav } from '../../../../../shared/audition/ear/wav'
-import { docks } from '../../../../../shared/audition/harbourLights.fixture'
+import {
+  docks,
+  harbour as harbourAtNight,
+} from '../../../../../shared/audition/harbourLights.fixture'
 import type {
   BegunCastings,
   CastingLine,
   WholeCasting,
 } from '../../../../../shared/casting/castingApi'
 import { castingWork, CastingWork } from '../../../../../shared/casting/castingWork'
-import type { AudioJudgeTask, HeardTake } from '../../../../../shared/types/audioJudge'
+import type {
+  AudioJudgeTask,
+  HeardTake,
+  JudgeSubject,
+  MeasuredTake,
+} from '../../../../../shared/types/audioJudge'
 import { heardTake, printOf } from '../../../../../shared/types/hearing.fixture'
+import type { WorkerMusicTaskPayload } from '../../../../../shared/types/music'
 import type { WorkerSoundTaskPayload } from '../../../../../shared/types/sound'
 import { OWNER_EMAIL, startStudioWorker } from '../../../../../test/worker/studioWorker'
 import { auditionOf } from '../../auditionGame.fixture'
@@ -30,7 +39,30 @@ const strike = (seed: number, seconds = 1) =>
       return 0.5 * Math.exp(-at / 0.04) * Math.sin(2 * Math.PI * (300 + (seed % 2_000)) * at)
     }),
   })
+/** An MP3 that no other words and no other seed give. */
+const song = ({ caption, seed }: WorkerMusicTaskPayload) =>
+  new Uint8Array([0xff, 0xfb, 0x90, 0x00, ...new TextEncoder().encode(`${seed} ${caption}`)])
 export const silence = () => Wav.write({ rate: RATE, samples: new Float32Array(RATE) })
+
+/** What a worker measures of a song that is as it should be: it ends as it began. */
+const measuredSong = (change: Partial<MeasuredTake> = {}): MeasuredTake => ({
+  seconds: 180,
+  loudness: -16,
+  peak: -0.5,
+  clipped: 0,
+  startsAt: 0,
+  endsUnder: 9,
+  highUnder: 30,
+  music: {
+    bpm: 84,
+    key: 'E minor',
+    loudest: -13,
+    softest: -20,
+    seam: 2,
+    shape: Array.from({ length: 200 }, (_, part) => part % 101),
+  },
+  ...change,
+})
 
 type Job = { readonly id: string; readonly kind: string; readonly task: string }
 
@@ -40,6 +72,8 @@ type Machine = {
   readonly sound?: (job: string, task: WorkerSoundTaskPayload) => Uint8Array<ArrayBuffer> | null
   /** How far a take meets the questions that want yes. */
   readonly fit?: (take: string) => number
+  /** What is measured of a song, where it is not as it should be; null from a machine that does not measure. */
+  readonly measured?: (take: string) => Partial<MeasuredTake> | null
 }
 
 const hub = {
@@ -50,7 +84,11 @@ const hub = {
 const hash = (text: string) =>
   [...new TextEncoder().encode(text)].reduce((sum, one) => (sum * 31 + one) % 100_003, 7)
 
-const answerTo = ({ questions, takes }: AudioJudgeTask, fit: (take: string) => number) => ({
+const answerTo = (
+  { subject, questions, takes }: AudioJudgeTask,
+  fit: (take: string) => number,
+  measured: NonNullable<Machine['measured']> = () => ({}),
+) => ({
   judge: 'harbour_judge',
   silence: Object.fromEntries(questions.map((one) => [one.id, 0])),
   takes: takes.map(({ id }): HeardTake => {
@@ -63,10 +101,14 @@ const answerTo = ({ questions, takes }: AudioJudgeTask, fit: (take: string) => n
       print: printOf((index) => Math.round(127 * Math.sin((index + 1) * (hash(id) + 1) * 12.9898))),
       heard: 'A knock on wood.',
       change: 'Make it drier.',
+      measured: subject === 'sound' ? null : songAs(measured(id)),
     }
   }),
   seconds: 3,
 })
+
+const songAs = (change: Partial<MeasuredTake> | null) =>
+  change === null ? null : measuredSong(change)
 
 export const castingStudio = async (overrides: Parameters<typeof startStudioWorker>[0] = {}) => {
   const studio = await startStudioWorker({ WORKER_CONNECTIONS: hub, ...overrides })
@@ -77,7 +119,7 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
   const call = (method: string, path: string, body: unknown) =>
     studio.request(`/api/v1/generation${path}`, { method, ...owner, body: JSON.stringify(body) })
 
-  const setJudge = async (isThere: boolean) => {
+  const setJudge = async (isThere: boolean, subject: JudgeSubject = 'sound') => {
     await db.prepare(`DELETE FROM studioModels WHERE id = ?`).bind(JUDGE).run()
     if (!isThere) return
     await call('POST', '/models', {
@@ -91,7 +133,10 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
       supportedFields: ['brief', 'questions', 'captions', 'takes', 'notes'],
       exposedFields: [],
     })
-    await call('PUT', '/model-roles/defaults/judge_sound', { modelId: JUDGE, reason: 'a test' })
+    await call('PUT', `/model-roles/defaults/judge_${subject}`, {
+      modelId: JUDGE,
+      reason: 'a test',
+    })
   }
 
   /** A game with these moments that have a sound. */
@@ -104,6 +149,18 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
       key,
       push: (change: object) => audition.push(key, change),
       moment: (id: string) => ({ ...docks, id, narration: undefined }),
+    }
+  }
+
+  /** A game with these places that have music. */
+  const musicGame = async (places: readonly string[] = ['harbour']) => {
+    const { game: added, key } = await audition.add(owner.cookie)
+    const sheetOf = (ids: readonly string[]) => ids.map((id) => ({ ...harbourAtNight, id }))
+    await audition.push(key, { moments: sheetOf(places) })
+    return {
+      id: added.id,
+      key,
+      push: (ids: readonly string[]) => audition.push(key, { moments: sheetOf(ids) }),
     }
   }
 
@@ -153,8 +210,14 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
   /** A machine does one job. */
   const doOnly = async (
     job: Job,
-    { sound = (_, task) => strike(task.seed ?? 0), fit = () => 0.9 }: Machine = {},
+    { sound = (_, task) => strike(task.seed ?? 0), fit = () => 0.9, measured }: Machine = {},
   ) => {
+    if (job.kind === 'music') {
+      const task = JSON.parse(job.task) as WorkerMusicTaskPayload
+      await bucket.put(`audition/music/${job.id}/latest.mp3`, song(task))
+      await setJob(job.id, { status: 'done', ext: 'mp3' })
+      return
+    }
     if (job.kind === 'sound') {
       const made = sound(job.id, JSON.parse(job.task) as WorkerSoundTaskPayload)
       if (made === null) await setJob(job.id, { status: 'failed', error: 'the model fell over' })
@@ -165,7 +228,7 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
     } else
       await setJob(job.id, {
         status: 'done',
-        result: answerTo(JSON.parse(job.task) as AudioJudgeTask, fit),
+        result: answerTo(JSON.parse(job.task) as AudioJudgeTask, fit, measured),
       })
   }
 
@@ -178,9 +241,9 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
   /** As if a pass had been at work for a while: every take of it but the last has come, or was turned away. */
   const hurry = async (id: string, { isSilent = false } = {}) => {
     const row = await db
-      .prepare('SELECT work FROM auditionCasting WHERE id = ?')
+      .prepare('SELECT subject, work FROM auditionCasting WHERE id = ?')
       .bind(id)
-      .first<{ work: string }>()
+      .first<{ subject: string; work: string }>()
     const work = castingWork.parse(JSON.parse(row?.work ?? '{}'))
     const pass = CastingWork.passOf(work)
     if (pass === null) throw new Error('it has no pass yet')
@@ -192,18 +255,22 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
       gated: isSilent ? come.length : 0,
     })
     const fileOf = (take: string) =>
-      `${createHash('sha256').update(`${id} ${take}`).digest('hex')}.wav`
+      `${createHash('sha256').update(`${id} ${take}`).digest('hex')}.${row?.subject === 'music' ? 'mp3' : 'wav'}`
     await db.batch([
       db
         .prepare("DELETE FROM graphicsJobs WHERE status = 'queued' AND id LIKE ?")
         .bind(`cast-${id}-%`),
       db
         .prepare(`INSERT OR IGNORE INTO auditionCastingTake (castingId, id, file, seconds, why)
-          SELECT ?1, value ->> 0, value ->> 1, 0.4, value ->> 2 FROM json_each(?2)`)
+          SELECT ?1, value ->> 0, value ->> 1, value ->> 3, value ->> 2 FROM json_each(?2)`)
         .bind(
           id,
           JSON.stringify(
-            come.map((take) => (isSilent ? [take, null, 'silent'] : [take, fileOf(take), null])),
+            come.map((take) =>
+              isSilent
+                ? [take, null, 'silent', null]
+                : [take, fileOf(take), null, row?.subject === 'music' ? 180 : 0.4],
+            ),
           ),
         ),
       db
@@ -267,6 +334,7 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
     audition,
     setJudge,
     game,
+    musicGame,
     answer,
     cast,
     whole,

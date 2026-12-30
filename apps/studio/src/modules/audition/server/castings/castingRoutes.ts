@@ -5,7 +5,7 @@ import type { CallerContext } from '../../../../server/caller'
 import { refuse } from '../../../../server/errors'
 import { defer } from '../../../../server/shared/defer'
 import { parseBody } from '../../../../server/shared/parseBody'
-import { askedCastings } from '../../../../shared/casting/castingApi'
+import { askedCastings, castingSubject } from '../../../../shared/casting/castingApi'
 import { opened } from '../openedGame'
 import { beginCastings } from './beginCastings'
 import { Castings } from './castings'
@@ -28,7 +28,13 @@ export const castingRoutes = new Hono<CallerContext>()
   })
   .get('/games/:game/castings', async (context) => {
     const { db, row } = await opened(context, 'listens')
-    const castings = await CastingStore.newest(db, row.id, context.req.query('moment') ?? null)
+    const subject = castingSubject.safeParse(context.req.query('subject') ?? 'sound')
+    if (!subject.success)
+      return refuse(400, 'bad_request', 'A casting is of a `sound` or of `music`')
+    const castings = await CastingStore.newest(db, row.id, {
+      momentId: context.req.query('moment') ?? null,
+      subject: subject.data,
+    })
     context.header('Cache-Control', 'private, no-store')
     return context.json({ items: castings.map(lineOf), nextCursor: null })
   })

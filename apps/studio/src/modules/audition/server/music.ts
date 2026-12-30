@@ -66,6 +66,20 @@ const read = async (db: Database, gameId: string) => {
   }
 }
 
+/** The files of the songs that are in at each of these places, in the order they play. */
+const pools = async (
+  db: Database,
+  gameId: string,
+  momentIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly string[]>> => {
+  const among = sql`${auditionMusic.momentId} IN (SELECT value FROM json_each(${JSON.stringify(momentIds)}))`
+  const rows = await db
+    .select()
+    .from(auditionMusic)
+    .where(and(eq(auditionMusic.gameId, gameId), among))
+  return new Map(rows.map((row) => [row.momentId, choiceOf(row).pool]))
+}
+
 /** Files a song for a place; the same bytes there again only bring what is said of them up to date. */
 const add = async (
   db: Database,
@@ -226,4 +240,4 @@ const carry = async (
   ]
 }
 
-export const Songs = { read, add, choose, settled, carry } as const
+export const Songs = { read, pools, add, choose, settled, carry } as const

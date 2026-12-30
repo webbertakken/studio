@@ -2,15 +2,13 @@ import { z } from 'zod'
 import type { SoundIdea } from '../audition/auditionApi'
 import type { CueSheet, Moment } from '../audition/cueSheet'
 import { SoundPrompt } from '../audition/soundPrompt'
-import { JudgeLimits } from '../types/audioJudge'
+import { BriefWords, NOTHING_SINCE, type Since, since } from './briefWords'
 
 /**
  * What the sounds of one moment are for, in words (docs/specs/010-audition/castings.md, The brief): made from the
  * sheet and from what a person said since, and kept with its casting as it was. A sheet that is pushed meanwhile
  * changes nothing of it.
  */
-
-const names = z.array(z.string())
 
 export const soundBrief = z.object({
   game: z.string(),
@@ -23,26 +21,15 @@ export const soundBrief = z.object({
   /** "8 times a night, 14 at most". */
   often: z.string().nullable(),
   /** What is heard close to it, and must be told apart from it by ear. */
-  family: names,
+  family: z.array(z.string()),
   cue: z.object({
     seconds: z.number(),
     strikesWithin: z.number().optional(),
     loop: z.boolean(),
   }),
-  /** What was asked since, the game's before the moment's, the newest last. */
-  wishes: names,
-  /** The names of what is in the pool. */
-  liked: names,
-  refused: z.array(z.object({ name: z.string(), why: z.string() })),
-  /** The idea the first ones begin at. */
-  from: z.object({ name: z.string(), prompt: z.string() }).nullable(),
+  ...since.shape,
 })
 export type SoundBrief = z.infer<typeof soundBrief>
-
-/** What a person said since the sheet was written. */
-export type Since = Pick<SoundBrief, 'wishes' | 'liked' | 'refused' | 'from'>
-
-const NOTHING_SINCE: Since = { wishes: [], liked: [], refused: [], from: null }
 
 const oftenOf = ({ sound }: Moment): string | null => {
   if (sound?.plays === undefined) return null
@@ -51,7 +38,7 @@ const oftenOf = ({ sound }: Moment): string | null => {
 }
 
 /** The brief of a moment with a sound; null for one without. */
-const of = (sheet: CueSheet, moment: Moment, since: Partial<Since> = {}): SoundBrief | null => {
+const of = (sheet: CueSheet, moment: Moment, said: Partial<Since> = {}): SoundBrief | null => {
   const { sound } = moment
   if (sound === undefined) return null
   const { seconds, strikesWithin, loop, family } = sound
@@ -71,7 +58,7 @@ const of = (sheet: CueSheet, moment: Moment, since: Partial<Since> = {}): SoundB
           ),
     cue: { seconds, loop, ...(strikesWithin === undefined ? {} : { strikesWithin }) },
     ...NOTHING_SINCE,
-    ...since,
+    ...said,
   }
 }
 
@@ -80,12 +67,7 @@ const lasts = ({ cue }: SoundBrief): string =>
     ? `It is held and comes round every ${cue.seconds} seconds.`
     : `It lasts ${cue.seconds} seconds at most and strikes at once.`
 
-const list = (before: string, items: readonly string[]): readonly string[] =>
-  items.length === 0 ? [] : [`${before}: ${items.join('; ')}.`]
-
-/** The longest the sheet's own words may be of each kind, so that the wishes always fit behind them. */
-const PART_MOST = 600
-const part = (words: string): string => words.slice(0, PART_MOST)
+const { part, list } = BriefWords
 
 const ofSheet = (brief: SoundBrief): readonly string[] => [
   `The game: ${brief.game}. ${part(brief.about)}`,
@@ -98,30 +80,9 @@ const ofSheet = (brief: SoundBrief): readonly string[] => [
   ...list('It must be told apart by ear from', brief.family.slice(0, 12)),
 ]
 
-/** So much of a hearing's brief is kept for what a person said since, however long the sheet is. */
-const SINCE_MOST = 1_600
-
-const ofPerson = (brief: SoundBrief): string => {
-  const said = [
-    ...list('He likes', brief.liked.slice(-12)),
-    ...list(
-      'He does not like',
-      brief.refused.slice(-12).map(({ name, why }) => `${name} (${why})`),
-    ),
-    ...(brief.wishes.length === 0
-      ? []
-      : ['What he asked since. It goes before all of the above, and the last goes first:']),
-    ...brief.wishes.map((wish) => `- ${wish}`),
-  ].join('\n')
-  return said.slice(-SINCE_MOST)
-}
-
 /** The brief as a judge and a writer read it. */
-const words = (brief: SoundBrief): string => {
-  const since = ofPerson(brief)
-  const room = JudgeLimits.brief - since.length - 1
-  return `${ofSheet(brief).join('\n').slice(0, room)}\n${since}`.trimEnd()
-}
+const words = (brief: SoundBrief): string =>
+  BriefWords.whole(ofSheet(brief), brief, { liked: list('He likes', brief.liked.slice(-12)) })
 
 /** The idea the first ones begin at, as a writer is told. */
 const beginsAt = ({ from }: SoundBrief): SoundIdea | null =>

@@ -2,19 +2,16 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Database } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
-import { AUDITION_FOLDER, type NewTake } from '../../../../shared/audition/auditionApi'
+import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
+import { CastingMatter } from '../../../../shared/casting/castingMatter'
+import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
 import { castingResult, CastingVerdict } from '../../../../shared/casting/castingVerdict'
-import {
-  type CastingState,
-  castingWork,
-  CastingWork,
-  ROOM,
-} from '../../../../shared/casting/castingWork'
-import { type SoundBrief, soundBrief } from '../../../../shared/casting/soundBrief'
+import { type CastingState, castingWork, CastingWork } from '../../../../shared/casting/castingWork'
 import { parseStored } from '../../../../shared/storedJson'
-import { SOUND_MODEL_ID } from '../../../../shared/types/sound'
-import { auditionSound, auditionTake } from '../schema'
+import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { auditionCasting, auditionCastingTake } from './schema'
+import { type ShelvedTake, shelfOf } from './shelves'
+import { storedHeard } from './storedHeard'
 
 /**
  * A casting in the database (docs/specs/010-audition/castings.md, Going on by itself). A step takes it, writes and lets
@@ -24,16 +21,15 @@ import { auditionCasting, auditionCastingTake } from './schema'
 type Row = typeof auditionCasting.$inferSelect
 type TakeRow = typeof auditionCastingTake.$inferInsert
 
-export type Casting = Omit<Row, 'brief' | 'work' | 'result'> & {
-  readonly brief: SoundBrief
+export type Casting = Omit<Row, 'subject' | 'brief' | 'work' | 'result'> & {
   readonly work: CastingWork
   readonly result: CastingResultOf
-}
+} & CastingMatter
 type CastingResultOf = ReturnType<typeof castingResult.parse>
 
 export const castingOf = (row: Row): Casting => ({
   ...row,
-  brief: soundBrief.parse(parseStored(row.brief)),
+  ...CastingMatter.read(row.subject, parseStored(row.brief)),
   work: castingWork.parse(parseStored(row.work)),
   result: castingResult.parse(parseStored(row.result)),
 })
@@ -45,15 +41,18 @@ const STEP_MS = 120_000
 const TAKEN_BY_OTHERS = sql`((SELECT coalesce(sum(inFlight), 0) FROM auditionCasting AS other
   WHERE other.subject = auditionCasting.subject AND other.inFlight > 0) - auditionCasting.inFlight)`
 
+/** How many jobs all castings of its subject may have in the queue. */
+const ROOM_OF_ALL = sql`CASE auditionCasting.subject WHEN 'music' THEN ${CASTING_PLANS.music.room.ofAll}
+  ELSE ${CASTING_PLANS.sound.room.ofAll} END`
+
 const isRunning = sql`endedAt IS NULL`
 
 export type NewCasting = {
   readonly id: string
   readonly gameId: string
   readonly momentId: string
-  readonly brief: SoundBrief
   readonly startedBy: string
-}
+} & CastingMatter
 
 /** Begins them all in this order, but for a moment that has one already; answers which began. */
 const begin = async (
@@ -64,11 +63,14 @@ const begin = async (
   const at = now.getTime()
   const [work, result] = [JSON.stringify(CastingWork.none), JSON.stringify(CastingVerdict.none)]
   // Every column, in the order of the table: an insert of a select names none.
-  const [first, ...rest] = castings.map(({ id, gameId, momentId, brief, startedBy }, index) =>
-    db.insert(auditionCasting).select(sql`SELECT ${id}, ${gameId}, ${momentId}, 'sound', 'writing',
+  const [first, ...rest] = castings.map(
+    ({ id, gameId, momentId, subject, brief, startedBy }, index) =>
+      db.insert(auditionCasting)
+        .select(sql`SELECT ${id}, ${gameId}, ${momentId}, ${subject}, 'writing',
         ${JSON.stringify(brief)}, ${work}, ${result}, NULL, NULL, 1, 0, 0, 0, 0, ${at}, 0, 1, ${startedBy}, ${at + index}, NULL
       WHERE NOT EXISTS (SELECT 1 FROM auditionCasting
-        WHERE gameId = ${gameId} AND momentId = ${momentId} AND endedAt IS NULL)`),
+        WHERE gameId = ${gameId} AND momentId = ${momentId} AND subject = ${subject}
+          AND endedAt IS NULL)`),
   )
   if (first === undefined) return new Set()
   const written = await db.batch([first, ...rest])
@@ -95,7 +97,7 @@ const take = async (db: Database, id: string, now: Date): Promise<Casting | null
         eq(auditionCasting.id, id),
         isRunning,
         sql`busyUntil <= ${at} AND wakeAt <= ${at}`,
-        sql`(wantsRoom = 0 OR ${TAKEN_BY_OTHERS} < ${ROOM.ofAll})`,
+        sql`(wantsRoom = 0 OR ${TAKEN_BY_OTHERS} < ${ROOM_OF_ALL})`,
       ),
     )
     .returning()
@@ -124,7 +126,7 @@ const reserve = async (
   const [row] = await db
     .update(auditionCasting)
     .set({
-      inFlight: sql`${kept} + max(0, min(${wanted}, ${ROOM.ofAll} - ${kept} - ${TAKEN_BY_OTHERS}))`,
+      inFlight: sql`${kept} + max(0, min(${wanted}, ${ROOM_OF_ALL} - ${kept} - ${TAKEN_BY_OTHERS}))`,
     })
     .where(
       and(
@@ -147,11 +149,15 @@ export type Kept = Pick<Casting, 'state' | 'work' | 'waits' | 'wantsRoom'> & {
   readonly takes?: readonly Omit<TakeRow, 'castingId'>[] | undefined
   /** What the judge said, by take. */
   readonly heard?: ReadonlyMap<string, string> | undefined
-  /** What is new on the shortlist, as the page of its game keeps a take. */
-  readonly listed?: readonly (Omit<NewTake, 'moment'> & { readonly file: string })[] | undefined
+  /** Why the gate turned takes away after they were heard, by take. */
+  readonly turnedAway?: ReadonlyMap<string, string> | undefined
+  /** What is new on the shortlist. */
+  readonly listed?: readonly ShelvedTake[] | undefined
   /** What is no longer on it. */
   readonly dropped?: readonly string[] | undefined
 }
+
+const whyOf = (why: string | undefined) => (why === undefined ? {} : { why })
 
 const isOver = (state: CastingState): boolean =>
   state === 'done' || state === 'stopped' || state === 'failed'
@@ -161,7 +167,8 @@ const isOver = (state: CastingState): boolean =>
  * before it: written twice they are the same, and of a casting that was stopped nobody lists them.
  */
 const keep = async (db: Database, casting: Casting, kept: Kept, now: Date): Promise<boolean> => {
-  const { id, gameId, momentId, startedBy } = casting
+  const { id } = casting
+  const shelf = shelfOf(casting.subject)
   const rows = (kept.takes ?? []).map((one) =>
     db
       .insert(auditionCastingTake)
@@ -171,26 +178,11 @@ const keep = async (db: Database, casting: Casting, kept: Kept, now: Date): Prom
   const heard = [...(kept.heard ?? [])].map(([heardTake, said]) =>
     db
       .update(auditionCastingTake)
-      .set({ heard: said })
+      .set({ heard: said, ...whyOf(kept.turnedAway?.get(heardTake)) })
       .where(and(eq(auditionCastingTake.castingId, id), eq(auditionCastingTake.id, heardTake))),
   )
-  const listed = (kept.listed ?? []).map((one) =>
-    db
-      .insert(auditionTake)
-      .values({ gameId, momentId, madeBy: startedBy, madeAt: now, ...one })
-      .onConflictDoNothing(),
-  )
-  const dropped = (kept.dropped ?? []).map((file) =>
-    db.delete(auditionTake).where(
-      and(
-        eq(auditionTake.gameId, gameId),
-        eq(auditionTake.momentId, momentId),
-        eq(auditionTake.file, file),
-        sql`NOT EXISTS (SELECT 1 FROM ${auditionSound} AS chosen WHERE chosen.gameId = ${gameId}
-          AND chosen.momentId = ${momentId} AND (instr(chosen.pool, ${file}) OR instr(chosen.more, ${file})))`,
-      ),
-    ),
-  )
+  const listed = shelf.put(db, casting, kept.listed ?? [], now)
+  const dropped = shelf.takeAway(db, casting, kept.dropped ?? [])
   const over = isOver(kept.state)
   const written = db
     .update(auditionCasting)
@@ -255,11 +247,11 @@ const end = async (
   return row === undefined ? null : castingOf(row)
 }
 
-/** The oldest that waits for a place, while the queue has one. */
-const nextInLine = async (db: Database): Promise<string | null> => {
+/** The oldest casting of `subject` that waits for a place, while the queue has one. */
+const nextInLine = async (db: Database, subject: JudgeSubject): Promise<string | null> => {
   const [row] = await db.all<{ id: string }>(sql`SELECT id FROM auditionCasting
-    WHERE wantsRoom = 1 AND subject = 'sound' AND (SELECT coalesce(sum(inFlight), 0) FROM auditionCasting
-      WHERE subject = 'sound' AND inFlight > 0) < ${ROOM.ofAll}
+    WHERE wantsRoom = 1 AND subject = ${subject} AND (SELECT coalesce(sum(inFlight), 0) FROM auditionCasting
+      WHERE subject = ${subject} AND inFlight > 0) < ${CASTING_PLANS[subject].room.ofAll}
     ORDER BY startedAt, id LIMIT 1`)
   return row?.id ?? null
 }
@@ -297,13 +289,13 @@ const read = async (db: Database, gameId: string, id: string): Promise<Casting |
 /** The longest list of castings of one moment. */
 const NEWEST_MOST = 20
 
-/** The castings of a moment, the newest first; or the newest of every moment of the game. */
+/** The castings of a moment, the newest first; or the newest of every moment of the game. Those of `subject` alone. */
 const newest = async (
   db: Database,
   gameId: string,
-  momentId: string | null,
+  { momentId, subject }: { readonly momentId: string | null; readonly subject: JudgeSubject },
 ): Promise<readonly Casting[]> => {
-  const ofGame = eq(auditionCasting.gameId, gameId)
+  const ofGame = and(eq(auditionCasting.gameId, gameId), eq(auditionCasting.subject, subject))
   const rows = await db
     .select()
     .from(auditionCasting)
@@ -312,7 +304,7 @@ const newest = async (
         ? inArray(
             auditionCasting.id,
             // SQLite takes the id of the row that holds the greatest time.
-            sql`(SELECT id FROM (SELECT id, max(startedAt) FROM auditionCasting WHERE gameId = ${gameId} GROUP BY momentId))`,
+            sql`(SELECT id FROM (SELECT id, max(startedAt) FROM auditionCasting WHERE gameId = ${gameId} AND subject = ${subject} GROUP BY momentId))`,
           )
         : and(ofGame, eq(auditionCasting.momentId, momentId)),
     )
@@ -339,47 +331,35 @@ const takes = (db: Database, castingId: string, pass?: number) =>
     )
     .orderBy(asc(auditionCastingTake.id))
 
-/** A take's place on the page of its game: after those that were made before a casting. */
-export const FIRST_PLACE = 30
-
 /** Brings a take that was left out to where the page of the game finds it, and answers its file; null without one. */
 const rescue = async (
   db: Database,
-  { id, gameId, momentId, work, startedBy }: Casting,
+  casting: Casting,
   takeId: string,
   now: Date,
 ): Promise<string | null> => {
-  const made = CastingWork.takeOf(work, id, takeId)
+  const made = CastingWork.takeOf(casting.work, casting.id, takeId)
   const row = await db
-    .select({ file: auditionCastingTake.file })
+    .select()
     .from(auditionCastingTake)
-    .where(and(eq(auditionCastingTake.castingId, id), eq(auditionCastingTake.id, takeId)))
+    .where(and(eq(auditionCastingTake.castingId, casting.id), eq(auditionCastingTake.id, takeId)))
     .get()
   if (made === null || !row?.file) return null
-  const { file } = row
-  const { name, prompt, seed } = made
-  await db
-    .insert(auditionTake)
-    .values({
-      gameId,
-      momentId,
-      file,
-      place: FIRST_PLACE,
-      name,
-      prompt,
-      seed,
-      model: SOUND_MODEL_ID,
-      madeBy: startedBy,
-      madeAt: now,
-    })
-    .onConflictDoNothing()
+  const { file, seconds, heard } = row
+  const back = { ...made, file, index: 0, seconds, measured: storedHeard(heard)?.measured ?? null }
+  const [put] = shelfOf(casting.subject).put(db, casting, [back], now)
+  if (put !== undefined) await db.batch([put])
   return file
 }
 
 /** The castings of a game that run, the newest first. */
 const running = (db: Database, gameId: string) =>
   db
-    .select({ id: auditionCasting.id, momentId: auditionCasting.momentId })
+    .select({
+      id: auditionCasting.id,
+      momentId: auditionCasting.momentId,
+      subject: auditionCasting.subject,
+    })
     .from(auditionCasting)
     .where(and(eq(auditionCasting.gameId, gameId), isNull(auditionCasting.endedAt)))
     .orderBy(desc(auditionCasting.startedAt))
@@ -433,6 +413,7 @@ const jobs = async (db: Database, ids: readonly string[]) =>
           attempts: graphicsJobs.attempts,
           lastError: graphicsJobs.lastError,
           resultExt: graphicsJobs.resultExt,
+          generationMeta: graphicsJobs.generationMeta,
           queuedAt: graphicsJobs.queuedAt,
         })
         .from(graphicsJobs)

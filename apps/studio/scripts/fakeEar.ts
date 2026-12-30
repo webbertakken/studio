@@ -19,6 +19,7 @@ export const FAKE_JUDGE = {
 
 const hearing = z.object({
   kind: z.literal('audio_judge'),
+  subject: z.enum(['sound', 'music']),
   questions: z.array(z.object({ id: z.string(), ask: z.string(), wants: z.enum(['yes', 'no']) })),
   captions: z.array(z.string()),
   takes: z.array(z.object({ id: z.string(), url: z.string() })),
@@ -52,13 +53,27 @@ const answerTo = (
   return Math.round((wants === 'yes' ? met : 1 - met) * 1000) / 1000
 }
 
+/** What is measured of a song: one of ten falls silent, one of ten jumps where its loop closes. */
+const songMeasures = (bytes: Uint8Array) => ({
+  seconds: 180,
+  loudness: shareOf('loudness', bytes) < 0.1 ? -70 : -16,
+  music: {
+    bpm: 60 + Math.round(80 * shareOf('bpm', bytes)),
+    key: shareOf('key', bytes) < 0.5 ? 'E minor' : null,
+    loudest: -13,
+    softest: -21,
+    seam: shareOf('seam', bytes) < 0.1 ? 50 : 3,
+    shape: Array.from({ length: 200 }, (_, part) => Math.round(100 * shareOf(String(part), bytes))),
+  },
+})
+
 /** What the judge answers `task`; each take is brought in from the address the task names. */
 export const heardByNobody = async (task: unknown): Promise<unknown> => {
-  const { questions, captions, takes, notes } = hearing.parse(task)
+  const { subject, questions, captions, takes, notes } = hearing.parse(task)
   const heard = await Promise.all(
     takes.map(async ({ id, url }) => {
-      const answer = await fetch(url)
-      if (!answer.ok) return { id, failed: `HTTP ${answer.status}` }
+      const answer = await fetch(url).catch(() => null)
+      if (answer?.ok !== true) return { id, failed: `HTTP ${answer?.status ?? 'nobody there'}` }
       const bytes = new Uint8Array(await answer.arrayBuffer())
       const answers = Object.fromEntries(questions.map((one) => [one.id, answerTo(one, bytes)]))
       return {
@@ -79,6 +94,7 @@ export const heardByNobody = async (task: unknown): Promise<unknown> => {
           endsUnder: 40,
           highUnder: 20,
           music: null,
+          ...(subject === 'music' ? songMeasures(bytes) : {}),
         },
       }
     }),

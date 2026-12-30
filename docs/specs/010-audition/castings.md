@@ -11,7 +11,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - A **pass** is one turn: ideas are written, takes are made, gated and heard.
 - An **idea** is a name and the words a take is made from. Several takes are made of one idea.
 - The **gate** is plain measuring: a silent, static, clipped, late or cut take goes out before anybody hears it. It stands
-  in the studio for sounds (`shared/audition/take.ts`), which trims and levels what it keeps.
+  in the studio for sounds (`shared/audition/take.ts`), which trims and levels what it keeps. For songs it stands behind
+  their hearing (`shared/casting/songGate.ts`), as only the worker reads an MP3.
 - The **shortlist** is what a casting shows: ten sounds, or five songs with the next three behind one press.
 - A take that was heard and is not on the shortlist is **left out**, with the reason in a few words.
 - A **wish** is what a person asked in his own words: "drier, less metal". It holds for one moment or for the whole game,
@@ -20,9 +21,11 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 ## The brief
 
 - It is made from the sheet: what the game is, how it should sound, the moment, when it comes, what should be heard, how
-  often, how long, what plays with it, and the hint. For music also the place's theme and setting.
+  often, how long, what plays with it, and the hint. For music also the place's `theme` and `setting`, how long a player
+  hears it on end, and which place's music it follows.
 - The wishes stand after it, the newest last, the game's before the moment's. A wish wins over the sheet.
-- What is in the pool is named as "he likes", what he refused with a reason as "he does not like".
+- What is in the pool is named as "he likes", what he refused with a reason as "he does not like". Of songs, what is in is
+  named as what plays there already: the next ones belong with them and repeat none of them.
 - The brief of a casting is kept as it was, so that a shortlist can say what it was made for.
 
 ## Sounds: from a brief to ten
@@ -50,14 +53,32 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 ## Music: from a brief to five
 
-- Four ideas with three songs each, then two ideas rewritten twice with two songs each: twenty songs.
-- A song is judged on the whole, and on its beginning, its middle and its end; for what must not be heard the worst counts.
-- Tempo, key, loudness over time and the seam of its loop are measured by the worker with the hearing, and never taken
-  from the judge.
-- Game music is an atmosphere, never a tune that asks for attention: every music casting asks for that by itself.
-- The shortlist stands in order. The first says why it stands first: the two things it meets best, and the worst.
-- A place that wants more songs than a shortlist holds is cast again; what is in is named, so that the next ones belong
-  with them and do not repeat them.
+| Step          | What                                                                                      | Number   |
+| ------------- | ----------------------------------------------------------------------------------------- | -------- |
+| 1. Questions  | Six that want yes and one that wants no by the writer, and three that every song is asked | 10       |
+| 2. Ideas      | Each of another kind: another style, other instruments, another pace; one without a beat  | 4        |
+| 3. Songs      | MP3, kept as they come                                                                    | 3 each   |
+| 4. Hearing    | Every song from its beginning to its end, up to 290 seconds, in one go                    | 1 job    |
+| 5. Gate       | By what the worker measured as it heard them                                              |          |
+| 6. Pass two   | Two ideas go on: the best, and the best by its weakest questions, rewritten               | 2 x 2: 4 |
+| 7. Pass three | The same again, whatever pass two brought                                                 | 2 x 2: 4 |
+| 8. Shortlist  | In order: five in front and three behind one press                                        | 8        |
+
+- Game music is an atmosphere, never a tune that asks for attention. Every casting asks for that by itself, whatever the
+  sheet says: fixed words stand behind the prompt of each song (`shared/audition/songPrompt.ts`), and three of its
+  questions ask whether it stays in the background, has a melody that wants attention, or a voice.
+- A loop is asked for as long as a player hears it, at least one minute and at most three, and to stay the same from the
+  first bar to the last. A song that plays once is asked for as long as it may be heard, at most 280 seconds.
+- **The gate**: silent (under -45 LUFS), clipped, a quarter shorter or longer than was asked, longer than a judge hears.
+  A song that plays once breaks off when its end lies less than 30 dB under its loudest. A loop jumps when its end and its
+  beginning differ by more than 30 dB. Of 24 songs of the song model that ended by themselves or not, whole ones ended 33
+  dB and more under their loudest, and broken ones 23 at most.
+- Its level, its shape, its tempo and its key are the worker's measures ([The job](../009-generation/audio-judges.md#the-job)), never the judge's. A
+  song from a machine that does not measure is let through, drawn flat, at the level the song model gives every song.
+- Each song of the shortlist lies where the page of the game reads songs, with its words, its seed and its model, which
+  names ACE Music there, in the round and in what a game takes back. One that was chosen never leaves with the shortlist.
+- The first says why it stands first: the two questions it meets best, and the one it meets worst.
+- A place that wants more songs than a shortlist holds is cast again.
 
 ## Going on by itself
 
@@ -73,7 +94,7 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   casting is done. A take that a person put in the pool stays.
 - At most 6 jobs of one casting, and 12 of all castings together, are in the queue at once; of songs 2 and 4. The queue
   knows no first and last, so that is why a person's own press waits seconds. The oldest casting takes the free places
-  first.
+  first; sounds and songs stand in lines of their own.
 - It says what it does and for how long still: "Second pass: listening to 24", "about 4 minutes".
 - When no machine is free, or none can judge, it says so and goes on once one can. Without a judge in the studio, or with
   one that says yes to every question of silence, it ends after its first pass and shows what the gate let through.
@@ -87,13 +108,14 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   and nobody chose them.
 - A job that is done leaves the queue's table, and its raw file the storage, once the casting has taken it over: the
   Library and the queue read no more for all the castings there were. What failed stays, with its reason.
-- One casting a moment runs at a time. A new one replaces a running one after a question.
+- One casting of sounds and one of songs run at a moment at a time. A new one replaces a running one after a question.
 
 ## Steering
 
 - **A wish** for the moment: ten new ones are cast from it. For the sound in hand: they begin at its idea.
 - **A wish for the whole game** holds for every moment that is still open. The person chooses whether they are cast anew
   now, and sees how many and how long.
+- A wish is of the sounds or of the songs: "less metal" for every sound says nothing of the music. So is a refusal.
 - Up to four wishes stand ready to press: what the judge would change most often, in its own words and never from thin
   air. The words model is not asked for them.
 - **The words** a take was made from can be read, written anew by hand, or changed by a wish; old and new stand side by
@@ -113,14 +135,18 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 ## The API and the command
 
-- `POST /audition/games/:game/castings` starts one or many, `{ "moments", "from"?, "anew"? }`: `from` is the idea they begin
-  at, and `anew` ends one that runs there. `GET` lists the newest of every moment, or with `?moment=` all of one;
-  `POST …/castings/:id/stop` ends one.
+- `POST /audition/games/:game/castings` starts one or many, `{ "subject"?, "moments", "from"?, "anew"? }`: `from` is the
+  idea they begin at, and `anew` ends one that runs there. `GET` lists the newest of every moment, or with `?moment=` all of
+  one; `POST …/castings/:id/stop` ends one.
+- `subject` is `sound` or `music`, in the body of a casting and of a wish, and as `?subject=` of the list; `sound` where it is
+  left out.
 - `GET …/castings/:id/progress` is for a page that looks each second: what it does, how long still, and the shortlist.
 - `GET …/castings/:id` tells the passes, every take that was heard, with its answers, its notes and why it was left out.
+  A song has its level, its tempo and key, and its shape as well.
+- `inFront` says how many of a shortlist stand in front; the others stand behind one press.
 - `GET` and `POST …/wishes`, `DELETE …/wishes/:id`; a wish without a moment holds for the whole game.
 - `GET …/refusals`; `PUT` and `DELETE …/refusals/:moment/:file`, with `{ "why": "wrong" | "ugly" | "tiring" | "alike" }`.
-- `POST …/sounds/:moment/words` answers a prompt changed by a wish, and makes nothing.
+- `POST …/sounds/:moment/words` and `POST …/songs/:moment/words` answer a prompt changed by a wish, and make nothing.
 - `POST …/castings/:id/takes/:take/rescue` brings back a take that was left out.
 - An agent does all of it with `yarn studio audition cast|castings|wish|words <game> …`, by its person's access.
 - `yarn studio judge --for sound|music --brief <file> <audio>…` has any files heard, for work outside Audition.

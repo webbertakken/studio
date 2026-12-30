@@ -1,5 +1,6 @@
+import { CastingMatter } from '../../../../shared/casting/castingMatter'
 import { CastingWork, FAILURES_MOST } from '../../../../shared/casting/castingWork'
-import { type Asked, SoundWriter } from '../../../../shared/casting/soundWriter'
+import type { Asked } from '../../../../shared/casting/castingWriter'
 import { DAY_MS, MINUTE_MS, PlayerUid, type Result } from '../../../../shared/kernel'
 import { AskWords, type WordsRefusal } from '../../../brainstorm/server/askWords'
 import type { Casting } from './castingStore'
@@ -7,7 +8,7 @@ import type { CastingWorld } from './castingWorld'
 import type { Move } from './move'
 
 /**
- * The words of a casting (docs/specs/010-audition/castings.md, Sounds): its questions, its first ideas, and the ideas
+ * The words of a casting (docs/specs/010-audition/castings.md, Sounds; Music): its questions, its first ideas, and the ideas
  * that are written anew after a hearing. One question to the words model a step, on the budget it shares with
  * Brainstorm.
  */
@@ -61,14 +62,10 @@ const refused = (
 }
 
 export const writeWords = async (world: CastingWorld, casting: Casting): Promise<Move> => {
-  const { brief, work } = casting
+  const { subject, work } = casting
+  const writer = CastingMatter.writer(casting)
   if (work.questions.length === 0) {
-    const listening = await askWriter(
-      world,
-      casting,
-      'casting questions',
-      SoundWriter.questions(brief),
-    )
+    const listening = await askWriter(world, casting, 'casting questions', writer.questions())
     if (!listening.ok) return refused(world, casting, listening.violation)
     const { questions, captions } = listening.value
     const next = { ...work, questions: [...questions], captions: [...captions], unread: 0 }
@@ -76,23 +73,25 @@ export const writeWords = async (world: CastingWorld, casting: Casting): Promise
   }
   const making = { state: 'making' as const, waits: null, wantsRoom: false, isMore: true }
   if (work.goOn.length === 0) {
-    const ideas = await askWriter(world, casting, 'casting ideas', SoundWriter.ideas(brief))
+    const ideas = await askWriter(world, casting, 'casting ideas', writer.ideas())
     if (!ideas.ok) return refused(world, casting, ideas.violation)
     return {
       ...making,
       work: CastingWork.begin(
         work,
+        subject,
         ideas.value.map((one) => ({ ...one, from: null })),
       ),
     }
   }
-  const asked = SoundWriter.rewriting(brief, work.goOn)
+  const asked = writer.rewriting(work.goOn)
   const written = await askWriter(world, casting, 'casting rewrites', asked)
   if (!written.ok) return refused(world, casting, written.violation)
   return {
     ...making,
     work: CastingWork.begin(
       work,
+      subject,
       [...written.value].map(([from, one]) => ({ ...one, from })),
     ),
   }
