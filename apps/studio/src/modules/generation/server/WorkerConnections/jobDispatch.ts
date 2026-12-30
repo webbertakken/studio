@@ -127,7 +127,7 @@ export class JobDispatch {
         workerId: session.workerId,
       })
       if (!won) {
-        this.releaseReservation(session.workerId, reserved.currentJob)
+        this.freeSlot(session.workerId, candidate.id)
         continue
       }
       await this.commitOffer(reserved, candidate)
@@ -180,7 +180,7 @@ export class JobDispatch {
         workerId: choice.workerId,
       })
       if (!won) {
-        this.releaseReservation(choice.workerId, reserved.currentJob)
+        this.freeSlot(choice.workerId, job.jobId)
         continue
       }
       // CAS won — load the full row so commitOffer has task + modelSource.
@@ -189,7 +189,7 @@ export class JobDispatch {
       if (!full) {
         // Row vanished between CAS and load (delete by cancel route?).
         // Roll the reservation back and stop — no fallback offers.
-        this.releaseReservation(choice.workerId, reserved.currentJob)
+        this.freeSlot(choice.workerId, job.jobId)
         return
       }
       await this.commitOffer(reserved, {
@@ -235,23 +235,19 @@ export class JobDispatch {
     const before = this.getStore().get(workerId)
     if (!before || before.currentJob?.jobId !== jobId) return before
     await this.repo.setWorkerCurrentJob(workerId, null)
+    return this.freeSlot(workerId, jobId)
+  }
+
+  /**
+   * Free the worker's slot in memory, but only while it still holds `jobId`: a job offered meanwhile
+   * keeps it. Answers the session as it is now.
+   */
+  freeSlot(workerId: string, jobId: string): SessionRecord | undefined {
     const current = this.getStore().get(workerId)
     if (!current || current.currentJob?.jobId !== jobId) return current
     const cleared: SessionRecord = { ...current, currentJob: null }
     this.getStore().upsert(cleared)
     return cleared
-  }
-
-  /**
-   * Undo a `reserve()` after a lost CAS race.  Only clears the slot
-   * when the in-memory state still holds OUR reservation so a
-   * sibling's winning reservation isn't accidentally cleared.
-   */
-  private releaseReservation(workerId: string, reserved: CurrentJob | null): void {
-    if (!reserved) return
-    const current = this.getStore().get(workerId)
-    if (!current || current.currentJob?.jobId !== reserved.jobId) return
-    this.getStore().upsert({ ...current, currentJob: null })
   }
 
   private async commitOffer(session: SessionRecord, candidate: StoredJob): Promise<void> {
@@ -274,6 +270,7 @@ export class JobDispatch {
         previousAttempts: candidate.attempts,
         maxAttempts: this.maxAttempts,
       })
+      this.freeSlot(session.workerId, candidate.id)
       broadcastToClients(this.state, { type: 'jobsChanged', gameId: candidate.gameId })
       return
     }
@@ -290,20 +287,22 @@ export class JobDispatch {
         previousAttempts: candidate.attempts,
         maxAttempts: this.maxAttempts,
       })
+      this.freeSlot(session.workerId, candidate.id)
       broadcastToClients(this.state, { type: 'jobsChanged', gameId: candidate.gameId })
       return
     }
     await this.repo.setWorkerCurrentJob(session.workerId, candidate.id)
-    const refreshed: SessionRecord = {
-      ...session,
-      currentJob: {
-        jobId: candidate.id,
-        gameId: candidate.gameId,
-        attempts: candidate.attempts,
-        model: candidate.model,
-      },
+    const currentJob: CurrentJob = {
+      jobId: candidate.id,
+      gameId: candidate.gameId,
+      attempts: candidate.attempts,
+      model: candidate.model,
     }
-    this.getStore().upsert(refreshed)
+    // The session as it is now: while D1 wrote the claim its worker may have gone, come back on
+    // another socket, or been paused. A worker that went must not return to the store.
+    const current = this.getStore().get(session.workerId)
+    const isHere = current?.ws === session.ws
+    if (isHere) this.getStore().upsert({ ...current, currentJob })
     const claim: JobClaimResponse = {
       jobId: candidate.id,
       gameId: candidate.gameId,
@@ -313,14 +312,18 @@ export class JobDispatch {
       task,
       modelSource,
     }
-    if (!sendFrame(session.ws, { type: 'offer', claim })) {
+    if (!isHere || !sendFrame(session.ws, { type: 'offer', claim })) {
       // The socket closed under the offer; its close may already be handled, so nothing else would
       // put the job back.
-      await this.releaseHeldJob(refreshed, {
-        reason: 'offer undeliverable: worker socket closed',
-        isLost: false,
+      telemetry.trace('workerConnections', 'offer undeliverable: its job goes back', {
+        workerId: session.workerId,
+        jobId: candidate.id,
       })
-      this.getStore().upsert({ ...refreshed, currentJob: null })
+      await this.releaseHeldJob(
+        { ...session, currentJob },
+        { reason: 'offer undeliverable: worker socket closed', isLost: false },
+      )
+      if (isHere) this.freeSlot(session.workerId, candidate.id)
       return
     }
     // The job just moved to `claimed` — reflect the badge change live.

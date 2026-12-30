@@ -8,6 +8,19 @@ import { decodeWorkerCapabilities } from '../../../../shared/types/workerDecoder
 import type { QueuedJob } from './candidateSelection'
 import type { LiveWorker } from './liveness'
 
+/** A job whose file a worker brought in over HTTP. */
+export type CompletedJob = {
+  readonly workerId: string
+  readonly jobId: string
+  readonly gameId: string
+}
+
+const jobCompleted: Decoder<CompletedJob> = Codec.object({
+  workerId: Codec.string,
+  jobId: Codec.string,
+  gameId: Codec.string,
+})
+
 const jobCreated: Decoder<QueuedJob> = Codec.object({
   jobId: Codec.string,
   gameId: Codec.string,
@@ -27,7 +40,7 @@ const liveWorker: Decoder<LiveWorker> = Codec.object({
 
 export const DoMessage = {
   jobCreated,
-  jobCompleted: Codec.object({ workerId: Codec.string, gameId: Codec.optional(Codec.string) }),
+  jobCompleted,
   workerDeleted: Codec.object({ workerId: Codec.string }),
   workerPaused: Codec.object({ workerId: Codec.string, paused: Codec.optional(Codec.boolean) }),
   liveWorkers: Codec.object({ workers: Codec.array(liveWorker) }),

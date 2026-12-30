@@ -20,7 +20,8 @@ import { telemetry } from '../../../../shared/telemetry'
 import { WORKER_ACCEPTED_FRAMES } from '../../../../shared/types/workerWs'
 import type { GraphicsEnv } from '../types'
 import { constantTimeEqual } from '../workerAuth'
-import type { QueuedJob } from './candidateSelection'
+import { STALE_CLAIM_GRACE_MS, type QueuedJob } from './candidateSelection'
+import type { CompletedJob } from './doMessages'
 import { JobDispatch } from './jobDispatch'
 import {
   heartbeatFingerprint,
@@ -265,21 +266,17 @@ export class WorkerConnectionsOrchestrator {
   /**
    * RPC entry point: called when a worker finishes a job via the
    * multipart HTTP `/complete` route.  That route doesn't go through
-   * the orchestrator's session state, so we have to clear the
-   * in-memory `currentJob` slot ourselves before looking for the next
-   * offer.
+   * the orchestrator's session state, so the job's slot is freed here
+   * before the next offer; the route wrote the rows itself.
    */
-  async notifyJobCompleted(workerId: string, gameId?: string): Promise<void> {
-    const session = this.getStore().get(workerId)
+  async notifyJobCompleted({ workerId, jobId, gameId }: CompletedJob): Promise<void> {
     // The multipart route already wrote the row to `done`; broadcast the
     // change even if the in-memory session is gone (e.g. after a DO
     // restart) so the just-uploaded image surfaces in the UI immediately.
-    const resolvedGameId = gameId ?? session?.currentJob?.gameId ?? null
-    broadcastToClients(this.state, { type: 'jobsChanged', gameId: resolvedGameId })
-    if (!session || !session.authenticated) return
-    const cleared: SessionRecord = { ...session, currentJob: null }
-    this.getStore().upsert(cleared)
-    await this.dispatch.offerNextFor(cleared)
+    broadcastToClients(this.state, { type: 'jobsChanged', gameId })
+    const session = this.dispatch.freeSlot(workerId, jobId)
+    if (!session?.authenticated) return
+    await this.dispatch.offerNextFor(session)
   }
 
   /** Every authenticated session, for the Workers view (`GET /live-workers`). */
@@ -340,6 +337,10 @@ export class WorkerConnectionsOrchestrator {
     await this.repo.persistHeartbeat(session.workerId, capabilities, heldJobId, now)
     const givenBack =
       heldJobId === null ? null : await this.dispatch.giveClaimBack(session.workerId, heldJobId)
+    if (store.findByWs(ws) === undefined) {
+      await this.endings.endCutShort(session, givenBack)
+      return
+    }
     const refreshed: SessionRecord = {
       ...session,
       // Counted from now, as an offer is: a job the worker then reports idle against is released.
@@ -397,7 +398,9 @@ export class WorkerConnectionsOrchestrator {
     }
     // Patch the session as it is now: a reject or an offer may have changed its slot during the
     // write, and writing back the copy from before it once kept a rejected job on the slot for good.
-    const current = this.getStore().get(session.workerId) ?? session
+    // Its socket may have closed: a worker that went must not return to the store.
+    const current = this.getStore().findByWs(session.ws)
+    if (current === undefined) return
     const holding = currentJobId === null ? current.currentJob : null
     const heldLong =
       holding !== null &&
@@ -455,15 +458,17 @@ export class WorkerConnectionsOrchestrator {
   }
 
   /**
-   * The first time a session's worker reports itself idle while the session holds no offer, settle
-   * the claims D1 still pins on it (worker-pool.md, "Stale claims"): a studio restart drops sockets
-   * without a close, so a claim the old session held is never released otherwise. A failed settle
-   * is logged and tried again on the next idle heartbeat.
+   * When a session's worker reports itself idle while the session holds no offer, settle the claims
+   * D1 still pins on it (worker-pool.md, "Stale claims"): a studio restart drops sockets without a
+   * close, so a claim the old session held is never released otherwise. Each settle spares the
+   * claims within the grace, so it is the session's last only once the session itself has outlasted
+   * it. A failed settle is logged and tried again on the next idle heartbeat.
    */
   private async settleStaleClaims(session: SessionRecord): Promise<SessionRecord> {
     if (session.claimsSettled) return session
     try {
-      const { requeued, failed } = await this.repo.settleStaleClaims(session.workerId, this.clock())
+      const now = this.clock()
+      const { requeued, failed } = await this.repo.settleStaleClaims(session.workerId, now)
       if (requeued.length > 0 || failed.length > 0) {
         telemetry.trace('workerConnections', 'stale claims settled', {
           workerId: session.workerId,
@@ -473,11 +478,11 @@ export class WorkerConnectionsOrchestrator {
         const games = new Set(requeued.map((job) => job.gameId))
         for (const gameId of games) broadcastToClients(this.state, { type: 'jobsChanged', gameId })
       }
-      // Patch the session as it is now: an offer may have landed while the settle ran.
-      const settled: SessionRecord = {
-        ...(this.getStore().get(session.workerId) ?? session),
-        claimsSettled: true,
-      }
+      // Patch the session as it is now: an offer may have landed while the settle ran, or its socket closed.
+      const current = this.getStore().findByWs(session.ws)
+      if (current === undefined) return session
+      const claimsSettled = now - session.connectedAt > STALE_CLAIM_GRACE_MS
+      const settled: SessionRecord = { ...current, claimsSettled }
       this.getStore().upsert(settled)
       return settled
     } catch (error) {

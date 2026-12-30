@@ -110,17 +110,19 @@ describe('notifyJobCreated', () => {
 })
 
 describe('notifyJobCompleted', () => {
-  it('posts the workerId + gameId to the singleton DO', async () => {
+  const completed = { workerId: 'w-1', jobId: 'job-1', gameId: 'game-of-elements' }
+
+  it('posts the worker, the job and its game to the singleton DO', async () => {
     const fake = makeFakeNamespace()
-    await notifyJobCompleted(fake.namespace, 'w-1', 'game-of-elements')
+    await notifyJobCompleted(fake.namespace, completed)
     expect(fake.captures[0]?.url).toContain('/notify-job-completed')
-    expect(fake.captures[0]?.body).toEqual({ workerId: 'w-1', gameId: 'game-of-elements' })
+    expect(fake.captures[0]?.body).toEqual(completed)
   })
 
   it('swallows fetch errors', async () => {
     const fake = makeFakeNamespace()
     fake.stub.fetch.mockRejectedValueOnce(new Error('net'))
-    await expect(notifyJobCompleted(fake.namespace, 'w-1')).resolves.toBeUndefined()
+    await expect(notifyJobCompleted(fake.namespace, completed)).resolves.toBeUndefined()
   })
 })
 

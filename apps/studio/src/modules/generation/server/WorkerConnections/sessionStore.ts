@@ -51,7 +51,7 @@ export type SessionRecord = {
    * already holds, and is offered nothing new. Distinct from the worker-reported `autoEnabled`.
    */
   paused: boolean
-  /** The session's stale claims are settled (worker-pool.md, "Stale claims"); once per session. */
+  /** Every stale claim of an older session is settled (worker-pool.md, "Stale claims"). */
   claimsSettled?: boolean
   /**
    * Idle heartbeats in a row while the session holds an offer older than `HELD_OFFER_GRACE_MS`
