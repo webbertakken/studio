@@ -36,7 +36,7 @@ export const SUBJECT_WORDS: Readonly<Record<JudgeSubject, SubjectWords>> = {
     at: 'place',
     all: 'eight',
     shows: 'the eight that fit best, five of them in front',
-    wishForAll: 'All songs here',
+    wishForAll: 'These songs',
     wish: 'slower, no piano',
     otherWords: 'without the accordion',
     anew: 'New songs',

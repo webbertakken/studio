@@ -380,7 +380,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .song {
-    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 4.5ch 44px;
+    grid-template-columns: 44px minmax(0, 3fr) minmax(0, 2fr) 4.5ch 44px;
   }
   .song-in {
     width: 44px;
