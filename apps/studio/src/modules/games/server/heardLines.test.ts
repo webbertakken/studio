@@ -59,8 +59,19 @@ afterAll(async () => {
 })
 
 describe('the sounds of a game', () => {
+  it('read what was cast last without reading all that was ever cast', async () => {
+    const { results } = await studio.env.STUDIO_DB.prepare(
+      'EXPLAIN QUERY PLAN SELECT id FROM auditionCasting WHERE gameId = ? ORDER BY startedAt DESC LIMIT 40',
+    )
+      .bind('a')
+      .all<{ detail: string }>()
+    expect(results.map(({ detail }) => detail)).toEqual([
+      expect.stringContaining('auditionCasting_newest_idx'),
+    ])
+  })
+
   it('are no row before anything was cast or chosen', async () => {
-    expect(await board()).toEqual([])
+    expect(await linesOf()).toEqual([['Harbour Lights', []]])
   })
 
   it('say what is made for a moment now, and what it waits for', async () => {
@@ -111,7 +122,7 @@ describe('the sounds of a game', () => {
     expect(music?.items[0]?.results.find((one) => one.stop === 'chosen')?.words).toBe(
       'Rope and tide',
     )
-    expect(music?.audition).toEqual({ game: sheet.game.id, more: false })
+    expect([music?.audition, music?.more]).toEqual([sheet.game.id, false])
   })
 
   it('stand with the game that names their sheet, and by themselves while none does', async () => {
@@ -119,6 +130,9 @@ describe('the sounds of a game', () => {
     expect(await linesOf()).toEqual(alone)
     expect(await linesOf(owner, `/${sheet.game.id}`)).toEqual(alone)
     await games.tellGames(house.key, harbourLights({ sheet: 'harbour-lights' }))
+    expect(await linesOf()).toHaveLength(2)
+    const tie = `/houses/${house.id}/sheets/${sheet.game.id}`
+    await games.done(await games.send(owner, 'PUT', tie))
     expect(await linesOf()).toEqual([['Harbour Lights', ['views', 'sound', 'music']]])
     const { id } = (await board())[0]!
     expect(await linesOf(owner, `/${id}`)).toEqual([

@@ -1,7 +1,7 @@
 // A person's word on an item (docs/specs/011-games/games.md, What follows from a word): kept as it was said, taken by the
 // game's own keeper for a while at a time, and ended when the game says that it plays.
 import { and, asc, eq, gte, inArray, notExists, or, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/sqlite-core'
+import { alias, type SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import type { Database } from '../../../server/db/database'
@@ -16,33 +16,39 @@ type ItemRow = Pick<typeof gameItem.$inferSelect, 'gameId' | 'line' | 'item'>
 /** Written out and never bound: only then does SQLite read the index that holds the open words alone. */
 const isOpen = sql`${gameWord.state} IN ('said', 'taken')`
 
+/** Whether a text column is one of `values`: as one JSON value, for D1 binds a hundred at most. */
+const isOneOf = (column: SQLiteColumn, values: Iterable<string>) =>
+  sql`${column} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(values)])}))`
+
 const keyOf = ({ gameId, line, item }: ItemRow): string => `${gameId}/${line}/${item}`
 
-const wordOf = (row: WordRow, name: string, reader: string): Word => ({
-  id: row.id,
-  kind: row.kind,
-  stop: row.stop,
-  place: row.place,
-  take: row.take,
-  words: row.words,
-  reach: row.reach,
-  by: name,
-  mine: row.saidBy === reader,
-  byAgent: row.byAgent,
-  at: row.saidAt.toISOString(),
-  state: row.state,
-  heldBy: row.heldBy,
-  says: row.says,
-  endedAt: row.endedAt?.toISOString() ?? null,
-})
+/** A word as a person reads it; one whose keeper's time ran out is nobody's any more. */
+const wordOf = (row: WordRow, name: string, reader: string, now: Date): Word => {
+  const isLapsed = row.state === 'taken' && row.heldUntil !== null && row.heldUntil < now
+  return {
+    id: row.id,
+    kind: row.kind,
+    stop: row.stop,
+    place: row.place,
+    take: row.take,
+    words: row.words,
+    reach: row.reach,
+    by: name,
+    mine: row.saidBy === reader,
+    byAgent: row.byAgent,
+    at: row.saidAt.toISOString(),
+    state: isLapsed ? 'said' : row.state,
+    heldBy: isLapsed ? null : row.heldBy,
+    says: isLapsed ? null : row.says,
+    endedAt: row.endedAt?.toISOString() ?? null,
+  }
+}
 
 /** What was said of these items, oldest first; what was taken back is not shown. */
 const of = async (db: Database, reader: string, items: readonly ItemRow[]) => {
-  const games = [...new Set(items.map((one) => one.gameId))]
-  const lines = [...new Set(items.map((one) => one.line))]
-  const names = [...new Set(items.map((one) => one.item))]
+  const now = new Date()
   const rows =
-    names.length === 0
+    items.length === 0
       ? []
       : await db
           .select({ word: gameWord, name: user.name })
@@ -50,16 +56,25 @@ const of = async (db: Database, reader: string, items: readonly ItemRow[]) => {
           .innerJoin(user, eq(user.id, gameWord.saidBy))
           .where(
             and(
-              inArray(gameWord.gameId, games),
-              inArray(gameWord.line, lines),
-              sql`${gameWord.item} IN (SELECT value FROM json_each(${JSON.stringify(names)}))`,
+              isOneOf(
+                gameWord.gameId,
+                items.map((one) => one.gameId),
+              ),
+              isOneOf(
+                gameWord.line,
+                items.map((one) => one.line),
+              ),
+              isOneOf(
+                gameWord.item,
+                items.map((one) => one.item),
+              ),
               sql`${gameWord.state} <> 'withdrawn'`,
             ),
           )
           .orderBy(asc(gameWord.saidAt))
   const said = Map.groupBy(rows, ({ word }) => keyOf(word))
   return (item: ItemRow): readonly Word[] =>
-    (said.get(keyOf(item)) ?? []).map(({ word, name }) => wordOf(word, name, reader))
+    (said.get(keyOf(item)) ?? []).map(({ word, name }) => wordOf(word, name, reader, now))
 }
 
 /** The take that a choice names, or why it cannot be chosen. */
@@ -122,6 +137,7 @@ const say = async (
     state: 'said',
     heldBy: null,
     heldUntil: null,
+    lease: null,
     says: null,
     endedAt: null,
   }
@@ -140,7 +156,7 @@ const say = async (
     .from(user)
     .where(eq(user.id, caller.userId))
     .get()
-  return wordOf(row, name?.name ?? '', caller.userId)
+  return wordOf(row, name?.name ?? '', caller.userId, now)
 }
 
 /** Takes a word back that does not play yet; whoever holds it hears so when they next speak of it. */
@@ -158,7 +174,8 @@ type Lease = { readonly by: string; readonly seconds: number }
 
 const until = ({ seconds }: Lease, now: Date): Date => new Date(now.getTime() + seconds * 1000)
 
-/** The oldest open word of these games, held for `lease`. While a choice is carried out its item has no other word. */
+/** The oldest open word of these games, held for `lease`. While a choice is carried out its item has no
+ *  other word, also one that was taken back, until its keeper has heard so. */
 const take = async (
   db: Database,
   houseId: string,
@@ -173,7 +190,7 @@ const take = async (
     .where(
       and(
         eq(houseGame.houseId, houseId),
-        inArray(houseGame.slug, [...games]),
+        isOneOf(houseGame.slug, games),
         isOpen,
         or(eq(gameWord.state, 'said'), sql`${gameWord.heldUntil} < ${now.getTime()}`),
         notExists(
@@ -186,7 +203,7 @@ const take = async (
                 eq(held.line, gameWord.line),
                 eq(held.item, gameWord.item),
                 eq(held.kind, 'choice'),
-                eq(held.state, 'taken'),
+                inArray(held.state, ['taken', 'withdrawn']),
                 gte(held.heldUntil, now),
               ),
             ),
@@ -196,9 +213,10 @@ const take = async (
     .orderBy(asc(gameWord.saidAt))
     .limit(1)
   const heldUntil = until(lease, now)
+  const token = crypto.randomUUID()
   const [row] = await db
     .update(gameWord)
-    .set({ state: 'taken', heldBy: lease.by, heldUntil })
+    .set({ state: 'taken', heldBy: lease.by, heldUntil, lease: token })
     .where(inArray(gameWord.id, next))
     .returning()
   if (!row) return null
@@ -222,26 +240,36 @@ const take = async (
     reach: row.reach,
     by: about?.name ?? '',
     saidAt: row.saidAt.toISOString(),
+    lease: token,
     until: heldUntil.toISOString(),
   }
 }
 
-/** Changes a word that a keeper of the house holds; refuses one that was taken back meanwhile. */
+/** Changes a word for the keeper whose lease it is; refuses one that was taken back or that another took meanwhile. */
+type Held = { readonly id: string; readonly lease: string }
+
 const change = async (
   db: Database,
   houseId: string,
-  id: string,
+  { id, lease }: Held,
   values: Partial<Pick<WordRow, 'state' | 'heldBy' | 'heldUntil' | 'says' | 'endedAt'>>,
 ): Promise<void> => {
   const ofHouse = db
     .select({ id: houseGame.id })
     .from(houseGame)
     .where(eq(houseGame.houseId, houseId))
+  const isHeld = and(
+    eq(gameWord.id, id),
+    eq(gameWord.lease, lease),
+    inArray(gameWord.gameId, ofHouse),
+  )
   const [row] = await db
     .update(gameWord)
     .set(values)
-    .where(and(eq(gameWord.id, id), eq(gameWord.state, 'taken'), inArray(gameWord.gameId, ofHouse)))
+    .where(and(isHeld, eq(gameWord.state, 'taken')))
     .returning({ gameId: gameWord.gameId })
+  // Its keeper hears now that it was taken back, and lets go of the item.
+  if (!row) await db.update(gameWord).set({ heldUntil: null }).where(isHeld)
   const { gameId } = row ?? refuse(410, 'gone', 'That word was taken back or answered already')
   telemetry.trace('games', 'a word was heard of', {
     game: gameId,
@@ -254,13 +282,13 @@ const change = async (
 const hold = (
   db: Database,
   houseId: string,
-  id: string,
-  { says, ...lease }: Lease & { readonly says?: string | undefined },
+  held: Held,
+  { says, ...asked }: Lease & { readonly says?: string | undefined },
   now: Date,
 ) =>
-  change(db, houseId, id, {
-    heldBy: lease.by,
-    heldUntil: until(lease, now),
+  change(db, houseId, held, {
+    heldBy: asked.by,
+    heldUntil: until(asked, now),
     ...(says !== undefined && { says }),
   })
 
@@ -268,9 +296,9 @@ const hold = (
 const end = (
   db: Database,
   houseId: string,
-  id: string,
+  held: Held,
   { plays, says }: { readonly plays: boolean; readonly says: string },
   now: Date,
-) => change(db, houseId, id, { state: plays ? 'plays' : 'refused', says, endedAt: now })
+) => change(db, houseId, held, { state: plays ? 'plays' : 'refused', says, endedAt: now })
 
 export const Words = { of, say, withdraw, take, hold, end } as const

@@ -1,5 +1,5 @@
 import { webpOf } from '../../../server/test/mediaBytes'
-import type { Cursor, Item, Line, ToldGame, ToldItem } from '../../../shared/games/gamesApi'
+import type { Item, Line, ToldGame, ToldItem } from '../../../shared/games/gamesApi'
 import { sha256Hex } from '../../../shared/kernel'
 import type { StudioWorker } from '../../../test/worker/studioWorker'
 
@@ -100,7 +100,7 @@ export const gamesOf = (studio: StudioWorker) => {
         id: string
         name: string
         may: string
-        lines: { items: Item[]; older: Cursor | null }[]
+        lines: { items: Item[]; more: boolean }[]
       }[]
     }>()
 

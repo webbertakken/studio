@@ -72,7 +72,7 @@ describe('access to games', () => {
   })
 
   it('answers a stranger as if the game were not there', async () => {
-    const paths = [`/${harbour}`, `/${harbour}/items`, `/${harbour}/files/${file}`]
+    const paths = [`/${harbour}`, `/${harbour}?pages=2`, `/${harbour}/files/${file}`]
     const answers = await Promise.all(
       paths.flatMap((path) => [
         games.call(path, friend).then(async (one) => [one.status, await one.text()]),
@@ -163,10 +163,12 @@ describe('access to games', () => {
 })
 
 describe('a game with a cue sheet', () => {
-  it('may be heard in Audition by whoever may look at it, and chosen for by whoever may steer it', async () => {
+  it('opens it to whoever was given the game, once the owner tied the sheet to its house', async () => {
     const audition = auditionOf(studio)
-    const { key } = await audition.add(owner.cookie!)
+    const { key, game: sheet } = await audition.add(owner.cookie!)
     await audition.push(key)
+    const tie = (method: string, who: Who, at = house.id) =>
+      games.send(who, method, `/houses/${at}/sheets/${sheet.id}`)
     const heard = async () =>
       (
         await audition.answerOf<{ items: { may: string }[] }>(
@@ -178,9 +180,21 @@ describe('a game with a cue sheet', () => {
     expect(await heard()).toEqual([])
 
     await games.tellGames(house.key, harbourLights({ sheet: 'harbour-lights' }))
+    expect(await heard()).toEqual([])
+    await games.done(await tie('PUT', owner, elsewhere.id))
+    expect(await heard()).toEqual([])
+    for (const who of [friend, await agentOf(studio, owner.cookie!)])
+      expect((await tie('PUT', who)).status).toBe(403)
+    expect((await tie('PUT', owner, 'no-house')).status).toBe(404)
+    await games.done(await tie('PUT', owner))
     expect(await heard()).toEqual(['listens'])
+    const { sheets } = await (await games.call('/houses', owner)).json<{ sheets: object[] }>()
+    expect(sheets).toEqual([{ id: sheet.id, name: 'Harbour Lights', house: house.id }])
     await games.done(await give(owner, 'steers', null))
     expect(await heard()).toEqual(['chooses'])
+    await games.done(await tie('DELETE', owner))
+    expect(await heard()).toEqual([])
+    await games.done(await tie('PUT', owner))
     await games.done(await withdraw(null))
     await games.done(await withdraw(harbour))
     expect(await heard()).toEqual([])

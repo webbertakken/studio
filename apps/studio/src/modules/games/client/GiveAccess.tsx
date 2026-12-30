@@ -2,13 +2,13 @@ import { useId, useState } from 'react'
 import { ago, useNow } from '../../../client/time'
 import { useSettle } from '../../../client/useSettle'
 import { Chip, CopyPill, Pill } from '../../../design/controls'
-import { type Grant, type House } from '../../../shared/games/gamesApi'
+import type { Grant, House, Sheet } from '../../../shared/games/gamesApi'
 import { type Member, personName } from '../../../shared/team'
 import type { GamesClient } from './gamesClient'
 
 /** Who may see and steer a game (docs/specs/011-games/games.md): the owner's own page. */
 
-type Client = Pick<GamesClient, 'give' | 'withdraw' | 'addHouse' | 'rekey'>
+type Client = Pick<GamesClient, 'give' | 'withdraw' | 'addHouse' | 'rekey' | 'tieSheet'>
 
 const MAY_WORDS = {
   looks: 'Look',
@@ -156,13 +156,48 @@ const GiveForm = ({
   )
 }
 
+/** Which cue sheets are of this house's games: whoever was given such a game may open its sheet in Audition. */
+const Sheets = ({
+  house,
+  sheets,
+  isBusy,
+  onTie,
+}: {
+  readonly house: House
+  readonly sheets: readonly Sheet[]
+  readonly isBusy: boolean
+  readonly onTie: (sheet: string, isTied: boolean) => void
+}) =>
+  sheets.length === 0 ? null : (
+    <fieldset className="gm-sheets">
+      <legend>Its sounds in Audition</legend>
+      <p className="quiet type-label">
+        Press the ones that belong to {house.name}. Whoever sees such a game may then hear it.
+      </p>
+      <div className="gm-some">
+        {sheets.map(({ id, name, house: tied }) => (
+          <Chip
+            key={id}
+            aria-pressed={tied === house.id}
+            disabled={isBusy}
+            onClick={() => onTie(id, tied !== house.id)}
+          >
+            {name}
+          </Chip>
+        ))}
+      </div>
+    </fieldset>
+  )
+
 const HouseSection = ({
   house,
+  sheets,
   members,
   client,
   onChanged,
 }: {
   readonly house: House
+  readonly sheets: readonly Sheet[]
   readonly members: readonly Member[]
   readonly client: Client
   readonly onChanged: () => Promise<void>
@@ -215,6 +250,12 @@ const HouseSection = ({
       ) : (
         <GiveForm house={house} members={members} client={client} onChanged={onChanged} />
       )}
+      <Sheets
+        house={house}
+        sheets={sheets}
+        isBusy={busy}
+        onTie={(sheet, isTied) => void settle(() => client.tieSheet(house.id, sheet, isTied))}
+      />
       {key === null ? null : <ShownKey value={key} />}
       {isAsking ? (
         <p>A new key ends the old one: its games tell nothing until they have the new one.</p>
@@ -247,11 +288,13 @@ const HouseSection = ({
 
 export const GiveAccess = ({
   houses,
+  sheets,
   members,
   client,
   onChanged,
 }: {
   readonly houses: readonly House[]
+  readonly sheets: readonly Sheet[]
   readonly members: readonly Member[]
   readonly client: Client
   readonly onChanged: () => Promise<void>
@@ -269,6 +312,7 @@ export const GiveAccess = ({
         <HouseSection
           key={house.id}
           house={house}
+          sheets={sheets}
           members={members}
           client={client}
           onChanged={onChanged}

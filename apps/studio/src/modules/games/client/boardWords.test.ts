@@ -46,13 +46,39 @@ describe('what the page says of agents', () => {
   it('says of a game that went quiet when it was last heard, never that agents are at it', () => {
     const quiet = game({ heardAt: minutesAgo(30) })
     expect(lead([quiet], NOW)).toBe('Nobody is at work now.')
-    expect(atWork(quiet, NOW)).toBe('Last heard 11:30')
-    const view = { id: 'views', stops: [], items: [], older: null, audition: null }
-    expect(atWork(game({ heardAt: null, lines: [view] }), NOW)).toBe('Nothing heard yet')
-    const sounds = { ...view, audition: { game: 'a1', more: false } }
-    expect(atWork(game({ heardAt: null, agents: 0, lines: [sounds] }), NOW)).toBe('At rest')
-    expect(atWork(game({ agents: 0 }), NOW)).toBe('At rest')
-    expect(atWork(game({ agents: 1 }), NOW)).toBe('One agent is at it')
+    const view = { id: 'views', stops: [], items: [], more: false, audition: null }
+    const says = (change: Partial<GameCard>) => atWork(game({ lines: [view], ...change }), NOW)
+    expect(says({ heardAt: minutesAgo(30) })).toEqual({ isBusy: false, says: 'Last heard 11:30' })
+    expect(says({ heardAt: null }).says).toBe('Nothing heard yet')
+    expect(says({ agents: 0 }).says).toBe('At rest')
+    expect(says({ agents: 1 })).toEqual({ isBusy: true, says: 'One agent is at it' })
+  })
+
+  it('says that sounds are being made, also of a game that tells nothing', () => {
+    const sounds = (now?: { says: string; since: string }) => ({
+      id: 'sound',
+      stops: [],
+      more: false,
+      audition: 'a1',
+      items: [
+        {
+          id: 'docks',
+          line: 'sound',
+          name: 'A boat docks',
+          at: minutesAgo(1),
+          said: [],
+          results: [{ stop: 'takes', ...(now && { now }) }],
+        },
+      ],
+    })
+    const silent = { heardAt: null, agents: 0 }
+    const running = game({
+      ...silent,
+      lines: [sounds({ says: 'A judge listens', since: minutesAgo(1) })],
+    })
+    expect(atWork(running, NOW)).toEqual({ isBusy: true, says: 'Its sounds are being made' })
+    expect(lead([running], NOW)).toBe('Sounds are being made.')
+    expect(atWork(game({ ...silent, lines: [sounds()] }), NOW).says).toBe('At rest')
   })
 })
 

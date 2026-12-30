@@ -1,5 +1,5 @@
 // Audition's games (docs/specs/010-audition/audition.md): who may open one, what stands in it, and what was chosen.
-import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import { type Database, database } from '../../../server/db/database'
@@ -26,6 +26,7 @@ import { licenceOf } from '../../../shared/audition/licences'
 import { type SoundChoice, THIRTY } from '../../../shared/audition/soundChoice'
 import { sha256Hex } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
+import { isGivenSheet } from '../../games/server/sheetGrant'
 import { Songs } from './music'
 import { Recordings } from './recordings'
 import { auditionAccess, auditionGame, auditionSound, auditionTake } from './schema'
@@ -43,17 +44,14 @@ const STANDINGS: Readonly<Record<Standing, number>> = { listens: 0, chooses: 1, 
 
 const isPerson = (caller: Caller): boolean => caller.kind === 'member'
 
-/** Whether the person was given the game this sheet is of, under Games (docs/specs/011-games/games.md). */
-const givenAsGame = (userId: string, may: SQL) => sql`EXISTS (
-  SELECT 1 FROM gameGrant g
-  JOIN houseGame h ON h.houseId = g.houseId AND g.gameId IN ('', h.id)
-  WHERE g.userId = ${userId} AND h.sheet = ${auditionGame.sheetId} AND ${may})`
-
 /** What the person may do: all of it as the owner, else the wider of what they were given; their agent may do the same. */
-const standingOf = (userId: string) => sql<Standing | null>`CASE
+const standingOf = (userId: string) => {
+  const sheet = { sheet: sql`${auditionGame.sheetId}`, house: sql`${auditionGame.houseId}` }
+  return sql<Standing | null>`CASE
   WHEN ${user.role} = 'owner' THEN 'owns'
-  WHEN ${auditionAccess.may} = 'chooses' OR ${givenAsGame(userId, sql`g.may = 'steers'`)} THEN 'chooses'
-  WHEN ${auditionAccess.may} IS NOT NULL OR ${givenAsGame(userId, sql`1`)} THEN 'listens' END`
+  WHEN ${auditionAccess.may} = 'chooses' OR ${isGivenSheet(userId, sheet, 'steers')} THEN 'chooses'
+  WHEN ${auditionAccess.may} IS NOT NULL OR ${isGivenSheet(userId, sheet, 'looks')} THEN 'listens' END`
+}
 
 const gamesFor = (db: Database, userId: string) =>
   db
@@ -73,17 +71,42 @@ const lineOf = ({ id, name, pushedAt }: GameRow, may: Standing): GameLine => ({
 })
 
 /** The games `caller` may open, by name; a connected app opens none. */
-const seen = async (
-  db: Database,
-  caller: Caller,
-): Promise<readonly { readonly row: GameRow; readonly may: Standing }[]> => {
+const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> => {
   if (caller.kind === 'app') return []
   const rows = await gamesFor(db, caller.userId).orderBy(asc(auditionGame.name))
-  return rows.flatMap(({ row, may }) => (may === null ? [] : [{ row, may }]))
+  return rows.flatMap(({ row, may }) => (may === null ? [] : [lineOf(row, may)]))
 }
 
-const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> =>
-  (await seen(db, caller)).map(({ row, may }) => lineOf(row, may))
+/** The same games by what the page of the games asks of them all, without their sheets. */
+const openable = async (db: Database, caller: Caller) => {
+  if (caller.kind === 'app') return []
+  const { id, name, sheetId, houseId } = auditionGame
+  const rows = await db
+    .select({ id, name, sheetId, houseId, may: standingOf(caller.userId) })
+    .from(auditionGame)
+    .innerJoin(user, eq(user.id, caller.userId))
+    .leftJoin(
+      auditionAccess,
+      and(eq(auditionAccess.gameId, auditionGame.id), eq(auditionAccess.userId, caller.userId)),
+    )
+    .orderBy(asc(auditionGame.name))
+  return rows.flatMap(({ may, ...row }) => (may === null ? [] : [{ ...row, may }]))
+}
+
+/** A game whose standing was checked already. */
+const rowOf = async (db: Database, id: string): Promise<GameRow> =>
+  (await db.select().from(auditionGame).where(eq(auditionGame.id, id)).get()) ?? noSuchGame()
+
+/** Ties a sheet to a house of games, or to none: only the games of that house open it. */
+const tie = async (db: Database, id: string, houseId: string | null): Promise<void> => {
+  const [tied] = await db
+    .update(auditionGame)
+    .set({ houseId })
+    .where(eq(auditionGame.id, id))
+    .returning({ id: auditionGame.id })
+  if (!tied) noSuchGame()
+  telemetry.trace('audition', 'a sheet was tied to a house', { game: id, house: houseId })
+}
 
 /** Remembers that the game took back what is settled now. */
 const pulled = async (db: Database, id: string, now: Date): Promise<void> => {
@@ -337,7 +360,9 @@ const withdraw = async (db: Database, gameId: string, userId: string): Promise<v
 }
 
 export const Games = {
-  seen,
+  openable,
+  rowOf,
+  tie,
   pulled,
   list,
   open,

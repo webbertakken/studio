@@ -108,11 +108,15 @@ test('a word goes in at a stop, and the rest follows by itself', async ({ page }
 
   const lease = { by: 'Lane 1', seconds: 60, games: ['harbour'] }
   const { word } = (await (await house.byKey('POST', '/words/take', lease)).json()) as {
-    word: { id: string; take: string }
+    word: { id: string; lease: string; take: string }
   }
   expect(word.take).toBe('out')
   await house.tell('out')
-  await house.byKey('POST', `/words/${word.id}/end`, { plays: true, says: 'On the page' })
+  await house.byKey('POST', `/words/${word.id}/end`, {
+    lease: word.lease,
+    plays: true,
+    says: 'On the page',
+  })
   const became = game.getByRole('list', { name: 'What was said' })
   await expect(became.getByText('On the page')).toBeVisible({ timeout: 15_000 })
   const takes = game.getByRole('list', { name: 'The lamp' })

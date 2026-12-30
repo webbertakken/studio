@@ -1,11 +1,10 @@
 // What a game tells of its lines and items (docs/specs/011-games/games.md, The game's half). What it tells is what stands:
 // the studio keeps it as it came, and makes nothing up beside it.
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { Database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
 import {
-  type Cursor,
   type Item,
   type Line,
   toldGame,
@@ -135,52 +134,37 @@ const one = async (
   return row === undefined ? null : read(row)
 }
 
-/** Where a page of items ends: the instant and the name of its last one. */
-export type After = { readonly at: Date; readonly item: string }
-
 const newestOf = (
   db: Database,
-  { gameId, line, most, after }: { gameId: string; line: string; most: number; after?: After },
+  { gameId, line }: { readonly gameId: string; readonly line: string },
+  most: number,
 ) =>
   db
     .select()
     .from(gameItem)
-    .where(
-      and(
-        eq(gameItem.gameId, gameId),
-        eq(gameItem.line, line),
-        after &&
-          or(
-            lt(gameItem.at, after.at),
-            and(eq(gameItem.at, after.at), sql`${gameItem.item} > ${after.item}`),
-          ),
-      ),
-    )
+    .where(and(eq(gameItem.gameId, gameId), eq(gameItem.line, line)))
     .orderBy(desc(gameItem.at), gameItem.item)
     .limit(most + 1)
 
 type Asked = { readonly gameId: string; readonly line: string }
-export type Shown = Asked & { readonly items: readonly Item[]; readonly older: Cursor | null }
+export type Shown = Asked & { readonly items: readonly Item[]; readonly more: boolean }
 
 /** The newest items of each line asked for, with what was said of them to `reader`. */
 const newest = async (
   db: Database,
   reader: string,
   lines: readonly Asked[],
-  { most, after }: { readonly most: number; readonly after?: After },
+  most: number,
 ): Promise<readonly Shown[]> => {
-  const [first, ...rest] = lines.map((asked) =>
-    newestOf(db, { ...asked, most, ...(after && { after }) }),
-  )
+  const [first, ...rest] = lines.map((asked) => newestOf(db, asked, most))
   if (first === undefined) return []
   const pages = await db.batch([first, ...rest])
   const said = await Words.of(db, reader, pages.flat())
   return lines.map((asked, index) => {
     const page = pages[index] ?? []
-    const last = page.length > most ? page[most - 1] : undefined
     return {
       ...asked,
-      older: last ? { at: last.at.toISOString(), item: last.item } : null,
+      more: page.length > most,
       items: page.slice(0, most).flatMap((row) => {
         const told = read(row)
         return told ? [{ ...told, line: row.line, said: [...said(row)] }] : []

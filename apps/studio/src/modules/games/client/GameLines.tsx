@@ -4,7 +4,7 @@ import { auditionClient } from '../../audition/client/auditionClient'
 import { atWork, isHeard } from './boardWords'
 import type { GamesClient } from './gamesClient'
 import { ItemRow } from './ItemRow'
-import { OpenStop } from './OpenStop'
+import { type Drafts, OpenStop } from './OpenStop'
 
 /** Which stop of which item stands open. */
 export type OpenedStop = {
@@ -22,11 +22,13 @@ export type HeardPlace = {
 }
 
 const placeOf = (line: ShownLine, moment?: string): HeardPlace | null =>
-  line.audition && {
-    game: line.audition.game,
-    tab: line.id === 'music' ? 'music' : 'sounds',
-    ...(moment !== undefined && { moment }),
-  }
+  line.audition === null
+    ? null
+    : {
+        game: line.audition,
+        tab: line.id === 'music' ? 'music' : 'sounds',
+        ...(moment !== undefined && { moment }),
+      }
 
 export const addressOf = ({ game, tab, moment }: HeardPlace): string =>
   `/audition/${game}?${new URLSearchParams({ tab, ...(moment !== undefined && { moment }) }).toString()}`
@@ -38,10 +40,11 @@ type Shared = {
   readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl'>
   readonly onOpen: (stop: OpenedStop | null) => void
   readonly onChanged: () => Promise<void>
+  readonly drafts: Drafts
   /** Goes to where a sound or a song is heard and chosen. */
   readonly onHear: (heard: HeardPlace) => void
-  /** Asks for the older ones of a line: here, or by going to the game's own page. */
-  readonly onMore: (line: ShownLine) => void
+  /** Shows the older ones: here, or by going to the game's own page. */
+  readonly onMore: () => void
 }
 
 type Props = Shared & { readonly line: ShownLine }
@@ -55,6 +58,7 @@ const Items = ({
   onOpen,
   onChanged,
   onHear,
+  drafts,
 }: Omit<Props, 'onMore'>) =>
   line.items.map((item: Item) => {
     const at = { game: game.id, line: line.id, item: item.id }
@@ -67,7 +71,7 @@ const Items = ({
           item={item}
           line={line}
           open={stop}
-          isLive={isHeard(game, now)}
+          isLive={line.audition !== null || isHeard(game, now)}
           now={now}
           urlOf={(file) =>
             heard ? auditionClient.fileUrl(heard.game, file) : client.fileUrl(game.id, file)
@@ -88,6 +92,7 @@ const Items = ({
             maySteer={game.may !== 'looks'}
             now={now}
             client={client}
+            drafts={drafts}
             onChanged={onChanged}
           />
         )}
@@ -106,14 +111,14 @@ const LineOf = ({ line, onMore, ...shared }: Props) => (
     <ul aria-label={line.name}>
       <Items line={line} {...shared} />
     </ul>
-    {line.older || line.audition?.more ? (
+    {line.more ? (
       <button
         type="button"
         className="text-link gm-more"
         onClick={() => {
           const heard = placeOf(line)
           if (heard) shared.onHear(heard)
-          else onMore(line)
+          else onMore()
         }}
       >
         Show older ones
@@ -125,15 +130,15 @@ const LineOf = ({ line, onMore, ...shared }: Props) => (
 /** A game with its lines, newest work first. */
 export const GameLines = (shared: Shared) => {
   const { game, now } = shared
-  const isBusy = isHeard(game, now) && game.agents > 0
+  const { isBusy, says } = atWork(game, now)
   return (
     <section className="gm-game" aria-labelledby={`game-${game.id}`}>
       <div className="gm-head">
         <h2 id={`game-${game.id}`}>{game.name}</h2>
         {isBusy ? (
-          <StateWord state="running">{atWork(game, now)}</StateWord>
+          <StateWord state="running">{says}</StateWord>
         ) : (
-          <span className="quiet type-label">{atWork(game, now)}</span>
+          <span className="quiet type-label">{says}</span>
         )}
       </div>
       {game.lines

@@ -15,12 +15,10 @@ import {
 import { sha256Hex } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
 import { gameGrant, gameHouse, houseGame } from './schema'
+import { WHOLE_HOUSE } from './sheetGrant'
 
 export type GameRow = typeof houseGame.$inferSelect
 export type HouseRow = typeof gameHouse.$inferSelect
-
-/** The grant of a whole house, the games that come later too. */
-const WHOLE_HOUSE = ''
 
 /** The one answer to no access, no such game and a wrong id: which of them it is, it does not say. */
 export const noSuchGame = (): never => refuse(404, 'not_found', 'No such game')
@@ -225,6 +223,7 @@ export const Doors = {
   houses,
   give,
   withdraw,
-  gamesNamed,
+  requireOwner,
+  house,
   gameNamed,
 } as const

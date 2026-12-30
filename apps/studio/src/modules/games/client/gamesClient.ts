@@ -2,12 +2,10 @@
 import { callApi, commandApi, jsonBody } from '../../../client/api'
 import {
   board,
-  type Cursor,
   type Grant,
   houseKey,
   houses,
   type NewWord,
-  olderItems,
   saidWord,
 } from '../../../shared/games/gamesApi'
 
@@ -24,10 +22,18 @@ const queryOf = ({ game, line, item }: Named): string =>
 
 export const gamesClient = {
   board: (open: Named = {}) => callApi(`${GAMES}${queryOf(open)}`, board),
-  game: (game: string, open: Named = {}) =>
-    callApi(`${GAMES}/${game}${queryOf({ ...open, game })}`, board),
-  older: (game: string, after: { line: string } & Cursor) =>
-    callApi(`${GAMES}/${game}/items?${new URLSearchParams(after).toString()}`, olderItems),
+  /** One game, with so many pages of its older items. */
+  game: (
+    game: string,
+    { pages, ...open }: Named & { readonly pages?: number | undefined } = {},
+  ) => {
+    const query = new URLSearchParams(pages === undefined ? {} : { pages: String(pages) })
+    if (open.line && open.item) {
+      query.set('line', open.line)
+      query.set('item', open.item)
+    }
+    return callApi(`${GAMES}/${game}?${query.toString()}`, board)
+  },
   say: ({ game, line, item }: ItemPlace, word: NewWord) =>
     callApi(`${GAMES}/${game}/lines/${line}/items/${item}/words`, saidWord, {
       method: 'POST',
@@ -37,6 +43,8 @@ export const gamesClient = {
     commandApi(`${GAMES}/${game}/words/${word}`, { method: 'DELETE' }),
   fileUrl: (game: string, file: string) => `/api/v1${GAMES}/${game}/files/${file}`,
   houses: () => callApi(`${GAMES}/houses`, houses),
+  tieSheet: (house: string, sheet: string, isTied: boolean) =>
+    commandApi(`${GAMES}/houses/${house}/sheets/${sheet}`, { method: isTied ? 'PUT' : 'DELETE' }),
   addHouse: (name: string) =>
     callApi(`${GAMES}/houses`, houseKey, { method: 'POST', ...jsonBody({ name }) }),
   rekey: (house: string) => callApi(`${GAMES}/houses/${house}/key`, houseKey, { method: 'POST' }),

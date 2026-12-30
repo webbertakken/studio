@@ -85,7 +85,7 @@ const views = (change: Partial<ShownLine> = {}): ShownLine => ({
   choice: { says: 'The page follows by itself.', seconds: 30 },
   wish: { says: 'A lane hears it.' },
   items: [ferry()],
-  older: null,
+  more: false,
   audition: null,
   ...change,
 })
@@ -178,14 +178,14 @@ describe('the page of the games', () => {
   })
 
   it('goes to the game for older ones, and reads them there', async () => {
-    const line = views({ older: { at: TEN_AGO, item: 'ferry' } })
+    const line = views({ more: true })
     const board = page([game({ lines: [line] })])
     await press('Show older ones')
     expect(board.onShow).toHaveBeenCalledWith('g1')
     document.body.innerHTML = ''
     const one = page([game({ lines: [line] })], { shown: 'g1' })
     await press('Show older ones')
-    expect(one.onOlder).toHaveBeenCalledWith('g1', line)
+    expect(one.onOlder).toHaveBeenCalledOnce()
   })
 })
 
@@ -193,8 +193,19 @@ describe('sounds', () => {
   const sounds = (more: boolean) =>
     views({
       id: 'sound',
-      audition: { game: 'a1', more },
-      items: [ferry({ results: [{ stop: 'photo', words: 'The ferry docks' }] })],
+      audition: 'a1',
+      more,
+      items: [
+        ferry({
+          results: [
+            {
+              stop: 'photo',
+              words: 'The ferry docks',
+              now: { says: 'A judge listens', since: TEN_AGO },
+            },
+          ],
+        }),
+      ],
     })
 
   it('are heard and chosen in Audition, at their own moment', async () => {
@@ -204,6 +215,12 @@ describe('sounds', () => {
     await userEvent.click(stop)
     expect(onHear).toHaveBeenCalledExactlyOnceWith({ game: 'a1', tab: 'sounds', moment: 'ferry' })
     expect(screen.queryByRole('button', { name: 'Show older ones' })).toBeNull()
+  })
+
+  it('say what is made for them, also when their game went quiet', () => {
+    page([game({ heardAt: null, agents: 0, lines: [sounds(false)] })])
+    expect(screen.getByRole('link', { name: /A judge listens, since 11:50/ })).toBeTruthy()
+    expect(screen.getByText('Its sounds are being made')).toBeTruthy()
   })
 
   it('have their older ones there too', async () => {
@@ -259,6 +276,38 @@ describe('a stop that is open', () => {
     await press('For all from now on')
     await press('Say it')
     expect(client.say.mock.lastCall?.[1]).toMatchObject({ words: 'Never red', reach: 'line' })
+  })
+
+  it('keeps what is typed on while the words before it are on their way, and says those once', async () => {
+    const { client } = page([game()], { opened: CHANGES })
+    let answer: (value: typeof said) => void = () => undefined
+    client.say.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const field = screen.getByRole('textbox', { name: 'Say what should differ' })
+    await userEvent.type(field, 'Shorter{Enter}{Enter} and darker')
+    answer(said)
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Say it' })).toHaveProperty('disabled', false),
+    )
+    expect(client.say).toHaveBeenCalledOnce()
+    expect(field).toHaveProperty('value', 'Shorter and darker')
+  })
+
+  it('clears what was said before the page is read again', async () => {
+    const { onChanged } = page([game()], { opened: CHANGES })
+    onChanged.mockReturnValue(new Promise(() => undefined))
+    const field = screen.getByRole('textbox', { name: 'Say what should differ' })
+    await userEvent.type(field, 'Shorter{Enter}')
+    expect(field).toHaveProperty('value', '')
+  })
+
+  it('keeps words that were not said yet while another stop is looked at', async () => {
+    page([game()], { opened: CHANGES })
+    const field = () => screen.getByRole('textbox', { name: 'Say what should differ' })
+    await userEvent.type(field(), 'Shorter')
+    await press(/Photo/)
+    expect(field()).toHaveProperty('value', '')
+    await press(/The changes/)
+    expect(field()).toHaveProperty('value', 'Shorter')
   })
 
   it('keeps the words when they were not heard, and says why', async () => {
@@ -322,6 +371,7 @@ const access = (houses: readonly House[] = [HOUSE], members = [{ id: 'u2', name:
       ok: true,
       value: { id: 'h2', key: 'sgk_new' },
     })),
+    tieSheet: vi.fn<GamesClient['tieSheet']>(async () => done),
     rekey: vi.fn<GamesClient['rekey']>(async () => ({
       ok: true,
       value: { id: 'h1', key: 'sgk_again' },
@@ -330,6 +380,10 @@ const access = (houses: readonly House[] = [HOUSE], members = [{ id: 'u2', name:
   render(
     <GiveAccess
       houses={houses}
+      sheets={[
+        { id: 's1', name: 'Harbour sounds', house: null },
+        { id: 's2', name: 'Pier sounds', house: 'h1' },
+      ]}
       members={members.map((one) => ({
         ...one,
         email: 'cy@studio.test',
@@ -361,6 +415,16 @@ describe('giving access', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Look and steer/ }))
     await press('Give access')
     expect(client.give).toHaveBeenCalledExactlyOnceWith('h1', 'u2', { may: 'steers', game: 'g2' })
+  })
+
+  it('ties a cue sheet to its house, and unties it', async () => {
+    const client = access()
+    await press('Harbour sounds')
+    await press('Pier sounds')
+    expect(client.tieSheet.mock.calls).toEqual([
+      ['h1', 's1', true],
+      ['h1', 's2', false],
+    ])
   })
 
   it('takes back what was given, one grant at a time', async () => {
