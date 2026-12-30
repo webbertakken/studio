@@ -3,6 +3,8 @@
 ## Shape
 
 - One Cloudflare Worker (Hono) serves the API under `/api/v1` and the single-page app (Vite, React) as static assets.
+- The libraries the app is built on are files of their own (`vite.config.ts`): after a deploy a browser fetches the
+  app's part alone, and three.js comes with the first 3D model.
 - D1 (`STUDIO_DB`) holds every record; R2 (`STUDIO_ASSETS`) holds every file; nothing is kept on a worker.
 - A Durable Object (`WorkerConnections`) holds the studio workers' WebSockets and the browsers' realtime sockets.
 - Studio workers are the `studio-worker` Rust app on the team's machines; they pull work over the WebSocket.

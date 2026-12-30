@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { docks, lamp, readSheet } from '../audition/harbourLights.fixture'
 import { JudgeLimits } from '../types/audioJudge'
+import type { HeardIdea } from './castingWriter'
 import { SoundBrief } from './soundBrief'
-import { type HeardIdea, SoundWriter } from './soundWriter'
+import { SoundWriter } from './soundWriter'
 
 const briefOf = (since: Parameters<typeof SoundBrief.of>[2] = {}, sheet = readSheet()) => {
   const [moment] = sheet.moments
@@ -10,7 +11,8 @@ const briefOf = (since: Parameters<typeof SoundBrief.of>[2] = {}, sheet = readSh
   if (brief === null) throw new Error('no sound')
   return brief
 }
-const answer = (value: unknown) => ({ response: JSON.stringify(value) })
+/** What a words model answers: lines of text. */
+const answer = (...lines: readonly string[]) => ({ response: lines.join('\n') })
 const texts = (count: number, words: string) =>
   Array.from({ length: count }, (_, index) => `${words} ${index + 1}`)
 
@@ -59,43 +61,67 @@ describe('the brief of a moment', () => {
 
 describe('the questions of a casting', () => {
   const read = SoundWriter.questions(briefOf()).read
-  const whole = {
-    listen: texts(8, 'Is it dry'),
-    never: texts(2, 'Is there a voice'),
-    captions: ['a dry knock on wood'],
-  }
+  const listen = texts(8, 'YES: Is it dry').map((line) => `${line}?`)
+  const never = ['NO: Is there a voice?', 'NO: Is there music?']
+  const wanted = 'SOUND: a dry knock on wood'
 
   it('are eight that want yes and two that want no, each with an id', () => {
-    const asked = read(answer(whole))
+    const asked = read(answer(...listen, ...never, wanted))
 
     expect(asked.ok && asked.value.questions.map(({ id, wants }) => `${id} ${wants}`)).toEqual([
       ...texts(8, '').map((_, index) => `q${index + 1} yes`),
       'q9 no',
       'q10 no',
     ])
+    expect(asked.ok && asked.value.captions).toEqual(['a dry knock on wood'])
+  })
+
+  it('read however a line is dressed up', () => {
+    const dressed = listen.map((line, index) => `${index + 1}. **${line}**`)
+
+    const asked = read(answer(...dressed, ...never.map((line) => `- ${line}`), wanted))
+
+    expect(asked.ok && asked.value.questions[0]?.ask).toBe('Is it dry 1?')
   })
 
   it.each([
-    ['too few', { ...whole, listen: whole.listen.slice(1) }],
-    ['one asked twice', { ...whole, listen: [...whole.listen.slice(1), 'IS IT DRY 2'] }],
-    ['one too long', { ...whole, never: ['Is it'.repeat(80), 'Is there a voice?'] }],
-    ['no captions', { ...whole, captions: [] }],
-    ['no JSON', 'I cannot do that'],
-  ])('do not read with %s', (_, value) => {
-    expect(read(answer(value)).ok).toBe(false)
+    ['too few', [...listen.slice(1), ...never, wanted]],
+    ['one asked twice', [...listen.slice(1), 'YES: IS IT DRY 2?', ...never, wanted]],
+    ['one too long', [...listen, `NO: ${'Is it'.repeat(80)}?`, 'NO: Is there a voice?', wanted]],
+    ['one that asks nothing', [...listen.slice(1), 'YES: It is dry.', ...never, wanted]],
+    ['no word of what is wanted', [...listen, ...never]],
+    ['nothing of the kind', ['I cannot do that']],
+  ])('do not read with %s', (_, lines) => {
+    expect(read(answer(...lines)).ok).toBe(false)
   })
 })
 
 describe('the ideas of a casting', () => {
   it('are eight apart, each tagged as the sound model is asked', () => {
     const { read } = SoundWriter.ideas(briefOf())
-    const eight = texts(8, 'Rope').map((name) => [name, `${name} thrown on wet planks.`])
+    const eight = texts(8, '').map(
+      (_, at) => `${at + 1} | Rope ${at + 1} | "Rope ${at + 1} thrown on planks."`,
+    )
 
-    const ideas = read(answer({ ideas: eight }))
+    const ideas = read(answer(...eight))
 
     expect(ideas.ok && ideas.value).toHaveLength(8)
-    expect(ideas.ok && ideas.value[0]?.prompt).toBe('Rope 1 thrown on wet planks. TrackType: SFX')
-    expect(read(answer({ ideas: [...eight.slice(1), eight[1]] })).ok).toBe(false)
+    expect(ideas.ok && ideas.value[0]).toEqual({
+      name: 'Rope 1',
+      prompt: 'Rope 1 thrown on planks. TrackType: SFX',
+    })
+  })
+
+  it('read without a line that went wrong or says one twice, while six are left', () => {
+    const { read } = SoundWriter.ideas(briefOf())
+    const six = texts(6, '').map(
+      (_, at) => `${at + 1}. Rope ${at + 1} | Rope ${at + 1} thrown on planks`,
+    )
+
+    const ideas = read(answer(...six, '7 | Rope 1 | Rope 1 thrown on stones', '8 | Rope 8'))
+
+    expect(ideas.ok && ideas.value.map((one) => one.name)).toEqual(texts(6, 'Rope'))
+    expect(read(answer(...six.slice(1))).ok).toBe(false)
   })
 
   it('begin at the sound in hand when there is one', () => {
@@ -119,11 +145,11 @@ describe('the words of one sound changed by a wish', () => {
   })
 
   it('read as one name and one prompt', () => {
-    expect(read(answer({ name: 'Dry knot', prompt: 'A dry knot hits a plank' }))).toEqual({
+    expect(read(answer('1 | Dry knot | A dry knot hits a plank'))).toEqual({
       ok: true,
       value: { name: 'Dry knot', prompt: 'A dry knot hits a plank. TrackType: SFX' },
     })
-    expect(read(answer({ name: 'Dry knot' })).ok).toBe(false)
+    expect(read(answer('Dry knot')).ok).toBe(false)
   })
 })
 
@@ -154,17 +180,49 @@ describe('an idea written anew', () => {
     const long = 'A heavy knot '.repeat(20)
 
     const one = read(
-      answer({
-        ideas: [
-          ['1a', 'Wet knot', 'A wet knot hits a plank'],
-          ['9z', 'No', 'Nothing that was asked'],
-        ],
-      }),
+      answer('1A | Wet knot | A wet knot hits a plank', '9z | No | Nothing that was asked'),
     )
 
     expect(one.ok && [...one.value]).toEqual([
       ['1a', { name: 'Wet knot', prompt: 'A wet knot hits a plank. TrackType: SFX' }],
     ])
-    expect(read(answer({ ideas: [['1a', 'Long knot', long]] })).ok).toBe(false)
+    expect(read(answer(`1a | Long knot | ${long}`)).ok).toBe(false)
+  })
+})
+
+/** What the words model answered of an engine that idles, on 30 December 2026 (scripts/casting-words-bench). */
+const OF_AN_ENGINE = `SOUND: A low, steady diesel engine hums, starting soft and growing slightly, then fading, in a small, dry, wooden room.
+
+YES: Does it start softly and grow?
+YES: Is it a low hum?
+YES: Is it a diesel engine?
+YES: Does it fade away?
+YES: Is it steady?
+YES: Is it in a small room?
+YES: Is it dry?
+YES: Is it wooden?
+YES: Does it begin and end?
+
+NO: Is there a voice?
+NO: Is there music?`
+
+describe('what the words model really answers', () => {
+  it('reads, and its own line of what is wanted is the caption', () => {
+    const asked = SoundWriter.questions(briefOf()).read({ response: OF_AN_ENGINE })
+
+    expect(asked.ok && asked.value.questions).toHaveLength(10)
+    expect(asked.ok && asked.value.captions).toEqual([
+      'A low, steady diesel engine hums, starting soft and growing slightly, then fading, in a small, dry, wooden room.',
+    ])
+  })
+
+  it('is told of a held sound that it neither begins nor ends', () => {
+    const held = readSheet({ moments: [{ ...docks, sound: { seconds: 6, loop: true } }] })
+    const words = (sheet: ReturnType<typeof readSheet>) =>
+      SoundWriter.ideas(briefOf({}, sheet)).messages[1]?.content ?? ''
+
+    expect(words(held)).toContain('goes on evenly without a beginning or an end')
+    expect(words(held)).not.toContain('how it begins and ends')
+    expect(words(readSheet())).toContain('how it begins and ends')
   })
 })

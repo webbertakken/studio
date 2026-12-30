@@ -127,6 +127,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   - A landed model sits in a viewer on the lit stage, 4:3: drag to orbit, the wheel or a pinch to zoom.
   - Under the viewer: Lighting (Studio, Soft, Rim), Reset view and Download; it never turns on its own.
   - With the viewer focused, the arrow keys orbit, `+` and `-` zoom and `0` resets; its help says so.
+  - A viewer that cannot be loaded says so in its frame and offers "Reload the page": a deploy takes away the files of
+    the build before it. One that cannot draw says why. The page around it stays, here and wherever a model is opened.
   - Under the stage: the model's name, its time, seed and settings (those that differ from the model's own), and
     Use its settings, which fills the composer with them.
   - The runs are the versions strip, newest first, each its picture with its state; the viewer loads only in 3D.

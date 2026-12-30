@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import type { SoundIdea } from '../audition/auditionApi'
 import { SoundNames } from '../audition/soundNames'
+import type { JudgeSubject } from '../types/audioJudge'
 import { SoundLimits } from '../types/sound'
+import { CASTING_PLANS } from './castingPlan'
 
 /**
  * What a casting is at (docs/specs/010-audition/castings.md, Sounds): its questions, and its passes with the ideas of
@@ -11,15 +13,8 @@ import { SoundLimits } from '../types/sound'
 export const CASTING_STATES = ['writing', 'making', 'hearing', 'done', 'stopped', 'failed'] as const
 export type CastingState = (typeof CASTING_STATES)[number]
 
-/** How many of its jobs may be in the queue at once, of one casting and of all together. */
-export const ROOM = { ofOne: 6, ofAll: 12 } as const
-
-/** So many times a sound or a hearing may fail before the casting gives it up. */
+/** So many times a take or a hearing may fail before the casting gives it up. */
 export const FAILURES_MOST = 3
-
-/** How many tries each idea of a pass gets: the first pass, the second, and one that only fills up. */
-const TRIES = [6, 6, 4] as const
-export const PASSES_MOST = TRIES.length
 
 const question = z.object({ id: z.string(), ask: z.string(), wants: z.enum(['yes', 'no']) })
 
@@ -93,15 +88,16 @@ export type OrderedTake = {
 
 const LETTERS = 'abcdefgh'
 
-/** The next pass, with what the writer wrote for it. */
+/** The next pass of a casting of `subject`, with what the writer wrote for it. */
 const begin = (
   work: CastingWork,
+  subject: JudgeSubject,
   ideas: readonly (SoundIdea & { readonly from: string | null })[],
 ): CastingWork => {
   const number = work.passes.length + 1
   const pass: CastPass = {
     ideas: ideas.map((one, index) => ({ id: `${number}${LETTERS.charAt(index)}`, ...one })),
-    tries: TRIES[number - 1] ?? 1,
+    tries: CASTING_PLANS[subject].tries[number - 1] ?? 1,
     ordered: 0,
     making: [],
     ready: 0,

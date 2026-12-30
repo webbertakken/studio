@@ -126,12 +126,17 @@ export type MeasuredMusic = {
   readonly softest: number
   /** How many dB its last and its first 50 ms differ, where the loop closes. */
   readonly seam: number
+  /**
+   * The loudest sample in each of 200 equal parts, 0 to 100 against the loudest of all; null from a worker that does
+   * not say.
+   */
+  readonly shape: readonly number[] | null
 }
 
 /** What the worker measured of a take: no judge is asked what a meter can tell. */
 export type MeasuredTake = {
   readonly seconds: number
-  /** In LUFS. */
+  /** In LUFS, over the whole. */
   readonly loudness: number
   /** In dBFS. */
   readonly peak: number
@@ -189,6 +194,15 @@ const print: Decoder<string> = Codec.parsed(
   `${JudgeLimits.print} bytes in base64`,
 )
 
+/** How many parts the shape of a song has. */
+const SHAPE_PARTS = 200
+
+const shape: Decoder<readonly number[]> = listOf(
+  Codec.wholeNumber('a whole number from 0 to 100', 0, 100),
+  SHAPE_PARTS,
+  SHAPE_PARTS,
+)
+
 const measuredTake: Decoder<MeasuredTake> = Codec.object({
   seconds: Codec.number,
   loudness: Codec.number,
@@ -204,6 +218,7 @@ const measuredTake: Decoder<MeasuredTake> = Codec.object({
       loudest: Codec.number,
       softest: Codec.number,
       seam: Codec.number,
+      shape: Codec.withDefault(Codec.nullable(shape), () => null),
     }),
   ),
 })

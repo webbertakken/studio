@@ -877,6 +877,10 @@
   pointer-events: none;
 }
 
+.viewer-note > .pill {
+  pointer-events: auto;
+}
+
 .viewer-bar {
   display: flex;
   flex-wrap: wrap;

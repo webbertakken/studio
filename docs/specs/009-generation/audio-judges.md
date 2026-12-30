@@ -23,6 +23,7 @@ The evidence behind these choices stands in [the research](../../research/audio-
 - **The judge never sees the words a take was made from.** It would believe them over its ears.
 - **It describes a take before it reads the brief**, so that what it says it heard is not what it was told.
 - **Every take is handed over at one loudness**, cut to where it sounds.
+- **A song is heard whole**, from its beginning to its end, up to 290 seconds, in one go.
 - What a judge cannot hear is measured: every open judge hears one channel at 16 kHz. The worker measures each take of a
   hearing as it reads it, so that nobody asks a model what a meter can tell. A song is an MP3, which the studio does not
   read. A sound is also checked by the studio, which trims and levels what it keeps ([gate](../010-audition/castings.md)).
@@ -60,13 +61,13 @@ The evidence behind these choices stands in [the research](../../research/audio-
         "change": "Make the tail shorter.",
         "measured": {
           "seconds": 0.62,
-          "loudness": -19.4, // LUFS
+          "loudness": -19.4, // LUFS, over the whole
           "peak": -3.1, // dBFS
           "clipped": 0, // the share of its samples at full scale
           "startsAt": 0.01, // seconds until it sounds
           "endsUnder": 38.5, // dB its last 50 ms lie under its loudest 50 ms
           "highUnder": 21.3, // dB what lies above 8 kHz is under the whole; null when nothing is there
-          "music": null, // of a song: { "bpm", "key", "loudest", "softest", "seam" }
+          "music": null, // of a song: { "bpm", "key", "loudest", "softest", "seam", "shape" }
         },
       },
     ],
@@ -76,6 +77,7 @@ The evidence behind these choices stands in [the research](../../research/audio-
 
 - Of a song, `loudest` and `softest` are the LUFS of its stretches of 3 seconds, at the 95th and the 10th place of a
   hundred; `seam` is how many dB its last and its first 50 ms differ; `bpm` and `key` are null when it has no clear one.
+  `shape` is 200 whole numbers of 0 to 100: the loudest sample in each of 200 equal parts, against the loudest of all.
 - A worker that does not measure leaves `measured` out, which reads as null.
 - A take that cannot be read is `{ "id", "failed": "<why>" }`; it never fails the others.
 - A job whose every take fails is refused for good.

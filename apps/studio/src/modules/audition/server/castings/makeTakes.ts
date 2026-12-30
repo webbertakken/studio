@@ -1,22 +1,19 @@
 import { retryTransientR2Op } from '../../../../server/storage/retryTransientR2Op'
 import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
-import { Take } from '../../../../shared/audition/take'
-import { CastingWork, FAILURES_MOST, ROOM } from '../../../../shared/casting/castingWork'
-import { SOUND_MODEL_ID } from '../../../../shared/types/sound'
+import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
+import { CastingWork, FAILURES_MOST } from '../../../../shared/casting/castingWork'
 import { enqueueGraphicsJobs } from '../../../generation/server/enqueue'
 import { GameFiles } from '../gameFiles'
 import { CastingJobs } from './castingJobs'
 import { type Casting, CastingStore } from './castingStore'
 import { type CastingWorld, waitsLong } from './castingWorld'
+import { finishTake, makerOf, rawFileOf, taskOf } from './makers'
 import type { Move } from './move'
 
 /**
- * The takes of a pass (docs/specs/010-audition/castings.md, Sounds): what came is cut, levelled and gated, and as many
- * more are ordered as the queue has places for.
+ * The takes of a pass (docs/specs/010-audition/castings.md, Sounds; Music): what came is finished, and as many more are
+ * ordered as the queue has places for.
  */
-
-/** So many sounds are finished in one step: each takes some hundredths of a second of the Worker's time. */
-const FINISHED_A_STEP = 3
 
 type JobRow = Awaited<ReturnType<typeof CastingStore.jobs>>[number]
 
@@ -24,63 +21,49 @@ type Came =
   | { readonly id: string; readonly file: string; readonly seconds: number }
   | { readonly id: string; readonly why: string; readonly isLost: boolean }
 
-const madeFile = async (bucket: R2Bucket, job: JobRow): Promise<Uint8Array | null> => {
-  const key = `${AUDITION_FOLDER}/sound/${job.id}/latest.${job.resultExt ?? 'wav'}`
-  const made = await retryTransientR2Op(() => bucket.get(key), { label: 'read a made sound' })
-  return made === null ? null : new Uint8Array(await made.arrayBuffer())
-}
-
 const finished = async (
   { env }: CastingWorld,
-  { gameId, brief }: Casting,
+  casting: Casting,
   id: string,
   job: JobRow,
 ): Promise<Came> => {
-  const made = await madeFile(env.STUDIO_ASSETS, job)
+  const key = rawFileOf(casting.subject, job.id, job.resultExt)
+  const made = await retryTransientR2Op(() => env.STUDIO_ASSETS.get(key), {
+    label: 'read a made take',
+  })
   if (made === null) return { id, why: 'its file is gone', isLost: true }
-  const { strikesWithin, ...cue } = brief.cue
-  const ready = Take.ready(made, {
-    ...cue,
-    ...(strikesWithin === undefined ? {} : { strikesWithin }),
-  })
-  if (ready === null) return { id, why: 'what came is no sound', isLost: true }
-  if (ready.faults.length > 0) return { id, why: ready.faults.join(', '), isLost: false }
-  const file = await GameFiles.keep(env.STUDIO_ASSETS, gameId, {
-    data: ready.wav.buffer,
-    ext: 'wav',
-  })
-  return { id, file, seconds: ready.seconds }
+  const done = finishTake(casting, await made.arrayBuffer(), job.generationMeta)
+  return 'why' in done
+    ? { id, ...done }
+    : {
+        id,
+        file: await GameFiles.keep(env.STUDIO_ASSETS, casting.gameId, done),
+        seconds: done.seconds,
+      }
 }
 
-/** Whether a sound will not come any more: failed for good, or so often that the casting gives it up. */
+/** Whether a take will not come any more: failed for good, or so often that the casting gives it up. */
 const isLost = ({ status, attempts }: JobRow): boolean =>
   status === 'failed' || (status === 'queued' && attempts >= FAILURES_MOST)
 
 const order = async (
   { env }: CastingWorld,
-  { id, work, brief, startedBy }: Pick<Casting, 'id' | 'work' | 'brief' | 'startedBy'>,
+  casting: Casting,
   takes: readonly string[],
 ): Promise<void> => {
+  const { id, work, startedBy } = casting
   await enqueueGraphicsJobs(
     env,
     takes.flatMap((take) => {
       const ordered = CastingWork.takeOf(work, id, take)
       if (ordered === null) return []
-      const { prompt, seed } = ordered
       return [
         {
           jobId: CastingJobs.ofTake(id, take),
           gameId: AUDITION_FOLDER,
-          model: SOUND_MODEL_ID,
-          prompt,
-          task: {
-            kind: 'sound' as const,
-            ext: 'wav' as const,
-            prompt,
-            seed,
-            loop: brief.cue.loop,
-            seconds: Take.askedSeconds(brief.cue),
-          },
+          model: makerOf(casting.subject).model,
+          prompt: ordered.prompt,
+          task: taskOf(casting, ordered),
         },
       ]
     }),
@@ -98,7 +81,7 @@ export const makeTakes = async (world: CastingWorld, casting: Casting): Promise<
     (await CastingStore.jobs(db, pass.making.map(jobOf))).map((row) => [row.id, row]),
   )
   const isDone = (take: string) => rows.get(jobOf(take))?.status === 'done'
-  const done = pass.making.filter(isDone).slice(0, FINISHED_A_STEP)
+  const done = pass.making.filter(isDone).slice(0, makerOf(casting.subject).aStep)
   const lost = pass.making.filter((take) => {
     const row = rows.get(jobOf(take))
     return row !== undefined && isLost(row)
@@ -108,7 +91,7 @@ export const makeTakes = async (world: CastingWorld, casting: Casting): Promise<
     why: rows.get(jobOf(take))?.lastError ?? 'the machine gave no reason',
     isLost: true,
   }))
-  // One after the other: together they would hold every sound in memory at once.
+  // One after the other: together they would hold every file in memory at once.
   for (const take of done) {
     const row = rows.get(jobOf(take))
     if (row !== undefined) came.push(await finished(world, casting, take, row))
@@ -116,7 +99,10 @@ export const makeTakes = async (world: CastingWorld, casting: Casting): Promise<
   const hasCome = new Set(came.map((one) => one.id))
   const out = pass.making.filter((take) => !hasCome.has(take))
   const all = CastingWork.takesOf(pass)
-  const wanted = Math.min(ROOM.ofOne - out.length, all.length - pass.ordered)
+  const wanted = Math.min(
+    CASTING_PLANS[casting.subject].room.ofOne - out.length,
+    all.length - pass.ordered,
+  )
   const places =
     wanted > 0 ? await CastingStore.reserve(db, casting, { kept: out.length, wanted }) : 0
   const ordered = all.slice(pass.ordered, pass.ordered + places)

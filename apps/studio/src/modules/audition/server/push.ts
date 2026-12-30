@@ -93,8 +93,12 @@ const keep = async (
       .where(eq(auditionGame.id, game.id)),
     ...following,
   ])
-  const sounding = push.sheet.moments.flatMap((one) => (one.sound === undefined ? [] : [one.id]))
-  await Castings.afterPush({ db, now }, game.id, new Set(sounding))
+  const having = (matter: 'sound' | 'music') =>
+    new Set(push.sheet.moments.flatMap((one) => (one[matter] === undefined ? [] : [one.id])))
+  await Castings.afterPush({ db, now }, game.id, {
+    sound: having('sound'),
+    music: having('music'),
+  })
   telemetry.trace('audition', 'a sheet came in', {
     game: game.id,
     moments: push.sheet.moments.length,

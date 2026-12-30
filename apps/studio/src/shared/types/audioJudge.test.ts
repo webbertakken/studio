@@ -54,6 +54,18 @@ const EXAMPLE = `{
   "seconds": 41.2
 }`
 
+/** The measures of a song that is drawn with this shape. */
+const shaped = (shape: readonly number[]) => ({
+  seconds: 180,
+  loudness: -16,
+  peak: -1,
+  clipped: 0,
+  startsAt: 0,
+  endsUnder: 60,
+  highUnder: null,
+  music: { bpm: 84.5, key: null, loudest: -14.2, softest: -27, seam: 1.8, shape },
+})
+
 const refusalOf = (task: unknown): string => {
   const read = decodeAudioJudgeTask(task)
   return read.ok ? '' : describeDecodeFailure(read.violation)
@@ -109,13 +121,16 @@ describe('what a judge answers', () => {
     expect(read.ok && read.value.takes).toEqual([{ ...unmeasured, measured: null }])
   })
 
-  it('holds the tempo, the key and the seam of a song, and says when it has no clear one', () => {
+  it.each([
+    ['of a song and its shape', Array.from({ length: 200 }, (_, part) => part % 101)],
+    ['of a song from a machine that draws none', null],
+  ])('holds the measures %s, and says when it has no clear key', (_, shape) => {
     const { takes, ...answered } = JSON.parse(EXAMPLE) as { takes: Record<string, unknown>[] }
     const [take] = takes
     const measured = {
       ...(take?.measured as object),
       highUnder: null,
-      music: { bpm: 84.5, key: null, loudest: -14.2, softest: -27, seam: 1.8 },
+      music: { bpm: 84.5, key: null, loudest: -14.2, softest: -27, seam: 1.8, shape },
     }
     const result = { ...answered, takes: [{ ...take, measured }] }
 
@@ -139,6 +154,8 @@ describe('what a judge answers', () => {
   it.each([
     ['a probability above 1', { answers: { 'dry-knock': 1.2 } }],
     ['a clipped share above 1', { measured: { seconds: 1, clipped: 3 } }],
+    ['a shape of another length', { measured: shaped([1, 2, 3]) }],
+    ['a shape past its loudest', { measured: shaped(Array.from({ length: 200 }, () => 101)) }],
     ['a print of another length', { print: btoa('short') }],
     ['a print that is no base64', { print: '?'.repeat(684) }],
   ])('is refused with %s', (_, change) => {

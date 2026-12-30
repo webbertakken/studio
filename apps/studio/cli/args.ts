@@ -11,6 +11,8 @@ const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   'unused',
   'release',
   'confirm-remote',
+  'open',
+  'anew',
 ])
 
 export type ParsedArgs = {

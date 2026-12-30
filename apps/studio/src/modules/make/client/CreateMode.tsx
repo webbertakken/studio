@@ -2,7 +2,7 @@
 // stages. The composer names the picture and shows the stages as a strip, each disclosing its settings; a run shows
 // the stage it is in, and a landed model sits in the viewer with Download and the settings it was made with.
 import { Box, ImagePlus } from 'lucide-react'
-import { type ComponentType, lazy, useEffect, useId, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useId, useRef, useState } from 'react'
 import { Chip, Pill } from '../../../design/controls'
 import type {
   PlaygroundImage,
@@ -19,11 +19,10 @@ import type { PlaygroundApi } from './playgroundApi'
 import { titleOf, versionInFocus, workInFocus, worksOf } from './thread'
 import { TypedParameters } from './typedParameters'
 import type { MeshViewerProps } from './viewer/MeshViewer'
+import { ModelViewer } from './viewer/ModelViewer'
 
 /** The chained model is chosen for the maker when the studio has it (playground.md, "3D"). */
 const PREFERRED_MODEL_ID = 'trellis2-ultrashape'
-
-const LazyViewer = lazy(() => import('./viewer/MeshViewer'))
 
 type CreateModeProps = {
   readonly runs: ReadonlyArray<PlaygroundMesh>
@@ -343,7 +342,7 @@ export const CreateMode = ({
   onStarted,
   now,
   load = loadPicture,
-  Viewer = LazyViewer,
+  Viewer = ModelViewer,
 }: CreateModeProps) => {
   const [shownId, setShownId] = useState<string | undefined>()
   const draft = useDraft(models, parameters)

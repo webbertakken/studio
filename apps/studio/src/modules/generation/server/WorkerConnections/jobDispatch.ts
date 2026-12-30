@@ -107,6 +107,7 @@ export class JobDispatch {
         fresh.capabilities,
         askingOrder(fresh, this.clock()),
         (job) => isLeftToOthers(this.connectedWorkers(), job, fresh.workerId, this.clock()),
+        { workerId: fresh.workerId, now: this.clock() },
       )) as StoredJob | null
       if (!candidate) return
       const session = store.get(caller.workerId)
