@@ -54,6 +54,7 @@ const MEDIA: ReadonlyMap<string, Medium> = new Map([
     'mp3',
     medium('mp3', 'audio/mpeg', (bytes) => holdsText(bytes, 'ID3') || startsWithMpegFrame(bytes)),
   ],
+  ['flac', medium('flac', 'audio/flac', (bytes) => holdsText(bytes, 'fLaC'))],
   ['ogg', medium('ogg', 'audio/ogg', (bytes) => holdsText(bytes, 'OggS'))],
   ['mp4', medium('mp4', 'video/mp4', (bytes) => holdsText(bytes, 'ftyp', 4))],
   [
