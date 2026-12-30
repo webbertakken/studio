@@ -82,6 +82,15 @@ const dispose = (object: THREE.Object3D) => {
   })
 }
 
+/** What draws the scene, transparent, so the lit stage behind the canvas stays the model's ground. */
+const startRenderer = (): THREE.WebGLRenderer => {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  } catch (cause) {
+    throw new Error('This browser cannot draw in 3D: WebGL is off or missing.', { cause })
+  }
+}
+
 const viewOf = (scene: Scene): View => ({
   position: scene.camera.position.clone(),
   target: scene.controls.target.clone(),
@@ -155,8 +164,7 @@ export default function MeshViewer({ modelPath, loadModel, label, onShown }: Mes
   useEffect(() => {
     const container = frame.current
     if (!container) return undefined
-    // Transparent, so the lit stage behind the canvas stays the model's ground.
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    const renderer = startRenderer()
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping

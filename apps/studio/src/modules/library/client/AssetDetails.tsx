@@ -1,20 +1,19 @@
 // The details of the open asset (information-architecture.md, Library): the asset itself (a picture, a 3D model in the
 // viewer, a song or a sound to play), its facts and what can be done with it.
 import { Download } from 'lucide-react'
-import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { ago } from '../../../client/time'
 import { AudioPlayer } from '../../../design/audio/AudioPlayer'
 import type { LibraryItem } from '../../../shared/library'
 import { projectName } from '../../../shared/projectNames'
 import type { MeshViewerProps } from '../../make/client/viewer/MeshViewer'
+import { ModelViewer } from '../../make/client/viewer/ModelViewer'
 import { SendToReview } from '../../review/client/SendToReview'
 import { isHeard, madeByOf, titleOf, wordsOf } from './assets'
 import { DrawSongPictureButton, type DrawSongPicture } from './DrawSongPicture'
 import type { DrawModel } from './keepPoster'
 
 export type AssetViewer = ComponentType<MeshViewerProps>
-
-const LazyViewer = lazy(() => import('../../make/client/viewer/MeshViewer'))
 
 const loadModel = async (path: string): Promise<ArrayBuffer> => {
   const response = await fetch(path, { credentials: 'same-origin' })
@@ -33,14 +32,12 @@ const Shown = ({
 }) => {
   if (item.kind === 'model')
     return (
-      <Suspense fallback={<p className="library-panel-art quiet">Loading the viewer</p>}>
-        <Viewer
-          modelPath={item.file}
-          loadModel={loadModel}
-          label={item.maker ? `3D model by ${item.maker.name}` : '3D model'}
-          onShown={item.wantsPoster ? onDrawn : undefined}
-        />
-      </Suspense>
+      <Viewer
+        modelPath={item.file}
+        loadModel={loadModel}
+        label={item.maker ? `3D model by ${item.maker.name}` : '3D model'}
+        onShown={item.wantsPoster ? onDrawn : undefined}
+      />
     )
   if (isHeard(item))
     return (
@@ -76,7 +73,7 @@ export const AssetDetails = ({
   actions,
   drawSongPicture,
   onDrawn,
-  Viewer = LazyViewer,
+  Viewer = ModelViewer,
 }: {
   item: LibraryItem
   /** The id of its title, which names what holds the details. */
