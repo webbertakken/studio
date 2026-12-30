@@ -47,6 +47,22 @@ describe('how well a sound fits beside its ten', () => {
     expect(TheTen.passedBy(against.toReversed(), () => true)?.rank).toBe(1)
   })
 
+  it('counts among these alone, and gives those in a tie the same mark', () => {
+    // The judge ranks every take it heard: some between these were left out, and three are a tie.
+    const tied = [1, 3, 4, 9, 9, 9, 15, 20].map((rank, index) => listedOf(index + 1, { rank }))
+    expect(tied.map(({ file }) => TheTen.placeOf(tied, file))).toEqual([1, 2, 3, 4, 4, 4, 7, 8])
+    expect(tied.map(({ file }) => TheTen.fitOf(tied, file))).toEqual([
+      'best',
+      'best',
+      'best',
+      'well',
+      'well',
+      'well',
+      'least',
+      'least',
+    ])
+  })
+
   it('says nothing of a sound that nobody judged, or of another ten', () => {
     expect(TheTen.fitOf([listedOf(1, { rank: null, fit: null })], fileOf(1))).toBeNull()
     expect(TheTen.fitOf(shortlist, fileOf(77))).toBeNull()

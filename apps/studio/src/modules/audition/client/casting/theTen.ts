@@ -37,17 +37,25 @@ const inOrder = (shortlist: readonly Listed[]): readonly Listed[] =>
     .filter(({ rank }) => rank !== null)
     .toSorted((one, other) => (one.rank ?? 0) - (other.rank ?? 0))
 
+/** Which place one has among these, from 1; those in a tie share it. Null when nobody judged it. */
+const placeOf = (shortlist: readonly Listed[], file: string): number | null => {
+  const order = inOrder(shortlist)
+  const own = order.find((one) => one.file === file)
+  return own === undefined ? null : order.findIndex(({ rank }) => rank === own.rank) + 1
+}
+
 /** The three that fit best, the three that fit least, and those between; null when nobody judged them. */
 const fitOf = (shortlist: readonly Listed[], file: string): Fit | null => {
-  const order = inOrder(shortlist)
-  const [place, third] = [order.findIndex((one) => one.file === file), Math.round(order.length / 3)]
-  if (place === -1) return null
-  if (place < Math.max(1, third)) return 'best'
-  return place >= order.length - third ? 'least' : 'well'
+  const place = placeOf(shortlist, file)
+  if (place === null) return null
+  const { length } = inOrder(shortlist)
+  const third = Math.round(length / 3)
+  if (place <= Math.max(1, third)) return 'best'
+  return place > length - third ? 'least' : 'well'
 }
 
 /** What was passed by: of those that fit best, the first that he left. */
 const passedBy = (shortlist: readonly Listed[], isLeft: (one: Listed) => boolean): Listed | null =>
   inOrder(shortlist).find((one) => fitOf(shortlist, one.file) === 'best' && isLeft(one)) ?? null
 
-export const TheTen = { mixed, fitOf, passedBy } as const
+export const TheTen = { mixed, placeOf, fitOf, passedBy } as const
