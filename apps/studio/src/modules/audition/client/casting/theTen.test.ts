@@ -40,8 +40,15 @@ describe('how well a sound fits beside its ten', () => {
     ])
   })
 
+  it('goes by the judge’s order, whatever one part of it says', () => {
+    const against = shortlist.map((one, index) => ({ ...one, fit: index / 10 }))
+    expect(TheTen.fitOf(against, fileOf(1))).toBe('best')
+    expect(TheTen.fitOf(against, fileOf(10))).toBe('least')
+    expect(TheTen.passedBy(against.toReversed(), () => true)?.rank).toBe(1)
+  })
+
   it('says nothing of a sound that nobody judged, or of another ten', () => {
-    expect(TheTen.fitOf([listedOf(1, { fit: null })], fileOf(1))).toBeNull()
+    expect(TheTen.fitOf([listedOf(1, { rank: null, fit: null })], fileOf(1))).toBeNull()
     expect(TheTen.fitOf(shortlist, fileOf(77))).toBeNull()
   })
 

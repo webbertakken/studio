@@ -124,8 +124,9 @@ One moment stands on the screen: what happens on the left, what is said of a sou
 
 - Beside the film stands what the judge says of the sound in hand: what it hears, which questions the sound meets best and
   which least, and what the judge would change.
-- A mark says how well the sound fits the moment beside the others of its ten: best, well, or least. It never says that a
-  sound is good, nor that the judge is sure: on a person's own picks no judge agrees with him more often than a coin.
+- A mark says how well the sound fits the moment beside the others of its ten, by the judge's order: best, well, or least.
+  It never says that a sound is good, nor that the judge is sure: on a person's own picks no judge agrees with him more
+  often than a coin.
 - A pad has its mark once its sound was heard here, so that the ear comes first.
 - With nothing in hand the notes say when the moment comes.
 
