@@ -1,130 +1,10 @@
 // Rules: audition.md, The face; Sounds: one moment on the screen, a listener chooses nothing, three ways to more, the
 // moment close by or in the round, and the strip as one stop for the keyboard.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnotherTry } from '../../../shared/audition/anotherTry'
-import type { OpenGame, Standing } from '../../../shared/audition/auditionApi'
-import { Wav } from '../../../shared/audition/ear/wav'
-import { docks, readSheet } from '../../../shared/audition/harbourLights.fixture'
-import type { SoundChoice } from '../../../shared/audition/soundChoice'
 import { base64Of } from '../../../shared/kernel'
-import type { AuditionClient, SoundTask } from './auditionClient'
-import { SoundsPage } from './SoundsPage'
-
-const file = (index: number) => `${String(index).padStart(64, '0')}.wav`
-const ok = <Value,>(value: Value) => ({ ok: true as const, value })
-
-const struck = Wav.write({
-  rate: 8000,
-  samples: Float32Array.from(
-    { length: 8000 },
-    (_, index) => Math.exp(-index / 300) * Math.sin(index / 3) * 0.5,
-  ),
-})
-
-/** The same sound as a program writes it that does not know its length beforehand: many a take is filed so. */
-const unmeasured = struck.slice()
-for (const at of [4, 40]) new DataView(unmeasured.buffer).setUint32(at, 0xffffffff, true)
-
-const picture = { src: 'pictures/docks.webp', alt: docks.picture.alt, film: 'pictures/docks.mp4' }
-const scenes = [
-  {
-    id: 'evening',
-    name: 'An evening',
-    seconds: 40,
-    film: 'scenes/evening.mp4',
-    hits: [
-      { at: 3, moment: 'boat.docks', where: { x: 0.25, y: 0.5 } },
-      { at: 9, moment: 'boat.docks', where: { x: 0.75, y: 0.5 } },
-      { at: 12, moment: 'lamp.lit' },
-    ],
-  },
-]
-
-/** What was put in before the page is opened. */
-const chosen = {
-  pool: [{ id: 'one', take: file(7), name: 'Rope 7', semitones: 0, stretch: 1, gain: 1 }],
-  more: [],
-  settled: false,
-  revision: 1,
-}
-
-const gameFor = (may: Standing, sounds: OpenGame['sounds']): OpenGame => {
-  const { moments } = readSheet()
-  const sheet = readSheet({
-    moments: moments.map((one) => (one.id === 'boat.docks' ? { ...one, picture } : one)),
-    scenes,
-  })
-  return {
-    game: { id: 'g', name: 'Harbour Lights', may, pushedAt: '2026-12-25T03:00:00.000Z' },
-    sheet,
-    files: {
-      'pictures/docks.webp': `${'d'.repeat(64)}.webp`,
-      'pictures/docks.mp4': `${'e'.repeat(64)}.mp4`,
-      'scenes/evening.mp4': `${'f'.repeat(64)}.mp4`,
-    },
-    takes: {
-      'boat.docks': Array.from({ length: 30 }, (_, place) => ({
-        place,
-        name: `Rope ${place}`,
-        prompt: `A rope, ${place}.`,
-        model: 'stable-audio-3-small-sfx',
-        seed: place,
-        file: file(place),
-      })),
-    },
-    sounds,
-    scripts: {},
-    recordings: [],
-    songs: {},
-    music: {},
-  }
-}
-
-const open = (may: Standing = 'owns', sounds: OpenGame['sounds'] = {}) => {
-  let revision = 0
-  let filed = 100
-  const choose = vi.fn(
-    async (_game: string, _moment: string, _choice: SoundChoice, _revision: number) =>
-      ok({ revision: (revision += 1) }),
-  )
-  const makeSound = vi.fn(async (_model: string, _task: SoundTask) => ok({ id: 'job' }))
-  const onMoment = vi.fn()
-  const client = {
-    choose,
-    makeSound,
-    ideas: vi.fn(async () => ok({ ideas: [] })),
-    soundJob: vi.fn(async () => ok({ status: 'done' })),
-    soundJobUrl: (job: string) => `/jobs/${job}`,
-    cancelSound: vi.fn(async () => ok(null)),
-    fileTake: vi.fn(async () => ok({ file: file((filed += 1)) })),
-    fileUrl: (_game: string, name: string) => `/files/${name}`,
-  } satisfies Partial<AuditionClient>
-  const game = gameFor(may, sounds)
-  if (game.sheet === null) throw new Error('no sheet')
-  const page = render(
-    <SoundsPage
-      game={game}
-      sheet={game.sheet}
-      moment="boat.docks"
-      client={client as unknown as AuditionClient}
-      onMoment={onMoment}
-      onRound={vi.fn()}
-      onLeaveRound={vi.fn()}
-      tabs={[{ tab: 'sounds', settled: 0, of: 2 }]}
-      onTab={vi.fn()}
-      onGames={vi.fn()}
-      access={null}
-      openEars={() => ({
-        ready: async () => ({ seconds: 0.4, shape: [0.2, 1] }),
-        play: async () => 0.4,
-        hush: vi.fn(),
-      })}
-    />,
-  )
-  return { ...page, choose, makeSound, onMoment, user: userEvent.setup() }
-}
+import { chosen, openPage as open, struck, unmeasured } from './soundsPage.fixture'
 
 const pool = () => [...document.querySelectorAll('.pool-sound')].map((one) => one.textContent)
 const film = () => document.querySelector('video')
@@ -169,8 +49,9 @@ describe('three ways to more', () => {
   it('opens once a sound is in hand, and bends it at once', async () => {
     const { user } = open()
     const more = () => screen.getByRole('button', { name: /Ten more/ })
-    expect(more()).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('button', { name: /More like it/ })).toBeNull()
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
     await user.click(more())
     expect(await screen.findByRole('button', { name: /^Rope 0, higher, not heard/ })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Clear the row of Rope 0, bent a little' }))
@@ -180,10 +61,11 @@ describe('three ways to more', () => {
   it('puts the latest ten first, behind the sound they came from and how they were asked for', async () => {
     const { user } = open()
     const rows = () => [...document.querySelectorAll<HTMLElement>('.more-row')]
-    const more = screen.getByRole('button', { name: /Ten more/ })
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
+    const more = () => screen.getByRole('button', { name: /Ten more/ })
     for (let step = 0; step < 5; step += 1) {
-      await user.click(more)
+      await user.click(more())
       expect(rows()).toHaveLength(step + 1)
       const [latest] = rows()
       const [source, , , lower] = within(latest!).getAllByRole('button')
@@ -199,6 +81,7 @@ describe('three ways to more', () => {
   it('makes the same words again from the sound in hand, and says beforehand how long that takes', async () => {
     const { user, makeSound } = open()
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
     vi.mocked(fetch).mockImplementation(async () => new Response(unmeasured))
     await user.click(screen.getByRole('button', { name: /Ten more.*about 1 min/ }))
@@ -214,6 +97,7 @@ describe('three ways to more', () => {
   it('gives the same words three places by name, and keeps the distance of the other ways', async () => {
     const { user } = open()
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
     const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'How far from it' })
     const dial = () => slider.closest('.dial')?.textContent
     fireEvent.change(slider, { target: { value: '40' } })
@@ -229,6 +113,7 @@ describe('three ways to more', () => {
   it('makes them from the words alone at the end of the slider, and says so', async () => {
     const { user, makeSound } = open()
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
     const slider = screen.getByRole('slider', { name: 'How far from it' })
     fireEvent.change(slider, { target: { value: '100' } })
@@ -244,6 +129,7 @@ describe('three ways to more', () => {
   it('makes none when the sound they begin from cannot be loaded, and says why', async () => {
     const { user, makeSound } = open()
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
     await user.click(screen.getByRole('button', { name: 'Same words, another try' }))
     vi.mocked(fetch).mockImplementation(async () => new Response(null, { status: 503 }))
     await user.click(screen.getByRole('button', { name: /Ten more/ }))
@@ -254,6 +140,7 @@ describe('three ways to more', () => {
   it('says in words how far off the other words will be', async () => {
     const { user } = open()
     await user.keyboard('1')
+    await user.click(screen.getByRole('button', { name: /More like it/ }))
     await user.click(screen.getByRole('button', { name: 'Other words' }))
     expect(
       screen.getByRole('slider', { name: 'How far from it' }).getAttribute('aria-valuetext'),

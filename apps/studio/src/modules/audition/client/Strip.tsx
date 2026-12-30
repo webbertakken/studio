@@ -1,5 +1,6 @@
 import { Check, Play } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef } from 'react'
+import { type MomentStanding, STANDING_WORDS, StandingMark } from './casting/StandingMark'
 import { handsFree } from './handsFree'
 import type { MomentGroup } from './momentWords'
 import type { Round } from './round/roundPlan'
@@ -8,7 +9,12 @@ import { glide } from './stillness'
 /** The game as a strip of pictures: where the person is, what is settled, and any other moment in one press. */
 
 /** Whether anything was chosen at a moment, and whether it stands. */
-export type MomentState = 'open' | 'some' | 'settled'
+export type MomentState = 'open' | 'some' | 'settled' | MomentStanding
+
+const named = (name: string, state: MomentState): string => {
+  if (state === 'open' || state === 'some') return name
+  return `${name}, ${state === 'settled' ? 'settled' : STANDING_WORDS[state]}`
+}
 
 type Props = {
   readonly rounds: readonly Pick<Round, 'id' | 'name'>[]
@@ -98,20 +104,23 @@ export const Strip = (props: Props) => {
             <h2>
               {name}
               <small>
-                {moments.filter((one) => stateOf(one.id) === 'settled').length} of {moments.length}
+                {moments.filter((one) => ['settled', 'done'].includes(stateOf(one.id))).length} of{' '}
+                {moments.length}
               </small>
             </h2>
             <ol>
               {moments.map((one) => {
                 const state = stateOf(one.id)
-                const settled = state === 'settled'
+                const settled = state === 'settled' || state === 'done'
+                const standing =
+                  state === 'open' || state === 'some' || state === 'settled' ? null : state
                 const picture = one.picture === undefined ? null : urlOf(one.picture.src)
                 return (
                   <li key={one.id}>
                     <button
                       type="button"
-                      aria-label={settled ? `${one.name}, settled` : one.name}
-                      title={one.name}
+                      aria-label={named(one.name, state)}
+                      title={named(one.name, state)}
                       aria-current={one.id === here || undefined}
                       tabIndex={one.id === here ? 0 : -1}
                       data-moment={one.id}
@@ -127,7 +136,8 @@ export const Strip = (props: Props) => {
                       ) : (
                         <img src={picture} alt="" loading="lazy" width={56} height={42} />
                       )}
-                      {settled ? <Check aria-hidden /> : null}
+                      {standing === null ? null : <StandingMark standing={standing} />}
+                      {state === 'settled' ? <Check aria-hidden /> : null}
                     </button>
                   </li>
                 )

@@ -9,11 +9,27 @@ const ROWS: readonly (readonly string[])[] = [
   [...['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'].map((letter) => `Key${letter}`), 'Semicolon'],
 ]
 
+/** Where the third row stands empty, beside a casting, its keys turn a sound down or ask for more like it. */
+export const HAND_PLACES = { row: 10, refuse: [20, 21, 22, 23], more: 28 } as const
+
 const CODES = ROWS.flat()
 const LABELS: Readonly<Record<string, string>> = { Semicolon: ';' }
 
 /** What a key asks for besides a sound. */
-export type Command = 'all' | 'back' | 'on' | 'today' | 'pool' | 'settle' | 'undo' | 'round'
+export type Command =
+  | 'all'
+  | 'back'
+  | 'on'
+  | 'today'
+  | 'pool'
+  | 'settle'
+  | 'undo'
+  | 'round'
+  | 'before'
+  | 'after'
+  | 'wish'
+  | 'words'
+  | 'left'
 
 const COMMANDS: Readonly<Record<string, Command>> = {
   Space: 'all',
@@ -24,6 +40,11 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   Enter: 'settle',
   Backspace: 'undo',
   KeyB: 'round',
+  Comma: 'before',
+  Period: 'after',
+  Slash: 'wish',
+  KeyN: 'words',
+  KeyM: 'left',
 }
 
 type Press = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>

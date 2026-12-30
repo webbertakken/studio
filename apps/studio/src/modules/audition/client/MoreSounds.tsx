@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { AnotherTry } from '../../../shared/audition/anotherTry'
 import { OtherWords } from '../../../shared/audition/otherWords'
+import { TEN } from '../../../shared/audition/otherWords'
 import type { SoundRow, Way } from '../../../shared/audition/soundChoice'
 import { SoundNames } from '../../../shared/audition/soundNames'
 import type { Known } from './ears'
@@ -26,7 +27,9 @@ const WAYS: Readonly<Record<Way, { readonly name: string; readonly takes: string
 }
 const IN_ORDER = ['bend', 'again', 'words'] as const
 
-type Props = Pick<PadsProps, 'desk' | 'known'> & {
+type Props = Pick<PadsProps, 'desk' | 'known' | 'onKeep' | 'saidOf'> & {
+  /** Whether the row under the ten is played by the second row of the keyboard. */
+  readonly hasKeys: boolean
   readonly maker: SoundMaker
   /** Fetches sounds, so that their shapes are drawn and a press plays them at once. */
   readonly learn: (files: readonly string[]) => void
@@ -71,16 +74,27 @@ const HowFar = ({ way, far, isShut, onFar }: FarProps) => {
   )
 }
 
-const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
-  const [way, setWay] = useState<Way>('bend')
-  const [asked, setAsked] = useState(0.2)
-  const { hand, moment } = desk.get()
+/** Which way he asked for more last, and how far: it holds from one sound to the next. */
+export type AskedWay = { readonly way: Way; readonly far: number }
+export const FIRST_WAY: AskedWay = { way: 'bend', far: 0.2 }
+
+type AskingProps = Pick<Props, 'desk' | 'maker'> & {
+  readonly asked: AskedWay
+  readonly onAsked: (asked: AskedWay) => void
+  /** Ten were asked for. */
+  readonly onTen?: (() => void) | undefined
+}
+
+export const Asking = ({ desk, maker, asked: last, onAsked, onTen }: AskingProps) => {
+  const { way, far: asked } = last
+  const { moment } = desk.get()
   const { asking } = maker.get()
   const source = desk.source()
   const isShut = source === null
   const far = way === 'again' ? AnotherTry.placeOf(asked).far : asked
 
   const tenMore = () => {
+    onTen?.()
     if (way === 'bend') {
       desk.bendTen(far)
       return
@@ -93,10 +107,6 @@ const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
 
   return (
     <div className="more" data-shut={isShut || undefined}>
-      <p className="side-word">
-        <b>More like it</b>
-        <span>{isShut ? 'play a sound first' : hand?.name}</span>
-      </p>
       <div className="more-tools">
         <fieldset className="more-three" aria-label="Which way">
           {IN_ORDER.map((one) => (
@@ -106,13 +116,13 @@ const Asking = ({ desk, maker }: Pick<Props, 'desk' | 'maker'>) => {
               aria-pressed={way === one}
               disabled={isShut}
               {...handsFree}
-              onClick={() => setWay(one)}
+              onClick={() => onAsked({ ...last, way: one })}
             >
               {WAYS[one].name}
             </button>
           ))}
         </fieldset>
-        <HowFar way={way} far={far} isShut={isShut} onFar={setAsked} />
+        <HowFar way={way} far={far} isShut={isShut} onFar={(to) => onAsked({ ...last, far: to })} />
         <button
           type="button"
           className="more-go"
@@ -167,19 +177,19 @@ const bentOf = ({ source }: SoundRow): string | null => {
   return bent.length === 0 ? null : `From ${bent.join(', ')}`
 }
 
-type SourceProps = {
-  readonly desk: SoundsDesk
+type SourceProps = Pick<PadsProps, 'desk' | 'onKeep'> & {
   readonly sound: StandingSound
   readonly known: Known | null | undefined
 }
 
 /** The sound a row was made from, before its ten: a press plays it, to hear what became of it. */
-const Source = ({ desk, sound, known }: SourceProps) => {
+const Source = ({ desk, onKeep, sound, known }: SourceProps) => {
   const { hand, sounding } = desk.get()
   return (
     <div className="more-source">
       <Pad
         desk={desk}
+        onKeep={onKeep}
         sound={sound}
         name={sound.name}
         label={null}
@@ -200,7 +210,8 @@ type RowProps = Props & {
   readonly takeNames: ReadonlyMap<string, string>
 }
 
-const MoreRow = ({ row, desk, known, maker, learn, takeNames }: RowProps) => {
+const MoreRow = (props: RowProps) => {
+  const { row, desk, known, onKeep, saidOf, maker, learn, takeNames, hasKeys } = props
   const [place, isNear] = useComesNear<HTMLDivElement>()
   const source = desk.sourceOf(row)
   const files = [...new Set([...(source ? [source] : []), ...row.sounds].map((one) => one.file))]
@@ -213,7 +224,7 @@ const MoreRow = ({ row, desk, known, maker, learn, takeNames }: RowProps) => {
     <div className="more-row" ref={place}>
       <div className="more-from" data-kept={source !== null || undefined}>
         {source === null ? null : (
-          <Source desk={desk} sound={source} known={known.get(source.file)} />
+          <Source desk={desk} onKeep={onKeep} sound={source} known={known.get(source.file)} />
         )}
         <div className="side-word">
           {source === null ? <b>{row.from}</b> : null}
@@ -240,7 +251,9 @@ const MoreRow = ({ row, desk, known, maker, learn, takeNames }: RowProps) => {
           sounds={row.sounds}
           known={known}
           mayChoose
-          labels={false}
+          onKeep={onKeep}
+          {...(saidOf === undefined ? {} : { saidOf })}
+          keysFrom={hasKeys ? TEN : null}
           nameOf={({ name, file }) => SoundNames.short(row.way, name, takeNames.get(file) ?? '')}
         />
         {row.making === null ? null : <ToCome {...row.making} />}
@@ -262,26 +275,23 @@ const useLatestInView = (moment: string, latest: string | undefined, count: numb
   return rows
 }
 
-export const MoreSounds = ({ desk, known, maker, learn }: Props) => {
+/** The rows of ten that were made here, the latest first. */
+export const MoreSounds = ({ hasKeys, ...props }: Props) => {
+  const { desk, maker } = props
   const rows = rowsAt(desk, maker)
   const takeNames = desk.takeNames()
   const list = useLatestInView(desk.get().moment, rows[0]?.id, rows.length)
   return (
-    <>
-      <Asking desk={desk} maker={maker} />
-      <div className="more-rows" ref={list}>
-        {rows.map((row) => (
-          <MoreRow
-            key={row.id}
-            row={row}
-            desk={desk}
-            known={known}
-            maker={maker}
-            learn={learn}
-            takeNames={takeNames}
-          />
-        ))}
-      </div>
-    </>
+    <div className="more-rows" ref={list}>
+      {rows.map((row, index) => (
+        <MoreRow
+          key={row.id}
+          row={row}
+          {...props}
+          takeNames={takeNames}
+          hasKeys={hasKeys && index === 0}
+        />
+      ))}
+    </div>
   )
 }

@@ -1,4 +1,5 @@
-// Audition (docs/specs/010-audition/audition.md). Sounds: ten more of one sound, ten more of one of those, and so on; the
+// Audition (docs/specs/010-audition/audition.md). Sounds: ten that a casting found are heard, kept and turned down, a wish
+// casts anew while the page tells how far that is, and what was left out is brought back; ten more of one sound, ten more of one of those, and so on; the
 // latest ten stand first, each row behind the sound it came from, past any number of rows. Narration: a line is written
 // anew where it stands, one is added, and both are there again after a reload and after a look at the other tab. A line is
 // said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
@@ -6,6 +7,7 @@
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
+import { castingOf, harbourGame, tellCastings, wholeOf } from './harbourGame'
 import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
@@ -118,6 +120,7 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
   const rows = page.locator('.more-row')
   const more = page.getByRole('button', { name: /^Ten more/ })
   await page.getByRole('button', { name: /^Rope on wood 1,/ }).click()
+  await page.getByRole('button', { name: 'More like it' }).click()
   for (let step = 1; step <= 6; step += 1) {
     await more.click()
     await expect(rows).toHaveCount(step)
@@ -152,6 +155,64 @@ test('a sound is refined from ten to ten, and the latest ten stand first', async
     .getByRole('button', { name: /^Clear the row/ })
     .click()
   await expect(rows).toHaveCount(6)
+})
+
+test('ten that were cast are heard, kept, turned down and cast anew', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000)
+  await signIn(page)
+  const game = await harbourGame(page.request, { thirty: ['boat.docks'] })
+  const line = castingOf(game, 10)
+  const told = await tellCastings(page, game, { lines: [line], whole: wholeOf(game, line) })
+  await page.goto(`/audition/${game.id}`)
+  const pads = page.getByRole('group', { name: 'The ten' }).locator('.aud-pad')
+  const kept = page
+    .getByRole('region', { name: 'In the game' })
+    .getByRole('button', { name: /^Take/ })
+  await expect(pads).toHaveCount(10)
+  await expect(pads.first()).toHaveAccessibleName(/not heard yet$/)
+  await check(page, 'ten', testInfo)
+
+  await pads.first().click()
+  await expect(pads.first()).toHaveAccessibleName(/fit/i)
+  await page.getByRole('button', { name: 'Keep', exact: false }).click()
+  await expect(kept).toHaveCount(1)
+  await page.getByRole('button', { name: /^Ugly/ }).click()
+  await expect(kept).toHaveCount(0)
+  await expect(pads.first()).toHaveAccessibleName(/turned down: ugly/)
+  await check(page, 'refused', testInfo)
+  await page.getByRole('button', { name: /^Undo/ }).click()
+  await expect(kept).toHaveCount(1)
+
+  await page.getByRole('button', { name: /72 made/ }).click()
+  await page
+    .getByRole('button', { name: /^Bring / })
+    .first()
+    .click()
+  await expect(page.getByRole('region', { name: 'Brought back' })).toBeVisible()
+  await check(page, 'left', testInfo)
+  await page.getByRole('button', { name: /^Close/ }).click()
+
+  told.progress = (id) =>
+    castingOf(game, 6, {
+      id,
+      state: 'making',
+      says: 'Second pass: 9 of 24 made',
+      secondsLeft: 150,
+      endedAt: null,
+      wishes: ['drier'],
+    })
+  const wish = page.getByRole('textbox', { name: 'Say what you want to hear instead' })
+  await wish.fill('drier')
+  await check(page, 'wish', testInfo)
+  await page.getByRole('button', { name: /^Ten new ones/ }).click()
+  await expect(page.getByText('Second pass: 9 of 24 made')).toBeVisible()
+  await expect(pads).toHaveCount(6)
+  await expect(page.getByRole('region', { name: 'Cast before' })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Take back: drier' })).toBeVisible()
+  await check(page, 'running', testInfo)
+  expect(told.asked.slice(-2)).toEqual(['POST wishes', 'POST castings'])
 })
 
 test('a line is said again, and the one before it can be taken back', async ({

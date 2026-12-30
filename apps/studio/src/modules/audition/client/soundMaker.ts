@@ -113,6 +113,8 @@ type Asked = {
   readonly row: SoundRow & { readonly way: Exclude<Way, 'bend'> }
   /** The take the ten are made from: its name and its words. */
   readonly from: SoundIdea
+  /** The words are the person's own: ten tries are made of them, and none are thought up. */
+  readonly areWritten?: boolean
   /** The names of the sounds the moment has already, so that the tries go on from there. */
   readonly names: readonly string[]
 }
@@ -283,7 +285,13 @@ export const createSoundMaker = (world: MakerWorld) => {
     leave: () => {
       isOpen = false
     },
-    ten: async ({ moment: id, row: begun, from, names }: Asked): Promise<void> => {
+    ten: async ({
+      moment: id,
+      row: begun,
+      from,
+      names,
+      areWritten = false,
+    }: Asked): Promise<void> => {
       const moment = world.momentOf(id)
       if (moment === undefined || state.asking !== null) return
       set({ asking: begun.way })
@@ -294,7 +302,7 @@ export const createSoundMaker = (world: MakerWorld) => {
           .flatMap((one) => one.wanted.map(({ name }) => name)),
       ])
       const ideas: Answer<readonly SoundIdea[]> =
-        begun.way === 'words'
+        begun.way === 'words' && !areWritten
           ? await world.ideas(id, from, begun.far ?? 0)
           : {
               ok: true,

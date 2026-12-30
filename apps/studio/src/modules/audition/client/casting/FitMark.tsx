@@ -1,0 +1,23 @@
+import type { Fit } from './theTen'
+
+/** How well a sound fits its moment beside the others of its ten, as a shape and in words; never whether it is good. */
+
+export const FIT_WORDS: Readonly<Record<Fit, string>> = {
+  best: 'Among those that fit the moment best',
+  well: 'Fits the moment, not the closest of these',
+  least: 'Among those that fit the moment least',
+}
+
+export const FitMark = ({ fit }: { readonly fit: Fit }) => (
+  <svg className="fit-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+    <circle
+      cx="6"
+      cy="6"
+      r="4.75"
+      fill={fit === 'best' ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.5"
+    />
+    {fit === 'well' ? <path d="M6 1.25a4.75 4.75 0 0 1 0 9.5z" fill="currentColor" /> : null}
+  </svg>
+)

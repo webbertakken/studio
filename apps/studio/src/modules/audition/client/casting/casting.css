@@ -1,0 +1,1107 @@
+/* The sounds of a moment (docs/specs/010-audition/audition.md, The face): the film, its notes, and the ten under both. */
+.film-face {
+  --pad: clamp(112px, 17dvh, 148px);
+  --film: clamp(220px, 41dvh, 460px);
+  display: grid;
+  grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+  gap: 10px 28px;
+}
+.film-face[data-alone] {
+  --film: clamp(200px, 25dvh, 320px);
+}
+.film-face > :is(.row-head, .face-ten, .face-rows) {
+  grid-column: 1 / -1;
+}
+.face-from {
+  margin-left: auto;
+}
+.row-done + .face-from {
+  margin-left: 0;
+}
+.face-film {
+  height: var(--film);
+}
+.face-film .moment-picture {
+  height: 100%;
+}
+.face-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--film);
+}
+.film-face h2 {
+  font-size: 1.625rem;
+}
+
+/* The strip's sums */
+.face-casting:empty {
+  display: none;
+}
+.audition :is(.moment-sum, .aud-command) i {
+  font-style: normal;
+  white-space: pre;
+}
+.way-desk:has(> .moment-sum) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.moment-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  min-height: 40px;
+  padding: 4px var(--gutter) 0;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.moment-sum b {
+  color: var(--room-text);
+  font-weight: 620;
+}
+.moment-sum p {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.moment-sum p + .cast-button {
+  margin-left: auto;
+}
+.moment-sum .cast-button {
+  min-height: 32px;
+}
+.standing-mark {
+  flex: none;
+  fill: none;
+  stroke: var(--room-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.standing-ground {
+  fill: var(--room-chrome);
+  stroke: none;
+}
+.standing-dot {
+  fill: var(--work-light);
+  stroke: none;
+}
+.standing-mark[data-standing='cast'] {
+  stroke: var(--state-running);
+}
+.standing-mark[data-standing='empty'] {
+  stroke: var(--room-text-quiet);
+}
+.strip button .standing-mark {
+  right: 4px;
+  bottom: 4px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  stroke-width: 2;
+}
+
+/* Words and buttons of the notes */
+.cast-quiet {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.cast-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--rounded-pill);
+  background: var(--fill-quiet);
+  color: var(--room-text);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 580;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cast-button:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+.cast-button[data-primary] {
+  border-color: transparent;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+}
+.cast-button[data-primary]:hover:not(:disabled) {
+  background: var(--work-light-hover);
+}
+.cast-button:disabled {
+  border-color: transparent;
+  background: var(--fill-quiet);
+  color: var(--room-text-quiet);
+  cursor: default;
+}
+.cast-button small {
+  font-size: var(--text-label);
+  font-weight: 480;
+}
+.cast-button svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.audition :is(.cast-button, .chip, .face-from) kbd {
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.cast-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--room-text);
+  font: inherit;
+  font-weight: 540;
+  text-decoration: underline;
+  text-decoration-color: var(--room-hairline-strong);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.cast-link:hover {
+  text-decoration-color: currentColor;
+}
+.cast-link svg {
+  width: 15px;
+  height: 15px;
+}
+.cast-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--room-text-quiet);
+  cursor: pointer;
+}
+.cast-icon:hover {
+  background: var(--fill-hover);
+  color: var(--room-text);
+}
+.cast-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* The notes */
+.cast-notes {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.cast-notes > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.cast-notes h3 {
+  font-size: 1.5rem;
+  font-weight: 640;
+  line-height: 1.2;
+}
+.cast-tools {
+  display: flex;
+  gap: 8px;
+}
+.cast-when {
+  max-width: 26ch;
+  font-size: 1.375rem;
+  font-variation-settings: 'wdth' 112;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.cast-fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--room-text-quiet);
+}
+.fit-mark {
+  flex: none;
+  color: var(--work-light);
+}
+.cast-notes dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+}
+.cast-notes dt {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  line-height: 1.6;
+}
+.cast-notes dd {
+  max-width: 68ch;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.cast-words {
+  max-width: 70ch;
+}
+.cast-refuse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.audition .chip {
+  gap: 7px;
+  min-height: 30px;
+  padding-inline: 11px;
+}
+
+/* Where a casting stands */
+.cast-line {
+  display: block;
+  flex: none;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--room-hairline-strong);
+}
+.cast-line i {
+  display: block;
+  height: 100%;
+  background: var(--state-running);
+  transform-origin: left;
+  transition: transform 900ms var(--ease-standard);
+}
+.cast-state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 14px;
+}
+.cast-state > svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--state-waiting);
+}
+.cast-state:has(> svg) {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+}
+.cast-state[data-kind='failed'] > svg {
+  color: var(--state-failed-text);
+}
+.cast-state > p {
+  display: grid;
+  gap: 2px;
+}
+.cast-state b {
+  font-size: 1rem;
+  font-weight: 620;
+}
+.cast-state p > span {
+  max-width: 62ch;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  text-wrap: pretty;
+}
+.cast-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Saying what is wanted */
+.cast-steer {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+}
+.wish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wish-well {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 5px 4px 18px;
+  border: 1px solid var(--room-hairline-strong);
+  border-radius: 23px;
+  background: var(--fill-quiet);
+}
+.wish-well:focus-within {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+.wish-well input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--room-text);
+  font: inherit;
+  font-size: 1rem;
+}
+.audition input::placeholder {
+  color: var(--room-text-quiet);
+  opacity: 1;
+}
+.wish-well kbd {
+  padding-right: 12px;
+  color: var(--room-text-quiet);
+}
+.wish[data-open] kbd {
+  display: none;
+}
+.wish-scope {
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--rounded-pill);
+}
+.wish-scope label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: var(--rounded-pill);
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 540;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wish-scope label[data-on] {
+  background: var(--room-text);
+  color: var(--room-ground);
+}
+.wish-scope input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.wish-scope label:has(:focus-visible) {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+.wish-ready {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.wish-ready .chip {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--room-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wish-standing {
+  display: grid;
+  max-height: 96px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.wish-standing li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wish-standing small {
+  margin-right: 4px;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.wish-behind {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+
+/* What is opened in the place of the notes */
+.cast-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  max-height: var(--film);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--room-hairline-strong) transparent;
+}
+.cast-panel > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: -6px;
+  background: var(--room-ground);
+}
+.cast-panel h3 {
+  font-size: 1.125rem;
+  font-weight: 620;
+}
+.cast-panel h3:focus {
+  outline: none;
+}
+.cast-panel > header .cast-icon {
+  align-self: start;
+  margin-left: auto;
+}
+.cast-panel > footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  margin-top: auto;
+  padding-top: 8px;
+  background: var(--room-ground);
+}
+.cast-panel .more {
+  display: block;
+  min-height: 0;
+}
+.cast-panel .more-tools {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+.cast-panel .dial {
+  width: min(100%, 440px);
+}
+.only-narrow {
+  display: none;
+}
+.words-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.words-ask label {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+}
+.audition :is(.words-ask input, .words-pair textarea) {
+  border: 1px solid var(--room-hairline-strong);
+  background: var(--fill-quiet);
+  color: var(--room-text);
+  font: inherit;
+}
+.words-ask input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--rounded-pill);
+}
+.words-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.words-pair > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.words-pair h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: var(--text-body);
+  font-weight: 620;
+}
+.words-pair textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--rounded-control);
+  line-height: 1.45;
+  resize: vertical;
+}
+.audition :is(.words-ask input, .words-pair textarea, .game-wish input):focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+.words-text {
+  line-height: 1.5;
+}
+.words-text del {
+  color: var(--room-text-quiet);
+}
+.words-text ins {
+  font-weight: 640;
+  text-decoration-color: var(--work-light);
+  text-underline-offset: 3px;
+}
+.game-wish {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.game-wish label {
+  display: flex;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.game-wish input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--work-light);
+}
+.game-wish small {
+  display: block;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 420;
+}
+.left-passes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.left-passes :is(h4, h5) {
+  font-size: var(--text-body);
+  font-weight: 620;
+}
+.left-passes small {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 420;
+}
+.left-idea h5 {
+  margin-top: 10px;
+  font-weight: 560;
+}
+.left-idea h5 small {
+  display: block;
+}
+.left-idea ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.left-idea li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--room-hairline);
+}
+.left-idea li > svg {
+  width: 32px;
+  height: 17px;
+  color: var(--work-light);
+}
+.left-play {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--room-text);
+  font: inherit;
+  font-size: var(--text-label);
+  text-align: left;
+  cursor: pointer;
+}
+.left-play b {
+  font-weight: 560;
+}
+.left-play span {
+  color: var(--room-text-quiet);
+}
+.left-play:hover {
+  background: var(--fill-hover);
+}
+.left-idea li[data-hand] .left-play {
+  background: var(--room-surface-raised);
+}
+
+/* The ten */
+.film-face fieldset {
+  min-width: 0;
+  margin: 0;
+}
+.film-face :is(.ten, .thirty, .cast-refuse) {
+  padding: 0;
+  border: 0;
+}
+.face-ten {
+  display: grid;
+  gap: 12px;
+}
+.face-ten > .thirty {
+  height: auto;
+}
+.ten {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-auto-rows: var(--pad);
+  gap: 8px;
+}
+.ten .aud-pad {
+  gap: 8px;
+  padding: 10px 9px;
+}
+.ten .aud-outline {
+  max-height: 56px;
+}
+.ten .aud-pad-head {
+  height: 20px;
+}
+.film-face .aud-pad kbd {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+}
+.film-face .aud-pad:not([data-heard], [data-picked]) kbd {
+  border-radius: 6px;
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  font-weight: 700;
+}
+.film-face .aud-pad kbd:empty {
+  display: none;
+}
+.film-face .aud-pad:has(kbd:not(:empty)) .aud-pad-new {
+  display: none;
+}
+.film-face .aud-pad[data-picked] .fit-mark {
+  color: inherit;
+}
+.film-face .aud-pad[data-hand] .fit-mark {
+  visibility: hidden;
+}
+.aud-pad[data-refused] .aud-pad-name {
+  text-decoration: line-through;
+}
+.aud-pad[data-refused] .aud-outline {
+  opacity: 0.25;
+}
+.film-face .aud-pad[data-hand] .aud-pad-head {
+  padding-right: 26px;
+}
+.film-face .pad-ghost {
+  padding: 11px 13px;
+  color: var(--room-text-quiet);
+  font-size: 0.75rem;
+  opacity: 1;
+}
+.film-face .pad-ghost[data-coming] {
+  border-color: var(--edge-strong);
+}
+.face-rows {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.face-ways {
+  display: grid;
+  grid-template-columns: minmax(0, 24%) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 20px;
+}
+.face-ways p {
+  display: grid;
+}
+.face-ways span {
+  overflow: hidden;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.face-ways .more {
+  display: block;
+  min-height: 0;
+}
+/* However far down the rows go, ten more of any of them is one press away. */
+@media (min-width: 1101px) and (min-height: 700px) {
+  .face-ways {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    padding-block: 8px;
+    background: var(--room-ground);
+  }
+}
+.face-rows:not(:has(> :not(.more-rows:empty))) {
+  display: none;
+}
+.film-face .more-rows {
+  display: grid;
+  gap: 10px;
+}
+.film-face .more-rows:empty {
+  display: none;
+}
+.film-face .more-row {
+  --picture: 24%;
+}
+.ten-before {
+  display: grid;
+  gap: 6px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 105px;
+}
+.ten-before h3 {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.ten-before small {
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
+  font-weight: 420;
+}
+.face-fold {
+  justify-self: start;
+}
+.face-fold[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+/* The bar */
+.aud-bar[data-tab='sounds'] .pool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+.aud-bar .side-word {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.aud-bar .pool-sounds {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.aud-bar .pool-sound {
+  flex: none;
+}
+
+@media (max-width: 1360px) {
+  .film-face {
+    gap: 10px 20px;
+  }
+  .ten {
+    gap: 5px;
+  }
+  .ten .aud-pad {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 1100px) {
+  .wish-well {
+    flex-wrap: wrap;
+  }
+  .wish-well input {
+    flex-basis: 100%;
+    margin-right: 13px;
+  }
+  .wish-well .cast-button {
+    flex: 1 1 100%;
+    margin-left: -13px;
+  }
+  .cast-state,
+  .cast-state:has(> svg) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cast-state:not(:has(> svg)) > p {
+    grid-column: 1 / -1;
+  }
+  .cast-acts {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .face-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cast-panel .more-three {
+    flex-wrap: wrap;
+    border-radius: 21px;
+  }
+  .ten {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 92px;
+  }
+  .film-face {
+    --film: clamp(180px, 26dvh, 320px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .cast-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .aud-bar[data-tab='sounds'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .words-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+/* On a phone: the film, the ten, then what is read; the wish lies in the bar, under the thumb. */
+@media (max-width: 760px) {
+  .film-face {
+    --film: clamp(96px, 15dvh, 140px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .film-face[data-alone] {
+    --film: clamp(96px, 15dvh, 140px);
+  }
+  .film-face h2 {
+    font-size: 1.1875rem;
+  }
+  .face-side {
+    order: 1;
+    min-height: 0;
+  }
+  .film-face > .face-rows {
+    order: 2;
+  }
+  .film-face:has(.cast-panel) .face-side {
+    order: 0;
+  }
+  .face-film .moment-picture {
+    aspect-ratio: auto;
+  }
+  .ten {
+    grid-auto-rows: 66px;
+    gap: 5px;
+  }
+  .ten .aud-pad {
+    gap: 4px;
+    padding: 6px;
+  }
+  .film-face .aud-pad kbd,
+  .audition :is(.cast-button, .chip, .face-from, .wish-well) kbd {
+    display: none;
+  }
+  .film-face .aud-pad .aud-pad-new {
+    display: block;
+  }
+  .film-face .aud-pad-head {
+    height: auto;
+  }
+  .film-face .aud-pad[data-hand] .aud-pad-head {
+    padding-right: 0;
+  }
+  .film-face .aud-pad[data-hand] .fit-mark {
+    visibility: visible;
+  }
+  .film-face .pad-ghost {
+    padding: 0;
+  }
+  .cast-notes h3 {
+    font-size: 1.125rem;
+  }
+  .cast-when {
+    max-width: none;
+    font-size: 1rem;
+  }
+  .face-ten .pool {
+    display: flex;
+    gap: 10px;
+    min-height: 0;
+  }
+  .face-ten .pool .side-word span {
+    white-space: nowrap;
+  }
+  .face-ten .pool-sounds {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .face-ten .pool-sound {
+    flex: none;
+  }
+  .only-narrow {
+    display: block;
+  }
+  .only-narrow .slides {
+    display: grid;
+  }
+  .only-narrow .slide {
+    grid-template-columns: 70px minmax(0, 1fr) 60px;
+  }
+  .aud-bar[data-tab='sounds'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .moment-sum {
+    gap: 2px 12px;
+    min-height: 28px;
+    padding-top: 6px;
+  }
+  .moment-sum p + .cast-button {
+    margin-left: 0;
+  }
+  .moment-sum::after {
+    flex-basis: 100%;
+    order: 1;
+    content: '';
+  }
+  .audition :is(.moment-sum i, .aud-command i, .moment-sum small > span) {
+    display: none;
+  }
+  .moment-sum .cast-button {
+    order: 2;
+
+    padding-inline: 12px;
+    font-size: var(--text-label);
+  }
+  .film-face .row-head > p {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .film-face .row-head {
+    gap: 0 10px;
+  }
+  .face-from span {
+    display: none;
+  }
+  .cast-panel > footer {
+    position: static;
+  }
+  .wish:not([data-open]) .wish-ready {
+    display: none;
+  }
+  .wish-standing {
+    max-height: 64px;
+  }
+  .wish-scope label {
+    padding: 0 9px;
+  }
+}
+/* A low screen scrolls as a whole, and while words are typed it holds them and the ten. */
+@media (max-width: 760px) and (max-height: 700px) {
+  .way-desk {
+    display: block;
+    height: auto;
+  }
+  .way-desk > .desk-one {
+    overflow: visible;
+  }
+  .audition:has(.wish[data-open]) :is(.moment-sum, .strip) {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .audition
+    :is(
+      .cast-button,
+      .cast-link,
+      .cast-icon,
+      .chip,
+      .left-play,
+      .wish-scope label,
+      .pool-sound button
+    ) {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+  }
+  .audition :is(.wish-well input, .words-ask input) {
+    height: var(--target-min);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cast-line i {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .aud-pad[data-hand] {
+    outline: 2px solid Highlight;
+  }
+  .aud-pad[data-picked] {
+    border-width: 3px;
+  }
+  .cast-line i,
+  .wish-scope label[data-on] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .standing-mark,
+  .standing-mark[data-standing] {
+    stroke: CanvasText;
+  }
+  .standing-dot {
+    fill: CanvasText;
+  }
+  .standing-ground {
+    fill: Canvas;
+  }
+  .aud-outline {
+    fill: CanvasText;
+  }
+}
+@media (max-width: 340px) {
+  .ten {
+    grid-auto-rows: 88px;
+  }
+  .ten .aud-pad-name {
+    -webkit-line-clamp: 4;
+  }
+}

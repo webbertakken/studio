@@ -1301,17 +1301,9 @@ button.app-people {
     grid-template-columns: 58px 84px 50px;
   }
 }
-/* However far down the rows go, ten more of any of them is one press away. */
 @media (min-width: 1101px) and (min-height: 700px) {
   .desk-one {
     scroll-padding-top: 64px;
-  }
-  .row-under > .more {
-    position: sticky;
-    z-index: 2;
-    top: 0;
-    padding-block: 8px;
-    background: var(--room-ground);
   }
 }
 @media (max-width: 1100px) {
