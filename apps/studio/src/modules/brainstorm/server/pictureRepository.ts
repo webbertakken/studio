@@ -142,9 +142,10 @@ export class PictureRepository {
 
   /** Whether a `brainstorm` or warm-up job changed in the last `seconds`: the workers are warm. */
   async jobChangedWithin(seconds: number): Promise<boolean> {
+    // The `+` keeps SQLite from finding them by project, which reads every picture ever made.
     const row = await this.database
       .prepare(
-        `SELECT 1 AS found FROM graphicsJobs WHERE gameId IN (?, ?)
+        `SELECT 1 AS found FROM graphicsJobs WHERE +gameId IN (?, ?)
          AND updatedAt > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?) LIMIT 1`,
       )
       .bind(BRAINSTORM_GAME_ID, WARM_UP_GAME_ID, `-${seconds} seconds`)
