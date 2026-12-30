@@ -21,7 +21,7 @@ const writes = (words: string): string => {
       'NO: Is there music?',
       'SOUND: a dry knock on wood',
     ].join('\n')
-  if (words.includes('Write each of them anew'))
+  if (words.includes('Then write each anew'))
     return ['1a', '1b', '1c', '1d', '1e', '1f', '1g', '1h']
       .map((id) => `${id} | Drier ${id} | A drier knot hits a plank.`)
       .join('\n')
