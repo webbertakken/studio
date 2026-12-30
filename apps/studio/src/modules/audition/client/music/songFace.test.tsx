@@ -131,6 +131,14 @@ describe('the shortlist', () => {
     expect(notes().textContent).toContain('A slow accordion, Fog.')
   })
 
+  it('has notes that a keyboard reaches, as they may be longer than their place', async () => {
+    const { user } = open()
+    const said = screen.getByRole('region', { name: 'What is said of the song' })
+    for (let presses = 0; presses < 60 && document.activeElement !== said; presses += 1)
+      await user.tab()
+    expect(document.activeElement).toBe(said)
+  })
+
   it('counts a song’s place among those that stand there, whatever the judge heard besides', async () => {
     const ranks = [1, 4, 9, 9, 12, 13, 17, 19]
     const { user } = open({
