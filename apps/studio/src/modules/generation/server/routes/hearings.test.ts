@@ -188,7 +188,12 @@ describe('a hearing of any files', () => {
     expect(await read()).toMatchObject({ status: 'queued', model: JUDGE, result: null })
     const said = heardTake('a1', { 'dry-knock': 0.9, voice: 0.1 })
     await setJob(id, 'done', { judge: 'harbour_judge', silence: {}, takes: [said], seconds: 2 })
-    expect(await read()).toMatchObject({ status: 'done', error: null, result: { takes: [said] } })
+    expect(await read()).toMatchObject({
+      status: 'done',
+      error: null,
+      result: { takes: [said] },
+      order: [{ id: 'a1', rank: 1, isGoodEnough: true }],
+    })
     await setJob(id, 'done', { judge: 'harbour_judge' })
     expect(await read()).toMatchObject({ status: 'failed', result: null })
   })

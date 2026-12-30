@@ -16,6 +16,8 @@ import {
   type HearingView,
   isHeardFile,
 } from '../../../../shared/listening/hearingApi'
+import { JudgeWeights } from '../../../../shared/listening/judgeWeights'
+import { Weighing } from '../../../../shared/listening/weighing'
 import { telemetry } from '../../../../shared/telemetry'
 import { decodeAudioJudgeTask, takesRefusal } from '../../../../shared/types/audioJudge'
 import { Hearings } from '../hearings/hearings'
@@ -142,6 +144,12 @@ export const hearingRoutes = new Hono<GraphicsApp>()
       questions: task.value.questions,
       error: answer?.ok === false ? answer.violation : (row.lastError ?? null),
       result: answer?.ok ? answer.value.result : null,
+      order: answer?.ok
+        ? Weighing.weigh(answer.value.result, {
+            questions: task.value.questions,
+            weights: JudgeWeights.of(row.model ?? ''),
+          }).takes
+        : [],
     }
     return c.json(view)
   })

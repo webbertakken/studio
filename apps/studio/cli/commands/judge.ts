@@ -127,24 +127,58 @@ const settled = async (context: CommandContext, id: string): Promise<HearingView
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
-/** What the judge said, a line a file: how sure it is of "yes" to each question, and beside it what silence gave. */
-const linesOf = ({ model, questions, result }: HearingView): string[] => {
+/** How well a take fits, and whether that is enough; a take without a place was judged by a judge that hears nothing. */
+const fitOf = (take: HearingView['order'][number] | undefined): string => {
+  if (take === undefined) return '-'
+  const wants = [take.isGoodEnough ? '' : ' too little', take.isPoor ? ' poorly made' : ''].join('')
+  return `${percent(take.fit)}${wants}`
+}
+
+/**
+ * What the judge said, a line a file and the best first: how sure it is of "yes" to each question, and under them what
+ * silence gave. Takes of one place are a tie.
+ */
+const linesOf = ({ model, questions, result, order }: HearingView): string[] => {
   if (result === null) return ['The judge said nothing']
-  const heard = AudioJudgeResult.heardOf(result)
+  const placed = new Map(order.map((take, index) => [take.id, { ...take, index }]))
+  const heard = AudioJudgeResult.heardOf(result).toSorted(
+    (one, other) => (placed.get(one.id)?.index ?? 0) - (placed.get(other.id)?.index ?? 0),
+  )
   const failed = result.takes.filter(AudioJudgeResult.isFailed)
   return [
     `${model} heard ${heard.length} in ${Math.round(result.seconds)} s; each number is how sure it is of "yes"`,
     ...questions.map(({ id, ask, wants }) => `  ${id}: ${ask} (wanted: ${wants})`),
     ...table([
-      ['take', ...questions.map((one) => one.id), 'production', 'enjoyment', 'notes'],
+      [
+        'place',
+        'take',
+        'fit',
+        'weakest',
+        ...questions.map((one) => one.id),
+        'production',
+        'enjoyment',
+        'notes',
+      ],
       ...heard.map((take) => [
+        String(placed.get(take.id)?.rank ?? '-'),
         take.id,
+        fitOf(placed.get(take.id)),
+        percent(placed.get(take.id)?.weakest ?? 0),
         ...questions.map((one) => percent(take.answers[one.id] ?? 0)),
         take.production.toFixed(1),
         take.enjoyment.toFixed(1),
         [take.heard, take.change].filter((words) => words !== null).join(' ') || '-',
       ]),
-      ['(silence)', ...questions.map((one) => percent(result.silence[one.id] ?? 0)), '-', '-', '-'],
+      [
+        '-',
+        '(silence)',
+        '-',
+        '-',
+        ...questions.map((one) => percent(result.silence[one.id] ?? 0)),
+        '-',
+        '-',
+        '-',
+      ],
     ]),
     ...failed.map((take) => `${take.id} was not heard: ${take.failed}`),
   ]
