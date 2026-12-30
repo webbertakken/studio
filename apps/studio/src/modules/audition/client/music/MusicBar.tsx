@@ -83,7 +83,7 @@ export const SongPool = ({ desk, wish, mayChoose, onKeep }: PoolProps) => {
               <li key={file} className="pool-sound">
                 <button type="button" {...handsFree} onClick={() => desk.press(file)}>
                   <Check aria-hidden />
-                  {title}
+                  <span>{title}</span>
                 </button>
                 {mayChoose ? (
                   <button

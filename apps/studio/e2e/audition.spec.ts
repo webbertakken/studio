@@ -4,7 +4,8 @@
 // anew where it stands, one is added, and both are there again after a reload and after a look at the other tab. A line is
 // said again (without a key the local studio hums, so nothing is paid), and the recording before it can be taken back.
 // Music: a song is really heard, from any second and from its loudest part, goes on where it was left, and is there again
-// once its place is settled.
+// once its place is settled. Songs that a casting found stand in the judge's order and do not move as one is pressed, are
+// kept, turned down and brought back, and a wish casts new ones while the old ones stay to be heard.
 import {
   expect,
   test,
@@ -16,6 +17,7 @@ import {
 import { Wav } from '../src/shared/audition/ear/wav'
 import { sheetOf } from '../src/shared/audition/harbourLights.fixture'
 import { castingOf, harbourGame, tellCastings, wholeOf } from './harbourGame'
+import { songCastingOf, songGame, wholeSongsOf } from './harbourSongs'
 import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
@@ -352,7 +354,7 @@ test('a song is heard, put in and settled, and stays', async ({ page }, testInfo
   await check(page, 'heard', testInfo)
 
   const other = page.getByRole('slider', { name: 'The Last Ferry, from any second' })
-  await page.getByRole('button', { name: 'Loudest part' }).click()
+  await page.getByRole('button', { name: 'Loudest' }).click()
   await expect.poll(seconds).toBeGreaterThan(14)
   await page.getByRole('button', { name: 'Play The Last Ferry' }).click()
   await expect.poll(async () => Number(await other.inputValue())).toBeGreaterThan(14)
@@ -360,12 +362,104 @@ test('a song is heard, put in and settled, and stays', async ({ page }, testInfo
   await page.reload()
   await expect.poll(seconds).toBeGreaterThan(14)
 
-  await page.getByRole('button', { name: 'Put The Last Ferry in the game' }).click()
-  await page.getByRole('button', { name: 'Put Low Tide in the game' }).click()
-  await expect(page.getByRole('button', { name: 'Put Low Tide in the game' })).toHaveText(/2nd/)
-  await page.getByRole('button', { name: /^Next place/ }).click()
+  await page.getByRole('button', { name: 'Keep The Last Ferry' }).click()
+  await page.getByRole('button', { name: 'Keep Low Tide' }).click()
+  await expect(page.getByRole('button', { name: 'Keep Low Tide' })).toHaveText(/2nd/)
+  await page.getByRole('button', { name: /^Next/ }).click()
   await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
   await check(page, 'settled', testInfo)
   await page.reload()
   await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
+})
+
+test('songs that were cast are heard, kept, turned down and cast anew, and no row moves', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000)
+  await signIn(page)
+  const game = await songGame(page.request)
+  const line = songCastingOf(game, 8)
+  const told = await tellCastings(page, game, { lines: [line], whole: wholeSongsOf(game, line) })
+  await page.goto(`/audition/${game.id}?tab=music&moment=harbour`)
+  const songs = page.locator('.song')
+  const titles = songs.getByRole('heading')
+  await expect(songs).toHaveCount(5)
+  await expect(page.getByText('Low Tide stands first: it fits the place best.')).toBeVisible()
+  await check(page, 'songs', testInfo)
+
+  const tops = () => Promise.all([0, 1, 2, 3, 4].map((nth) => topOf(songs.nth(nth))))
+  const atRest = await tops()
+  // Each has other words of another length, and the second a name that no row has room for.
+  for (const nth of [0, 1, 2, 3, 4]) {
+    await songs.nth(nth).getByRole('button', { name: /^Play/ }).click()
+    await expect(page.getByRole('region', { name: 'The song in hand' })).toContainText(
+      (await titles.nth(nth).textContent()) ?? '',
+    )
+    expect(await tops(), 'no row moves as a song is pressed').toEqual(atRest)
+  }
+  await songs.nth(1).getByRole('button', { name: /^Play/ }).click()
+  await page.getByRole('button', { name: 'Loudest' }).click()
+  const second = songs.nth(1).getByRole('slider')
+  await expect.poll(async () => Number(await second.inputValue())).toBeGreaterThan(10)
+  await check(page, 'song-in-hand', testInfo)
+
+  const inGame = page
+    .getByRole('region', { name: 'In the game' })
+    .getByRole('button', { name: /^Take/ })
+  await page.getByRole('button', { name: 'Keep', exact: true }).click()
+  await expect(inGame).toHaveCount(1)
+  await page.getByRole('button', { name: /^Tiring/ }).click()
+  await expect(inGame).toHaveCount(0)
+  await expect(songs.nth(1)).toContainText('Turned down: tiring')
+  expect(await tops(), 'no row moves as a song is turned down').toEqual(atRest)
+  await page.getByRole('button', { name: /^Undo/ }).click()
+  await expect(inGame).toHaveCount(1)
+
+  await page.getByRole('button', { name: /^3 more/ }).click()
+  await expect(songs).toHaveCount(8)
+  await page.getByRole('button', { name: /20 made/ }).click()
+  await page
+    .getByRole('button', { name: /^Bring / })
+    .first()
+    .click()
+  await expect(page.getByRole('region', { name: 'Brought back' })).toBeVisible()
+  await check(page, 'songs-left', testInfo)
+  await page.getByRole('button', { name: /^Close/ }).click()
+
+  told.progress = (id) =>
+    songCastingOf(game, 0, {
+      id,
+      state: 'making',
+      says: 'First pass: 3 of 12 made',
+      secondsLeft: 1100,
+      made: 3,
+      good: null,
+      endedAt: null,
+      wishes: ['slower'],
+    })
+  const wish = page.getByRole('textbox', { name: 'Say what you want to hear instead' })
+  await wish.fill('slower')
+  await check(page, 'songs-wish', testInfo)
+  await page.getByRole('button', { name: /^New songs/ }).click()
+  await expect(page.getByText(/^First pass: 3 of 12 made/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Cast before' }).locator('.song')).toHaveCount(8)
+  await expect(page.getByRole('button', { name: 'Take back: slower' })).toBeVisible()
+  await check(page, 'songs-running', testInfo)
+  expect(told.asked.slice(-2)).toEqual(['POST wishes', 'POST castings'])
+})
+
+test('without a judge for songs the page says so before a press', async ({ page }, testInfo) => {
+  await signIn(page)
+  const game = await songGame(page.request)
+  await tellCastings(page, game, { hasJudge: false })
+  await page.goto(`/audition/${game.id}?tab=music&moment=harbour`)
+  await expect(page.getByText(/The studio has no judge for songs yet/)).toBeVisible()
+  await expect(page.getByText(/casting all 2 is not offered/)).toBeVisible()
+  await expect(page.locator('.song')).toHaveCount(12)
+  const first = page.locator('.song').first()
+  const atRest = await topOf(first)
+  await first.getByRole('button', { name: /^Play/ }).click()
+  await expect(page.getByRole('region', { name: 'The song in hand' })).toBeAttached()
+  expect(await topOf(first), 'no row moves as a song is pressed').toBe(atRest)
+  await check(page, 'songs-no-judge', testInfo)
 })

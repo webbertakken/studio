@@ -52,6 +52,9 @@
 .song-said .cast-tools {
   flex-wrap: wrap;
 }
+.song-said .cast-notes {
+  grid-template-columns: minmax(0, 1fr);
+}
 .song-said .cast-notes > header {
   flex-wrap: nowrap;
 }
@@ -350,7 +353,7 @@
   gap: 4px;
   min-width: 0;
 }
-.aud-bar[data-tab='music'] .pool-sounds {
+:is(.aud-bar[data-tab='music'], .song-face) .pool-sounds {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -453,13 +456,32 @@
     justify-content: center;
     padding: 0 6px;
   }
+  .song-face .face-pool {
+    order: 1;
+  }
+  .song-face .face-pool .pool {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .song-face .face-pool .pool-sounds {
+    flex-wrap: wrap;
+  }
+  .song-face .face-pool .pool-sound {
+    max-width: 100%;
+  }
+  .song-face .face-pool .pool-sound button:first-child {
+    min-width: 0;
+  }
+  .song-face .face-pool .pool-sound span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .song-under {
     position: static;
     padding: 0;
     background: none;
-  }
-  .song-face > .face-casting {
-    order: 0;
   }
   .song {
     grid-template-columns: 44px minmax(0, 1fr) 4.5ch 44px;

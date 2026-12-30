@@ -10,6 +10,7 @@ import { LeftOutPanel } from '../casting/LeftOutPanel'
 import { Steer } from '../casting/Steer'
 import { WordsPanel } from '../casting/WordsPanel'
 import { handsFree } from '../handsFree'
+import { SongPool } from './MusicBar'
 import { MusicWords } from './musicWords'
 import { SongHow } from './SongHow'
 import { RefuseSong, SongNotes } from './SongNotes'
@@ -192,6 +193,16 @@ export const SongFace = ({ face, moment, film, isInRound, isNarrow }: Props) => 
       <div className="song-rows">
         <SongRows face={face} loops={moment.music?.loop ?? false} />
       </div>
+      {isNarrow ? (
+        <div className="face-pool">
+          <SongPool
+            desk={desk}
+            wish={moment.music?.songs ?? 1}
+            mayChoose={face.mayChoose}
+            onKeep={face.keep}
+          />
+        </div>
+      ) : null}
     </section>
   )
 }
