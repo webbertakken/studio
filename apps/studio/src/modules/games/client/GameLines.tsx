@@ -1,5 +1,6 @@
 import { StateWord } from '../../../design/controls'
 import type { GameCard, Item, ShownLine } from '../../../shared/games/gamesApi'
+import { auditionClient } from '../../audition/client/auditionClient'
 import { atWork, isHeard } from './boardWords'
 import type { GamesClient } from './gamesClient'
 import { ItemRow } from './ItemRow'
@@ -13,6 +14,23 @@ export type OpenedStop = {
   readonly stop: string
 }
 
+/** A moment of a game in Audition; none for all of them. */
+export type HeardPlace = {
+  readonly game: string
+  readonly tab: 'sounds' | 'music'
+  readonly moment?: string
+}
+
+const placeOf = (line: ShownLine, moment?: string): HeardPlace | null =>
+  line.audition && {
+    game: line.audition.game,
+    tab: line.id === 'music' ? 'music' : 'sounds',
+    ...(moment !== undefined && { moment }),
+  }
+
+export const addressOf = ({ game, tab, moment }: HeardPlace): string =>
+  `/audition/${game}?${new URLSearchParams({ tab, ...(moment !== undefined && { moment }) }).toString()}`
+
 type Shared = {
   readonly game: GameCard
   readonly opened: OpenedStop | null
@@ -20,17 +38,29 @@ type Shared = {
   readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl'>
   readonly onOpen: (stop: OpenedStop | null) => void
   readonly onChanged: () => Promise<void>
+  /** Goes to where a sound or a song is heard and chosen. */
+  readonly onHear: (heard: HeardPlace) => void
   /** Asks for the older ones of a line: here, or by going to the game's own page. */
   readonly onMore: (line: ShownLine) => void
 }
 
 type Props = Shared & { readonly line: ShownLine }
 
-const Items = ({ game, line, opened, now, client, onOpen, onChanged }: Omit<Props, 'onMore'>) =>
+const Items = ({
+  game,
+  line,
+  opened,
+  now,
+  client,
+  onOpen,
+  onChanged,
+  onHear,
+}: Omit<Props, 'onMore'>) =>
   line.items.map((item: Item) => {
     const at = { game: game.id, line: line.id, item: item.id }
     const isHere = opened?.game === at.game && opened.line === at.line && opened.item === at.item
     const stop = isHere ? opened.stop : null
+    const heard = placeOf(line, item.id)
     return (
       <li key={item.id}>
         <ItemRow
@@ -39,8 +69,14 @@ const Items = ({ game, line, opened, now, client, onOpen, onChanged }: Omit<Prop
           open={stop}
           isLive={isHeard(game, now)}
           now={now}
-          urlOf={(file) => client.fileUrl(game.id, file)}
-          onOpen={(to) => onOpen(to === null ? null : { ...at, stop: to })}
+          urlOf={(file) =>
+            heard ? auditionClient.fileUrl(heard.game, file) : client.fileUrl(game.id, file)
+          }
+          leadsTo={heard ? addressOf(heard) : undefined}
+          onOpen={(to) => {
+            if (heard) onHear(heard)
+            else onOpen(to === null ? null : { ...at, stop: to })
+          }}
         />
         {stop === null ? null : (
           <OpenStop
@@ -67,11 +103,19 @@ const LineOf = ({ line, onMore, ...shared }: Props) => (
         <span key={id}>{name}</span>
       ))}
     </div>
-    <ul>
+    <ul aria-label={line.name}>
       <Items line={line} {...shared} />
     </ul>
-    {line.older ? (
-      <button type="button" className="text-link gm-more" onClick={() => onMore(line)}>
+    {line.older || line.audition?.more ? (
+      <button
+        type="button"
+        className="text-link gm-more"
+        onClick={() => {
+          const heard = placeOf(line)
+          if (heard) shared.onHear(heard)
+          else onMore(line)
+        }}
+      >
         Show older ones
       </button>
     ) : null}

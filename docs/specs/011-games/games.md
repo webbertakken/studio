@@ -69,6 +69,16 @@ What a game's keeper holds itself to:
 - Taking access back holds at once, for the person's agents too.
 - No access, no such game and a wrong id give the same answer: `404`. Counts and sentences about work leave the game out.
 
+## Sounds
+
+- A game's sounds and its music stand as lines beside its own: the moment, its takes, what was chosen, and whether the game
+  took it. They are read from [Audition](../010-audition/audition.md), which keeps them; the game tells nothing for it.
+- A moment has a row once something was cast or chosen there. A casting that runs says what it does, or what it waits for.
+- A sound is **taken by the game** when the game pulled after it was settled. Until then the row ends before that stop, so that
+  a choice that never reached the game is seen.
+- A press leads to that moment in Audition: a sound is chosen by ear, among its takes.
+- A sheet that no game names is a game by itself.
+
 ## The game's half
 
 - A **house** has one key and holds games: one house has many, another just one. The owner adds it, and sees the key once.

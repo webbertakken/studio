@@ -87,7 +87,11 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
   })
   .get('/pull', async (context) => {
     const game = await ofKey(context)
-    const pulled = await Games.settled(auditionDatabase(context.env.STUDIO_DB), game)
+    const db = auditionDatabase(context.env.STUDIO_DB)
+    // The moment before the reading: what is settled while it is read has not reached the game.
+    const now = new Date()
+    const pulled = await Games.settled(db, game)
+    await Games.pulled(db, game.id, now)
     return context.json(pulled satisfies Pulled)
   })
   .get('/pull/sounds/:moment/:sound', async (context) => {

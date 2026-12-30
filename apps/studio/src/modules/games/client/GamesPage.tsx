@@ -4,7 +4,7 @@ import { useNow } from '../../../client/time'
 import { Chip } from '../../../design/controls'
 import type { GameCard, ShownLine } from '../../../shared/games/gamesApi'
 import { isHeard, lead } from './boardWords'
-import { GameLines, type OpenedStop } from './GameLines'
+import { GameLines, type HeardPlace, type OpenedStop } from './GameLines'
 import type { GamesClient } from './gamesClient'
 
 /** The games and how their agents make them (docs/specs/011-games/games.md): every game, or one. */
@@ -33,6 +33,7 @@ type Props = {
   readonly access: ReactNode
   readonly onShow: (game: string | null) => void
   readonly onOpen: (stop: OpenedStop | null) => void
+  readonly onHear: (heard: HeardPlace) => void
   readonly onOlder: (game: string, line: ShownLine) => void
   readonly onChanged: () => Promise<void>
   readonly now?: Date
@@ -99,7 +100,19 @@ const Finder = ({ names, shown, onShow }: Pick<Props, 'names' | 'shown' | 'onSho
 
 export const GamesPage = ({ now: givenNow, ...props }: Props) => {
   const now = useNow(givenNow)
-  const { games, names, shown, access, opened, client, onShow, onOpen, onOlder, onChanged } = props
+  const {
+    games,
+    names,
+    shown,
+    access,
+    opened,
+    client,
+    onShow,
+    onOpen,
+    onHear,
+    onOlder,
+    onChanged,
+  } = props
   const working = inOrder(games.filter(hasWork), now)
   if (names.length === 0)
     return (
@@ -128,6 +141,7 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
           now={now}
           client={client}
           onOpen={onOpen}
+          onHear={onHear}
           onChanged={onChanged}
           onMore={(line) => (shown === null ? onShow(game.id) : onOlder(game.id, line))}
         />

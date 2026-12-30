@@ -26,6 +26,7 @@ import {
 } from '../../../shared/games/gamesApi'
 import { Doors, noSuchGame, type OpenedGame } from './doors'
 import { ItemFiles } from './files'
+import { type HeardCard, heardCards } from './heardLines'
 import { type After, linesOf, type Shown, Tells } from './tells'
 import { Words } from './words'
 
@@ -112,9 +113,42 @@ const cardsOf = (games: readonly OpenedGame[], shown: readonly Shown[]): readonl
     heardAt: row.toldAt.toISOString(),
     lines: linesOf(row).map((line) => {
       const found = shown.find((one) => one.gameId === row.id && one.line === line.id)
-      return { ...line, items: [...(found?.items ?? [])], older: found?.older ?? null }
+      return {
+        ...line,
+        items: [...(found?.items ?? [])],
+        older: found?.older ?? null,
+        audition: null,
+      }
     }),
   }))
+
+/** The games with their sounds: a sheet goes with the game that names it, and one that no game names is a game itself. */
+const withHeard = (
+  cards: readonly GameCard[],
+  sheets: ReadonlyMap<string, string | null>,
+  heard: readonly HeardCard[],
+): GameCard[] => {
+  const named = new Set(sheets.values())
+  const alone = heard.filter(({ sheet, lines }) => lines.length > 0 && !named.has(sheet))
+  return [
+    ...cards.map((card) => {
+      const sheet = sheets.get(card.id) ?? null
+      const own = sheet === null ? undefined : heard.find((one) => one.sheet === sheet)
+      return own ? { ...card, lines: [...card.lines, ...own.lines] } : card
+    }),
+    ...alone.map(({ id, name, may, lines }) => ({
+      id,
+      name,
+      may,
+      agents: 0,
+      heardAt: null,
+      lines: [...lines],
+    })),
+  ]
+}
+
+const sheetsOf = (games: readonly OpenedGame[]): ReadonlyMap<string, string | null> =>
+  new Map(games.map(({ row }) => [row.id, row.sheet]))
 
 const linesAsked = (games: readonly OpenedGame[]) =>
   games.flatMap(({ row }) => linesOf(row).map(({ id }) => ({ gameId: row.id, line: id })))
@@ -143,8 +177,12 @@ const personRoutes = new Hono<CallerContext>()
   .get('/', async (context) => {
     const [db, caller] = [databaseOf(context.env), callerOf(context)]
     const games = await Doors.seen(db, caller)
-    const shown = await shownOf(context, db, games, ON_THE_BOARD)
-    return context.json({ games: [...cardsOf(games, shown)] } satisfies Board)
+    const [shown, heard] = await Promise.all([
+      shownOf(context, db, games, ON_THE_BOARD),
+      heardCards(db, caller, { most: ON_THE_BOARD }),
+    ])
+    const cards = withHeard(cardsOf(games, shown), sheetsOf(games), heard)
+    return context.json({ games: cards } satisfies Board)
   })
   .get('/houses', async (context) => {
     const items = await Doors.houses(databaseOf(context.env), callerOf(context))
@@ -177,10 +215,23 @@ const personRoutes = new Hono<CallerContext>()
     return context.body(null, 204)
   })
   .get('/:game', async (context) => {
-    const { db, row, may } = await opened(context, 'looks')
+    const [db, caller] = [databaseOf(context.env), callerOf(context)]
+    const id = context.req.param('game')
+    // A sheet that no game names is a game by itself, under the id it has in Audition.
+    const alone = await heardCards(db, caller, { most: A_PAGE, only: (one) => one.id === id })
+    if (alone.length > 0)
+      return context.json({ games: withHeard([], new Map(), alone) } satisfies Board)
+    const { row, may } = await opened(context, 'looks')
     const games = [{ row, may }]
-    const shown = await shownOf(context, db, games, A_PAGE)
-    return context.json({ games: [...cardsOf(games, shown)] } satisfies Board)
+    const [shown, heard] = await Promise.all([
+      shownOf(context, db, games, A_PAGE),
+      heardCards(db, caller, {
+        most: A_PAGE,
+        only: (one) => row.sheet !== null && one.sheetId === row.sheet,
+      }),
+    ])
+    const cards = withHeard(cardsOf(games, shown), sheetsOf(games), heard)
+    return context.json({ games: cards } satisfies Board)
   })
   .get('/:game/items', async (context) => {
     const { db, caller, row } = await opened(context, 'looks')

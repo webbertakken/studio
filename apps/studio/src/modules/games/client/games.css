@@ -136,7 +136,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button.gm-stop:hover .gm-frame {
+  .gm-stop:is(button, a):hover .gm-frame {
     filter: brightness(1.12);
   }
 }
@@ -568,6 +568,9 @@
 /* On a phone the newest picture of an item leads, and the other stops stand small below it. */
 @media (max-width: 760px) {
   .gm-stops {
+    display: block;
+  }
+  .gm-stops > :not(:first-child) {
     display: none;
   }
   .gm-finder {

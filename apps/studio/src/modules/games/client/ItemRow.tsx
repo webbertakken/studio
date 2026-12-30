@@ -24,9 +24,11 @@ type Props = {
   readonly now: Date
   readonly urlOf: (file: string) => string
   readonly onOpen: (stop: string | null) => void
+  /** Where its stops are heard and chosen, when that is a page of its own: a press goes there. */
+  readonly leadsTo?: string | undefined
 }
 
-export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen }: Props) => {
+export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen, leadsTo }: Props) => {
   const results = new Map(item.results.map((one) => [one.stop, one]))
   const furthest = line.stops.findLastIndex(({ id }) => results.has(id))
   const reached = line.stops.findLast(({ id }) => results.get(id)?.pictures !== undefined)?.id
@@ -48,16 +50,8 @@ export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen }: Props)
             </div>
           )
         const under = underStop(item, id, { result, isLive, now })
-        return (
-          <button
-            key={id}
-            type="button"
-            className="gm-stop"
-            data-kind={under?.kind}
-            data-last={id === reached || undefined}
-            aria-expanded={open === id}
-            onClick={() => onOpen(open === id ? null : id)}
-          >
+        const shown = (
+          <>
             <span className="gm-frame">
               {result.pictures ? (
                 <StopPicture pictures={result.pictures} chosen={result.chosen} urlOf={urlOf} />
@@ -66,7 +60,36 @@ export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen }: Props)
               )}
             </span>
             <Caption under={under} stop={name} />
+          </>
+        )
+        const looks = {
+          className: 'gm-stop',
+          'data-kind': under?.kind,
+          'data-last': id === reached || undefined,
+        }
+        return leadsTo === undefined ? (
+          <button
+            key={id}
+            type="button"
+            {...looks}
+            aria-expanded={open === id}
+            onClick={() => onOpen(open === id ? null : id)}
+          >
+            {shown}
           </button>
+        ) : (
+          <a
+            key={id}
+            href={leadsTo}
+            {...looks}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+              event.preventDefault()
+              onOpen(id)
+            }}
+          >
+            {shown}
+          </a>
         )
       })}
     </div>
