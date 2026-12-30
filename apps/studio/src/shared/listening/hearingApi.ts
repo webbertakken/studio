@@ -11,6 +11,7 @@ import {
   type JudgeQuestion,
   type JudgeSubject,
 } from '../types/audioJudge'
+import type { WeighedTake } from './weighing'
 
 /** The largest file a hearing takes: three minutes of 48 kHz stereo 16-bit WAV fit. */
 export const HEARD_FILE_MOST = 40_000_000
@@ -46,6 +47,8 @@ export type HearingView = {
   readonly questions: readonly JudgeQuestion[]
   readonly error: string | null
   readonly result: AudioJudgeResult | null
+  /** The takes from the best to the worst, as the studio weighs the answers; empty when no question counted. */
+  readonly order: readonly WeighedTake[]
 }
 
 export const decodeHearingView: Decoder<HearingView> = Codec.object({
@@ -56,6 +59,18 @@ export const decodeHearingView: Decoder<HearingView> = Codec.object({
   questions: decodeJudgeQuestions,
   error: Codec.nullable(Codec.string),
   result: Codec.nullable(decodeAudioJudgeResult),
+  order: Codec.array(
+    Codec.object({
+      id: Codec.string,
+      rank: Codec.number,
+      score: Codec.number,
+      fit: Codec.number,
+      weakest: Codec.number,
+      isPoor: Codec.boolean,
+      isGoodEnough: Codec.boolean,
+      met: Codec.record(Codec.number),
+    }),
+  ),
 })
 
 /** The questions of a hearing nobody wrote questions for: general ones, which say less than those of its brief. */

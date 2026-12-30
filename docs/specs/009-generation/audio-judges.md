@@ -18,8 +18,8 @@ The evidence behind these choices stands in [the research](../../research/audio-
 - **Small questions, never a mark out of ten.** A general question makes an open model guess; 8 to 12 small ones do not.
 - **The answer is read from the odds of the first word**, "Yes" against "No", never from written numbers.
 - **Each take is heard alone.** Open models lose track of several clips in one prompt.
-- **Silence is heard too.** Each hearing asks every question of silence; a question that silence answers as wanted counts
-  for nothing in that hearing, as the judge answered from the words.
+- **Silence is heard too.** Each hearing asks every question of silence. A question the judge answers "yes" of silence
+  counts for nothing in that hearing, as it answered from the words. That silence has no voice is no such answer.
 - **The judge never sees the words a take was made from.** It would believe them over its ears.
 - **It describes a take before it reads the brief**, so that what it says it heard is not what it was told.
 - **Every take is handed over at one loudness**, cut to where it sounds.
@@ -79,12 +79,14 @@ The evidence behind these choices stands in [the research](../../research/audio-
 
 The worker answers; the studio weighs (`shared/listening/`), so that a weight changes without a release of the worker.
 
-- **Fit** is the mean over the questions of the answer that was wanted, less what silence gave, between 0 and 1.
+- **Fit** is the mean over the questions of how far each is met, between 0 and 1. What silence gave is taken off every
+  "yes", then a question that wants "no" is turned round: `(yes - silence) / (1 - silence)`, or 1 less that.
 - **Weakest** is the mean of the worst quarter of its questions: a take that fails one thing badly shows it.
-- **Likeness**, **production** and **enjoyment** are turned into places within the hearing, never used as they are.
-- The weights of each come from the benchmark, and stand in one table beside the judge they were measured with.
+- **Likeness** and **enjoyment** are turned into places within the hearing, never used as they are.
+- The weights of each come from the benchmark, and stand in one table beside the judge they were measured with
+  (`judgeWeights.ts`); a judge nobody has measured is weighed evenly.
 - Fit leads. Production is a floor: the worst fifth falls away, and above it the number says nothing more.
-- **Close scores are a tie.** Two takes nearer than the judge's own wobble stand as equals.
+- **Close scores are a tie.** A take nearer to the first of a tie than the judge's own wobble stands as its equal.
 
 ## A set that differs
 

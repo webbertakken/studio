@@ -32,6 +32,18 @@ const DONE: HearingView = {
     ],
     seconds: 41.2,
   },
+  order: [
+    {
+      id: 'knock.wav',
+      rank: 1,
+      score: 0.8,
+      fit: 0.88,
+      weakest: 0.81,
+      isPoor: false,
+      isGoodEnough: true,
+      met: { 'dry-knock': 0.81, voice: 0.96 },
+    },
+  ],
 }
 
 let folder: string
@@ -99,9 +111,9 @@ describe('yarn studio judge', () => {
         'harbour-judge heard 1 in 41 s; each number is how sure it is of "yes"',
         '  dry-knock: Is it a dry knock on wood? (wanted: yes)',
         '  voice: Is there a voice? (wanted: no)',
-        'take       dry-knock  voice  production  enjoyment  notes',
-        'knock.wav  87%        4%     6.0         6.0        A dry knock. Make the tail shorter.',
-        '(silence)  31%        2%     -           -          -',
+        'place  take       fit  weakest  dry-knock  voice  production  enjoyment  notes',
+        '1      knock.wav  88%  81%      87%        4%     6.0         6.0        A dry knock. Make the tail shorter.',
+        '-      (silence)  -    -        31%        2%     -           -          -',
         'broken.wav was not heard: no sound could be read',
       ].join('\n'),
     )
