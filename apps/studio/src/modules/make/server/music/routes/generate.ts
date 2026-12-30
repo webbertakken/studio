@@ -37,13 +37,13 @@ import {
   songSettingsFields,
   type SongSettings,
 } from '../../../../../shared/types/music'
-import { wordsDependenciesOf } from '../../../../brainstorm/server/askWords'
 import { OverrideHolder } from '../../../../generation/server/modelParameterStore'
 import {
   runRoleDependenciesOf,
   type RunRoleEnv,
 } from '../../../../generation/server/roles/dependencies'
 import { refuseWithoutKey } from '../../../../hosted/server/providerKeys'
+import { wordsDependenciesOf } from '../../../../words/server/askWords'
 import { submitGeneration, pollStatus } from '../providers/suno'
 import { songArtFor, songWordsFor, startCover } from '../songArt'
 import {
@@ -64,8 +64,6 @@ export type MusicEnv = StudioAuthEnv &
   RunRoleEnv & {
     ASSETS: Fetcher
     APIFRAME_API_KEY?: string
-    /** Workers AI: a song's title and its cover's prompt; absent in development and tests. */
-    AI?: Ai | undefined
   }
 
 type MusicRouteEnv = {

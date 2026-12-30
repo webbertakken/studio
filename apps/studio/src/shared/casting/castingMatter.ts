@@ -41,4 +41,10 @@ const words = (matter: CastingMatter): string =>
 const writer = (matter: CastingMatter): CastingWriter =>
   matter.subject === 'sound' ? SoundWriter.of(matter.brief) : SongWriter.of(matter.brief)
 
-export const CastingMatter = { of, read, words, writer } as const
+/** What a casting is for in a few words: its game, and the moment or the place. */
+const about = (matter: CastingMatter): string =>
+  matter.subject === 'sound'
+    ? `${matter.brief.game}, ${matter.brief.moment.name}`
+    : `${matter.brief.game}, ${matter.brief.place.name}`
+
+export const CastingMatter = { of, read, words, writer, about } as const

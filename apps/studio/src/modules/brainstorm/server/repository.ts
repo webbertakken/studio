@@ -1,7 +1,7 @@
 /**
  * Brainstorming's rows in D1 (docs/specs/015-studio/brainstorming.md; migration 0080): its
  * brainstorms, the tree of queries, the ideas, and the views read from them, with its pictures,
- * pins, saved resources and words calls beside it. Raw SQL on the studio database, the way the
+ * pins, saved resources beside it. Raw SQL on the studio database, the way the
  * Playground's repository is. Every statement that reads or writes a row filters on the
  * operator's `uid`, so another operator's id reads as nothing.
  */
@@ -47,7 +47,6 @@ import {
   type StoredQuery,
 } from './rows'
 import { SavedRepository } from './savedRepository'
-import { WordCallRepository } from './wordCallRepository'
 
 /** The columns of a part, by its name; the name comes from a closed list, never from a request. */
 const PART_COLUMNS: Record<PartName, { state: string; error: string; claimedAt: string }> = {
@@ -92,7 +91,6 @@ export class BrainstormRepository {
   readonly ideas: IdeaRepository
   readonly pins: PinRepository
   readonly saved: SavedRepository
-  readonly wordCalls: WordCallRepository
 
   constructor(database: BrainstormDatabase) {
     this.database = database
@@ -100,7 +98,6 @@ export class BrainstormRepository {
     this.pins = new PinRepository(database)
     this.saved = new SavedRepository(database)
     this.ideas = new IdeaRepository(database, this.pictures, this.saved)
-    this.wordCalls = new WordCallRepository(database)
   }
 
   // --- Brainstorms -----------------------------------------------------------------------------

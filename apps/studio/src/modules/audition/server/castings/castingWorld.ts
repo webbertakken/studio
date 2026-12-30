@@ -1,7 +1,7 @@
 import type { Database } from '../../../../server/db/database'
 import type { StudioEnv } from '../../../../server/env'
-import type { WordsDependencies } from '../../../brainstorm/server/askWords'
-import { wordsDependenciesOf } from '../../../brainstorm/server/askWords'
+import type { WordsDependencies } from '../../../words/server/askWords'
+import { wordsDependenciesOf } from '../../../words/server/askWords'
 import { auditionDatabase } from '../games'
 
 /** What a casting needs of the studio around it. */

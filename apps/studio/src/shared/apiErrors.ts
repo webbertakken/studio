@@ -20,6 +20,7 @@ export const apiErrorCodes = [
   'bad_origin',
   'bad_request',
   'forbidden',
+  'gone',
   'internal',
   'invalid_manifest',
   'invite_not_found',

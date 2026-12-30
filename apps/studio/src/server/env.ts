@@ -14,8 +14,10 @@ export type StudioEnv = {
   readonly SIGN_IN_EMAIL?: SendEmail | undefined
   /** Per-member limit on browser log uploads. */
   readonly CLIENT_LOG_RATE_LIMIT?: RateLimit | undefined
-  /** Workers AI: the words of Brainstorming and Audition; absent in development, where they are fixed. */
-  readonly AI?: Ai | undefined
+  /** Where Runa's relay takes the words this studio wants written (brainstorming.md, Words). */
+  readonly RUNA_RELAY?: string | undefined
+  /** Signs what the relay is told, and the keys that let Runa answer (a secret); absent in development. */
+  readonly RUNA_WEBHOOK_SECRET?: string | undefined
   readonly MODE?: string | undefined
   readonly STUDIO_ORIGIN?: string | undefined
   readonly STUDIO_OWNER_EMAIL?: string | undefined

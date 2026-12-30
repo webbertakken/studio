@@ -1,6 +1,5 @@
 /**
- * Writing Brainstorming's words (docs/specs/008-brainstorm/brainstorming.md, Words): what each call asks of the words
- * model, and the fixed words a local studio writes instead.
+ * Writing Brainstorming's words (docs/specs/008-brainstorm/brainstorming.md, Words): what each call asks, and the fixed words a local studio writes instead.
  */
 
 import {
@@ -9,7 +8,7 @@ import {
   IDEAS_PER_DIRECTION,
   PICTURES_PER_LENS,
   TAKES_PER_ANGLE,
-  WORDS_MAX_TOKENS,
+  WORDS_MAX_CHARACTERS,
 } from '../../../shared/brainstorm/limits'
 import {
   SYSTEM_PROMPT,
@@ -20,14 +19,14 @@ import {
 import { readWordsAnswer, type WordsAnswer } from '../../../shared/brainstorm/wordsAnswer'
 import { inclusiveRange, type PlayerUid, type Result } from '../../../shared/kernel'
 import { DIRECTION_ORDER } from '../../../shared/types/brainstorm'
-import { AskWords, type WordsDependencies, type WordsRefusal } from './askWords'
+import { AskWords, type WordsDependencies, type WordsRefusal } from '../../words/server/askWords'
 
 export type { WordsDependencies, WordsRefusal }
 
 /** The takes of a fixed angle, numbered from one. */
 const FIXED_TAKES = inclusiveRange(1, TAKES_PER_ANGLE)
 
-/** Fixed words that quote the query: a local studio's, which spend no budget and call nothing. */
+/** Fixed words that quote the query: a local studio's, which nobody is asked for. */
 const fixed = (request: WordsRequest, context: WordsContext): WordsAnswer => {
   const query = context.query
   if (request.call === 'directions') {
@@ -72,6 +71,9 @@ const fixed = (request: WordsRequest, context: WordsContext): WordsAnswer => {
   }
 }
 
+/** The longest name of a brainstorm in what is asked, in characters. */
+const ABOUT_MOST = 120
+
 export const Words = {
   fixed,
 
@@ -83,12 +85,13 @@ export const Words = {
     context: WordsContext,
   ): Promise<Result<WordsAnswer, WordsRefusal>> =>
     AskWords.ask(dependencies, uid, {
-      call: request.call,
+      call: `brainstorm ${request.call}`,
+      about: (context.root ?? context.query).slice(0, ABOUT_MOST),
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: userPrompt(request, context) },
       ],
-      maxTokens: WORDS_MAX_TOKENS[request.call],
+      maxCharacters: WORDS_MAX_CHARACTERS[request.call],
       read: (answer) => readWordsAnswer(request, answer),
       fixed: () => fixed(request, context),
     }),

@@ -33,6 +33,9 @@ Everything the UI does goes through the public API, so agents and connected apps
 | Invite link  | `GET /invites/by-token/:token`: the invited e-mail, its inviter and whether it is open                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                               |
 | Apps         | `GET /apps` (the approved apps offered to the caller, each `installed`; the owner sees all), `POST /apps/:id/install` and `DELETE` (a member's session only), `PUT /apps/:id/members/:memberId` and `DELETE` (the owner offers it), `POST /apps` (origin), `POST /apps/:id/approve`, `POST /apps/:id/reread`, `POST /apps/:id/secret`, `POST /apps/:id/token` (a member's session only: the handoff), `POST /apps/:id/server-token` (the app's backend, signed with its secret), `PATCH /apps/:id` (enabled), `DELETE /apps/:id` | any caller; `team:write` to change |
 
+- `POST /words/tasks/:id/answer` is Runa's alone: `{ answer }` or `{ refused }`, with the key of that one task as its Bearer
+  ([brainstorming](../008-brainstorm/brainstorming.md#words)). `401` for another key, `404` for no such task, `409` when
+  it was answered before, `410` when nobody waits any more.
 - `team:write` is the owner's alone: a member's session lacks it, and no agent or app token is ever given it.
 - Without a session, a route that needs one answers `401` with `{ error, code: "signed_out" }`.
 

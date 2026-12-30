@@ -33,12 +33,12 @@ describe('localSettings', () => {
 describe('the Worker configuration', () => {
   it('takes the local settings over its own in development', () => {
     const { env } = configFor('development', file).worker
-    const { AI: _, ...own } = worker.env
+    const { RUNA_RELAY: _, ...own } = worker.env
     expect(env).toEqual({ ...own, ...localSettings(file) })
   })
 
-  it('binds no Workers AI in development, so that its words are fixed ones', () => {
-    expect(configFor('development', file).worker.env).not.toHaveProperty('AI')
+  it('tells Runa of nothing in development, so that its words are fixed ones', () => {
+    expect(configFor('development', file).worker.env).not.toHaveProperty('RUNA_RELAY')
   })
 
   it.each(['production', undefined])('ignores the local settings in mode %s', (mode) => {

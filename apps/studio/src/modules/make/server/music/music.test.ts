@@ -6,8 +6,8 @@ import { graphicsJobs } from '../../../../server/db/graphicsSchema'
 import { uploadAsset } from '../../../../server/storage'
 import { putLatestAsset } from '../../../../server/storage/putLatestAsset'
 import { mp3Of, wavOf, webpOf } from '../../../../server/test/mediaBytes'
-import { DAILY_NEURON_BUDGET } from '../../../../shared/brainstorm/limits'
 import type { SongRecord } from '../../../../shared/music/songs'
+import { runaInTests } from '../../../../test/worker/runa'
 import {
   OWNER_EMAIL,
   type StudioWorker,
@@ -321,13 +321,13 @@ describe('Suno, when its key is set and no model is named', () => {
   })
 })
 
-describe('a song named by the studio\u2019s words model', () => {
-  it('counts its neurons with Brainstorm\u2019s, and is still made once the free ones are spent', async () => {
-    const run = vi.fn(async () => ({
-      response: '{"title": "Neon Coast Drive", "imagePrompt": "a coast at night"}',
-      usage: { neurons: 40 },
-    }))
-    const studio = await startStudioWorker({ AI: { run } as unknown as Ai })
+describe('a song named by Claude', () => {
+  it('is made at once all the same, by its description, while Runa is away', async () => {
+    const runa = runaInTests(
+      () => '{"title": "Neon Coast Drive", "imagePrompt": "a coast at night"}',
+    )
+    const studio = await startStudioWorker(runa.env)
+    runa.knows((path, init) => studio.request(path, init))
     try {
       const signedIn = await studio.signIn(OWNER_EMAIL)
       const titleOfNewSong = async () => {
@@ -345,22 +345,12 @@ describe('a song named by the studio\u2019s words model', () => {
           .first<{ title: string }>()
         return row?.title
       }
-      const spent = async () => {
-        const response = await studio.request('/api/v1/brainstorm/words/budget', {
-          cookie: signedIn,
-        })
-        return (await response.json<{ spentNeurons: number }>()).spentNeurons
-      }
 
       expect(await titleOfNewSong()).toBe('Neon Coast Drive')
-      expect(await spent()).toBe(40)
-
-      await studio.env.STUDIO_DB.prepare('UPDATE brainstormWordCalls SET neurons = ?')
-        .bind(DAILY_NEURON_BUDGET)
-        .run()
+      runa.goAway(true)
       expect(await titleOfNewSong()).toBe('Dreamy Synthwave Warm')
-      expect(run).toHaveBeenCalledTimes(1)
     } finally {
+      vi.restoreAllMocks()
       await studio.dispose()
     }
   })

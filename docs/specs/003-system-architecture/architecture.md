@@ -172,6 +172,8 @@ Every record lies in one database, so whatever somebody without a session can ad
 
 - Bindings: `STUDIO_DB` (D1), `STUDIO_ASSETS` (R2), `WORKER_CONNECTIONS` (the Durable Object), `ASSETS` (the app).
 - Bindings: `SIGN_IN_EMAIL` (send e-mail, sender `sign-in@studio.takken.io`).
+- `RUNA_RELAY` is where Runa's relay takes the words to be written, and the secret `RUNA_WEBHOOK_SECRET` signs them
+  ([brainstorming](../008-brainstorm/brainstorming.md#words)); her relay holds the same secret as `STUDIO_WEBHOOK_SECRET`.
 - Bindings, limits: `AUTH_RATE_LIMIT`, `REGISTER_REQUEST_RATE_LIMIT` (by network), `CLIENT_LOG_RATE_LIMIT` (by member).
 - Variables: `STUDIO_ORIGIN`, `STUDIO_OWNER_EMAIL`; secrets: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`.

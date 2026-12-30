@@ -12,14 +12,15 @@ import {
   WORD_CALLS_PER_MINUTE,
 } from './limits'
 
-export const REFUSAL_STATUS: Record<BrainstormRefusalCode, 400 | 409 | 429 | 502 | 503> = {
+export const REFUSAL_STATUS: Record<BrainstormRefusalCode, 400 | 403 | 409 | 429 | 502 | 503> = {
   invalidQuery: 400,
   brainstormLimit: 409,
   queryLimit: 409,
   pictureLimit: 409,
   noPictureModel: 409,
   partNotReady: 409,
-  wordsBudgetSpent: 429,
+  wordsAway: 503,
+  wordsNotYours: 403,
   wordsTooFast: 429,
   wordsUnreadable: 502,
   wordsNotConfigured: 503,
@@ -33,11 +34,10 @@ export const REFUSAL_SENTENCES: Record<BrainstormRefusalCode, string> = {
   pictureLimit: `${MAX_QUEUED_PICTURES} of your pictures are waiting; ask for more once some land.`,
   noPictureModel: 'No picture model is enabled.',
   partNotReady: 'This part is not written yet.',
-  wordsBudgetSpent: `Today's words are used up; they return at midnight UTC.`,
+  wordsAway:
+    'No words came. Claude writes them through Runa, whose computer may be off; try again.',
+  wordsNotYours: 'Claude writes for the owner of this studio alone.',
   wordsTooFast: `More than ${WORD_CALLS_PER_MINUTE} words calls in a minute; try again in a moment.`,
   wordsUnreadable: 'The words could not be read; try again.',
-  wordsNotConfigured: 'Workers AI is not configured on this studio.',
+  wordsNotConfigured: 'Nobody writes words for this studio yet.',
 }
-
-/** The budget notice of the top bar (spec, States and errors). */
-export const BUDGET_SPENT_NOTICE = "Today's words are used up; they return at midnight UTC"

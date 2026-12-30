@@ -10,7 +10,6 @@ import { installTelemetrySink } from '../../../test/telemetrySink'
 import { BrainstormRepository } from './repository'
 import { brainstormRoutes } from './routes'
 import type { BrainstormApp } from './types'
-import { recordWordCall } from './wordCall.fixture'
 
 const WEBBER = aPlayerUid('webber')
 const OTHER = aPlayerUid('other')
@@ -443,27 +442,6 @@ describe('models and budget', () => {
     expect(await (await send(makeApp(), 'GET', '/models')).json()).toEqual({
       models: [],
       defaultModelId: null,
-    })
-  })
-
-  it('answers the day’s spent neurons against the budget (brainstorming.md, Words: Budget)', async () => {
-    await recordWordCall(repository.wordCalls, {
-      id: 'w',
-      uid: OTHER,
-      day: '2026-11-14',
-      call: 'directions',
-      model: 'm',
-      ok: true,
-      neurons: 47,
-      promptTokens: 0,
-      completionTokens: 0,
-      ms: 1,
-      createdAt: 'x',
-    })
-    expect(await (await send(makeApp(), 'GET', '/words/budget')).json()).toEqual({
-      day: '2026-11-14',
-      spentNeurons: 47,
-      budgetNeurons: 9000,
     })
   })
 })

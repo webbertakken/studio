@@ -68,7 +68,8 @@ const BRAINSTORM_REFUSALS = [
   'pictureLimit',
   'noPictureModel',
   'partNotReady',
-  'wordsBudgetSpent',
+  'wordsAway',
+  'wordsNotYours',
   'wordsTooFast',
   'wordsUnreadable',
   'wordsNotConfigured',
@@ -184,12 +185,6 @@ export type QueryView = {
 }
 
 export type PictureModelOption = { readonly id: string; readonly displayName: string }
-
-export type WordsBudget = {
-  readonly day: string
-  readonly spentNeurons: number
-  readonly budgetNeurons: number
-}
 
 const nullableString = Codec.nullable(Codec.string)
 
@@ -366,10 +361,5 @@ export const BrainstormAnswer = {
   models: Codec.object({
     models: Codec.array(Codec.object({ id: Codec.string, displayName: Codec.string })),
     defaultModelId: nullableString,
-  }),
-  budget: Codec.object({
-    day: Codec.string,
-    spentNeurons: Codec.number,
-    budgetNeurons: Codec.number,
   }),
 } as const

@@ -16,7 +16,7 @@ const asked = (far: number, heard: readonly string[] = [], change: object = {}) 
   return OtherWords.messages(sheet, moment, { from: rope, far, heard })[1]?.content ?? ''
 }
 
-const answer = (ideas: unknown) => ({ response: `Here: ${JSON.stringify({ ideas })}` })
+const answer = (ideas: unknown) => `Here: ${JSON.stringify({ ideas })}`
 const ideas = (count: number) =>
   Array.from({ length: count }, (_, index) => [`Knot ${index}`, `A knot is pulled tight, ${index}`])
 
@@ -77,14 +77,14 @@ describe('reading ten other words', () => {
     ['too few', answer(ideas(TEN - 1))],
     ['two of one name', answer([...ideas(TEN - 1), ['knot 1', 'A knot comes loose at last']])],
     ['no words to make a sound with', answer([...ideas(TEN - 1), ['Knot', '']])],
-    ['no JSON', { response: 'I would rather not.' }],
+    ['no JSON', 'I would rather not.'],
     ['nothing', null],
   ])('refuses %s', (_, said) => {
     expect(OtherWords.read(said).ok).toBe(false)
   })
 })
 
-describe('a studio without a words model', () => {
+describe('a studio where nobody writes', () => {
   it('answers ten fixed ideas that read apart', () => {
     const fixed = OtherWords.fixed(rope)
     expect(new Set(fixed.map(({ name }) => name)).size).toBe(TEN)

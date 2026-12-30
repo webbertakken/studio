@@ -122,21 +122,6 @@ export type PictureRow = StoredPicture & {
   readonly jobQueuedAt: string | null
 }
 
-export type WordCallRow = {
-  readonly id: string
-  readonly uid: PlayerUid
-  /** The UTC day, `YYYY-MM-DD`. */
-  readonly day: string
-  readonly call: string
-  readonly model: string
-  readonly ok: boolean
-  readonly neurons: number
-  readonly promptTokens: number
-  readonly completionTokens: number
-  readonly ms: number
-  readonly createdAt: string
-}
-
 /** A picture just written, read as its row: its job queued now, or never queued. */
 export const writtenPictureRowOf = (picture: StoredPicture, queued: boolean): PictureRow => ({
   ...picture,

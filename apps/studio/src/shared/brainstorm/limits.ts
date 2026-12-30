@@ -8,30 +8,14 @@ import { memberOf } from '../kernel'
 /** The game id of Brainstorming's picture jobs and the first segment of its R2 keys. */
 export const BRAINSTORM_GAME_ID = 'brainstorm'
 
-/**
- * The words model on Workers AI: Mistral Small 3.1, which does not think. Bench of 2026-12-14 (spec, Words): 2.1 to
- * 5.2 s a call, 15 to 20 neurons a call, 23 of 25 answers valid. It replaced Qwen3 30B, which Workers AI deprecated on
- * 2026-11-20.
- */
-export const TEXT_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct'
+/** How long somebody at a page waits for words (spec, Words, default); 30 000 to 100 000. */
+export const WORDS_WAIT_MS = 90_000
 
-/**
- * The model asked when `TEXT_MODEL`'s answer does not read twice. Bench: 1.9 to 5.1 s a call,
- * 24 to 62 neurons, every answer valid.
- */
-export const SECOND_TEXT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+/** How often a request looks whether its words were brought; 500 to 2 000. */
+export const WORDS_LOOK_MS = 1_000
 
-/**
- * How long one words call may take: twice the slowest measured call, an `angles` batch of 14.2 s on Mistral Small 3.1;
- * 8 000 to 30 000.
- */
-export const WORDS_TIMEOUT_MS = 30_000
-
-/**
- * The neurons a day's (UTC) words calls may spend, under Workers AI's free 10 000 a day
- * (spec, Words, default); 0 to 9 500.
- */
-export const DAILY_NEURON_BUDGET = 9_000
+/** The longest answer Runa may bring, in characters: the longest one Claude is asked for by her. */
+export const LONGEST_ANSWER = 12_000
 
 /** The words calls one operator may make in a minute (spec, Words, default): 8 expansions; 20 to 120. */
 export const WORD_CALLS_PER_MINUTE = 60
@@ -73,7 +57,7 @@ export const DEFAULT_GALLERY_ANGLES: GalleryAngleCount = 16
 
 /**
  * The angles one `angles` call writes (spec, Gallery view, default): sixteen prompts of 15 to 35 words
- * fit its 1 600 tokens with room; 4 to 8.
+ * fit its 12 000 characters with room; 4 to 8.
  */
 export const ANGLES_PER_CALL = 8
 
@@ -97,10 +81,10 @@ export const QUERY_MIN = 3
 export const QUERY_MAX = 500
 
 /**
- * How long a part may stay `writing` before another request may claim it: a Worker request cannot
- * outlive it; 30 000 to 120 000.
+ * How long a part may stay `writing` before another request may claim it: longer than its words are waited for;
+ * 100 000 to 180 000.
  */
-export const PART_CLAIM_STALE_MS = 60_000
+export const PART_CLAIM_STALE_MS = 120_000
 
 /** How often a page or the CLI reads a part that another request is writing (spec, Speed); 1 000 to 5 000. */
 export const VIEW_POLL_MS = 2_000
@@ -127,12 +111,12 @@ export const WARM_UP_QUIET_SECONDS = 240
 export const WARM_UP_PROMPT = 'A small potted plant on a wooden table. Flat vector illustration'
 
 /**
- * The longest answer each words call may write, in tokens: six picture prompts fit 900 with room;
- * the Gallery's `angles` call writes sixteen prompts (spec, Gallery view); 600 to 4 000.
+ * The longest answer each words call may write, in characters: six picture prompts fit 6 000 with room; the Gallery's
+ * `angles` call writes sixteen prompts (spec, Gallery view); 3 000 to 12 000.
  */
-export const WORDS_MAX_TOKENS = {
-  directions: 900,
-  pictures: 900,
-  ideas: 900,
-  angles: 1_600,
+export const WORDS_MAX_CHARACTERS = {
+  directions: 6_000,
+  pictures: 6_000,
+  ideas: 6_000,
+  angles: 12_000,
 } as const

@@ -37,8 +37,8 @@ export const worker = defineWorker({
     STUDIO_ASSETS: bindings.r2({ name: 'studio-assets' }),
     WORKER_CONNECTIONS: bindings.durableObject({ worker: NAME, exportName: 'WorkerConnections' }),
     LENDING_ROAD: bindings.durableObject({ worker: NAME, exportName: 'LendingRoad' }),
-    // Workers AI writes the words of Brainstorming and Audition in production alone.
-    AI: bindings.ai({ dev: { remote: true } }),
+    // Runa's relay: Claude writes the words, and she brings them (brainstorming.md, Words).
+    RUNA_RELAY: bindings.text('https://runa-relay.webber.workers.dev/studio/webhook'),
     // Sign-in links, from the sending subdomain studio.takken.io (Cloudflare Email Service).
     SIGN_IN_EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['sign-in@studio.takken.io'] }),
     // Rate-limit namespaces are account-wide: minis' API holds 1001-1002 and its studio 2001-2002.
@@ -58,8 +58,8 @@ export const worker = defineWorker({
   },
 })
 
-/** What development binds: Workers AI runs only remotely, so without it the words are the studio's fixed ones. */
-const { AI: _, ...localEnv } = worker.env
+/** What development binds: it tells Runa of nothing, and its words are the fixed ones. */
+const { RUNA_RELAY: _, ...localEnv } = worker.env
 
 /** Development runs the same Worker with the settings in .dev.vars; every other mode is production's. */
 export const configFor = (mode: string | undefined, settingsFile: string) => ({

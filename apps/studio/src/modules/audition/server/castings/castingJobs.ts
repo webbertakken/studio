@@ -10,6 +10,9 @@ export const CastingJobs = {
   /** The `nth` hearing of a pass. */
   ofHearing: (casting: string, pass: number, nth: number): string =>
     `cast-${casting}-hearing-${pass}-${nth}`,
+  /** Words for one place of a pass, asked the `nth` time. */
+  ofWords: (casting: string, pass: number, place: string, nth: number): string =>
+    `cast-${casting}-words-${pass}-${place}-${nth}`,
   /** The casting a job was queued for; null for any other job. */
   castingOf: (job: string): string | null => ENDED.exec(job)?.[1] ?? null,
 } as const
