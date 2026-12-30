@@ -108,6 +108,12 @@ const EXAMPLE = [
   '2 | Cork on leather | A thick cork knocked once on a leather book, soft and dead at once, close up on a wooden desk.',
 ]
 
+const REWRITTEN = [
+  'For the letter, had it not been dull and had it rung on, the answer would be:',
+  'CHANGE 9a: dull: the wooden desk becomes a thick felt pad. Ringing on: the stamp stays pressed down instead of lifted.',
+  '9a | Stamp on felt | A heavy rubber stamp pressed onto a stack of paper on a thick felt pad and held there, short and dull, close up in a small room.',
+]
+
 const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
   const begins = SoundBrief.beginsAt(brief)
   return {
@@ -160,12 +166,16 @@ const rewriting = (
     'These ideas were recorded, and a listener heard them:',
     ...Writing.toldOf(heard),
     '',
-    'Write each of them anew: one whole prompt that keeps what is right and repairs what is not so yet.',
-    'It is no longer than it was. Change the thing, its material or how it is moved, never only the adjectives.',
+    'What must be so and is not yet is all that changes. First write for each a line that begins with CHANGE: what is missed,',
+    'and what in the words decides that, with what it was and what it becomes: the thing, its material, how it is moved, how',
+    'it ends, or the room. An adjective alone changes nothing.',
+    'Then write each anew: the same prompt with that change in it, no longer than it was. Every other word stays.',
     'name: one to three words, what a person would call the sound now.',
     ...howAPromptReads(brief),
     '',
-    `${FORM} id | name | prompt. Write ${heard.length} lines, one for each of ${heard.map((one) => one.id).join(', ')}.`,
+    ...REWRITTEN,
+    '',
+    `${FORM} id | name | prompt. After the lines with CHANGE write ${heard.length} lines, one for each of ${heard.map((one) => one.id).join(', ')}.`,
   ]),
   maxTokens: 600,
   temperature: Writing.FREE.rewriting,

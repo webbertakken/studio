@@ -174,24 +174,35 @@ const ideas =
 
 const countWords = (text: string): number => text.split(/\s+/u).filter(Boolean).length
 
-/** Reads rewritten ideas by the id of what they were; one longer than it was, and than `most` words, is left out. */
+const wordsAlone = (text: string): string =>
+  text
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\d]+/gu, ' ')
+    .trim()
+
+/**
+ * Reads rewritten ideas by the id of what they were. One longer than it was, and than `most` words, is left out, and so is
+ * one that was only written over: a rewritten idea begins from the same noise, so the same words make the same take.
+ */
 const rewritten =
   (
     heard: readonly HeardIdea[],
     wording: Wording & { readonly most: number },
   ): Read<ReadonlyMap<string, SoundIdea>> =>
   (answer) => {
-    const before = new Map(heard.map((one) => [one.id, countWords(one.prompt)]))
+    const before = new Map(heard.map((one) => [one.id, one.prompt]))
     const ideasById = new Map(
       readable(answer, wording).flatMap(({ id, name: called, prompt }) => {
         const was = before.get(id)
-        return was === undefined || countWords(prompt) > Math.max(wording.most, was)
+        return was === undefined ||
+          wordsAlone(prompt) === wordsAlone(was) ||
+          countWords(prompt) > Math.max(wording.most, countWords(was))
           ? []
           : [[id, { name: called, prompt: wording.tagged(prompt) }] as const]
       }),
     )
     return ideasById.size === 0
-      ? Result.fail({ message: 'no idea of those that were heard' })
+      ? Result.fail({ message: 'none of the ideas that were heard, changed' })
       : Result.ok(ideasById)
   }
 
