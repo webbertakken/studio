@@ -19,7 +19,8 @@ const briefOf = (since: Parameters<typeof MusicBrief.of>[2] = {}, place: object 
   if (brief === null) throw new Error('no music')
   return brief
 }
-const answer = (value: unknown) => ({ response: JSON.stringify(value) })
+/** What a words model answers: lines of text. */
+const answer = (...lines: readonly string[]) => ({ response: lines.join('\n') })
 const texts = (count: number, words: string) =>
   Array.from({ length: count }, (_, index) => `${words} ${index + 1}`)
 
@@ -73,11 +74,11 @@ describe('the words a song is made from', () => {
 describe('the writer of songs', () => {
   it('has ten questions: seven of its own, and three that keep a song behind its game', () => {
     const asked = SongWriter.questions(briefOf()).read(
-      answer({
-        listen: texts(6, 'Is it calm'),
-        never: ['Is it bright?'],
-        captions: ['soft brass'],
-      }),
+      answer(
+        ...texts(6, 'YES: Is it calm').map((line) => `${line}?`),
+        'NO: Is it bright?',
+        'SONG: soft brass, far back',
+      ),
     )
 
     expect(asked.ok && asked.value.questions).toHaveLength(10)
@@ -88,16 +89,15 @@ describe('the writer of songs', () => {
 
   it('writes four ideas apart, each marked as an atmosphere', () => {
     const { read } = SongWriter.ideas(briefOf())
-    const ideas = texts(4, 'Rain').map((name) => [
-      name,
-      `${name}: soft brass chords, far back in a hall.`,
-    ])
+    const ideas = texts(4, '').map(
+      (_, at) => `${at + 1} | Rain ${at + 1} | Soft brass chords, held far back in a hall.`,
+    )
 
-    const written = read(answer({ ideas }))
+    const written = read(answer(...ideas))
 
     expect(written.ok && written.value).toHaveLength(4)
     expect(written.ok && written.value[0]?.prompt).toContain('stays in the background')
-    expect(read(answer({ ideas: ideas.slice(1) })).ok).toBe(false)
+    expect(read(answer(...ideas.slice(2))).ok).toBe(false)
   })
 
   it('changes the words of the song in hand by a wish, and reads them without the marks', () => {

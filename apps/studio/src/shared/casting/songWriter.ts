@@ -16,15 +16,15 @@ import { MusicBrief } from './musicBrief'
 const COMPOSER = [
   'You compose background music for games: warm rooms of sound that a player hardly notices and would miss at once.',
   'You describe a song the way a producer briefs a studio: which instruments, how they are played, how far back they are.',
-  'You answer with one JSON object and nothing else.',
+  'You answer in plain lines, in the form you are asked for, and write nothing else.',
 ].join(' ')
 
 const LISTENER = [
   'You prepare a listening test. A listener hears one song from beginning to end, knows nothing else, and answers yes or no.',
-  'You answer with one JSON object and nothing else.',
+  'You answer in plain lines, in the form you are asked for, and write nothing else.',
 ].join(' ')
 
-const { CAPTIONS, asking } = Writing
+const { asking } = Writing
 
 const YES = 6
 const NO = 1
@@ -41,18 +41,23 @@ const questions = (brief: MusicBrief): Asked<Listening> => ({
   messages: asking(LISTENER, [
     MusicBrief.words(brief),
     '',
-    `Write ${YES} questions to which the right song answers yes, and ${NO} to which it answers no.`,
-    'Each asks one thing that can be heard in the song: an instrument, how it is played, the beat, the pace, how bright',
-    'or dark it is, the room, the mood, the style. Never ask how long or how loud it is, nor anything of the game, the',
-    'screen or a player. At most 15 words each. No two may ask the same.',
-    'The one that wants no names what would take the listener out of this place.',
-    'Do not ask about voices, solos or whether it stays in the background: that is asked already.',
-    `Then write ${CAPTIONS} captions of the right song, as a music library labels one, at most 20 words each.`,
+    'First write what the right song sounds like, in one line of 20 to 35 words: its style, what plays and how, its pace, how',
+    'dark or bright it is, the room, the mood. Begin with SONG:',
+    `Then write ${YES} questions to which that song answers yes. Each asks one thing of the line you wrote, in words anybody`,
+    'knows. All of them must be true of one and the same song. Begin each with YES:',
+    `Then write ${NO} question to which it answers no: what would take a listener out of this place. Begin it with NO:`,
+    'A question has at most 12 words. Never ask how loud or how long it is, nor of the game, the screen, the player, or sounds',
+    'that are no music. Do not ask about voices, solos or whether it stays in the background: that is asked already.',
     '',
-    `Answer: {"listen": [${YES} questions], "never": [${NO} question], "captions": [${CAPTIONS} captions]}`,
+    'For a night train, the answer would begin like this:',
+    'SONG: Slow, dark electronica: a felt piano repeats two chords far back in a wide room, over a round bass and a soft pulse.',
+    'YES: Is there a soft piano?',
+    'YES: Is it slow?',
+    'NO: Is there a bright, hard drum?',
   ]),
   maxTokens: 700,
-  read: Writing.listening({ yes: YES, no: NO, always: ALWAYS }),
+  temperature: Writing.FREE.questions,
+  read: Writing.listening({ label: 'SONG', yes: YES, no: NO, always: ALWAYS }),
   fixed: () => ({
     questions: Writing.numbered([
       ...Writing.wanting('yes', [
@@ -79,11 +84,26 @@ const wordingOf = ({ cue }: MusicBrief) => ({
   tagged: (prompt: string) => SongPrompt.tagged(prompt, cue),
 })
 
+/** How ideas differ: each has its own way, as a small model left to itself writes one song four times. */
+const WAYS = [
+  'the plainest one: the instruments that the theme names, soft and slow',
+  'without any beat: long chords that swell and fade into each other, and nothing else',
+  'electronic: a soft, muffled pulse and a round bass under warm chords',
+  'two or three acoustic instruments alone, sparse, with much room between the notes',
+] as const
+
 const HOW_A_PROMPT_READS = [
-  `prompt: three to five sentences, 50 to ${WORDS_MOST} words: the style, the mood and the pace in beats a minute, or that`,
-  'there is no beat; then what plays, how softly and how far back in the room; the bass; what fills the space behind.',
-  'Sounds are rounded, with soft attacks and no bright top end. One steady texture carries the whole song.',
-  'Only what is heard: never a word of the game itself, no names of artists or songs, nothing of voices.',
+  `prompt: three or four sentences, 40 to ${WORDS_MOST} words. First the style, the mood, and the pace in beats a minute or that`,
+  'there is no beat; then what plays, how softly and how far back in the room; then the bass and what fills the space behind.',
+  'Every instrument repeats a short pattern or holds chords: none has a melody. Sounds are rounded, with soft attacks and no',
+  'bright top end. Only instruments: no rain, waves, thunder, footsteps or voices, as the game makes those itself.',
+  'Never a word of the game, no names of artists or songs, no pictures: say what is heard.',
+]
+
+const FORM = 'One line each, three parts with a bar between them:'
+const EXAMPLE = [
+  'For a night train, one line would be:',
+  '1 | Sleeping Car | Slow, dark electronica at 72 beats a minute, calm and a little sad. A felt piano repeats two chords far back in a wide room. A round bass holds one note under it, and a soft, muffled pulse keeps time. Warm pads and a little tape hiss fill the space behind.',
 ]
 
 const ideas = (brief: MusicBrief): Asked<readonly SoundIdea[]> => {
@@ -98,14 +118,17 @@ const ideas = (brief: MusicBrief): Asked<readonly SoundIdea[]> => {
             `Begin at this one, which he has in hand: ${begins.name}. It was asked for with: "${begins.prompt}"`,
             'The first idea is that one with his wishes in it. The others stay near it.',
           ]),
-      `Write ${FIRST_IDEAS} ideas for the music of this place. All belong to it, and each is of another kind: another`,
-      'style, other instruments, another pace; one of them has no beat at all.',
-      'name: one to three words, what the song could be called, such as "Rain on Brass". No two alike.',
+      `Write ${FIRST_IDEAS} ideas for the music of this place. All belong to it, and each is of another kind:`,
+      ...WAYS.map((way, index) => `${index + 1}: ${way}`),
+      'name: one to three plain words, what the song could be called. No two alike.',
       ...HOW_A_PROMPT_READS,
       '',
-      `Answer: {"ideas": [["name", "prompt"], ...]}, ${FIRST_IDEAS} of them.`,
+      ...EXAMPLE,
+      '',
+      `${FORM} number | name | prompt. Write ${FIRST_IDEAS} lines.`,
     ]),
     maxTokens: 1_100,
+    temperature: Writing.FREE.ideas,
     read: Writing.ideas(FIRST_IDEAS, wordingOf(brief)),
     fixed: () =>
       Array.from({ length: FIRST_IDEAS }, (_, index) => ({
@@ -133,9 +156,10 @@ const rewriting = (
     'name: one to three words, what the song could be called now.',
     ...HOW_A_PROMPT_READS,
     '',
-    `Answer: {"ideas": [["id", "name", "prompt"], ...]}, for ${heard.map((one) => one.id).join(', ')}.`,
+    `${FORM} id | name | prompt. Write ${heard.length} lines, one for each of ${heard.map((one) => one.id).join(', ')}.`,
   ]),
   maxTokens: 700,
+  temperature: Writing.FREE.rewriting,
   read: Writing.rewritten(heard, { ...wordingOf(brief), most: WORDS_MOST }),
   fixed: () =>
     new Map(
@@ -160,9 +184,10 @@ const changing = (brief: MusicBrief, from: SoundIdea, wish: string): Asked<Sound
     'name: one to three words, what the song could be called now.',
     ...HOW_A_PROMPT_READS,
     '',
-    'Answer: {"name": "...", "prompt": "..."}',
+    `${FORM} 1 | name | prompt. Write one line.`,
   ]),
   maxTokens: 350,
+  temperature: Writing.FREE.rewriting,
   read: Writing.one(wordingOf(brief)),
   fixed: () => ({
     name: from.name,

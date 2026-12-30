@@ -64,7 +64,7 @@ const of = (sheet: CueSheet, moment: Moment, said: Partial<Since> = {}): SoundBr
 
 const lasts = ({ cue }: SoundBrief): string =>
   cue.loop
-    ? `It is held and comes round every ${cue.seconds} seconds.`
+    ? `It is held: it goes on evenly, the same all along, and comes round every ${cue.seconds} seconds.`
     : `It lasts ${cue.seconds} seconds at most and strikes at once.`
 
 const { part, list } = BriefWords
