@@ -1,7 +1,7 @@
 // Rules: docs/specs/010-audition/castings.md, Sounds; Going on by itself.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenGame } from '../../../../shared/audition/auditionApi'
-import { castingLine, wholeCasting } from '../../../../shared/casting/castingApi'
+import { castingLine, castingLines, wholeCasting } from '../../../../shared/casting/castingApi'
 import { Castings } from './castings'
 import { castingStudio, silence } from './test/castingStudio'
 
@@ -32,6 +32,15 @@ beforeEach(async () => {
     .run()
   await harbour.setJudge(true)
   game = await harbour.game()
+})
+
+describe('the castings of a game', () => {
+  it('say whether a judge stands, so that a page says it before a press', async () => {
+    const read = async () => castingLines.parse(await harbour.lines(game.id)).judges
+    expect((await read()).sound).toBe(true)
+    await harbour.setJudge(false)
+    expect((await read()).sound).toBe(false)
+  })
 })
 
 describe('a casting from the first question to the ten', () => {

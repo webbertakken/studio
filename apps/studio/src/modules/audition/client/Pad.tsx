@@ -61,7 +61,7 @@ export const Pad = memo(function Pad(props: Props) {
           aria-label={isIn ? `Take ${sound.name} out of the pool` : `Put ${sound.name} in the pool`}
           title={isIn ? 'Out of the pool, V' : 'In the pool, V'}
           {...handsFree}
-          onClick={desk.pool}
+          onClick={() => desk.pool()}
         >
           {isIn ? <X aria-hidden /> : <Plus aria-hidden />}
         </button>

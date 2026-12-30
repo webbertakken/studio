@@ -68,8 +68,12 @@ export const castingLine = z.object({
   endedAt: z.string().nullable(),
 })
 export type CastingLine = z.infer<typeof castingLine>
+/** Whether the studio has a judge for a subject: without one a casting ends after its first pass, judged by nobody. */
+const castingJudges = z.object({ sound: z.boolean(), music: z.boolean() })
+export type CastingJudges = z.infer<typeof castingJudges>
 export const castingLines = z.object({
   items: z.array(castingLine),
+  judges: castingJudges,
   nextCursor: z.string().nullable(),
 })
 

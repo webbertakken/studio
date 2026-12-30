@@ -41,7 +41,7 @@ describe('the pool of a moment', () => {
   })
 
   it('is opened again by any change to it', () => {
-    const settled = MomentChoice.settle(filled(2), null)
+    const settled = MomentChoice.settle(filled(2))
     expect(settled.settled).toBe(true)
     expect(MomentChoice.press(settled, gull).choice.settled).toBe(false)
     expect(MomentChoice.takeOut(settled, settled.pool[0]!.id).settled).toBe(false)
@@ -49,12 +49,8 @@ describe('the pool of a moment', () => {
 })
 
 describe('settling a moment', () => {
-  it('takes the sound in hand when nothing was chosen, and is not possible with none', () => {
-    expect(MomentChoice.settle(SoundChoice.none, gull)).toMatchObject({
-      pool: [gull],
-      settled: true,
-    })
-    expect(MomentChoice.settle(SoundChoice.none, null)).toBe(SoundChoice.none)
+  it('is not possible with an empty pool', () => {
+    expect(MomentChoice.settle(SoundChoice.none)).toBe(SoundChoice.none)
   })
 })
 

@@ -6,6 +6,7 @@ import { refuse } from '../../../../server/errors'
 import { defer } from '../../../../server/shared/defer'
 import { parseBody } from '../../../../server/shared/parseBody'
 import { askedCastings, castingSubject } from '../../../../shared/casting/castingApi'
+import { Hearings } from '../../../generation/server/hearings/hearings'
 import { opened } from '../openedGame'
 import { beginCastings } from './beginCastings'
 import { Castings } from './castings'
@@ -31,12 +32,21 @@ export const castingRoutes = new Hono<CallerContext>()
     const subject = castingSubject.safeParse(context.req.query('subject') ?? 'sound')
     if (!subject.success)
       return refuse(400, 'bad_request', 'A casting is of a `sound` or of `music`')
-    const castings = await CastingStore.newest(db, row.id, {
-      momentId: context.req.query('moment') ?? null,
-      subject: subject.data,
-    })
+    const { STUDIO_DB } = context.env
+    const [castings, sound, music] = await Promise.all([
+      CastingStore.newest(db, row.id, {
+        momentId: context.req.query('moment') ?? null,
+        subject: subject.data,
+      }),
+      Hearings.judgeFor(STUDIO_DB, 'sound'),
+      Hearings.judgeFor(STUDIO_DB, 'music'),
+    ])
     context.header('Cache-Control', 'private, no-store')
-    return context.json({ items: castings.map(lineOf), nextCursor: null })
+    return context.json({
+      items: castings.map(lineOf),
+      judges: { sound: sound !== null, music: music !== null },
+      nextCursor: null,
+    })
   })
   .get('/games/:game/castings/:id', async (context) => {
     const { db, row } = await opened(context, 'listens')

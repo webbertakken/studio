@@ -5,7 +5,7 @@ import type { OpenGame } from '../../../shared/audition/auditionApi'
 import { readSheet } from '../../../shared/audition/harbourLights.fixture'
 import { SoundChoice } from '../../../shared/audition/soundChoice'
 import type { SaveAnswer } from './choiceKeeper'
-import { createSoundsDesk } from './soundsDesk'
+import { type Board, createSoundsDesk } from './soundsDesk'
 
 const file = (letter: string, index: number) =>
   `${String(index).padStart(2, '0')}${letter.repeat(62)}.wav`
@@ -34,7 +34,7 @@ const gameOf = (over: Partial<OpenGame> = {}): OpenGame => {
   }
 }
 
-const deskOf = (game = gameOf()) => {
+const deskOf = (game = gameOf(), board: () => Board | null = () => null) => {
   let clock = 0
   let ids = 0
   let waiting: { readonly at: number; readonly run: () => void }[] = []
@@ -56,6 +56,7 @@ const deskOf = (game = gameOf()) => {
     now: () => clock,
     clock: () => 1_000 + clock + ids,
     newId: () => `row${(ids += 1)}`,
+    board,
     after: (milliseconds: number, run: () => void) => {
       const one = { at: clock + milliseconds, run }
       waiting = [...waiting, one]
@@ -267,18 +268,100 @@ describe('settling', () => {
   it('goes on to the next moment that is open and has sounds', () => {
     const { desk } = deskOf()
     desk.press(desk.thirty()[0])
+    desk.pool()
     expect(desk.settle()).toBe('lamp.lit')
     expect(desk.choiceAt('boat.docks').settled).toBe(true)
     desk.open('lamp.lit')
     desk.press(desk.thirty()[0])
+    desk.pool()
     expect(desk.settle()).toBeNull()
   })
 
-  it('asks for a sound when the moment holds none', () => {
+  it('passes a moment by that holds nothing: what was heard last is no choice', () => {
     const { desk, save } = deskOf()
-    expect(desk.settle()).toBeNull()
-    expect(desk.get().notice).toBe('Put a sound in first.')
+    desk.press(desk.thirty()[0])
+    expect(desk.settle()).toBe('lamp.lit')
+    expect(desk.choiceAt('boat.docks').settled).toBe(false)
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it('goes only to a moment that waits, and knows the one before and after', () => {
+    const { desk } = deskOf()
+    expect(desk.settle(() => false)).toBeNull()
+    expect([desk.neighbour(-1), desk.neighbour(1)]).toEqual([null, 'lamp.lit'])
+  })
+})
+
+describe('the ten of a casting', () => {
+  const found = Array.from({ length: 12 }, (_, index) => ({
+    ...takes('c', 1)[0]!,
+    file: file('c', index),
+    name: `c${index}`,
+  }))
+  const files = found.map((one) => one.file)
+  const cast = (change: Partial<Board> = {}) => {
+    const board = { ten: files.slice(0, 3), earlier: [], back: [], hasThirty: false, ...change }
+    const made = deskOf(gameOf(), () => board)
+    made.desk.know('boat.docks', found)
+    return made
+  }
+  const ids = (desk: ReturnType<typeof deskOf>['desk']) => desk.groups().map(({ id }) => id)
+
+  it('stand first, then the rows made here, what was brought back, the tens before and the thirty', () => {
+    const { desk } = cast({
+      back: files.slice(3, 4),
+      earlier: [{ id: 'older', files: files.slice(4, 6) }],
+      hasThirty: true,
+    })
+    desk.press(desk.groups()[0]?.sounds[0])
+    desk.bendTen(0.2)
+    expect(ids(desk)).toEqual(['ten', 'row1', 'back', 'older', 'thirty'])
+    expect(ids(cast().desk)).toEqual(['ten'])
+    expect(ids(deskOf().desk)).toEqual(['thirty'])
+  })
+
+  it('are played in turn and no further, and say when they are through', async () => {
+    const { desk, play, pass, settled } = cast({
+      earlier: [{ id: 'older', files: files.slice(4, 6) }],
+    })
+    desk.all()
+    await settled()
+    for (let turn = 0; turn < 5; turn += 1) await pass(1_000)
+    expect(play).toHaveBeenCalledTimes(3)
+    expect(desk.get()).toMatchObject({ isThrough: true, isPlayingAll: false })
+    desk.all()
+    await settled()
+    expect(desk.get().hand?.name).toBe('c0')
+    expect(desk.get().isThrough).toBe(false)
+  })
+
+  it('leave a row below to be played by itself, from its sound in hand on', async () => {
+    const { desk, pass, settled } = cast({ earlier: [{ id: 'older', files: files.slice(4, 7) }] })
+    desk.press(desk.groups()[1]?.sounds[0])
+    desk.all()
+    await settled()
+    expect(desk.get().hand?.name).toBe('c5')
+    for (let turn = 0; turn < 4; turn += 1) await pass(1_000)
+    expect(desk.get()).toMatchObject({ isThrough: false, isPlayingAll: false })
+    expect(desk.get().hand?.name).toBe('c6')
+  })
+
+  it('leave out what the page has not learned', () => {
+    const { desk } = cast({ ten: [files[0]!, file('z', 1)] })
+    expect(desk.groups()[0]?.sounds).toHaveLength(1)
+  })
+
+  it('has a step that is no choice taken back in its turn', () => {
+    const { desk, names } = cast()
+    desk.press(desk.groups()[0]?.sounds[0])
+    desk.pool()
+    const back = vi.fn()
+    desk.did('boat.docks', back)
+    expect(desk.undo()).toBe('boat.docks')
+    expect(back).toHaveBeenCalledTimes(1)
+    expect(names()).toEqual(['c0'])
+    desk.undo()
+    expect(names()).toEqual([])
   })
 })
 

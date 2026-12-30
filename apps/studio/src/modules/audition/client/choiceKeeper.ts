@@ -36,8 +36,15 @@ const STEPS_BACK = 60
 
 export type ChoiceKeeper<Choice> = ReturnType<typeof createChoiceKeeper<Choice>>
 
+/** A step that can be taken back: to the choice that stood there, by what undoes something else, or both. */
+type Step<Choice> = {
+  readonly moment: string
+  readonly choice?: Choice
+  readonly back?: () => void
+}
+
 export const createChoiceKeeper = <Choice>(world: KeeperWorld<Choice>) => {
-  let past: readonly { readonly moment: string; readonly choice: Choice }[] = []
+  let past: readonly Step<Choice>[] = []
   const saving = new Map<string, Promise<void>>()
 
   const at = (moment: string): Kept<Choice> => world.get()[moment] ?? world.none
@@ -63,11 +70,15 @@ export const createChoiceKeeper = <Choice>(world: KeeperWorld<Choice>) => {
         world.say(`Not saved: ${answer.why}`)
         return
       }
-      past = past.filter((step) => step.moment !== moment)
+      past = past.filter((step) => step.moment !== moment || step.back !== undefined)
       put(moment, theirs.kept, world.clash)
       if (theirs.isToSave) save(moment)
     }
     saving.set(moment, (saving.get(moment) ?? Promise.resolve()).then(send))
+  }
+
+  const add = (step: Step<Choice>) => {
+    past = [...past, step].slice(-STEPS_BACK)
   }
 
   /** Puts a choice in the place of the one that stands, and saves it; no step to take back, and no old notice stays. */
@@ -80,15 +91,25 @@ export const createChoiceKeeper = <Choice>(world: KeeperWorld<Choice>) => {
     at,
     choiceAt,
     choose,
-    /** Chooses, so that the step can be taken back. */
-    step: (moment: string, choice: Choice) => {
-      past = [...past, { moment, choice: choiceAt(moment) }].slice(-STEPS_BACK)
+    /** Chooses, so that the step can be taken back; one that `joins` is taken back together with the step before it. */
+    step: (moment: string, choice: Choice, joins = false) => {
+      const last = past.at(-1)
+      if (joins && last?.moment === moment && last.choice === undefined) {
+        past = past.slice(0, -1)
+        add({ ...last, choice: choiceAt(moment) })
+      } else add({ moment, choice: choiceAt(moment) })
       choose(moment, choice)
+    },
+    /** Remembers a step that is no choice, so that it is taken back in its turn. */
+    did: (moment: string, back: () => void) => {
+      add({ moment, back })
     },
     /** Changes what stands and every step behind it, so that taking a step back leaves this as it is. */
     amend: (moment: string, change: (choice: Choice) => Choice) => {
       past = past.map((was) =>
-        was.moment === moment ? { ...was, choice: change(was.choice) } : was,
+        was.moment === moment && was.choice !== undefined
+          ? { ...was, choice: change(was.choice) }
+          : was,
       )
       put(moment, { ...change(choiceAt(moment)), revision: at(moment).revision })
       save(moment)
@@ -98,7 +119,8 @@ export const createChoiceKeeper = <Choice>(world: KeeperWorld<Choice>) => {
       const last = past.at(-1)
       if (last === undefined) return null
       past = past.slice(0, -1)
-      choose(last.moment, last.choice)
+      last.back?.()
+      if (last.choice !== undefined) choose(last.moment, last.choice)
       return last.moment
     },
     canUndo: () => past.length > 0,

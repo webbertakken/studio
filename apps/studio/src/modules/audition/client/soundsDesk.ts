@@ -41,6 +41,20 @@ type Sounding = {
   readonly turn: number
 }
 
+/** What a casting put on the page at a moment, by files; the rows of ten that were made here stand between. */
+export type Board = {
+  readonly ten: readonly string[]
+  /** The tens of the castings before it, the newest first. */
+  readonly earlier: readonly { readonly id: string; readonly files: readonly string[] }[]
+  /** What a casting left out and the person brought back. */
+  readonly back: readonly string[]
+  /** Whether the thirty from before are out as well. */
+  readonly hasThirty: boolean
+}
+
+/** Sounds that stand together, and are played in turn together. */
+export type SoundGroup = { readonly id: string; readonly sounds: readonly StandingSound[] }
+
 export type DeskState = {
   readonly moment: string
   readonly hand: (StandingSound & Bend) | null
@@ -48,6 +62,8 @@ export type DeskState = {
   readonly choices: Readonly<Record<string, ChosenSound>>
   readonly sounding: Sounding | null
   readonly isPlayingAll: boolean
+  /** The ten were played to their end, and nothing else was heard since. */
+  readonly isThrough: boolean
   /** What the person should know: a refusal, or a choice that was not saved. */
   readonly notice: string | null
 }
@@ -62,6 +78,8 @@ export type DeskWorld = {
   /** The time of day, in milliseconds since 1970. */
   readonly clock: () => number
   readonly newId: () => string
+  /** What castings put there; null at a moment that has none, where the thirty stand alone. */
+  readonly board?: (moment: string) => Board | null
   /** Calls back after so many milliseconds; answers how to call it off. */
   readonly after: (milliseconds: number, then: () => void) => () => void
 }
@@ -71,6 +89,11 @@ const GAP_MS = 320
 const LEAST_MS = 620
 /** A key that comes this soon after a sound began means the one before it. */
 const REACTION_MS = 260
+
+/** The groups that are no row and no casting. */
+export const TEN_GROUP = 'ten'
+export const BACK_GROUP = 'back'
+export const THIRTY_GROUP = 'thirty'
 
 const AS_MADE: Bend = { semitones: 0, stretch: 1, gain: 1 }
 const NOTHING_CHOSEN: ChosenSound = { ...SoundChoice.none, revision: 0 }
@@ -124,6 +147,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     choices: game.sounds,
     sounding: null,
     isPlayingAll: false,
+    isThrough: false,
     notice: null,
   }
   let takes = game.takes
@@ -237,6 +261,7 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     const began = { id: hand.id, turn }
     set({
       hand,
+      isThrough: false,
       notice: null,
       heard: new Set([...state.heard, `${state.moment}/${hand.id}`]),
       sounding: { ...began, seconds: 0, since: world.now() },
@@ -252,12 +277,15 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
   }
 
   /** Changes the moment that is open, so that the step can be taken back. */
-  const step = (change: { readonly choice: SoundChoice; readonly refusal: string | null }) => {
+  const step = (
+    change: { readonly choice: SoundChoice; readonly refusal: string | null },
+    joins = false,
+  ) => {
     if (change.refusal !== null) {
       set({ notice: change.refusal })
       return
     }
-    keeper.step(state.moment, change.choice)
+    keeper.step(state.moment, change.choice, joins)
   }
 
   const withoutRevision = (): SoundChoice => keeper.choiceAt(state.moment)
@@ -275,11 +303,44 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
   const rows = (): readonly SoundRow[] =>
     SoundRows.latestFirst(choiceAt(state.moment).more.map((one) => one.row))
 
-  /** The sounds as they stand on the page: the thirty, then the ten of each row. */
-  const inOrder = (): readonly StandingSound[] => {
+  const standing = (files: readonly string[]): readonly StandingSound[] =>
+    files.flatMap((file) => {
+      const take = takeOf(state.moment, file)
+      return take === undefined ? [] : [standingTake(take)]
+    })
+
+  /** The sounds as they stand on the page: the ten or the thirty, the rows made here, then what was there before. */
+  const groups = (): readonly SoundGroup[] => {
     const kept = choiceAt(state.moment).more
     const byRow = Map.groupBy(more(), (_, index) => kept[index]?.row.id)
-    return [...thirty(), ...rows().flatMap(({ id }) => byRow.get(id) ?? [])]
+    const madeRows = rows().map(({ id }) => ({ id, sounds: byRow.get(id) ?? [] }))
+    const board = world.board?.(state.moment) ?? null
+    const oldest = { id: THIRTY_GROUP, sounds: thirty() }
+    return board === null
+      ? [oldest, ...madeRows]
+      : [
+          { id: TEN_GROUP, sounds: standing(board.ten) },
+          ...madeRows,
+          { id: BACK_GROUP, sounds: standing(board.back) },
+          ...board.earlier.map(({ id, files }) => ({ id, sounds: standing(files) })),
+          ...(board.hasThirty ? [oldest] : []),
+        ].filter(({ id, sounds }) => id === TEN_GROUP || sounds.length > 0)
+  }
+
+  const inOrder = (): readonly StandingSound[] => groups().flatMap(({ sounds }) => sounds)
+
+  /** What is played in turn with the one in hand: its group beside a casting, else all there is. */
+  const inTurn = (): SoundGroup => {
+    const all = groups()
+    const [front] = all
+    if (front?.id !== TEN_GROUP) return { id: THIRTY_GROUP, sounds: inOrder() }
+    const { hand } = state
+    const begun = rows().find(({ id }) => sourceId(id) === hand?.id)
+    return (
+      all.find(({ id, sounds }) => id === begun?.id || sounds.some((one) => one.id === hand?.id)) ??
+      all.find(({ sounds }) => sounds.length > 0) ??
+      front
+    )
   }
 
   /** The sounds before and after the one in hand; a row's source stands between the row before it and its ten. */
@@ -299,22 +360,27 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     }
   }
 
-  const goOn = async (): Promise<void> => {
-    const { on: next } = beside()
+  /** Plays what is left of a turn, one after the other. */
+  const goOn = async ({ id, sounds }: SoundGroup): Promise<void> => {
+    const [next, ...rest] = sounds
     if (next === undefined) {
       hold()
+      set({ isThrough: id === TEN_GROUP })
       return
     }
     const seconds = await sound({ ...next, gain: 1 })
     if (state.isPlayingAll)
-      callOff = world.after(Math.max(LEAST_MS, seconds * 1000 + GAP_MS), () => void goOn())
+      callOff = world.after(
+        Math.max(LEAST_MS, seconds * 1000 + GAP_MS),
+        () => void goOn({ id, sounds: rest }),
+      )
   }
 
   const open = (moment: string) => {
     hold()
     world.ears.hush()
     before = null
-    set({ moment, hand: null, sounding: null, notice: null })
+    set({ moment, hand: null, sounding: null, isThrough: false, notice: null })
   }
 
   const press = (one: StandingSound | null | undefined) => {
@@ -357,11 +423,21 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
     moments,
     thirty,
     more,
+    groups,
+    /** Learns takes that came since the page was opened, so that they can be heard and kept. */
+    know: (moment: string, come: readonly Take[]) => {
+      if (come.every(({ file }) => takeOf(moment, file) !== undefined)) return
+      takes = { ...takes, [moment]: joined(takes[moment], come) }
+    },
+    /** Every take of a moment that is held, however it came. */
+    takesAt: (moment: string): readonly Take[] => takes[moment] ?? [],
     today,
     choiceAt,
     isIn,
     open,
     press,
+    /** Plays a take of the moment as it was made. */
+    pressFile: (file: string) => press(standing([file])[0]),
     /** Plays a sound of the pool as it is in the game: bent, and as loud as it was put in. */
     hear: ({ take, name, semitones, stretch, gain }: PooledSound) => {
       const from = takeOf(state.moment, take)
@@ -376,9 +452,12 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
         world.ears.hush()
         return
       }
-      if (inOrder().at(-1)?.id === state.hand?.id) set({ hand: null })
-      set({ isPlayingAll: true })
-      void goOn()
+      const { id, sounds } = inTurn()
+      const { on } = beside()
+      const from = sounds.findIndex((one) => one.id === on?.id)
+      if (sounds.length === 0) return
+      set({ isPlayingAll: true, isThrough: false })
+      void goOn({ id, sounds: from === -1 ? sounds : sounds.slice(from) })
     },
     walk: (by: 1 | -1) => press(by === 1 ? beside().on : beside().back),
     bend: (change: Partial<Bend>) => {
@@ -386,10 +465,20 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
       hold()
       void sound({ ...state.hand, ...change })
     },
-    pool: () => {
+    /** The sound a key means now. */
+    meant,
+    /** Puts the sound in hand in, or takes it out; as one step with the one before when it `joins`. */
+    pool: (joins = false) => {
       const hand = meant()
       if (hand === null || hand.kind === 'today') return
-      step(MomentChoice.press(withoutRevision(), heldOf(hand)))
+      step(MomentChoice.press(withoutRevision(), heldOf(hand)), joins)
+    },
+    /** Takes every sound of a file out, as one step with its refusal. */
+    dropFile: (file: string) => {
+      const choice = withoutRevision()
+      const pool = choice.pool.filter(({ take }) => take !== file)
+      if (pool.length < choice.pool.length)
+        step({ choice: { ...choice, pool, settled: false }, refusal: null }, true)
     },
     takeOut: (id: string) =>
       step({ choice: MomentChoice.takeOut(withoutRevision(), id), refusal: null }),
@@ -425,22 +514,22 @@ export const createSoundsDesk = (game: OpenGame, first: string, world: DeskWorld
       step({ choice: MomentChoice.clearRow(withoutRevision(), row), refusal: null })
     },
     say: (notice: string) => set({ notice }),
-    /** Settles the moment and answers the next that is open, or null when it holds nothing or none is left. */
-    settle: (): string | null => {
-      const { hand } = state
-      const held = hand === null || hand.kind === 'today' ? null : heldOf(hand)
-      const choice = MomentChoice.settle(withoutRevision(), held)
-      if (!choice.settled) {
-        set({ notice: 'Put a sound in first.' })
-        return null
-      }
-      if (!choiceAt(state.moment).settled) step({ choice, refusal: null })
-      return nextOpen(
-        moments,
-        state.moment,
-        ({ id }) => !choiceAt(id).settled && takes[id] !== undefined,
-      )
+    /**
+     * Settles a moment that holds a sound, and answers the next that waits for the person; null when none does. An empty
+     * pool is passed by: what was heard last is no choice.
+     */
+    settle: (
+      isWaiting: (moment: string) => boolean = (id) => takes[id] !== undefined,
+    ): string | null => {
+      const choice = withoutRevision()
+      if (choice.pool.length > 0 && !choice.settled)
+        step({ choice: MomentChoice.settle(choice), refusal: null })
+      return nextOpen(moments, state.moment, ({ id }) => !choiceAt(id).settled && isWaiting(id))
     },
+    /** The moment before or after this one, in the order of the game; null past its ends. */
+    neighbour: (by: 1 | -1): string | null =>
+      moments[moments.findIndex(({ id }) => id === state.moment) + by]?.id ?? null,
+    did: keeper.did,
     undo: keeper.undo,
     canUndo: keeper.canUndo,
     leave: () => {

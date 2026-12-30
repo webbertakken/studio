@@ -22,6 +22,7 @@ import type { ScriptChoice } from '../../../shared/audition/scriptChoice'
 import type { SoundChoice } from '../../../shared/audition/soundChoice'
 import { pageSchema } from '../../../shared/team'
 import type { WorkerSoundTaskPayload } from '../../../shared/types/sound'
+import { castingCalls } from './casting/castingClient'
 
 const GAMES = '/audition/games'
 const JOBS = '/generation/jobs'
@@ -101,6 +102,7 @@ export const auditionClient = {
       body,
     })
   },
+  castings: castingCalls,
   fileUrl: (game: string, file: string) => `/api/v1${GAMES}/${game}/files/${file}`,
 } as const
 
