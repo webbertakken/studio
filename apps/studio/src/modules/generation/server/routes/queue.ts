@@ -27,6 +27,7 @@ import { Codec, decodedBody, sha256Hex } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import { JobProgress } from '../../../../shared/types/jobProgress'
 import { isTextOnlyLlmTask, TextLlmForbidden } from '../../../../shared/types/languageModels'
+import type { WorkerTaskPayload } from '../../../../shared/types/worker'
 import { decodeWorkerTaskPayload } from '../../../../shared/types/workerDecoders'
 import {
   checkDeliverTo,
@@ -141,6 +142,17 @@ const wholeNumber = (text: string | undefined, least: number, fallback: number):
   if (text === undefined) return fallback
   const value = Number(text)
   return /^\d+$/u.test(text) && Number.isSafeInteger(value) && value >= least ? value : null
+}
+
+/** Why no job of this task is made by hand, or null when one may be. */
+const barredTask = (task: WorkerTaskPayload, id: string | undefined) => {
+  // Text-only language models are forbidden in the studio for now (models-and-profiles.md).
+  if (isTextOnlyLlmTask(task)) {
+    const refused = new TextLlmForbidden(id === undefined ? 'job' : `job ${id}`)
+    return { error: refused.code, reason: refused.message }
+  }
+  // The addresses of its takes are the studio's to make, so a hearing has a way in of its own.
+  return task.kind === 'audio_judge' ? { error: 'a hearing is asked for at POST /hearings' } : null
 }
 
 export const queueRoutes = new Hono<GraphicsApp>()
@@ -342,11 +354,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
     if (!decoded.ok) return c.json({ error: decoded.reason }, 400)
     const body = decoded.value
     if (body.model === '') return c.json({ error: 'model + task.kind are required' }, 400)
-    // Text-only language models are forbidden in the studio for now (models-and-profiles.md).
-    if (isTextOnlyLlmTask(body.task)) {
-      const refused = new TextLlmForbidden(body.id === undefined ? 'job' : `job ${body.id}`)
-      return c.json({ error: refused.code, reason: refused.message }, 400)
-    }
+    const barred = barredTask(body.task, body.id)
+    if (barred !== null) return c.json(barred, 400)
     const gameId = body.projectId ?? 'adhoc'
     const id = body.id ?? crypto.randomUUID()
     const refusal = AssetFolder.refusal({ game: gameId, type: body.task.kind, name: id })

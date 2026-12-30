@@ -7,6 +7,7 @@ const kindWords: Record<string, string> = {
   sound: 'Sound',
   music: 'Music',
   mesh: 'Model',
+  audio_judge: 'Hearing',
 }
 
 /** What a run is called: its prompt, else its kind; another member's private run is called that. */

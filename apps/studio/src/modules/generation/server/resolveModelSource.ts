@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../server/db/graphicsClient'
 import { studioModels } from '../../../server/db/graphicsSchema'
 import {
+  isJudgePipeline,
   isTorchPipeline,
   type WorkerModelCliDefaults,
   type WorkerModelFile,
@@ -62,10 +63,12 @@ function flowModelFlags(record: StoredCliDefaults): Partial<WorkerModelCliDefaul
   }
 }
 
-/** A torch (mesh) model: its pipeline and how its GLB is shaped (models-and-profiles.md). */
+/** A torch (mesh, svg, image or judge) model: its pipeline and how its GLB is shaped (models-and-profiles.md). */
 function torchModelFlags(record: StoredCliDefaults): Partial<WorkerModelCliDefaults> {
   return {
-    ...(isTorchPipeline(record.pipeline) ? { pipeline: record.pipeline } : {}),
+    ...(isTorchPipeline(record.pipeline) || isJudgePipeline(record.pipeline)
+      ? { pipeline: record.pipeline }
+      : {}),
     ...(isWholeNumber(record.resolution, 1) ? { resolution: record.resolution } : {}),
     ...(typeof record.lowVram === 'boolean' ? { lowVram: record.lowVram } : {}),
     ...(isWholeNumber(record.decimationTarget, 1)

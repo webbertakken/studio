@@ -31,9 +31,12 @@ const registerStatus = z.discriminatedUnion('status', [
   z.object({ status: z.literal('approved'), workerId: z.string(), authToken: z.string() }),
   z.object({ status: z.literal('rejected'), reason: z.string() }),
 ])
+const claim = z.object({ jobId: z.string(), task: z.unknown() })
+/** A job as it is offered: its id and what it asks. */
+export type FakeClaim = z.infer<typeof claim>
 const frame = z.object({
   type: z.string(),
-  claim: z.object({ jobId: z.string() }).optional(),
+  claim: claim.optional(),
   accepts: z.array(z.string()).optional(),
 })
 
@@ -54,6 +57,15 @@ export async function readJson<T>(
   const text = await response.text()
   if (!response.ok) throw new Error(`${what}: HTTP ${response.status} ${text}`)
   return schema.parse(JSON.parse(text))
+}
+
+/** Looks until `isSo`, for what the studio does in its own time. */
+export const until = async (isSo: () => Promise<boolean>, what: string): Promise<void> => {
+  const end = Date.now() + WAIT_TIMEOUT_MS
+  while (!(await isSo())) {
+    if (Date.now() > end) throw new Error(`${what} timed out`)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
 }
 
 /** PNG building blocks: joined bytes, a big-endian word and a checksummed chunk. */
@@ -192,25 +204,28 @@ export const fakeWorkerStudio = (
     if (!(socket instanceof WebSocket)) throw new Error('This runtime built no WebSocket')
     const send = (value: unknown) => socket.send(JSON.stringify(value))
     // Offers wait in order until taken; a waiting taker gets the next one.
-    const offers: string[] = []
-    const takers: ((jobId: string) => void)[] = []
-    const offered = (jobId: string) => {
+    const offers: FakeClaim[] = []
+    const takers: ((offer: FakeClaim) => void)[] = []
+    const offered = (offer: FakeClaim) => {
       const taker = takers.shift()
-      if (taker) taker(jobId)
-      else offers.push(jobId)
+      if (taker) taker(offer)
+      else offers.push(offer)
     }
-    const nextOffer = (): Promise<string> => {
+    /** The next job offered, however long it takes. */
+    const nextClaim = (): Promise<FakeClaim> => {
       const waiting = offers.shift()
       return waiting === undefined
-        ? withTimeout(new Promise<string>((resolve) => takers.push(resolve)), 'The offer')
+        ? new Promise<FakeClaim>((resolve) => takers.push(resolve))
         : Promise.resolve(waiting)
     }
+    const nextOffer = async (): Promise<string> =>
+      (await withTimeout(nextClaim(), 'The offer')).jobId
     const welcomed = new Promise<ReadonlyArray<string>>((resolve, reject) => {
       socket.addEventListener('message', (event) => {
         const parsed = frame.parse(JSON.parse(String(event.data)))
         if (parsed.type === 'welcome') resolve(parsed.accepts ?? [])
         if (parsed.type === 'error') reject(new Error(`studio error frame: ${String(event.data)}`))
-        if (parsed.type === 'offer' && parsed.claim) offered(parsed.claim.jobId)
+        if (parsed.type === 'offer' && parsed.claim) offered(parsed.claim)
       })
       socket.addEventListener('error', () => reject(new Error('worker socket failed')))
       socket.addEventListener('close', (event) =>
@@ -229,6 +244,7 @@ export const fakeWorkerStudio = (
       socket,
       send,
       nextOffer,
+      nextClaim,
       accepts,
       stop: () => (clearInterval(heartbeat), socket.close()),
     }

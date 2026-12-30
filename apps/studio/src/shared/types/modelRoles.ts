@@ -6,6 +6,7 @@
 import { Codec, isPlainObject, type Decoder, memberOf } from '../kernel'
 import type { BenchMode } from './bench'
 import { isBenchId } from './benchParsers'
+import type { JudgeRole } from './judgeRoles'
 
 export const MODEL_ROLES = ['remove', 'change', 'generate'] as const
 export type ModelRole = (typeof MODEL_ROLES)[number]
@@ -91,6 +92,8 @@ export type ModelRolesView = {
   readonly defaults: ModelRoleDefaults
   readonly overrides: ReadonlyArray<ModelRoleOverride>
   readonly records: Readonly<Record<ModelRole, ModelRoleDefaultRecord | null>>
+  /** Who hears sounds and who hears songs (audio-judges.md). */
+  readonly judges: Readonly<Record<JudgeRole, ModelRoleDefaultRecord | null>>
 }
 
 /** What a role's run on a project would be, planned before it runs: its model, route and price, or why not. */
@@ -167,6 +170,7 @@ export const decodeModelRolesView: Decoder<ModelRolesView> = Codec.object({
     Codec.object({ gameId: Codec.string, role: Codec.oneOf(MODEL_ROLES), modelId: Codec.string }),
   ),
   records: Codec.object({ remove: defaultRecord, change: defaultRecord, generate: defaultRecord }),
+  judges: Codec.object({ judge_sound: defaultRecord, judge_music: defaultRecord }),
 })
 
 const decodeRolePlan: Decoder<RolePlanView> = Codec.union(

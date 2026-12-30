@@ -3,6 +3,7 @@ import { authCommands } from './auth'
 import { brainstormCommands } from './brainstorm'
 import { defaultsCommands } from './defaults'
 import { jobCommands } from './jobs'
+import { judgeCommands } from './judge'
 import { modelCommands } from './model'
 import { modelParameterCommands } from './modelParameters'
 import { musicPromptCommands } from './musicPrompts'
@@ -20,6 +21,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...workerCommands,
   ...defaultsCommands,
   ...sfxCommands,
+  ...judgeCommands,
   ...musicPromptCommands,
   ...playgroundCommands,
   ...playgroundSvgCommands,

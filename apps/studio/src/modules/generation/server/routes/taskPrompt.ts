@@ -24,6 +24,8 @@ export function extractPromptFromTask(task: WorkerTaskPayload): string {
       return task.prompt
     case 'music':
       return task.caption
+    case 'audio_judge':
+      return task.brief
     default:
       return unreachable(task)
   }

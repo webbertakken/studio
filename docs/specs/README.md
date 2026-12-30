@@ -14,6 +14,8 @@ Follow the references below only as needed; never upfront.
 - ./009-generation/worker-pool.md - when touching workers, the `WorkerConnections` Durable Object, the wire or dispatch
 - ./009-generation/models-and-profiles.md - when touching the model registry, task profiles or model verification
 - ./009-generation/model-conversion.md - when touching `model_convert` jobs and their accuracy gate
+- ./009-generation/audio-judges.md - when touching the judges that hear sounds and songs, their questions or their benchmark
 - ./009-generation/hosted-models.md - when touching hosted providers, their routes, calls, costs or monthly caps
 - ./009-generation/playground.md - when touching Make's Playground, its modes, iterations or the run-a-role service
 - ./010-audition/audition.md - when touching a game's cue sheet, its push, who may open it, or choosing its sounds
+- ./010-audition/castings.md - when touching how ten sounds or five songs are found, wishes, or what was left out

@@ -27,6 +27,7 @@ export {
   TORCH_PIPELINES,
   isTorchPipeline,
   TORCH_PIPELINE_KINDS,
+  isJudgePipeline,
 } from './worker'
 export type {
   WorkerErrorCode,

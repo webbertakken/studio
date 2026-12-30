@@ -1,0 +1,97 @@
+# Castings
+
+A **casting** is the back and forth that finds the sounds of one moment, or the songs of one place, before a person
+listens. Takes are made, a [judge](../009-generation/audio-judges.md) hears them, what it says changes the words, and the
+next takes are made. The person hears the few that are good, fit and differ. His ear decides; the judge only spares it.
+
+The examples are of "Harbour Lights", an invented game, as everywhere in [Audition](./audition.md).
+
+## Words
+
+- A **pass** is one turn: ideas are written, takes are made, gated and heard.
+- An **idea** is a name and the words a take is made from. Several takes are made of one idea.
+- The **gate** is plain measuring: a silent, static, clipped, late or cut take goes out before anybody hears it.
+- The **shortlist** is what a casting shows: ten sounds, or five songs with the next three behind one press.
+- A take that was heard and is not on the shortlist is **left out**, with the reason in a few words.
+- A **wish** is what a person asked in his own words: "drier, less metal". It holds for one moment or for the whole game,
+  until he takes it back.
+
+## The brief
+
+- It is made from the sheet: what the game is, how it should sound, the moment, when it comes, what should be heard, how
+  often, how long, what plays with it, and the hint. For music also the place's theme and setting.
+- The wishes stand after it, the newest last, the game's before the moment's. A wish wins over the sheet.
+- What is in the pool is named as "he likes", what he refused with a reason as "he does not like".
+- The brief of a casting is kept as it was, so that a shortlist can say what it was made for.
+
+## Sounds: from a brief to ten
+
+| Step          | What                                                                                             | Number      |
+| ------------- | ------------------------------------------------------------------------------------------------ | ----------- |
+| 1. Questions  | The writer turns the brief into yes or no questions, fixed for the whole casting                 | 8 yes, 2 no |
+| 2. Ideas      | Each differs in one named way: what sounds, what happens to it, its matter, its room, its manner | 8           |
+| 3. Takes      | Several tries of each idea                                                                       | 6 each: 48  |
+| 4. Gate       | Trimmed, set to one loudness, measured                                                           |             |
+| 5. Hearing    | Every take that is left, with notes on the best                                                  | 1 job       |
+| 6. Pass two   | Four ideas go on: the two best, and the two best by their weakest questions, rewritten           | 4 x 6: 24   |
+| 7. Pass three | Only when fewer than ten are good enough                                                         | at most 16  |
+| 8. Shortlist  | Chosen as a set that differs                                                                     | 10          |
+
+- **Good enough** is a fit above the line that the benchmark set for the judge. The page never fills up with what is not:
+  "7 were good enough" is an honest shortlist, and says what to ask for next.
+- The writer gets back the brief, the whole words of the idea, which questions to keep and which to repair, and the
+  notes. It answers one new whole prompt, no longer than the last.
+- A pass that lifts neither the best take nor the number that is good enough is the last.
+
+## Music: from a brief to five
+
+- Four ideas with three songs each, then two ideas rewritten twice with two songs each: twenty songs.
+- A song is judged on the whole, and on its beginning, its middle and its end; for what must not be heard the worst counts.
+- Tempo, key, loudness over time and the seam of its loop are measured, and never taken from the judge.
+- Game music is an atmosphere, never a tune that asks for attention: every music casting asks for that by itself.
+- The shortlist stands in order. The first says why it stands first: the two things it meets best, and the worst.
+- A place that wants more songs than a shortlist holds is cast again; what is in is named, so that the next ones belong
+  with them and do not repeat them.
+
+## Going on by itself
+
+- A casting is a row in the database and a step that can be taken again without harm. It is stepped when one of its jobs
+  ends, when somebody looks at it, and by the clock every five minutes. It never needs an open page.
+- `writing`, `making`, `hearing`, then `done`; or `stopped` by a person; or `failed` with the reason.
+- The takes it has are shown at once: the first shortlist stands after the first hearing and may still change until the
+  casting is done. A take that a person put in the pool stays.
+- At most 12 jobs of one casting, and 24 of all castings together, wait in the queue at once. A person's own press goes
+  before them.
+- It says what it does and for how long still: "Second pass: listening to 24", "about 4 minutes".
+- When no machine is free, or none can judge, it says so and goes on once one can.
+- A failed hearing is tried twice more. Then the takes that passed the gate are shown in the order they were made, and
+  the page says that nobody has judged them.
+- The words model has a budget of the day. A casting that finds it spent waits for the next day and says so.
+- One casting a moment runs at a time. A new one replaces a running one after a question.
+
+## Steering
+
+- **A wish** for the moment: ten new ones are cast from it. For the sound in hand: they begin at its idea.
+- **A wish for the whole game** holds for every moment that is still open. The person chooses whether they are cast anew
+  now, and sees how many and how long.
+- Up to four wishes stand ready to press, made from the judge's own notes and never from thin air.
+- **The words** a take was made from can be read, written anew by hand, or changed by a wish; old and new stand side by
+  side before anything is made.
+- The three ways to more of one sound stay as they are ([Audition](./audition.md), Sounds). Their ten are heard as well.
+- A refusal may say why in one press: the wrong thing, ugly, tiring, too like another.
+
+## What it learns
+
+- Every pick, refusal and rescue is kept as a comparison between takes that were shown together.
+- From 15 comparisons over three moments on, a small preference on the takes' prints adds to the order. It weighs at most
+  half as much as fit until 60, and nothing before 15. The page says when it takes part.
+- The studio counts how often he picked what the judge put high, and shows it beside the benchmark.
+
+## The API and the command
+
+- `POST /audition/games/:game/castings` starts one or many; `GET` lists them; `POST …/castings/:id/stop` ends one.
+- `GET …/castings/:id` tells the passes, every take that was heard, with its answers, its notes and why it was left out.
+- `POST …/wishes`, `DELETE …/wishes/:id`; `POST …/words` answers a prompt changed by a wish, and makes nothing.
+- An agent does all of it with `yarn studio audition cast|castings|wish|words <game> …`, by its person's access.
+- `yarn studio judge --for sound|music --brief <file> <audio>…` has any files heard, for work outside Audition.
+- Access, privacy and the queue's silence about a private game are Audition's.

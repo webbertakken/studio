@@ -12,7 +12,7 @@ states what the registry is and the rules it keeps.
 ## Concepts
 
 - **Model** (`studioModels`): one generatable model. It names its `kind` (`image`, `llm`,
-  `audio_stt`, `audio_tts`, `video`, `mesh`, `svg`, `model_convert`, `sound`, `music`), the `engine` that serves it
+  `audio_stt`, `audio_tts`, `video`, `mesh`, `svg`, `model_convert`, `sound`, `music`, `audio_judge`), the `engine` that serves it
   (`sd-cpp`, `llama-cpp`, `onnx`, `torch`, `convert`, `sa3-cpp`, `ace-music` or `synthetic`), the files a worker downloads
   (`filesJson`), CLI defaults (`cliDefaultsJson`), `vramGbEstimate`, capability sets, per-model
   default settings, the latest static and live check results, and `enabled`. A chat model's CLI
@@ -208,7 +208,8 @@ keys apply on promotion and retry. A job that names no key resolves under `defau
 - **Static check** (`runStaticCheck`, `routes/models.ts`) runs on every create and update and on
   `POST /models/:id/verify-static`: it sends `HEAD` to each file URL, validates the CLI defaults for
   the engine (for example `sd-cpp` needs `cfgScale`, `steps`, `width`, `height`; `torch` needs a
-  known `pipeline`, a positive `maxVramGib` no larger than `vramGbEstimate`, and no files; `convert`
+  known `pipeline`, a positive `maxVramGib` no larger than `vramGbEstimate`, and no files; a model of kind
+  `audio_judge` needs a `pipeline` that ends in `_judge` and none of the four numbers a picture is drawn by; `convert`
   needs kind `model_convert`, no files and a `vramGbEstimate` of 0; `sa3-cpp` needs kind `sound`,
   one file of each of its five roles and a positive `cliDefaults.maxSeconds`; `ace-music` needs kind `music`, no
   files and a `cliDefaults.maxSeconds` above 0 and at most 600) and
@@ -225,7 +226,7 @@ keys apply on promotion and retry. A job that names no key resolves under `defau
   drawing a word without references; confirmed by Webber, 2026-11-09) under `gameId = '_verification'` and returns
   immediately. When a worker completes it, the completion route writes
   `{ ok, ranAt, sampleAssetKey }` to `liveCheckJson`. A live badge therefore needs a compatible
-  worker online.
+  worker online. A job whose result is JSON leaves no file, so its model's check names none.
 
 ## Adding models
 

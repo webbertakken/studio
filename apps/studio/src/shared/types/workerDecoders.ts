@@ -5,6 +5,7 @@
  */
 import { Codec, type Decoder } from '../kernel'
 import { MachineId } from '../workers/machineId'
+import { decodeAudioJudgeTask } from './audioJudge'
 import { decodeModelConvertTask } from './modelConversion'
 import { decodeMusicTask } from './music'
 import { decodeSoundTask } from './sound'
@@ -245,4 +246,5 @@ export const decodeWorkerTaskPayload: Decoder<WorkerTaskPayload> = Codec.union(
   decodeModelConvertTask,
   decodeSoundTask,
   decodeMusicTask,
+  decodeAudioJudgeTask,
 )

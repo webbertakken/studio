@@ -109,6 +109,9 @@ export type MusicCapability =
   | 'ext'
   | 'options'
 
+/** A judge's inputs: what the takes are for, what to listen for, captions to compare them with, and notes. */
+export type AudioJudgeCapability = 'brief' | 'questions' | 'captions' | 'takes' | 'notes'
+
 /** Discriminated by `kind`; narrows to that kind's typed union. */
 type CapabilityFor<K extends WorkerTaskKind> = K extends 'image'
   ? ImageCapability
@@ -130,7 +133,9 @@ type CapabilityFor<K extends WorkerTaskKind> = K extends 'image'
                   ? SoundCapability
                   : K extends 'music'
                     ? MusicCapability
-                    : never
+                    : K extends 'audio_judge'
+                      ? AudioJudgeCapability
+                      : never
 
 /** Convenience: union of every slug across every kind. */
 
@@ -237,6 +242,14 @@ export const ALL_MUSIC_CAPABILITIES = [
   'options',
 ] as const satisfies readonly MusicCapability[]
 
+export const ALL_AUDIO_JUDGE_CAPABILITIES = [
+  'brief',
+  'questions',
+  'captions',
+  'takes',
+  'notes',
+] as const satisfies readonly AudioJudgeCapability[]
+
 /**
  * Catalogue keyed by `WorkerTaskKind`.  Settings UIs read this when
  * they need to render a kind-specific capability check-list.
@@ -254,6 +267,7 @@ export const CAPABILITY_REGISTRY: {
   model_convert: ALL_MODEL_CONVERT_CAPABILITIES,
   sound: ALL_SOUND_CAPABILITIES,
   music: ALL_MUSIC_CAPABILITIES,
+  audio_judge: ALL_AUDIO_JUDGE_CAPABILITIES,
 }
 
 // ---------------------------------------------------------------------------
@@ -309,6 +323,7 @@ export const isModelConvertCapability = makeGuard<ModelConvertCapability>(
 )
 export const isSoundCapability = makeGuard<SoundCapability>(ALL_SOUND_CAPABILITIES)
 export const isMusicCapability = makeGuard<MusicCapability>(ALL_MUSIC_CAPABILITIES)
+export const isAudioJudgeCapability = makeGuard<AudioJudgeCapability>(ALL_AUDIO_JUDGE_CAPABILITIES)
 
 /** A kind the switch below does not handle fails to compile; one arriving at runtime matches nothing. */
 function unhandledKind(_kind: never): false {
@@ -341,6 +356,8 @@ export function isCapabilityFor<K extends WorkerTaskKind>(
       return isSoundCapability(slug)
     case 'music':
       return isMusicCapability(slug)
+    case 'audio_judge':
+      return isAudioJudgeCapability(slug)
     default:
       return unhandledKind(kind)
   }

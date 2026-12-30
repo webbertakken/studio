@@ -9,21 +9,21 @@ doing" across every game and tool.
 
 A job row is keyed by `(gameId, id)` and carries:
 
-| Field                                                               | Meaning                                                             |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `status`                                                            | `JobQueueStatus`, below                                             |
-| `kind`                                                              | `WorkerTaskKind`, one of `WORKER_TASK_KINDS`: `image` up to `music` |
-| `model`                                                             | A `studioModels.id`                                                 |
-| `modelSource`                                                       | JSON `ModelSource` (files, engine, CLI defaults) for the worker     |
-| `task`                                                              | JSON task payload the worker runs                                   |
-| `profileKey`                                                        | Key into per-game settings; `default` when the job sets none        |
-| `vramGbEstimate`                                                    | VRAM the job needs; workers with a lower threshold never get it     |
-| `attempts`, `lastError`, `lastWorkerId`                             | Failure bookkeeping                                                 |
-| `resolvedAt`, `resolvedBy`, `resolution`                            | A failed job marked resolved: when, by whom, why (below)            |
-| `maker`                                                             | Who queued it: `member:<id>`, or `app:<id>` for an app's token      |
-| `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                |
-| `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results            |
-| `progressJson`                                                      | The stage its worker last named, while it is `claimed` (below)      |
+| Field                                                               | Meaning                                                                |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `status`                                                            | `JobQueueStatus`, below                                                |
+| `kind`                                                              | `WorkerTaskKind`, one of `WORKER_TASK_KINDS`: `image` to `audio_judge` |
+| `model`                                                             | A `studioModels.id`                                                    |
+| `modelSource`                                                       | JSON `ModelSource` (files, engine, CLI defaults) for the worker        |
+| `task`                                                              | JSON task payload the worker runs                                      |
+| `profileKey`                                                        | Key into per-game settings; `default` when the job sets none           |
+| `vramGbEstimate`                                                    | VRAM the job needs; workers with a lower threshold never get it        |
+| `attempts`, `lastError`, `lastWorkerId`                             | Failure bookkeeping                                                    |
+| `resolvedAt`, `resolvedBy`, `resolution`                            | A failed job marked resolved: when, by whom, why (below)               |
+| `maker`                                                             | Who queued it: `member:<id>`, or `app:<id>` for an app's token         |
+| `claimedBy`, `claimedAt`, `startedAt`, `completedAt`, `generatedAt` | Lifecycle timestamps                                                   |
+| `prompt`, `generationMeta`, `resultJson`                            | What was asked, what the image reports, and JSON results               |
+| `progressJson`                                                      | The stage its worker last named, while it is `claimed` (below)         |
 
 Schema: `apps/studio/src/server/db/graphicsSchema.ts`. Wire types:
 `apps/studio/src/shared/types/worker.ts`.
@@ -154,6 +154,9 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   is `queued` or `claimed`. No other route serves it to anybody but its maker.
 - Only the worker is told that address. The run's id does not lead to it, a job's `task` is read without it, and a
   worker's error is stored without it.
+- The takes of a hearing are inputs too. They stay where they lie: the address of each,
+  `/api/v1/generation/run-input/<job id>/<key>/<where it lies>`, opens a file only when the job's own task names it.
+  So a hearing is asked for at `POST /generation/hearings` alone, and `POST /jobs/create` refuses one.
 - An input stored without a key is served only to a job whose row keeps no maker; queuing its id anew never opens it.
 
 ## Completion
@@ -175,7 +178,7 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
 - **Storing a file waits three times.** `uploadAsset` reads the asset's `_meta.json`, writes the version and `latest` at once,
   then records the version. The record comes last, so a recorded version always has its files. The worker's next job
   waits for all of it, so each wait here idles a machine.
-- **JSON results** (LLM, speech-to-text) arrive as a `completeJson` frame on the worker socket and
+- **JSON results** (LLM, speech-to-text, hearings) arrive as a `completeJson` frame on the worker socket and
   land in `resultJson`.
 
 ## Reading the queue

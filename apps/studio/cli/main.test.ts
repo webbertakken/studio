@@ -184,11 +184,17 @@ describe('yarn studio defaults', () => {
         defaults: { remove: 'flux2-klein-4b', change: 'flux-3', generate: null },
         overrides: [],
         records: { remove: null, change: null, generate: null },
+        judges: {
+          judge_sound: { modelId: 'harbour-judge', since: '2026-12-30', by: 'owner' },
+          judge_music: null,
+        },
       })
     expect(await run('defaults', 'get')).toBe(0)
     const lines = out[0]?.split('\n') ?? []
     expect(lines.some((line) => /^remove +flux2-klein-4b$/.test(line))).toBe(true)
     expect(lines.some((line) => /^generate +-$/.test(line))).toBe(true)
+    expect(lines.some((line) => /^judge_sound +harbour-judge$/.test(line))).toBe(true)
+    expect(lines.some((line) => /^judge_music +-$/.test(line))).toBe(true)
     expect(lines.at(-1)).toBe('No project overrides.')
   })
 

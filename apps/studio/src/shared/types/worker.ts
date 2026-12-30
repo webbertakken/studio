@@ -8,6 +8,7 @@
  * Cloudflare Worker (API), the Rust worker (CLI), and the React UI.
  */
 import { isOneOf } from '../kernel'
+import type { AudioJudgeTask } from './audioJudge'
 import type { JobProgress } from './jobProgress'
 import type { WorkerModelConvertTaskPayload } from './modelConversion'
 import type { WorkerMusicTaskPayload } from './music'
@@ -40,6 +41,7 @@ export const WORKER_TASK_KINDS = [
   'model_convert',
   'sound',
   'music',
+  'audio_judge',
 ] as const
 
 /** A task kind a worker can dispatch. */
@@ -401,6 +403,7 @@ export type WorkerTaskPayload =
   | WorkerModelConvertTaskPayload
   | WorkerSoundTaskPayload
   | WorkerMusicTaskPayload
+  | AudioJudgeTask
 
 /**
  * Body of an `offer` frame on the WebSocket worker channel.  The DO
@@ -453,6 +456,15 @@ export type TorchPipeline = (typeof TORCH_PIPELINES)[number]
 export const isTorchPipeline = (value: unknown): value is TorchPipeline =>
   isOneOf(TORCH_PIPELINES, value)
 
+/**
+ * A judge's pipeline (audio-judges.md): the worker names it, and the studio knows it by its ending, so that another
+ * judge is a row of the registry and no release of the studio.
+ */
+export type JudgePipeline = `${string}_judge`
+
+export const isJudgePipeline = (value: unknown): value is JudgePipeline =>
+  typeof value === 'string' && /^[a-z0-9_]{1,60}_judge$/.test(value)
+
 /** The kind each torch pipeline makes: a model of another kind on it is refused (models-and-profiles.md). */
 export const TORCH_PIPELINE_KINDS: Readonly<Record<TorchPipeline, 'mesh' | 'svg' | 'image'>> = {
   pixal3d: 'mesh',
@@ -490,7 +502,7 @@ export type WorkerModelCliDefaults = {
   /** Chat-template variables for every request, such as `{ enable_thinking: false }` (llama-cpp). */
   readonly chatTemplateKwargs?: Readonly<Record<string, unknown>>
   /** A torch model's pipeline (`TORCH_PIPELINES`); required for `torch`. */
-  readonly pipeline?: TorchPipeline
+  readonly pipeline?: TorchPipeline | JudgePipeline
   /** A torch pipeline's resolution (Pixal3D and TRELLIS.2: the cascade's 512, 1024 or 1536). */
   readonly resolution?: number
   /** Keep a torch pipeline's stages on the CPU until each runs. */
