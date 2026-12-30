@@ -17,8 +17,8 @@ import { uploadAsset } from '../../../../server/storage'
 import type { IncomingAsset } from '../../../../server/storage/admitAsset'
 import { AssetFolder } from '../../../../server/storage/assetFolder'
 import { AssetMedia } from '../../../../server/storage/assetMedia'
-import { putLatestAsset } from '../../../../server/storage/putLatestAsset'
-import { UNVERSIONED_ASSET_GAMES, WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
+import { putLatestAsset, UNVERSIONED_PROJECTS } from '../../../../server/storage/putLatestAsset'
+import { WARM_UP_GAME_ID } from '../../../../shared/brainstorm/limits'
 import { describeDecodeFailure, Json } from '../../../../shared/kernel'
 import { sha256Hex, Text } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
@@ -83,8 +83,8 @@ async function generationMetaRefusal(
 }
 
 /**
- * Store a finished job's file; answers how long the storage took. A game whose assets are made
- * once (Brainstorming) stores one `latest` object with one put; every other game keeps its
+ * Store a finished job's file; answers how long the storage took. A project whose files are
+ * made once (`UNVERSIONED_PROJECTS`) stores one `latest` object with one put; every other keeps its
  * versions (generation-queue.md, "Completion").
  */
 async function storeResult(
@@ -162,7 +162,7 @@ export const queueWorkerRoutes = new Hono<WorkerApp>()
     if (refusal !== null) return refuse(refusal.status, refusal.error)
     const assetName = `${result.game}/${result.type}/${result.name}`
 
-    const unversioned = UNVERSIONED_ASSET_GAMES.has(claim.gameId)
+    const unversioned = UNVERSIONED_PROJECTS.has(claim.gameId)
     const storageMs = await storeResult(c.env.STUDIO_ASSETS, claim.gameId, {
       ...result,
       createdBy: `worker:${workerId}`,

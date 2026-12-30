@@ -1,9 +1,5 @@
 import type { StudioEnv } from '../../../../server/env'
-import {
-  buildLatestKey,
-  buildMetaKey,
-  buildVersionedKey,
-} from '../../../../server/storage/assetPath'
+import { buildLatestKey } from '../../../../server/storage/assetPath'
 import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
 import { CastingWork } from '../../../../shared/casting/castingWork'
 import { messageOf, MINUTE_MS } from '../../../../shared/kernel'
@@ -53,13 +49,7 @@ const clear = async (
   if (jobs.length === 0) return
   const { kind, ext } = makerOf(subject)
   await CastingStore.clearJobs(db, jobs)
-  await env.STUDIO_ASSETS.delete(
-    jobs.flatMap((job) => [
-      buildLatestKey(AUDITION_FOLDER, kind, job, ext),
-      buildVersionedKey(AUDITION_FOLDER, kind, job, 1, ext),
-      buildMetaKey(AUDITION_FOLDER, kind, job),
-    ]),
-  )
+  await env.STUDIO_ASSETS.delete(jobs.map((job) => buildLatestKey(AUDITION_FOLDER, kind, job, ext)))
 }
 
 /** One turn: whether there is more to do at once. */
