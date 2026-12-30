@@ -1,0 +1,104 @@
+# Audio judges
+
+A **judge** is a model on a worker that hears takes and says how well each fits what it is for, and what to change.
+Audition's castings ([castings](../010-audition/castings.md)) are its first user; agents use it on any files they made.
+The evidence behind these choices stands in [the research](../../research/audio-judges/).
+
+## Words
+
+- A **brief** is what a sound or a song is for, in words: the game, its world, the moment, what the person asked since.
+- A **question** is one thing to listen for that can be answered by yes or no: "Is it a dry knock on wood?".
+- A question **wants** `yes`, or `no` for what must not be heard: "Is there a voice?".
+- An **answer** is the judge's probability of "yes", from 0 to 1.
+- A **hearing** is one judge job: a brief, its questions and up to 64 takes.
+- **Notes** are the judge's words about one take: what it heard, and one thing to change.
+
+## How a judge is asked
+
+- **Small questions, never a mark out of ten.** A general question makes an open model guess; 8 to 12 small ones do not.
+- **The answer is read from the odds of the first word**, "Yes" against "No", never from written numbers.
+- **Each take is heard alone.** Open models lose track of several clips in one prompt.
+- **Silence is heard too.** Each hearing asks every question of silence; a question that silence answers as wanted counts
+  for nothing in that hearing, as the judge answered from the words.
+- **The judge never sees the words a take was made from.** It would believe them over its ears.
+- **It describes a take before it reads the brief**, so that what it says it heard is not what it was told.
+- **Every take is handed over at one loudness**, cut to where it sounds.
+- What a judge cannot hear is measured: every open judge hears one channel at 16 kHz. Clipping, noise, a cut tail, a late
+  start, hum, tempo and loudness come from signal checks in the studio.
+
+## The job
+
+- The kind is `audio_judge`, the engine `torch`, one pipeline a judge (`cliDefaults.pipeline`, `maxVramGib`).
+- The task (`shared/types/audioJudge.ts`, mirrored in the worker's Rust types):
+
+  | Field       | Value                                                                                     |
+  | ----------- | ----------------------------------------------------------------------------------------- |
+  | `kind`      | `audio_judge`                                                                             |
+  | `subject`   | `sound` or `music`                                                                        |
+  | `brief`     | words, at most 4 000 characters                                                           |
+  | `questions` | 1 to 16 of `{ id, ask, wants }`; `ask` at most 200 characters                             |
+  | `captions`  | up to 6 sentences that describe the wanted sound, for the likeness of sound and words     |
+  | `takes`     | 1 to 64 of `{ id, url }` ([job inputs](./worker-pool.md)); at most 24 when they are songs |
+  | `notes`     | for how many of the best takes the judge writes notes, 0 to 24                            |
+
+- The result is JSON, sent as other JSON results are:
+
+  ```jsonc
+  {
+    "judge": "qwen25_omni_judge",
+    "silence": { "dry-knock": 0.31 }, // the answers silence gave, by question
+    "takes": [
+      {
+        "id": "a1",
+        "answers": { "dry-knock": 0.87 }, // the probability of yes, by question
+        "likeness": 0.42, // of the sound and the captions, or null without captions
+        "production": 6.8,
+        "enjoyment": 5.9, // Audiobox Aesthetics, 1 to 10
+        "print": "…", // the sound's embedding: 512 signed bytes, base64
+        "heard": "A dry wooden knock.", // null unless notes were asked and it is among the best
+        "change": "Make the tail shorter.",
+      },
+    ],
+    "seconds": 41.2,
+  }
+  ```
+
+- A take that cannot be read is `{ "id", "failed": "<why>" }`; it never fails the others.
+- A job whose every take fails is refused for good.
+
+## From answers to an order
+
+The worker answers; the studio weighs (`shared/listening/`), so that a weight changes without a release of the worker.
+
+- **Fit** is the mean over the questions of the answer that was wanted, less what silence gave, between 0 and 1.
+- **Weakest** is the mean of the worst quarter of its questions: a take that fails one thing badly shows it.
+- **Likeness**, **production** and **enjoyment** are turned into places within the hearing, never used as they are.
+- The weights of each come from the benchmark, and stand in one table beside the judge they were measured with.
+- Fit leads. Production is a floor: the worst fifth falls away, and above it the number says nothing more.
+- **Close scores are a tie.** Two takes nearer than the judge's own wobble stand as equals.
+
+## A set that differs
+
+- A shortlist is chosen as a set: the next take is the best one less its likeness to the nearest that is in
+  (`0.7 x score - 0.3 x likeness`), by the takes' prints; at most two from one idea.
+- Two takes are **too alike** when their prints are nearer than two tries of the same words usually are.
+
+## The judges
+
+- Two roles, `judge_sound` and `judge_music`, each with one default ([models and profiles](./models-and-profiles.md)).
+- Three candidates a role were benchmarked; the choice and its numbers stand under [Benchmark](#benchmark).
+- Non-commercial weights are never used: Music Flamingo, Audio Flamingo, SongEval, MuQ, MERT and CMI-RM are out.
+
+## Benchmark
+
+- A benchmark tests a judge on cases whose truth is known, in this order of worth:
+  1. **The owner's own ears**: what he took and what he turned down.
+  2. **The right place**: sounds and songs made for one thing, among those made for others.
+  3. **Planted faults and wrong words**: the same take spoiled in one known way, or beside the brief of another moment.
+  4. **What people rated**: public sets whose licence allows the use.
+- A judge must beat the simple rivals (length, loudness, brightness, chance) or it has shown nothing.
+- The parts are never added into one number: a judge could hide deafness behind good taste.
+- The matter is private and stands outside this repository; its results are pushed to the studio by its command.
+- Models > Benchmarks shows for each role the judges side by side: what each passed, against chance and the simple rivals,
+  how sure the number is, its time, its memory and its licence, and which is the default and why.
+- The owner can open a case there, hear its takes and see what each judge said. A member sees the numbers alone.
