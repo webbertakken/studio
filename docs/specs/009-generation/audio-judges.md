@@ -138,7 +138,8 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
 - The matter is private and stands outside this repository. The agent of the studio's owner brings it in with
   `yarn studio benchmark push <folder>`: `results.json`, whose shape is `shared/listening/judgeBenchmark.ts`, and
   `audio/`, each take named by its bytes. Takes that are here already are not sent again, and a benchmark takes the place
-  of the one before only once all its takes are here.
+  of the one before only once all its takes are here. `--dry-run` reads every take, says what would be sent and who reads
+  it, and sends nothing.
 - It lies under `_judge-benchmark/`, which no public route reads. `GET /generation/judge-benchmark` answers a member the
   numbers. Its cases (`…/cases/:test`) and takes (`…/takes/:file`) answer the owner and their agents alone.
 - `yarn judge-bench` in `apps/studio` has a worker's judges hear the matter, take by take, and goes on where it stopped;
