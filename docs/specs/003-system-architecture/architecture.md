@@ -7,6 +7,8 @@
   app's part alone, and three.js comes with the first 3D model.
 - D1 (`STUDIO_DB`) holds every record; R2 (`STUDIO_ASSETS`) holds every file; nothing is kept on a worker.
 - A Durable Object (`WorkerConnections`) holds the studio workers' WebSockets and the browsers' realtime sockets.
+- Another (`LendingRoad`), one for each machine that others lend their processor to, joins the connections of the two
+  ([worker-pool.md](../009-generation/worker-pool.md#lending)).
 - Studio workers are the `studio-worker` Rust app on the team's machines; they pull work over the WebSocket.
 - Hosted providers (BFL, Replicate, apiframe, ElevenLabs) are called by the Worker through one gateway.
 - Connected apps are separate deployments; they embed in the shell and call the public API with a handed-off token.

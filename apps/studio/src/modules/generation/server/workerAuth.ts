@@ -18,6 +18,7 @@ import { isTransientD1Error } from '../../../server/db/withD1Retry'
 import { hexOf, randomHex } from '../../../shared/kernel'
 import { sha256Hex, Text } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
+import { lendingPassOf } from './lending/lendingPass'
 import type { RegistrationPollApp, WorkerApp } from './types'
 
 /** A worker token's random bytes: 256 bits. */
@@ -129,45 +130,59 @@ export const requireRegistrationSecret: MiddlewareHandler<RegistrationPollApp> =
 }
 
 /**
- * Reject requests whose `:id` path param doesn't match a worker token in D1.
- * Sets `workerId` on the context.
+ * Reject requests whose Bearer is not what this worker shows, as `expected` makes it of the hash the
+ * studio keeps of its token. Sets `workerId` on the context.
  */
-export const requireWorkerToken: MiddlewareHandler<WorkerApp> = async (c, next) => {
-  const id = c.req.param('id')
-  if (!id) return c.json({ error: 'missing worker id' }, 400)
+const requireOfWorker =
+  (
+    whatItIs: string,
+    isShown: (provided: string, authTokenHash: string) => Promise<boolean>,
+  ): MiddlewareHandler<WorkerApp> =>
+  async (c, next) => {
+    const id = c.req.param('id')
+    if (!id) return c.json({ error: 'missing worker id' }, 400)
 
-  const provided = extractBearer(c)
-  if (!provided) return c.json({ error: 'missing bearer token' }, 401)
+    const provided = extractBearer(c)
+    if (!provided) return c.json({ error: 'missing bearer token' }, 401)
 
-  const database = c.get('database')
-  let row
-  try {
-    row = await database
-      .select({ id: studioWorkers.id, authTokenHash: studioWorkers.authTokenHash })
-      .from(studioWorkers)
-      .where(eq(studioWorkers.id, id))
-      .get()
-  } catch (error) {
-    // Retries live in the binding; a failure here is a real D1 blip that
-    // outlived them. Answer with a retryable 503 (never a 500 crash) and log
-    // it as a degraded run — Sentry Logs, not an Issue (STUDIO-WORKER-A).
-    if (isTransientD1Error(error)) {
-      telemetry.degraded('workerAuth', 'Worker lookup failed after retries — answering 503', {
-        error,
-      })
-      return unavailable(c)
+    const database = c.get('database')
+    let row
+    try {
+      row = await database
+        .select({ id: studioWorkers.id, authTokenHash: studioWorkers.authTokenHash })
+        .from(studioWorkers)
+        .where(eq(studioWorkers.id, id))
+        .get()
+    } catch (error) {
+      // Retries live in the binding; a failure here is a real D1 blip that
+      // outlived them. Answer with a retryable 503 (never a 500 crash) and log
+      // it as a degraded run — Sentry Logs, not an Issue (STUDIO-WORKER-A).
+      if (isTransientD1Error(error)) {
+        telemetry.degraded('workerAuth', 'Worker lookup failed after retries — answering 503', {
+          error,
+        })
+        return unavailable(c)
+      }
+      throw error
     }
-    throw error
+
+    if (!row) return c.json({ error: 'worker not found' }, 404)
+
+    if (!(await isShown(provided, row.authTokenHash))) {
+      return c.json({ error: `invalid ${whatItIs}` }, 401)
+    }
+
+    c.set('workerId', row.id)
+    await next()
+    return undefined
   }
 
-  if (!row) return c.json({ error: 'worker not found' }, 404)
+/** Requests with the worker's own token. */
+export const requireWorkerToken = requireOfWorker('worker token', async (provided, authTokenHash) =>
+  constantTimeEqual(await hashToken(provided), authTokenHash),
+)
 
-  const providedHash = await hashToken(provided)
-  if (!constantTimeEqual(providedHash, row.authTokenHash)) {
-    return c.json({ error: 'invalid worker token' }, 401)
-  }
-
-  c.set('workerId', row.id)
-  await next()
-  return undefined
-}
+/** Requests with the worker's lending pass, which opens the road and nothing else (worker-pool.md, Lending). */
+export const requireLendingPass = requireOfWorker('lending pass', async (provided, authTokenHash) =>
+  constantTimeEqual(provided, await lendingPassOf(authTokenHash)),
+)

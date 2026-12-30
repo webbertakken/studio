@@ -86,6 +86,7 @@ const decodeWorkerView: Decoder<WorkerView> = Codec.object({
   pauseReason: Codec.optional(Codec.nullable(Codec.string)),
   pausedBy: Codec.optional(Codec.nullable(Codec.string)),
   ownerUid: Codec.optional(Codec.string),
+  mayLendTo: Codec.optional(Codec.string),
   registeredAt: Codec.string,
   currentJobId: Codec.nullable(Codec.string),
   freshnessSeconds: Codec.nullable(Codec.number),

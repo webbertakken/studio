@@ -48,6 +48,7 @@ import { storedStrings } from '../../../../shared/storedJson'
 import { telemetry } from '../../../../shared/telemetry'
 import { decodeAutoRegisterRequest } from '../../../../shared/types/workerDecoders'
 import { machinesNamedIn, showsCode } from '../joinIdentity'
+import { leaveRoad } from '../lending/roadClient'
 import type { GraphicsApp, WorkerApp } from '../types'
 import {
   deriveWorkerAuthToken,
@@ -242,6 +243,7 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
         ...settings,
         paused: row.paused === 1,
         ...(row.ownerUid === null ? {} : { ownerUid: row.ownerUid }),
+        ...(row.mayLendTo === null ? {} : { mayLendTo: row.mayLendTo }),
         ...(row.pausedAt === null ? {} : { pausedAt: normaliseTimestamp(row.pausedAt) }),
         ...(row.paused === 1 ? { pauseReason: row.pauseReason, pausedBy: row.pausedBy } : {}),
         status: deriveStatus(session, settings.autoEnabled, now),
@@ -354,9 +356,16 @@ export const workerAdminRoutes = new Hono<GraphicsApp>()
     const removed = await database
       .delete(studioWorkers)
       .where(eq(studioWorkers.id, id))
-      .returning({ machineName: studioWorkers.machineName })
+      .returning({ machineName: studioWorkers.machineName, mayLendTo: studioWorkers.mayLendTo })
       .get()
     if (!removed) return c.json({ error: 'worker not found' }, 404)
+    // Nobody lends through a machine that is gone, nor to one (worker-pool.md, Lending).
+    if (removed.mayLendTo !== null) await leaveRoad(c.env.LENDING_ROAD, removed.mayLendTo, id)
+    await database
+      .update(studioWorkers)
+      .set({ mayLendTo: null })
+      .where(eq(studioWorkers.mayLendTo, id))
+      .run()
     // Close any live WS session immediately (4004 worker_deleted) so the
     // deleted worker's already-open socket stops receiving offers. The DB
     // delete already invalidates future token auth; this closes the gap for

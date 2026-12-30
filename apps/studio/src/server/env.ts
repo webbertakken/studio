@@ -4,6 +4,7 @@ export type StudioEnv = {
   readonly STUDIO_DB: D1Database
   readonly STUDIO_ASSETS: R2Bucket
   readonly WORKER_CONNECTIONS: DurableObjectNamespace
+  readonly LENDING_ROAD: DurableObjectNamespace
   readonly ASSETS: Fetcher
   /** Limit by network on what anyone may post under /api/auth. */
   readonly AUTH_RATE_LIMIT?: RateLimit | undefined

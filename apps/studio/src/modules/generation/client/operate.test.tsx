@@ -64,6 +64,7 @@ describe('Machines', () => {
           rejectJoin: vi.fn(),
           setPaused: vi.fn(),
           setOwner: vi.fn(),
+          setMayLendTo: vi.fn(),
           remove: vi.fn(),
         }}
         onChanged={vi.fn()}
@@ -96,6 +97,7 @@ describe('removing a machine', () => {
           rejectJoin: vi.fn(),
           setPaused: vi.fn(),
           setOwner: vi.fn(),
+          setMayLendTo: vi.fn(),
           remove,
         }}
         onChanged={onChanged}
@@ -177,6 +179,7 @@ describe('removing a machine', () => {
         rejectJoin: vi.fn(),
         setPaused: vi.fn(),
         setOwner: vi.fn(),
+        setMayLendTo: vi.fn(),
         remove: vi.fn(),
       },
       onChanged: vi.fn(async () => undefined),
@@ -209,6 +212,7 @@ describe('whose a machine is', () => {
         rejectJoin: vi.fn(),
         setPaused: vi.fn(),
         setOwner,
+        setMayLendTo: vi.fn(),
         remove: vi.fn(),
       },
       onChanged: vi.fn(async () => undefined),
@@ -296,5 +300,39 @@ describe('Models', () => {
     await userEvent.click(within(generate).getByText(/other models?/))
     await userEvent.click(within(generate).getAllByRole('button', { name: 'Make default' })[0]!)
     expect(setDefault).toHaveBeenCalledWith('generate', expect.any(String))
+  })
+})
+
+// worker-pool.md, Lending.
+describe('whom a machine may lend to', () => {
+  it('is no machine until the owner picks another one', async () => {
+    const setMayLendTo = vi.fn(async () => ok)
+    const api = {
+      approveJoin: vi.fn(),
+      rejectJoin: vi.fn(),
+      setPaused: vi.fn(),
+      setOwner: vi.fn(),
+      setMayLendTo,
+      remove: vi.fn(),
+    }
+    const machines = [machine({}), machine({ id: 'w2', machineName: 'JJ-PC', mayLendTo: 'gone' })]
+    const props = { machines, joins: [], people, api, onChanged: vi.fn(async () => undefined), now }
+    const { rerender } = render(<Machines {...props} owner />)
+    const field = (name: string) =>
+      screen.getByRole<HTMLSelectElement>('combobox', {
+        name: `${name} may lend to`,
+      })
+    const names = (name: string) => [...field(name).options].map((option) => option.textContent)
+    expect(field('PCWebber').selectedOptions[0]?.textContent).toBe('No machine')
+    expect(names('PCWebber')).toEqual(['No machine', 'JJ-PC'])
+    expect(names('JJ-PC')).toEqual(['No machine', 'A machine that left', 'PCWebber'])
+
+    await userEvent.selectOptions(field('JJ-PC'), 'PCWebber')
+    expect(setMayLendTo).toHaveBeenLastCalledWith('w2', 'w1')
+    await userEvent.selectOptions(field('JJ-PC'), 'No machine')
+    expect(setMayLendTo).toHaveBeenLastCalledWith('w2', null)
+
+    rerender(<Machines {...props} owner={false} />)
+    expect(screen.queryByRole('combobox')).toBeNull()
   })
 })

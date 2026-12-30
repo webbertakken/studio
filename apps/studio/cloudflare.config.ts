@@ -23,7 +23,10 @@ export const worker = defineWorker({
   },
   // The hosted sweep every five minutes (src/server/index.ts).
   triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
-  exports: { WorkerConnections: exports.durableObject({ storage: 'sqlite' }) },
+  exports: {
+    WorkerConnections: exports.durableObject({ storage: 'sqlite' }),
+    LendingRoad: exports.durableObject({ storage: 'sqlite' }),
+  },
   env: {
     // The Worker's secrets are not declared: a declared secret must exist to deploy, and most are optional.
     // A deploy keeps every secret the Worker holds (architecture.md, Environment).
@@ -33,6 +36,7 @@ export const worker = defineWorker({
     STUDIO_DB: bindings.d1({ name: 'studio', id: 'd513ca5a-e4da-4bfd-a109-016294bac307' }),
     STUDIO_ASSETS: bindings.r2({ name: 'studio-assets' }),
     WORKER_CONNECTIONS: bindings.durableObject({ worker: NAME, exportName: 'WorkerConnections' }),
+    LENDING_ROAD: bindings.durableObject({ worker: NAME, exportName: 'LendingRoad' }),
     // Workers AI writes the words of Brainstorming and Audition in production alone.
     AI: bindings.ai({ dev: { remote: true } }),
     // Sign-in links, from the sending subdomain studio.takken.io (Cloudflare Email Service).

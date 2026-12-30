@@ -69,7 +69,7 @@ type MachinesProps = {
   readonly people: ReadonlyArray<Person>
   readonly api: Pick<
     GenerationApi,
-    'approveJoin' | 'rejectJoin' | 'setPaused' | 'setOwner' | 'remove'
+    'approveJoin' | 'rejectJoin' | 'setPaused' | 'setOwner' | 'setMayLendTo' | 'remove'
   >
   readonly onChanged: () => Promise<void>
   readonly now?: Date
@@ -258,40 +258,51 @@ const Removable = ({
 }
 
 /**
- * Whose a machine is (worker-pool.md, Shared machines). The choice stands while it is saved, and goes back when it is
+ * What the studio's owner says of a machine: whose it is, and whom it may lend to (worker-pool.md,
+ * Shared machines and Lending). The choice stands while it is saved, and goes back when it is
  * refused; the field keeps the focus throughout.
  */
-const BelongsTo = ({
-  machine,
-  people,
+const OwnersChoice = ({
+  machineName,
+  words,
+  value,
+  options,
+  nobody,
+  gone,
   onChosen,
 }: {
-  readonly machine: Pick<WorkerView, 'machineName' | 'ownerUid'>
-  readonly people: ReadonlyArray<Person>
-  readonly onChosen: (uid: string | null) => Promise<unknown>
+  readonly machineName: string
+  /** What is chosen, as the card says it: "belongs to". */
+  readonly words: string
+  readonly value: string | undefined
+  readonly options: ReadonlyArray<{ readonly id: string; readonly name: string }>
+  readonly nobody: string
+  /** What a choice reads as that is no option any more. */
+  readonly gone: string
+  readonly onChosen: (id: string | null) => Promise<unknown>
 }) => {
   const [chosen, setChosen] = useState<string | undefined>()
   const id = useId()
-  const uid = chosen ?? machine.ownerUid ?? ''
-  const isKnown = uid === '' || people.some((person) => person.id === uid)
+  const now = chosen ?? value ?? ''
+  const isKnown = now === '' || options.some((option) => option.id === now)
   return (
     <span className="machine-owner">
-      <label htmlFor={id}>Belongs to</label>
+      <label htmlFor={id}>{words.charAt(0).toUpperCase() + words.slice(1)}</label>
       <select
         id={id}
         className="field"
-        aria-label={`${machine.machineName} belongs to`}
-        value={uid}
+        aria-label={`${machineName} ${words}`}
+        value={now}
         onChange={(event) => {
           setChosen(event.target.value)
           void onChosen(event.target.value || null).then(() => setChosen(undefined))
         }}
       >
-        <option value="">Nobody</option>
-        {isKnown ? null : <option value={uid}>Somebody who left</option>}
-        {people.map((person) => (
-          <option key={person.id} value={person.id}>
-            {personName(person)}
+        <option value="">{nobody}</option>
+        {isKnown ? null : <option value={now}>{gone}</option>}
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.name}
           </option>
         ))}
       </select>
@@ -301,15 +312,18 @@ const BelongsTo = ({
 
 const MachineCard = ({
   machine,
+  others,
   owner,
   people,
   api,
   onChanged,
   now,
-}: { machine: WorkerView; owner: boolean; now: Date } & Pick<
-  MachinesProps,
-  'api' | 'onChanged' | 'people'
->) => {
+}: {
+  machine: WorkerView
+  others: ReadonlyArray<Pick<WorkerView, 'id' | 'machineName'>>
+  owner: boolean
+  now: Date
+} & Pick<MachinesProps, 'api' | 'onChanged' | 'people'>) => {
   const { refusal, busy, settle } = useSettle(onChanged)
   const [pausing, setPausing] = useState(false)
   const [reason, setReason] = useState('')
@@ -343,11 +357,26 @@ const MachineCard = ({
         version {machine.agentVersion}
       </p>
       {owner ? (
-        <BelongsTo
-          machine={machine}
-          people={people}
-          onChosen={(uid) => settle(() => api.setOwner(machine.id, uid))}
-        />
+        <>
+          <OwnersChoice
+            machineName={machine.machineName}
+            words="belongs to"
+            value={machine.ownerUid}
+            options={people.map((person) => ({ id: person.id, name: personName(person) }))}
+            nobody="Nobody"
+            gone="Somebody who left"
+            onChosen={(uid) => settle(() => api.setOwner(machine.id, uid))}
+          />
+          <OwnersChoice
+            machineName={machine.machineName}
+            words="may lend to"
+            value={machine.mayLendTo}
+            options={others.map(({ id, machineName }) => ({ id, name: machineName }))}
+            nobody="No machine"
+            gone="A machine that left"
+            onChosen={(id) => settle(() => api.setMayLendTo(machine.id, id))}
+          />
+        </>
       ) : null}
       {owner ? (
         pausing && !machine.paused ? (
@@ -428,6 +457,7 @@ export const Machines = ({
               <MachineCard
                 key={machine.id}
                 machine={machine}
+                others={machines.filter((other) => other.id !== machine.id)}
                 owner={owner}
                 people={people}
                 api={api}

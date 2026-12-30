@@ -48,6 +48,7 @@ const show = (over: Partial<PendingWorkerView> = {}) => {
         rejectJoin: vi.fn(),
         setPaused: vi.fn(),
         setOwner: vi.fn(),
+        setMayLendTo: vi.fn(),
         remove: vi.fn(),
       }}
       onChanged={vi.fn(async () => undefined)}

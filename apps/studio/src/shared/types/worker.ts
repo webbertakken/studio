@@ -118,6 +118,8 @@ export type WorkerView = WorkerCapabilities & {
   readonly pausedBy?: string | null
   /** The member whose machine it is, once the studio's owner said so (worker-pool.md, Shared machines). */
   readonly ownerUid?: string
+  /** The machine it may lend its processor to, once the studio's owner said so (worker-pool.md, Lending). */
+  readonly mayLendTo?: string
   readonly registeredAt: string
   readonly currentJobId: string | null
   /** Seconds since last heartbeat — null if never seen. */

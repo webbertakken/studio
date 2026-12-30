@@ -205,6 +205,8 @@ export const studioWorkers = sqliteTable('studioWorkers', {
   authTokenHash: text('authTokenHash').notNull(),
   /** Whose machine it is, as the studio's owner says (migration 0027, worker-pool.md, Shared machines); null while unsaid. */
   ownerUid: text('ownerUid'),
+  /** Which other worker it may lend its processor to (migration 0041, worker-pool.md, Lending); null for none. */
+  mayLendTo: text('mayLendTo'),
   lastHeartbeatAt: text('lastHeartbeatAt'),
   currentJobId: text('currentJobId'),
   /** Stable across reinstalls (migration 0084, worker-pool.md#machine-id); null while unreported. */

@@ -47,11 +47,11 @@ describe('studio-graphics schema', () => {
       expect(Object.keys(columns)).toHaveLength(31)
     })
 
-    it('defines 24 columns on studioWorkers', () => {
+    it('defines 25 columns on studioWorkers', () => {
       // 18 original columns + `paused` + `pausedAt` (0062) + `pauseReason` + `pausedBy` (0073)
-      // + `machineId` (0084) + `ownerUid` (0027).
+      // + `machineId` (0084) + `ownerUid` (0027) + `mayLendTo` (0041).
       const columns = getTableColumns(studioWorkers)
-      expect(Object.keys(columns)).toHaveLength(24)
+      expect(Object.keys(columns)).toHaveLength(25)
     })
 
     it('defines 5 columns on studioWorkerContributions', () => {

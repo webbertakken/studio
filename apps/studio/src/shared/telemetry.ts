@@ -25,6 +25,7 @@ export type TelemetryScope =
   | 'generation'
   | 'hosted'
   | 'http'
+  | 'lending'
   | 'library'
   | 'listening'
   | 'modelConversion'
