@@ -30,6 +30,8 @@ const benchedJudge = z.object({
   timings: z.array(z.object({ task: subject, takes: z.number(), seconds: z.number() })),
   note: z.string().nullable(),
   tasks: z.array(subject),
+  /** The mix its number and its cases are told by, for each task: the one that suits it best. */
+  weighedBy: z.partialRecord(subject, z.string()),
 })
 export type BenchedJudge = z.infer<typeof benchedJudge>
 
@@ -122,8 +124,8 @@ const numbers = z.object({
     z.object({
       role: z.enum(['judge_sound', 'judge_music']),
       model: z.string(),
+      /** One sentence. */
       why: z.string(),
-      sure: z.string(),
     }),
   ),
   limits: z.array(z.string()),

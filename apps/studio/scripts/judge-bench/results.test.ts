@@ -22,7 +22,8 @@ const heard = (id: string, dry: number): WholeTake => ({
   measured: { seconds: 1, loudness: -20 },
 })
 
-const bench = (): string => {
+type Choice = { readonly role: string; readonly model: string; readonly why: string }
+const bench = (choices: readonly Choice[] = []): string => {
   const folder = mkdtempSync(join(tmpdir(), 'judge-results-'))
   const brief = 'A crate is set down on the quay.'
   // Neither id is among those kept aside.
@@ -67,7 +68,7 @@ const bench = (): string => {
           note: null,
         },
       ],
-      choices: [],
+      choices,
       limits: [],
       gaps: ['songs'],
     }),
@@ -75,13 +76,25 @@ const bench = (): string => {
   return folder
 }
 
+const heardBench = (choices?: readonly Choice[]): string => {
+  const folder = bench(choices)
+  const units = unitsOf(readMatter(folder).cases)
+  const result = { judge: 'a_judge', silence: { dry: 0.5 }, seconds: 1 }
+  const takes = [heard('t0', 0.9), heard('t1', 0.2)]
+  Answers.add(folder, Answers.of(judge, units, { ...result, takes }, new Date(0)))
+  return folder
+}
+
 describe('the results of the benchmark', () => {
+  it('tell the cases of a judge that was not chosen by its answers alone, and say so', () => {
+    const { judges, cases } = writeResults(heardBench())
+
+    expect(judges[0]?.weighedBy).toEqual({ sound: 'judge' })
+    expect(cases[0]?.said[0]?.scores).toEqual([0.9, 0.2])
+  })
+
   it('hold the scores, the cases and a schema a program can check them by', () => {
-    const folder = bench()
-    const units = unitsOf(readMatter(folder).cases)
-    const result = { judge: 'a_judge', silence: { dry: 0.5 }, seconds: 1 }
-    const takes = [heard('t0', 0.9), heard('t1', 0.2)]
-    Answers.add(folder, Answers.of(judge, units, { ...result, takes }, new Date(0)))
+    const folder = heardBench([{ role: 'judge_sound', model: judge.model, why: 'It is alone.' }])
 
     const { scores, briefs, cases, gaps } = writeResults(folder)
 

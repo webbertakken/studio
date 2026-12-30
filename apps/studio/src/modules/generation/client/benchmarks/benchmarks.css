@@ -22,12 +22,18 @@
   text-wrap: pretty;
 }
 
+.bench-reading {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) 0;
+  border-block: 1px solid var(--room-hairline);
+  gap: var(--space-sm);
+}
+
 .bench-key {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: var(--space-sm) var(--space-lg);
-  padding: var(--space-md) 0;
-  border-block: 1px solid var(--room-hairline);
   color: var(--room-text-quiet);
   font-size: var(--text-label);
 }

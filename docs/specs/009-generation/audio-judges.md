@@ -147,7 +147,8 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
   are of the others.
 - **The counting judge is the default for sounds and for songs.** For sounds it puts 78 % of pairs right on the right place,
   92 % on wrong words and 81 % on planted faults; for songs 86, 73 and 73 %. No model that talks beats it clearly on any
-  of them, and Qwen2.5-Omni takes four times its memory. On what the owner likes it is no better than a coin.
+  of them, and Qwen2.5-Omni takes four times its memory. No judge tells what the owner
+  will like better than taking the duller sound does.
 - Models > Benchmarks shows for each role the judges side by side: what each passed, against chance and the simple rivals,
   how sure the number is, its time, its memory and its licence, and which is the default and why. Where the columns have
   no room they stand one under the other.
@@ -155,5 +156,7 @@ The worker answers; the studio weighs (`shared/listening/`), so that a weight ch
   of what was measured and of what so few cases leave open (Wilson's, on cases and never on takes), so it keeps its width
   when every case came out alike. As soon as the five of a coin are in it, it "may be luck" and has only outlines.
 - A judge that heard a part of the cases has no full dot, so it never looks surer than one that heard them all.
-- Every judge is weighed on the page as the studio weighs the one it uses.
+- Each judge is weighed the way that suits it best, the chosen one by the studio's sum and any other by its answers alone,
+  so that the page can answer whether there is a better one. Its number and the cases behind it are told by the same rule
+  (`weighedBy`).
 - The owner can open a case there, hear its takes and see what each judge said. A member sees the numbers alone.

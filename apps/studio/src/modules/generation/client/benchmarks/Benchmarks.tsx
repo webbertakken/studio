@@ -71,10 +71,6 @@ const Choice = ({
             <p>The benchmark chose {nameOf(choice.model)} instead.</p>
           ) : null}
           <p>{choice.why}</p>
-          <p className="quiet">{choice.sure}</p>
-          <p className="quiet">
-            Every judge is weighed here the way the studio weighs the one it uses.
-          </p>
         </>
       )}
     </section>
@@ -181,7 +177,10 @@ export const Benchmarks = ({
     <div className="benchmarks">
       <Subjects place={place} onMove={onMove} />
       <Choice numbers={numbers} subject={subject} current={current} />
-      <Key />
+      <div className="bench-reading">
+        <Key />
+        <p className="quiet type-label">Each judge is weighed the way that suits it best.</p>
+      </div>
       <JudgesTable
         subject={subject}
         tests={BenchmarkReading.testsOf(numbers, subject)}

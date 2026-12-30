@@ -46,7 +46,14 @@ const findings = z.strictObject({
       model: z.string(),
       label: z.string(),
       licences: z.array(licence),
-      memoryGib: z.strictObject({ peak: z.number(), budget: z.number() }).nullable(),
+      /** `free` is what the card must have free in all; `peak` what the judge's own work takes of it. */
+      memoryGib: z
+        .strictObject({
+          peak: z.number(),
+          budget: z.number(),
+          free: z.number().optional(),
+        })
+        .nullable(),
       /** `default` for a role, `heard` in full, on a `sample`, still `waiting`, or `dropped` before it was run. */
       state: z.enum(['default', 'heard', 'sample', 'waiting', 'dropped']),
       downloadGb: z.number().nullable(),
@@ -61,8 +68,6 @@ const findings = z.strictObject({
       role: z.enum(['judge_sound', 'judge_music']),
       model: z.string(),
       why: z.string(),
-      /** What the choice rests on, and what it cannot rest on. */
-      sure: z.string(),
     }),
   ),
   limits: z.array(z.string()),
@@ -96,7 +101,12 @@ export const resultsSchema = z.strictObject({
   version: z.literal(1),
   matter: z.strictObject({ sha256: z.string(), cases: z.number(), takes: z.number() }),
   judges: z.array(
-    findings.shape.judges.element.extend({ revision: z.string().nullable(), tasks: z.array(task) }),
+    findings.shape.judges.element.extend({
+      revision: z.string().nullable(),
+      tasks: z.array(task),
+      /** The mix each task's cases and its number are told by: the one that suits the judge best. */
+      weighedBy: z.partialRecord(task, z.string()),
+    }),
   ),
   choices: findings.shape.choices,
   limits: findings.shape.limits,
@@ -114,7 +124,7 @@ export const resultsSchema = z.strictObject({
       ),
     }),
   ),
-  /** Each case with the score every judge gave each take, in the order of its takes, weighed by the sum of its task. */
+  /** Each case with the score every judge gave each take, in the order of its takes, weighed the way its judge is. */
   cases: z.array(
     z.strictObject({
       id: z.string(),
@@ -173,6 +183,19 @@ const groupsOf = (cases: readonly BenchCase[]) => {
   return [...suites, ...sets]
 }
 
+/**
+ * The judge that was chosen for a task is weighed by the sum whose weights were fixed for it. Any other is weighed by its
+ * answers alone: another judge's weights would hide how good it is.
+ */
+const mixOf = (
+  choices: z.infer<typeof findings>['choices'],
+  model: string,
+  of: z.infer<typeof task>,
+): keyof typeof MIXES => {
+  if (!choices.some((one) => one.role === `judge_${of}` && one.model === model)) return 'judge'
+  return of === 'sound' ? 'sum' : 'sum of songs'
+}
+
 export const resultsOf = (
   folder: string,
   matter: Matter,
@@ -226,7 +249,7 @@ export const resultsOf = (
     said: judges.flatMap(({ judge, heard }) => {
       const parts = judge.tasks.includes(one.task) ? partsOfCase(matter, heard, one) : null
       if (parts === null) return []
-      const given = scoresOf(parts, one.task === 'sound' ? MIXES.sum : MIXES['sum of songs'])
+      const given = scoresOf(parts, MIXES[mixOf(found.choices, judge.model, one.task)])
       const answers = one.takes.map(({ sha256, brief }) => {
         const key = briefKey(one.task, brief ?? one.brief)
         const answer = heard.get(unitId({ key, sha256, variant: 'plain' }))?.said
@@ -248,7 +271,15 @@ export const resultsOf = (
       },
       judges: found.judges.map((judge) => {
         const run = matter.judges.find(({ model }) => model === judge.model)
-        return { ...judge, revision: run?.revision ?? null, tasks: run?.tasks ?? [] }
+        const tasks = run?.tasks ?? []
+        return {
+          ...judge,
+          revision: run?.revision ?? null,
+          tasks,
+          weighedBy: Object.fromEntries(
+            tasks.map((of) => [of, mixOf(found.choices, judge.model, of)]),
+          ),
+        }
       }),
       choices: found.choices,
       limits: found.limits,
