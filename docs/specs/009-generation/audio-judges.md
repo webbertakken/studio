@@ -23,8 +23,9 @@ The evidence behind these choices stands in [the research](../../research/audio-
 - **The judge never sees the words a take was made from.** It would believe them over its ears.
 - **It describes a take before it reads the brief**, so that what it says it heard is not what it was told.
 - **Every take is handed over at one loudness**, cut to where it sounds.
-- What a judge cannot hear is measured: every open judge hears one channel at 16 kHz. Clipping, noise, a cut tail, a late
-  start, hum, tempo and loudness come from signal checks in the studio.
+- What a judge cannot hear is measured: every open judge hears one channel at 16 kHz. The worker measures each take of a
+  hearing as it reads it, so that nobody asks a model what a meter can tell. A song is an MP3, which the studio does not
+  read. A sound is also checked by the studio, which trims and levels what it keeps ([gate](../010-audition/castings.md)).
 
 ## The job
 
@@ -57,12 +58,25 @@ The evidence behind these choices stands in [the research](../../research/audio-
         "print": "…", // the sound's embedding: 512 signed bytes, base64
         "heard": "A dry wooden knock.", // null unless notes were asked and it is among the best
         "change": "Make the tail shorter.",
+        "measured": {
+          "seconds": 0.62,
+          "loudness": -19.4, // LUFS
+          "peak": -3.1, // dBFS
+          "clipped": 0, // the share of its samples at full scale
+          "startsAt": 0.01, // seconds until it sounds
+          "endsUnder": 38.5, // dB its last 50 ms lie under its loudest 50 ms
+          "highUnder": 21.3, // dB what lies above 8 kHz is under the whole; null when nothing is there
+          "music": null, // of a song: { "bpm", "key", "loudest", "softest", "seam" }
+        },
       },
     ],
     "seconds": 41.2,
   }
   ```
 
+- Of a song, `loudest` and `softest` are the LUFS of its stretches of 3 seconds, at the 95th and the 10th place of a
+  hundred; `seam` is how many dB its last and its first 50 ms differ; `bpm` and `key` are null when it has no clear one.
+- A worker that does not measure leaves `measured` out, which reads as null.
 - A take that cannot be read is `{ "id", "failed": "<why>" }`; it never fails the others.
 - A job whose every take fails is refused for good.
 

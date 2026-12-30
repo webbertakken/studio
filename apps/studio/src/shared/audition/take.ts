@@ -32,7 +32,7 @@ const ready = (
     cue.loop || cue.strikesWithin === undefined
       ? sounding
       : Trim.struckWithin(sounding, cue.strikesWithin)
-  const faults = Faults.of(raw, heard, cue)
+  const faults = Faults.of(raw, { sounding, heard }, cue)
   const done = Finish.levelled(cue.loop ? heard : Finish.within(heard, cue.seconds))
   return {
     faults,

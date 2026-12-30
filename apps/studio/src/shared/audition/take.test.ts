@@ -54,6 +54,30 @@ describe('a take', () => {
     expect(ready(struck(300, { fall: 5 })).faults).toContain('cut')
   })
 
+  it('names a take that is flat at full scale, and none that only touches it', () => {
+    const loud = struck(300, { level: 4 })
+    const flat = { ...loud, samples: loud.samples.map((one) => Math.max(-1, Math.min(1, one))) }
+    expect(ready(flat).faults).toContain('clipped')
+    expect(ready(struck(300, { level: 1 })).faults).toEqual([])
+  })
+
+  it('names a strike that comes later than its cue has room for', () => {
+    const roar = struck(300, { after: 0, fall: 5, level: 0.02 })
+    const late = (after: number) => {
+      const strike = struck(900, { after })
+      return { ...roar, samples: roar.samples.map((one, at) => one + (strike.samples[at] ?? 0)) }
+    }
+    expect(ready(late(0.6)).faults).toContain('late')
+    expect(ready(late(0.1)).faults).toEqual([])
+    expect(Take.ready(Wav.write(late(0.6)), { seconds: 0.35, loop: false })?.faults).toContain(
+      'late',
+    )
+  })
+
+  it('names a sound that its file breaks off', () => {
+    expect(ready(struck(900, { after: 0.95 })).faults).toContain('cut')
+  })
+
   it('answers nothing for bytes that are no WAV', () => {
     expect(Take.ready(new Uint8Array([1, 2, 3]), cue)).toBeNull()
   })
