@@ -12,9 +12,6 @@ import {
  * judge how many it gets right of ten, as a range. What the reader sees is what decides whether it may be luck.
  */
 
-/** The mix of a judge's answers the studio orders takes by. */
-const MIX: Readonly<Record<JudgeSubject, string>> = { sound: 'sum', music: 'sum of songs' }
-
 /**
  * `sure`: it does better than a coin. `luck`: a coin could have done it. `part`: it does better on what it heard, and
  * that was not all of it, so it never looks as sure as one that heard everything.
@@ -110,8 +107,9 @@ const wholeOf = (scores: readonly BenchScore[]): readonly BenchScore[] => {
   return whole.length > 0 ? whole : scores
 }
 
-const testsOf = ({ scores }: BenchNumbers, subject: JudgeSubject): readonly BenchTest[] =>
-  [
+const testsOf = ({ scores, judges }: BenchNumbers, subject: JudgeSubject): readonly BenchTest[] => {
+  const mixOf = new Map(judges.map(({ model, weighedBy }) => [model, weighedBy[subject]]))
+  return [
     ...Map.groupBy(
       scores.filter(({ task }) => task === subject),
       JudgeBenchmark.testOf,
@@ -133,13 +131,14 @@ const testsOf = ({ scores }: BenchNumbers, subject: JudgeSubject): readonly Benc
         cases: Math.max(...own.map((one) => one.cases + one.unheard)),
         marks: new Map(
           own
-            .filter((one) => one.by !== 'rival' && one.mix === MIX[subject] && one.cases > 0)
+            .filter((one) => one.cases > 0 && one.mix === mixOf.get(one.by))
             .map((one) => [one.by, markOf(one)]),
         ),
         rule: rule !== undefined && rule.right > 5 ? rule : null,
       }
     })
     .toSorted((one, other) => placeOf(one.id) - placeOf(other.id))
+}
 
 /** The judges of a subject that were run, the chosen one first. */
 const judgesOf = (

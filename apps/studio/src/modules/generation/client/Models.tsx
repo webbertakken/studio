@@ -1,13 +1,20 @@
 // Models (information-architecture.md, Jobs, Machines, Models, Settings): each role with its
 // default model, where it runs and its price; the other models that can take the role are
 // disclosed per role, and the owner makes one the default.
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { useNow } from '../../../client/time'
 import { Pill, SectionHeading } from '../../../design/controls'
 import { listedPriceUsd } from '../../../shared/hosted/prices'
 import { PRODUCTION_ROUTES, type ProductionRoute, runnableIn } from '../../../shared/hosted/routes'
-import { MODEL_ROLES, type ModelRole, modeOfRole } from '../../../shared/types/modelRoles'
+import { JUDGE_SUBJECTS } from '../../../shared/types/audioJudge'
+import {
+  MODEL_ROLES,
+  type ModelRole,
+  type ModelRolesView,
+  modeOfRole,
+} from '../../../shared/types/modelRoles'
 
 const roleWords: Record<ModelRole, { readonly name: string; readonly does: string }> = {
   generate: { name: 'Make a picture', does: 'Makes a new picture from words.' },
@@ -43,6 +50,7 @@ export const candidatesFor = (role: ModelRole, current: string | null): Readonly
 type ModelsProps = {
   readonly owner: boolean
   readonly defaults: Readonly<Record<ModelRole, string | null>>
+  readonly judges: ModelRolesView['judges']
   readonly setDefault: (role: ModelRole, modelId: string) => Promise<ApiResult<unknown>>
   readonly onChanged: () => Promise<void>
   readonly now?: Date
@@ -116,7 +124,38 @@ const RoleSection = ({
   )
 }
 
-export const Models = ({ owner, defaults, setDefault, onChanged, now: givenNow }: ModelsProps) => {
+/** Who hears sounds and songs; the benchmark tells how well each candidate does. */
+const Judges = ({ judges }: Pick<ModelsProps, 'judges'>) => (
+  <section aria-labelledby="role-judge" className="model-role">
+    <SectionHeading id="role-judge">Judge sounds and songs</SectionHeading>
+    <p className="quiet">Hears what was made, and says how well each fits what it is for.</p>
+    <ul className="rows">
+      {JUDGE_SUBJECTS.map((subject) => {
+        const current = judges[`judge_${subject}`]?.modelId
+        return (
+          <li key={subject}>
+            <span className="row-text">
+              <span>{current ?? 'No judge yet'}</span>
+              <span className="quiet type-label">{subject === 'sound' ? 'Sounds' : 'Songs'}</span>
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+    <Link to="/models/benchmarks" className="text-link">
+      How well the judges hear
+    </Link>
+  </section>
+)
+
+export const Models = ({
+  owner,
+  defaults,
+  judges,
+  setDefault,
+  onChanged,
+  now: givenNow,
+}: ModelsProps) => {
   const now = useNow(givenNow)
   return (
     <div className="models column">
@@ -131,6 +170,7 @@ export const Models = ({ owner, defaults, setDefault, onChanged, now: givenNow }
           at={now.toISOString()}
         />
       ))}
+      <Judges judges={judges} />
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { harbourBenchmark } from './judgeBenchmark.fixture'
 const whole = harbourBenchmark({ files: [`${'a'.repeat(64)}.flac`] })
 const SCORE: BenchScore = {
   by: 'gull',
-  mix: 'sum',
+  mix: 'judge',
   task: 'sound',
   suite: 'right-place',
   set: null,
@@ -113,7 +113,7 @@ describe('the tests of a benchmark', () => {
   })
 
   it('leave out how else a judge was weighed, and one that heard none of it', () => {
-    expect(read({ mix: 'judge' }, { by: 'foghorn', cases: 0 })[0]?.marks.size).toBe(0)
+    expect(read({ mix: 'sum' }, { by: 'foghorn', cases: 0 })[0]?.marks.size).toBe(0)
   })
 })
 

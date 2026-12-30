@@ -18,6 +18,7 @@ import { BrainstormCanvas, BrainstormList } from '../modules/brainstorm/client/B
 import { createBrainstormApi } from '../modules/brainstorm/client/brainstormApi'
 import { useWarmPictures } from '../modules/brainstorm/client/useWarmPictures'
 import { shownViewOf } from '../modules/brainstorm/client/views'
+import { benchmarksRoute } from '../modules/generation/client/benchmarks/route'
 import {
   generationApi,
   loadJobs,
@@ -432,8 +433,8 @@ const modelsRoute = createRoute({
       <>
         <SettingsNav />
         <Models
+          {...modelsRoute.useLoaderData()}
           owner={modelsRoute.useRouteContext().me.role === 'owner'}
-          defaults={modelsRoute.useLoaderData().defaults}
           setDefault={setRoleDefault}
           onChanged={() => router.invalidate()}
         />
@@ -484,6 +485,7 @@ const studioPages = studioRoute.addChildren([
   jobsRoute,
   machinesRoute,
   modelsRoute,
+  benchmarksRoute,
   storeRoute,
   appRoute,
 ])

@@ -48,6 +48,7 @@ const judge = (model: string, label: string, more: Partial<BenchedJudge> = {}): 
   timings: [{ task: 'sound', takes: 24, seconds: 9 }],
   note: null,
   tasks: ['sound', 'music'],
+  weighedBy: { sound: 'judge', music: 'judge' },
   ...more,
 })
 
@@ -61,11 +62,13 @@ const HEARD: readonly {
     judge: judge('harbour-ear', 'Harbour Ear', {
       state: 'default',
       memoryGib: { peak: 2, free: 4 },
+      loadSeconds: 13,
       timings: [
         { task: 'sound', takes: 24, seconds: 3 },
         { task: 'music', takes: 20, seconds: 26 },
       ],
       note: 'It writes no notes.',
+      weighedBy: { sound: 'sum', music: 'sum of songs' },
     }),
     right: { webber: 0.57, 'right-place': 0.8, 'planted-faults': 0.82, 'wrong-words': 0.92 },
   },
@@ -224,13 +227,11 @@ export const harbourBenchmark = ({
         role: 'judge_sound',
         model: 'harbour-ear',
         why: 'No other judge does clearly better at any test, and it asks the least of a machine.',
-        sure: 'On what the owner likes, no judge does better than a coin.',
       },
       {
         role: 'judge_music',
         model: 'harbour-ear',
-        why: 'It finds spoiled songs as well as the others do.',
-        sure: 'His own songs are too few to say.',
+        why: 'No other judge does clearly better at any test, and it asks the least of a machine.',
       },
     ],
     limits: ['A judge says that a sound fits its moment, never that the owner will like it.'],
@@ -251,7 +252,7 @@ export const harbourBenchmark = ({
             const own = Math.ceil(cases * part)
             return [
               scoreOf(task, test, by.model, {
-                mix: task === 'sound' ? 'sum' : 'sum of songs',
+                mix: by.weighedBy[task] ?? 'judge',
                 value,
                 cases: own,
                 unheard: cases - own,

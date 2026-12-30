@@ -17,7 +17,7 @@ export const SettingsNav = () => (
         key={page.to}
         to={page.to}
         className="chip"
-        activeOptions={{ exact: true, includeSearch: false }}
+        activeOptions={{ exact: page.to === '/settings', includeSearch: false }}
         activeProps={{ 'aria-current': 'page' }}
       >
         {page.label}

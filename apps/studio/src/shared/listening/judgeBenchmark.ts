@@ -25,9 +25,13 @@ const benchedJudge = z.object({
   memoryGib: z.object({ peak: z.number(), free: z.number().nullish() }).nullable(),
   /** `default` for a role, `heard` in full, on a `sample`, still `waiting`, or `dropped` before it was run. */
   state: z.enum(['default', 'heard', 'sample', 'waiting', 'dropped']),
+  /** From nothing to its first take. */
+  loadSeconds: z.number().nullish(),
   timings: z.array(z.object({ task: subject, takes: z.number(), seconds: z.number() })),
   note: z.string().nullable(),
   tasks: z.array(subject),
+  /** The mix its number and its cases are told by, for each task: the one that suits it best. */
+  weighedBy: z.partialRecord(subject, z.string()),
 })
 export type BenchedJudge = z.infer<typeof benchedJudge>
 
@@ -120,8 +124,8 @@ const numbers = z.object({
     z.object({
       role: z.enum(['judge_sound', 'judge_music']),
       model: z.string(),
+      /** One sentence. */
       why: z.string(),
-      sure: z.string(),
     }),
   ),
   limits: z.array(z.string()),
