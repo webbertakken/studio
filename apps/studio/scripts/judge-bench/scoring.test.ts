@@ -23,7 +23,12 @@ const heard = (id: string, dry: number, likeness: number, enjoyment: number): Wh
 })
 
 const takes = ['a', 'b', 'c'].map((take) => ({ take, file: take, seconds: 1, sha256: take }))
-const said = (take: WholeTake): Said => ({ take, silence, asked: { questions: [...questions] } })
+const said = (take: WholeTake): Said => ({
+  take,
+  silence,
+  asked: { questions: [...questions] },
+  centroid: 1_000,
+})
 
 describe('scoring', () => {
   it('weighs as the studio weighs', () => {

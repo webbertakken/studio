@@ -3,8 +3,8 @@
  * cases of a private folder, keeps every raw answer there, and measures how often each was right.
  *
  *   yarn judge-bench ask --folder <bench> --worker <the worker's config folder> --judge <model> --task sound|music
- *                        [--minutes 9] [--part aside|told|all] [--variant plain] [--most <takes>]
- *   yarn judge-bench score --folder <bench> [--part told]
+ *                        [--minutes 9] [--part aside|told|all] [--suite webber] [--variant plain] [--most <takes>]
+ *   yarn judge-bench score --folder <bench> [--part told] [--suite webber]
  *
  * `ask` starts no request it may not end within its minutes, and goes on where it stopped: a take that was heard is
  * never heard again. It ends with 0 when nothing is left to hear, with 10 when there is.
@@ -33,6 +33,7 @@ const { positionals, values } = parseArgs({
     minutes: { type: 'string', default: '9' },
     part: { type: 'string', default: 'all' },
     variant: { type: 'string', default: 'plain' },
+    suite: { type: 'string' },
     most: { type: 'string' },
   },
 })
@@ -44,7 +45,8 @@ const given = (name: 'folder' | 'worker' | 'judge' | 'task'): string => {
 }
 
 const inPart = (part: string) => (one: BenchCase) =>
-  part === 'all' || (part === 'aside') === isAside(one)
+  (values.suite === undefined || one.suite === values.suite) &&
+  (part === 'all' || (part === 'aside') === isAside(one))
 
 const variantOf = (name: string): Variant => {
   const variant = VARIANTS.find((one) => one === name)

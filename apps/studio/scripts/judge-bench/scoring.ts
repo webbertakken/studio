@@ -11,6 +11,8 @@ export type Said = {
   readonly take: WholeTake
   readonly silence: WholeResult['silence']
   readonly asked: Pick<Asked, 'questions'>
+  /** The centre of its spectrum in hertz, as the matter's maker measured it. */
+  readonly centroid: number
 }
 
 /** What a score is made of. `likeness` and `enjoyment` count by their place in the case, as the studio counts them. */
@@ -22,7 +24,7 @@ const PARTS = [
   'enjoyment',
   'production',
   'seconds',
-  'loudness',
+  'dullness',
 ] as const
 export type Part = (typeof PARTS)[number]
 const BY_PLACE: ReadonlySet<Part> = new Set(['likeness', 'enjoyment'])
@@ -35,7 +37,7 @@ export const MIXES = {
   production: { production: 1 },
   enjoyment: { enjoyment: 1 },
   length: { seconds: 1 },
-  loudness: { loudness: 1 },
+  dullness: { dullness: 1 },
   even: { fit: 0.6, weakest: 0.25, likeness: 0.1, enjoyment: 0.05 },
   'judge+likeness': { fit: 0.5, weakest: 0.2, likeness: 0.3 },
 } as const satisfies Readonly<Record<string, Mix>>
@@ -50,7 +52,12 @@ const placesOf = (values: readonly number[]): readonly number[] =>
   )
 
 /** The parts of one take's score. A take whose questions all fell away tells nothing: it stands in the middle. */
-export const partsOf = ({ take, silence, asked }: Said): Readonly<Record<Part, number>> => {
+export const partsOf = ({
+  take,
+  silence,
+  asked,
+  centroid,
+}: Said): Readonly<Record<Part, number>> => {
   const [weighed] = Weighing.weigh(
     { silence, takes: [take] },
     { questions: asked.questions, weights: JudgeWeights.even },
@@ -62,7 +69,7 @@ export const partsOf = ({ take, silence, asked }: Said): Readonly<Record<Part, n
     enjoyment: take.enjoyment,
     production: take.production,
     seconds: take.measured.seconds,
-    loudness: take.measured.loudness,
+    dullness: -centroid,
   }
 }
 

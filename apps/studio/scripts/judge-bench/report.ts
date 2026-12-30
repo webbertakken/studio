@@ -30,17 +30,18 @@ export const heardBy = (folder: string, judge: Pick<Judge, 'model' | 'revision'>
 
 /** The parts of each take of a case, or null while one was not heard. A take the judge could not read has failed it. */
 export const partsOfCase = (
-  { asked }: Pick<Matter, 'asked'>,
+  { asked, centroids }: Pick<Matter, 'asked' | 'centroids'>,
   heard: Heard,
   one: BenchCase,
   variant: Variant = 'plain',
 ) => {
-  const parts = one.takes.flatMap(({ sha256, brief }) => {
+  const parts = one.takes.flatMap(({ sha256, brief, file }) => {
     const key = briefKey(one.task, brief ?? one.brief)
     const answer = heard.get(unitId({ key, sha256, variant }))
     const questions = asked.get(key)
     if (answer === undefined || questions === undefined || 'failed' in answer.said) return []
-    return [partsOf({ take: answer.said, silence: answer.silence, asked: questions })]
+    const centroid = centroids.get(file) ?? 0
+    return [partsOf({ take: answer.said, silence: answer.silence, asked: questions, centroid })]
   })
   return parts.length === one.takes.length ? parts : null
 }
