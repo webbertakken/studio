@@ -79,7 +79,7 @@ const judge = z.strictObject({
 export type Judge = z.infer<typeof judge>
 
 const baselines = z.object({
-  files: z.array(z.object({ key: z.string(), value: z.object({ centroid: z.number() }) })),
+  files: z.record(z.string(), z.object({ centroid: z.number() })),
 })
 
 const linesOf = <Line>(file: string, line: z.ZodType<Line>): readonly Line[] =>
@@ -112,7 +112,7 @@ export const readMatter = (folder: string): Matter => {
   )
   return {
     cases: linesOf(join(folder, 'cases.jsonl'), benchCase),
-    centroids: new Map(files.map(({ key, value }) => [key, value.centroid])),
+    centroids: new Map(Object.entries(files).map(([file, { centroid }]) => [file, centroid])),
     asked: new Map(linesOf(join(folder, 'questions.jsonl'), asked).map((one) => [one.key, one])),
     judges: existsSync(judges)
       ? z.array(judge).parse(JSON.parse(readFileSync(judges, 'utf8')))

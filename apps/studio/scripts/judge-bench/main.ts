@@ -5,6 +5,7 @@
  *   yarn judge-bench ask --folder <bench> --worker <the worker's config folder> --judge <model> --task sound|music
  *                        [--minutes 9] [--part aside|told|all] [--suite webber] [--variant plain] [--most <takes>]
  *   yarn judge-bench score --folder <bench> [--part told] [--suite webber]
+ *   yarn judge-bench results --folder <bench>
  *
  * `ask` starts no request it may not end within its minutes, and goes on where it stopped: a take that was heard is
  * never heard again. It ends with 0 when nothing is left to hear, with 10 when there is.
@@ -15,6 +16,7 @@ import { hearingsOf, unitsOf, type Unit, type Variant, VARIANTS } from './hearin
 import { log } from './log.ts'
 import { type BenchCase, isAside, type Matter, readMatter } from './matter.ts'
 import { report } from './report.ts'
+import { writeResults } from './results.ts'
 import { askWorker } from './worker.ts'
 
 const MORE_TO_HEAR = 10
@@ -98,6 +100,11 @@ switch (positionals[0]) {
   case 'score':
     report(folder, { ...matter, cases: matter.cases.filter(inPart(values.part)) })
     break
+  case 'results': {
+    const { scores, cases } = writeResults(folder)
+    log(`results.json: ${scores.length} scores of ${cases.length} cases`)
+    break
+  }
   default:
-    throw new Error('say ask or score')
+    throw new Error('say ask, score or results')
 }
