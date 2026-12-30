@@ -8,6 +8,7 @@ import {
   castingLines,
   wholeCasting,
 } from '../../../../shared/casting/castingApi'
+import { type AskedMoreHeard, begunHearing, moreHeard } from '../../../../shared/casting/moreHeard'
 import {
   changedWords,
   type RefusedFor,
@@ -43,6 +44,14 @@ export const castingCalls = (game: string) => {
       commandApi(refusalOf(moment, file), { method: 'PUT', ...jsonBody({ why }) }),
     forgive: (moment: string, file: string) =>
       commandApi(refusalOf(moment, file), { method: 'DELETE' }),
+    /** Has the ten that were made from a sound heard; its id is null without a judge. */
+    hearMore: (moment: string, sounds: AskedMoreHeard['sounds']) =>
+      callApi(`${at}/sounds/${moment}/hearings`, begunHearing, {
+        ...POST,
+        ...jsonBody({ sounds }),
+      }),
+    moreHeard: (moment: string, id: string) =>
+      callApi(`${at}/sounds/${moment}/hearings/${encodeURIComponent(id)}`, moreHeard),
     words: (moment: string, from: SoundIdea, asked: string) =>
       callApi(`${at}/sounds/${moment}/words`, changedWords, {
         ...POST,

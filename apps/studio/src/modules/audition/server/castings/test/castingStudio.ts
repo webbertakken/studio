@@ -172,6 +172,7 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
 
   const cast = (id: string, body: object = { moments: ['boat.docks'] }) =>
     answer<BegunCastings>(`/games/${id}/castings`, { method: 'POST', body: JSON.stringify(body) })
+  const lines = (id: string) => answer<unknown>(`/games/${id}/castings`)
   const whole = (id: string, casting: string) =>
     answer<WholeCasting>(`/games/${id}/castings/${casting}`)
   const progress = (id: string, casting: string) =>
@@ -337,6 +338,7 @@ export const castingStudio = async (overrides: Parameters<typeof startStudioWork
     musicGame,
     answer,
     cast,
+    lines,
     whole,
     progress,
     stop,

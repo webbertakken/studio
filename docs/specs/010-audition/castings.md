@@ -139,9 +139,7 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 
 ## What it learns
 
-- Every pick, refusal and rescue is kept as a comparison between takes that were shown together.
-- From 15 comparisons over three moments on, a small preference on the takes' prints adds to the order. It weighs at most
-  half as much as fit until 60, and nothing before 15. The page says when it takes part.
+- A person's own picks do not change the order: on the benchmark a preference learned from them did not help for sounds.
 - The studio counts how often he picked what the judge put high, and shows it beside the benchmark.
 
 ## The API and the command

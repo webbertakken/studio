@@ -1,4 +1,5 @@
 import { type CastingLine, CastingWords as Work } from '../../../../shared/casting/castingApi'
+import { CASTING_PLANS } from '../../../../shared/casting/castingPlan'
 import { CastingVerdict } from '../../../../shared/casting/castingVerdict'
 import { CastingWork } from '../../../../shared/casting/castingWork'
 
@@ -25,19 +26,28 @@ const count = (many: number, one: string): string => `${many} ${one}${many === 1
 /** About how long a whole casting takes that has not begun, in seconds. */
 const SECONDS_WHOLE =
   Work.secondsLeft({
+    subject: 'sound',
     state: 'writing',
     work: CastingWork.none,
     result: CastingVerdict.none,
     why: null,
   }) ?? 0
 
+const { ideas: IDEAS, tries: TRIES, goOnEach, seconds: SECONDS } = CASTING_PLANS.sound
+const FIRST_PASS = IDEAS * (TRIES[0] ?? 0)
 /** The sounds of its first and its second pass; most castings have no third. */
-const SOUNDS = 48 + 24
+const SOUNDS = FIRST_PASS + 2 * goOnEach * (TRIES[1] ?? 0)
 
-/** What casting so many moments costs: one after the other, as one machine makes them. */
-const costOf = (moments: number): { readonly sounds: number; readonly takes: string } => ({
-  sounds: moments * SOUNDS,
-  takes: about(moments * SECONDS_WHOLE),
+/**
+ * What casting so many moments costs: one after the other, as one machine makes them. Without a judge a casting ends
+ * after its first pass, as nobody says what to make of it.
+ */
+const costOf = (
+  moments: number,
+  hasJudge = true,
+): { readonly sounds: number; readonly takes: string } => ({
+  sounds: moments * (hasJudge ? SOUNDS : FIRST_PASS),
+  takes: about(moments * (hasJudge ? SECONDS_WHOLE : SECONDS.writing + FIRST_PASS * SECONDS.take)),
 })
 
 const isOver = ({ state }: Pick<CastingLine, 'state'>): boolean =>
@@ -83,7 +93,18 @@ const outcomeOf = (line: CastingLine): Outcome | null => {
   return null
 }
 
+/** What a screen reader is told as it changes: where a casting stands, never each sound that is made. */
+const newsOf = (line: CastingLine | null, before: number): string => {
+  if (line === null)
+    return before === 0 ? 'nothing to hear yet' : `${count(before, 'sound')} to hear`
+  const found =
+    line.shortlist.length === 0 ? '' : `, ${count(line.shortlist.length, 'sound')} to hear`
+  if (!isOver(line)) return `${line.waits ?? 'being cast'}${found}`
+  return `${outcomeOf(line)?.title ?? 'cast'}${found}`
+}
+
 export const CastingWords = {
+  newsOf,
   secondsWhole: SECONDS_WHOLE,
   about,
   count,

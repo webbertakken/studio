@@ -100,8 +100,9 @@ One moment stands on the screen: what happens on the left, what is said of a sou
 - Each moment of the strip says by a shape and in words where it stands: it **waits for you**, it is **being cast**, it
   is **done**, or it has nothing to hear yet. Above the strip stand the place in the game and how many there are of each.
 - The address names the game, the tab and the moment, so that a link opens what its sender saw.
-- The bar at the foot holds the pool, the pitch, length and loudness of the sound in hand, and what can be done now, each
-  with its key.
+- The bar at the foot holds at rest what is in the game, "Play all", "Keep" and "Skip". With a sound in hand come its pitch,
+  length and loudness, back, on, and today's sound; "Undo" comes once there is something to undo. Each keeps its room, so
+  that nothing jumps, and every key works whether or not its button is seen.
 - On a phone the picture stands above the ten, five in a row, the notes under them, and the bar holds the wish and what
   the thumb needs: play all, keep, next.
 
@@ -133,6 +134,8 @@ One moment stands on the screen: what happens on the left, what is said of a sou
   and how long it takes. It never casts by itself.
 - One press above the strip casts every open moment that has no ten yet, with the count and the time on it. While more
   than one is cast, one press stops them all.
+- Without a judge for sounds the page says so before a press: a casting then ends after its first pass, and shows ten that
+  nobody judged. Casting all open moments is not offered, with the reason in its place.
 - A casting that runs says what it does, how long still, and that it goes on without the page. The first ones that are
   good enough stand there at once. "Stop" keeps what was found.
 - When it waits, the page says for what: a machine, its turn, or the words of the next day.
@@ -176,6 +179,8 @@ One moment stands on the screen: what happens on the left, what is said of a sou
   - On a desk the ways to more are one key away however far down a person scrolls.
   - A name says the last step, never the whole way there: "Knot on wood, higher", "Knot on wood, try 12".
   - A row's sounds are fetched when it comes near the screen, and only a pad that changed is drawn anew.
+- A judge hears the ten once they stand, each as it is bent. A sound that was heard here then says whether it fits the
+  moment, and what it misses. Without a judge the row stays as it is.
 - What a machine makes is cut to where it is heard and set to the loudness of the others. A silent, static, clipped, late
   or cut sound is made anew, twice at most.
 - A row that is being made says what it waits for, goes on without the page, and stands there when the same browser opens

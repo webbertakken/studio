@@ -37,6 +37,7 @@ export const listedOf = (rank: number, change: Partial<Listed> = {}): Listed => 
 export const castingLineOf = (change: Partial<CastingLine> = {}): CastingLine => ({
   id: 'casting',
   moment: 'boat.docks',
+  subject: 'sound',
   state: 'done',
   says: '10 sounds of 24 that were good enough',
   waits: null,
@@ -45,6 +46,7 @@ export const castingLineOf = (change: Partial<CastingLine> = {}): CastingLine =>
   secondsLeft: null,
   made: 72,
   good: 24,
+  inFront: 10,
   shortlist: Array.from({ length: 10 }, (_, index) => listedOf(index + 1)),
   suggests: ['Less water at the end'],
   startedAt: '2026-12-30T01:00:00.000Z',
