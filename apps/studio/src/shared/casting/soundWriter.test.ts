@@ -85,7 +85,7 @@ describe('the questions of a casting', () => {
   })
 
   it.each([
-    ['came twice', 'YES: IS IT DRY 2?'],
+    ['came twice', 'YES: IS IT DRY 3?'],
     ['asks nothing', 'YES: It is dry.'],
   ])('read without one that %s, while six are left', (_, line) => {
     const asked = read(answer(...listen.slice(2), line, ...never, wanted))

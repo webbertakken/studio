@@ -24,8 +24,9 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   often, how long, what plays with it, and the hint. For music also the place's `theme` and `setting`, how long a player
   hears it on end, and which place's music it follows.
 - The wishes stand after it, the newest last, the game's before the moment's. A wish wins over the sheet.
-- What is in the pool is named as what he has kept, by names that say nothing of a sound, what he refused with a reason as "he does not like". Of songs, what is in is
-  named as what plays there already: the next ones belong with them and repeat none of them.
+- What is in the pool is named as what he has kept, by names that say nothing of a sound; what he refused with a reason as
+  "he does not like". Of songs, what is in is named as what plays there already: the next ones belong with them and repeat
+  none of them.
 - The brief of a casting is kept as it was, so that a shortlist can say what it was made for.
 
 ## Sounds: from a brief to ten
