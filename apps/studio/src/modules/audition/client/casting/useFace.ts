@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HAND_PLACES } from '../keys'
 import { type AskedWay, FIRST_WAY } from '../MoreSounds'
 import type { SoundMaker } from '../soundMaker'
@@ -64,7 +64,7 @@ export const useFace = (world: World) => {
       left: () => {
         if (factsOf({ desk, casting }).line === null) return
         toggle('left')
-        void lookWhole()
+        setMissing(false)
       },
       game: (words: string) => setOpened({ panel: 'game', words, moment: desk.get().moment }),
       wish: () => {
@@ -99,6 +99,13 @@ export const useFace = (world: World) => {
   const isOfHand = opened?.panel === 'more' || opened?.panel === 'words'
   const isGone = opened?.moment !== moment || (isOfHand && (hand === null || hand.kind === 'today'))
   const hasThirty = thirtyAt === moment
+  // A casting that goes on while its takes are read has more to show after each of its steps.
+  const isLeftOpen = !isGone && opened?.panel === 'left'
+  const step = facts.line?.state
+  useEffect(() => {
+    if (isLeftOpen && step !== undefined)
+      void actions.lookWhole().then((isThere) => setMissing(!isThere))
+  }, [isLeftOpen, step, actions])
   const { asking, isCut } = casting.get()
 
   return {
