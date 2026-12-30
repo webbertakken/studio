@@ -14,8 +14,8 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 - A **result** is what lies at a stop: the files, who made it (a session, a model, a program, a person), when, why, the other
   takes with the reason they fell, and the versions of the results that it was made from.
 - A person's **word** is a choice or a wish:
-  - A **choice** is a take that lies there, or a file of their own. It is the result, marked as theirs, and no machine writes
-    over it until they take it back.
+  - A **choice** is a take that lies there. It is the result, marked as theirs, and no machine writes over it until they
+    take it back.
   - A **wish** is words: what should differ, or none of these. The words are kept as said. What the machine makes for them
     stays the machine's, which may better it.
 
@@ -31,8 +31,10 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 
 - The studio keeps the word and what the game tells; the game works out what follows, as it alone knows its ways.
 - A word is **said**, then **taken** by the game's keeper for a while at a time, then it **plays**, or is **refused** with the
-  reason. One that nobody holds any more is taken again, so a keeper that died loses nothing.
-- The oldest is taken first, and while a choice is carried out its item has no other word. A wish may take hours, and holds
+  reason. Taking it gives a lease, which holds and ends it. One whose time ran out is nobody's: the page says so, another
+  takes it, and the lease before it does nothing any more (`410`).
+- The oldest is taken first, and while a choice is carried out its item has no other word, not even
+  one that replaced it, until its keeper has heard so. A wish may take hours, and holds
   up nothing. A new choice at a place stands in the stead of an open one there.
 - A word may be taken back until it plays. Whoever holds it hears so (`410`) when they next speak of it, and stops.
 - It ends when the game says that the result plays, not when an agent took it.
@@ -54,17 +56,18 @@ What a game's keeper holds itself to:
 
 ## How far a word reaches
 
-- A word holds for its item. The wider form is offered beside it, in the person's own words: this kind, this line, the game.
-- A wide word looks forward. What stands already is a second choice, with its number.
-- The person sees the rule as it was written down, and which items were made under it.
+- A word holds for its item. The wider form is offered beside it, in the person's own words: every item of its line from now
+  on.
+- A wide word looks forward: the game's own rules take it up, and what stands already is left as it is.
 - The narrow word wins from the wide one.
 
 ## Who may see and steer
 
 - The owner gives access, to a person: one game, or all games of a house, those that come later too. Nobody has it by default.
 - What is given is to **look**, or to **look and steer**. Of two grants the one that gives more holds.
-- A game may tell what its cue sheet is called. Who may look at the game may then listen to it in
-  [Audition](../010-audition/audition.md), and who may steer it may choose there: access is given in one place.
+- A game may tell what its cue sheet is called, and the owner in person ties the sheet to the game's house. From then on who
+  may look at the game may listen to it in [Audition](../010-audition/audition.md), and who may steer it may choose there:
+  access is given in one place. A key alone opens no sheet.
 - An agent may do what its person may, and never gives access. The studio keeps whether the person or their agent spoke.
 - Taking access back holds at once, for the person's agents too.
 - No access, no such game and a wrong id give the same answer: `404`. Counts and sentences about work leave the game out.
@@ -77,7 +80,7 @@ What a game's keeper holds itself to:
 - A sound is **taken by the game** when the game pulled after it was settled. Until then the row ends before that stop, so that
   a choice that never reached the game is seen.
 - A press leads to that moment in Audition: a sound is chosen by ear, among its takes.
-- A sheet that no game names is a game by itself.
+- A sheet that is not tied to a house whose game names it is a game by itself.
 
 ## The game's half
 
@@ -95,17 +98,18 @@ What a game's keeper holds itself to:
 
 All under `/api/v1/games`.
 
-| Route                                                                    | Who                 | What                                                        |
-| ------------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------- |
-| `PUT /tell/games`                                                        | a house's key       | its games and lines                                         |
-| `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key       | which pictures are missing; one picture                     |
-| `PUT /tell/:game/items`                                                  | a house's key       | up to 50 items of a line, and which are gone                |
-| `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key       | take, hold and end a word                                   |
-| `GET /`                                                                  | who may look        | every game that is open to them, two items a line (default) |
-| `GET /:game`, `GET /:game/items`                                         | who may look        | one game, twelve items at a time (default)                  |
-| `GET /:game/files/:file`                                                 | who may look        | a picture                                                   |
-| `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer       | say a word, take it back                                    |
-| `GET` and `POST /houses`, `POST /houses/:house/key`                      | the owner in person | houses and their keys                                       |
-| `PUT` and `DELETE /houses/:house/people/:member`                         | the owner in person | access to one game, or to all of the house                  |
+| Route                                                                    | Who                 | What                                                                       |
+| ------------------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------------- |
+| `PUT /tell/games`                                                        | a house's key       | its games and lines                                                        |
+| `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key       | which pictures are missing; one picture                                    |
+| `PUT /tell/:game/items`                                                  | a house's key       | up to 50 items of a line, and which are gone                               |
+| `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key       | take, hold and end a word                                                  |
+| `GET /`                                                                  | who may look        | every game that is open to them, two items a line (default)                |
+| `GET /:game?pages=`                                                      | who may look        | one game, twelve items of a line for each page, 20 pages at most (default) |
+| `GET /:game/files/:file`                                                 | who may look        | a picture                                                                  |
+| `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer       | say a word, take it back                                                   |
+| `GET` and `POST /houses`, `POST /houses/:house/key`                      | the owner in person | houses and their keys                                                      |
+| `PUT` and `DELETE /houses/:house/people/:member`                         | the owner in person | access to one game, or to all of the house                                 |
+| `PUT` and `DELETE /houses/:house/sheets/:sheet`                          | the owner in person | the cue sheet that is of this house's games                                |
 
 - A game stands in an address by a random id. Its name stands in answers to those who may see it, and nowhere else.

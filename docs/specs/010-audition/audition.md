@@ -74,7 +74,8 @@ it, neither a sheet, a line, a prompt nor a picture.
 
 - The owner may open every game. Anybody else needs access, per game and per person, given by the owner. Nobody has it
   by default, and a connected app never has.
-- Who was given a game under [Games](../011-games/games.md) may open its sheet here as well: who looks there listens here,
+- Who was given a game under [Games](../011-games/games.md) may open its sheet here as well, once the owner tied the sheet to
+  that game's house: who looks there listens here,
   who steers there chooses here. Of two grants the wider one holds.
 - A person `listens` or `chooses`. An agent may do what its person may, but only a person gives access or makes a key.
 - No access, no such game and a wrong id give the same answer: `404`, in the same words.
