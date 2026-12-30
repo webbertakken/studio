@@ -245,7 +245,11 @@ export const hearTakes = async (world: CastingWorld, casting: Casting): Promise<
       queued: [hearing.job],
     }
   const answer = row.status === 'done' ? Hearings.answerOf(row) : null
-  if (answer?.ok === true) return judge(world, casting, answer.value.result)
+  if (answer?.ok === true)
+    return {
+      ...(await judge(world, casting, answer.value.result)),
+      takenOver: [hearing.job],
+    }
   const failures = hearing.failures + (answer === null ? row.attempts : 1)
   const isOver = answer !== null || row.status === 'failed'
   const why = answer?.violation ?? row.lastError ?? 'the machine gave no reason'

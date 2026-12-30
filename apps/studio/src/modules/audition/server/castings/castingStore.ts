@@ -386,6 +386,20 @@ const cancelJobs = async (db: Database, ids: readonly string[], why: string, now
     )
 }
 
+/** Clears jobs that are done and whose results stand with their casting: the queue's pages read every job there is. */
+const clearJobs = async (db: Database, ids: readonly string[]): Promise<void> => {
+  if (ids.length === 0) return
+  await db
+    .delete(graphicsJobs)
+    .where(
+      and(
+        eq(graphicsJobs.gameId, AUDITION_FOLDER),
+        inArray(graphicsJobs.id, [...ids]),
+        eq(graphicsJobs.status, 'done'),
+      ),
+    )
+}
+
 /** How the jobs that are out stand in the queue. */
 const jobs = async (db: Database, ids: readonly string[]) =>
   ids.length === 0
@@ -417,5 +431,6 @@ export const CastingStore = {
   running,
   follow,
   cancelJobs,
+  clearJobs,
   jobs,
 } as const

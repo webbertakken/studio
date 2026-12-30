@@ -153,6 +153,7 @@ export const makeTakes = async (world: CastingWorld, casting: Casting): Promise<
         : { id: one.id, why: one.why },
     ),
     isMore: isMade || out.some(isDone),
+    takenOver: done.map(jobOf),
     cancel: lost.filter((take) => rows.get(jobOf(take))?.status === 'queued').map(jobOf),
     queue: async () => order(world, { ...casting, work: next }, [...forgotten, ...ordered]),
     queued: [...forgotten, ...ordered].map(jobOf),

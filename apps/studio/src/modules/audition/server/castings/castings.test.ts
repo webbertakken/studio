@@ -35,7 +35,7 @@ beforeEach(async () => {
 })
 
 describe('a casting from the first question to the ten', () => {
-  it('needs no page: it asks, makes, hears, writes anew and ends with ten', async () => {
+  it('needs no page: it asks, makes, hears, writes anew, ends with ten and clears its jobs', async () => {
     const id = await begin()
     const most = await harbour.workOff()
 
@@ -60,6 +60,9 @@ describe('a casting from the first question to the ten', () => {
       true,
     )
     expect(most).toBe(6)
+    expect(await ids('done')).toEqual([])
+    const raw = await harbour.studio.env.STUDIO_ASSETS.list({ prefix: 'audition/sound/' })
+    expect(raw.objects).toEqual([])
 
     const { takes } = await harbour.answer<OpenGame>(`/games/${game.id}`)
     const files = casting.shortlist.map((one) => one.file)

@@ -85,6 +85,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
 - A look reads one row of the casting, and a step a few. Its takes have a table of their own (`auditionCastingTake`);
   those on the shortlist are copied to where the page of the game reads takes, and taken away again when they leave it
   and nobody chose them.
+- A job that is done leaves the queue's table, and its raw file the storage, once the casting has taken it over: the
+  Library and the queue read no more for all the castings there were. What failed stays, with its reason.
 - One casting a moment runs at a time. A new one replaces a running one after a question.
 
 ## Steering

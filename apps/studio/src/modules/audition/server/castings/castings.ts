@@ -1,7 +1,14 @@
 import type { StudioEnv } from '../../../../server/env'
+import {
+  buildLatestKey,
+  buildMetaKey,
+  buildVersionedKey,
+} from '../../../../server/storage/assetPath'
+import { AUDITION_FOLDER } from '../../../../shared/audition/auditionApi'
 import { CastingWork } from '../../../../shared/casting/castingWork'
 import { messageOf, MINUTE_MS } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
+import { SOUND_EXTENSION } from '../../../../shared/types/sound'
 import { CastingJobs } from './castingJobs'
 import { type Casting, CastingStore } from './castingStore'
 import { type CastingWorld, castingWorldOf } from './castingWorld'
@@ -36,6 +43,19 @@ const moveOf = (world: CastingWorld, casting: Casting): Promise<Move> => {
   }
 }
 
+/** The rows of jobs that were taken over, and the files they came with: a casting keeps its own of both. */
+const clear = async ({ db, env }: CastingWorld, jobs: readonly string[]): Promise<void> => {
+  if (jobs.length === 0) return
+  await CastingStore.clearJobs(db, jobs)
+  await env.STUDIO_ASSETS.delete(
+    jobs.flatMap((job) => [
+      buildLatestKey(AUDITION_FOLDER, 'sound', job, SOUND_EXTENSION),
+      buildVersionedKey(AUDITION_FOLDER, 'sound', job, 1, SOUND_EXTENSION),
+      buildMetaKey(AUDITION_FOLDER, 'sound', job),
+    ]),
+  )
+}
+
 /** One turn: whether there is more to do at once. */
 const turn = async (world: CastingWorld, id: string): Promise<boolean> => {
   const { db, now } = world
@@ -49,6 +69,7 @@ const turn = async (world: CastingWorld, id: string): Promise<boolean> => {
   if (!(await CastingStore.keep(db, casting, move, now))) return false
   await CastingStore.cancelJobs(db, move.cancel ?? [], 'given up by its casting', now)
   await move.queue?.()
+  await clear(world, move.takenOver ?? [])
   if (move.state !== casting.state)
     telemetry.trace('audition', 'a casting went on', {
       casting: id,
