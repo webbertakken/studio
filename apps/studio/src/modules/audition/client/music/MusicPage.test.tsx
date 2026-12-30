@@ -1,132 +1,21 @@
 // Rules: audition.md, Music: a song is heard with a press and from any second, its maker is named where it plays, the
 // choice is saved, and who may only listen changes nothing.
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ChosenMusic, OpenGame, Song, Standing } from '../../../../shared/audition/auditionApi'
-import { docks, harbour, readSheet, storm } from '../../../../shared/audition/harbourLights.fixture'
-import type { AuditionClient } from '../auditionClient'
-import { MusicPage } from './MusicPage'
-import type { SongVoice } from './songDeck'
+import { fireEvent, screen, within } from '@testing-library/react'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  bar,
+  deafen,
+  ferry,
+  notes,
+  notice,
+  openMusic as open,
+  row,
+  rows,
+  tide,
+} from './musicPage.fixture'
 
-const songOf = (title: string, change: Partial<Song> = {}): Song => ({
-  file: `${title.toLowerCase().replaceAll(' ', '-')}.mp3`,
-  title,
-  about: '96 beats a minute',
-  prompt: `${title}, for a quiet night`,
-  model: 'ace-music-v1-flash',
-  seed: 1,
-  seconds: 164,
-  level: -20,
-  shape: [10, 60, 100, 30],
-  ...change,
-})
-const [tide, ferry, squall] = [
-  songOf('Low Tide'),
-  songOf('The Last Ferry'),
-  songOf('Black Water', { about: null, model: 'an-old-organ', shape: [50, 50, 50, 50] }),
-]
-const quiet = { ...harbour, id: 'quiet', name: 'The quiet hour' }
-const evening = {
-  id: 'evening',
-  name: 'An evening',
-  seconds: 40,
-  film: 'scenes/evening.mp4',
-  hits: [
-    { at: 0, moment: 'harbour' },
-    { at: 3, moment: 'boat.docks' },
-  ],
-}
-
-type Asked = {
-  readonly may?: Standing
-  readonly moment?: string
-  readonly music?: Record<string, ChosenMusic>
-}
-
-const open = ({ may = 'chooses', moment = 'harbour', music = {} }: Asked = {}) => {
-  const game: OpenGame = {
-    game: { id: 'g', name: 'Harbour Lights', may, pushedAt: '2026-12-25T03:00:00.000Z' },
-    sheet: readSheet({ moments: [docks, harbour, quiet, storm], scenes: [evening] }),
-    files: { 'scenes/evening.mp4': 'f.mp4' },
-    takes: {},
-    sounds: {},
-    scripts: {},
-    recordings: [],
-    songs: { harbour: [tide, ferry], storm: [squall] },
-    music,
-  }
-  const voiceOf = () => {
-    let at = 0
-    return {
-      cue: vi.fn(async (song: Parameters<SongVoice['cue']>[0]) => {
-        at = song.at
-        return true
-      }),
-      play: vi.fn(async () => true),
-      hold: vi.fn(),
-      second: () => at,
-      hasEnded: () => false,
-      fade: vi.fn(),
-    }
-  }
-  const pair = [voiceOf(), voiceOf()] as const
-  const chooseMusic = vi.fn(async () => ({ ok: true as const, value: { revision: 1 } }))
-  const onMoment = vi.fn()
-  const onRound = vi.fn()
-  const onTab = vi.fn()
-  const { unmount } = render(
-    <MusicPage
-      game={game}
-      sheet={game.sheet ?? readSheet()}
-      moment={moment}
-      client={
-        {
-          fileUrl: (_: string, name: string) => `/files/${name}`,
-          chooseMusic,
-        } as unknown as AuditionClient
-      }
-      tabs={[
-        { tab: 'sounds', settled: 0, of: 1 },
-        { tab: 'music', settled: 0, of: 3 },
-      ]}
-      onTab={onTab}
-      onMoment={onMoment}
-      onRound={onRound}
-      onGames={vi.fn()}
-      access={null}
-      openVoices={() => ({ pair, wake: vi.fn(), duck: vi.fn() })}
-    />,
-  )
-  return { user: userEvent.setup(), pair, chooseMusic, onMoment, onRound, onTab, unmount }
-}
-
-const rows = () => screen.getAllByRole('listitem').filter((one) => one.matches('.song'))
-const row = (title: string) => {
-  const found = rows().find((one) => within(one).queryByRole('heading', { name: title }))
-  if (found === undefined) throw new Error(`no song ${title}`)
-  return within(found)
-}
-const bar = () => screen.getByRole('region', { name: 'The song in hand' })
-const notice = () => document.querySelector('.aud-notice')?.textContent
-
-/** Ears that are never spoken to: the round's own sounds do not matter here. */
-class DeafContext {
-  currentTime = 0
-  state = 'running'
-  destination = {}
-  createGain = () => ({ gain: { setTargetAtTime: () => undefined }, connect: () => undefined })
-}
-
-beforeAll(() => {
-  HTMLMediaElement.prototype.play = vi.fn(async () => undefined)
-  HTMLMediaElement.prototype.pause = vi.fn()
-  vi.stubGlobal('AudioContext', DeafContext)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(null, { status: 404 })),
-  )
-})
+beforeAll(deafen)
+beforeEach(() => localStorage.clear())
 
 describe('a place with music', () => {
   it('says how long it is heard, and how many songs it would like', () => {
@@ -139,10 +28,9 @@ describe('a place with music', () => {
 
   it('says that no song was made yet, and offers nothing to press', () => {
     open({ moment: 'quiet' })
-    expect(screen.getByText('No song has been made for this place yet.')).toBeTruthy()
-    expect(within(bar()).getByRole<HTMLButtonElement>('button', { name: 'Play' }).disabled).toBe(
-      true,
-    )
+    expect(screen.getByText('No songs here yet')).toBeTruthy()
+    for (const name of ['Play', 'Loudest', 'In 30 s'])
+      expect(within(bar()).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true)
   })
 
   it('says why its songs are heard alone when no round of it was filmed', () => {
@@ -173,8 +61,7 @@ describe('a song', () => {
     expect(row('Low Tide').getByRole('button', { name: 'Hold Low Tide' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Hold the song' })).toBeTruthy()
     await user.keyboard('2')
-    expect(bar().textContent).toContain('The Last Ferry96 beats a minute · 2:44')
-    expect(row('The Last Ferry').getByText('The Last Ferry, for a quiet night')).toBeTruthy()
+    expect(notes().textContent).toContain('The Last Ferry, for a quiet night')
     await user.keyboard(' ')
     expect(screen.getByRole('button', { name: 'Play the song' })).toBeTruthy()
   })
@@ -193,7 +80,7 @@ describe('a song', () => {
   it('is heard from its loudest part and in short by a key, and the next one so as well', async () => {
     const { user, pair } = open()
     await user.keyboard('l')
-    const loudest = row('Low Tide').getByRole('button', { name: 'Loudest part' })
+    const loudest = within(bar()).getByRole('button', { name: 'Loudest' })
     expect(loudest.getAttribute('aria-pressed')).toBe('true')
     expect(pair[0].cue).toHaveBeenLastCalledWith({
       url: '/files/low-tide.mp3',
@@ -207,20 +94,22 @@ describe('a song', () => {
       loops: false,
     })
     await user.keyboard('k')
-    const short = row('The Last Ferry').getByRole('button', { name: 'All of it in 30 seconds' })
+    const short = within(bar()).getByRole('button', { name: 'In 30 s' })
     expect(short.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('offers no loudest part where none stands out', async () => {
-    const { user } = open({ moment: 'storm' })
-    await user.keyboard('1')
-    expect(screen.queryByRole('button', { name: 'Loudest part' })).toBeNull()
+  it('marks its loudest part, unless none stands out', () => {
+    const { unmount } = open()
+    expect(document.querySelectorAll('.wave-loudest')).toHaveLength(2)
+    unmount()
+    open({ moment: 'storm' })
+    expect(document.querySelector('.wave-loudest')).toBeNull()
   })
 
   it('is heard over its loop, and coming from the place before', async () => {
     const { user, pair, unmount } = open()
     await user.keyboard('1')
-    const loop = row('Low Tide').getByRole('button', { name: 'Where the loop closes' })
+    const loop = screen.getByRole('button', { name: 'Where the loop closes' })
     await user.click(loop)
     expect(loop.getAttribute('aria-pressed')).toBe('true')
     expect(pair[0].cue).toHaveBeenLastCalledWith({
@@ -239,12 +128,16 @@ describe('a song', () => {
     })
   })
 
-  it('opens what was asked for by keyboard, and settles nothing with that press', async () => {
+  it('shows its words by a key, and a press on their button settles nothing', async () => {
     const { user, onMoment } = open()
     await user.keyboard('1v')
-    const asked = row('Low Tide').getByText('What was asked for')
-    for (const code of ['Enter', 'Space']) expect(fireEvent.keyDown(asked, { code })).toBe(true)
+    const words = screen.getByRole('button', { name: /^Its words/ })
+    for (const code of ['Enter', 'Space']) expect(fireEvent.keyDown(words, { code })).toBe(true)
     expect(onMoment).not.toHaveBeenCalled()
+    await user.keyboard('n')
+    expect(screen.getByRole('region', { name: 'The words of “Low Tide”' })).toBeTruthy()
+    await user.keyboard('n')
+    expect(notes()).toBeTruthy()
   })
 
   it('is heard under the game, or alone', async () => {
@@ -264,23 +157,21 @@ describe('a song', () => {
 describe('the choice', () => {
   it('is put in, said in its order, and saved', async () => {
     const { user, chooseMusic } = open()
-    await user.click(row('The Last Ferry').getByRole('button', { name: /^Put The Last Ferry in/ }))
+    await user.click(row('The Last Ferry').getByRole('button', { name: 'Keep The Last Ferry' }))
     await user.keyboard('1v')
     const pool = [ferry.file, tide.file]
-    expect(row('Low Tide').getByRole('button', { name: /^Put Low Tide in/ }).textContent).toBe(
-      'In the game2nd',
+    expect(row('Low Tide').getByRole('button', { name: 'Keep Low Tide' }).textContent).toBe(
+      'Kept 2nd',
     )
     expect(chooseMusic).toHaveBeenLastCalledWith('g', 'harbour', { pool, settled: false }, 1)
     await user.keyboard('{Backspace}')
-    expect(row('Low Tide').getByRole('button', { name: /^Put Low Tide in/ }).textContent).toBe(
-      'Put it in',
-    )
+    expect(row('Low Tide').getByRole('button', { name: 'Keep Low Tide' }).textContent).toBe('Keep')
   })
 
   it('settles the place and goes to the next one that has a song', async () => {
     const { user, onMoment } = open()
     await user.keyboard('{Enter}')
-    expect(notice()).toBe('Put a song in first.')
+    expect(notice()).toBe('Keep a song first.')
     await user.keyboard('1{Enter}')
     expect(onMoment).toHaveBeenCalledWith('storm')
     expect(screen.getByText('Settled')).toBeTruthy()
@@ -291,8 +182,8 @@ describe('the choice', () => {
     const { user, chooseMusic } = open({ may: 'listens' })
     await user.keyboard('1v{Enter}')
     expect(chooseMusic).not.toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: /^Put/ })).toBeNull()
-    expect(within(bar()).getAllByRole('button')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /^Keep/ })).toBeNull()
+    expect(within(bar()).getAllByRole('button')).toHaveLength(5)
   })
 })
 

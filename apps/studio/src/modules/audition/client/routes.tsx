@@ -5,6 +5,7 @@ import type { GamePerson, OpenGame } from '../../../shared/audition/auditionApi'
 import type { Moment } from '../../../shared/audition/cueSheet'
 import type { CastingLine } from '../../../shared/casting/castingApi'
 import type { Role } from '../../../shared/roles'
+import type { JudgeSubject } from '../../../shared/types/audioJudge'
 import { loadTeam } from '../../team/client/teamApi'
 import { Access } from './Access'
 import { auditionClient } from './auditionClient'
@@ -22,17 +23,36 @@ const loadGames = async () => {
   return answer.value.items
 }
 
+/** What castings are of on a page; the narrator's lines are never cast. */
+const CAST_ON: Readonly<Partial<Record<Tab, JudgeSubject>>> = { sounds: 'sound', music: 'music' }
+
+/** The castings that a page follows, and whether anybody judges what they make. */
+const loadCastings = async (id: string, page: Tab) => {
+  const subject = CAST_ON[page]
+  if (subject === undefined) return { ok: true as const, lines: [], hasJudge: false }
+  const castings = await auditionClient.castings(id, subject).newest()
+  return castings.ok
+    ? {
+        ok: true as const,
+        lines: castings.value.items,
+        hasJudge: castings.value.judges[subject],
+      }
+    : { ok: false as const, why: castings.error.error }
+}
+
+/** The page that a game opens with when it has nothing for the one that was asked for. */
+const standsFor = (page: Tab, moments: readonly Moment[]): Tab =>
+  page === 'sounds' && !moments.some((one) => one.sound ?? one.narration) ? 'music' : page
+
 const loadGame = async (id: string, page: Tab) => {
   // Asked together, as the page draws both at once.
-  const [answer, castings] = await Promise.all([
-    auditionClient.open(id),
-    page === 'sounds' ? auditionClient.castings(id, 'sound').newest() : null,
-  ])
+  const [answer, asked] = await Promise.all([auditionClient.open(id), loadCastings(id, page)])
   if (!answer.ok) throw answer.status === 404 ? notFound() : new Error(answer.error.error)
-  if (castings?.ok === false) throw new Error(castings.error.error)
   const game = answer.value
-  const lines = castings?.value.items ?? []
-  const hasJudge = castings?.value.judges.sound ?? false
+  const shown = standsFor(page, game.sheet?.moments ?? [])
+  const castings = shown === page ? asked : await loadCastings(id, shown)
+  if (!castings.ok) throw new Error(castings.why)
+  const { lines, hasJudge } = castings
   if (game.game.may !== 'owns') return { game, lines, hasJudge, people: [] }
   const people = await auditionClient.people(id)
   if (!people.ok) throw new Error(people.error.error)
@@ -134,6 +154,8 @@ const GameScreen = ({ game, lines, hasJudge, people, shown: asked }: GameScreenP
         key={id}
         {...shared}
         moment={place.id}
+        castings={lines}
+        hasJudge={hasJudge}
         onMoment={(to) => show({ tab: 'music', moment: to })}
       />
     )

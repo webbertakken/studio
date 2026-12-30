@@ -1,111 +1,155 @@
-import { Check, Pause, Play, Plus, SkipBack, SkipForward, Undo2, X } from 'lucide-react'
+import {
+  ArrowRight,
+  AudioLines,
+  Check,
+  FastForward,
+  Pause,
+  Play,
+  Plus,
+  SkipBack,
+  SkipForward,
+  Undo2,
+  X,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { Song } from '../../../../shared/audition/auditionApi'
 import { handsFree } from '../handsFree'
 import type { Command } from '../keys'
-import { MusicWords } from './musicWords'
+import { MomentWords } from '../momentWords'
+import type { MusicDesk } from './musicDesk'
 
-/** The bar at the foot of the songs: the one in hand, and what can be done now, each with its key. */
+/** The bar at the foot: the songs the game plays, and what can be done with the song in hand, each with its key. */
 
-type Props = {
-  readonly song: Song | null
-  readonly isPlaying: boolean
-  readonly isIn: boolean
-  readonly mayChoose: boolean
-  /** Whether the place holds a song. */
-  readonly hasSongs: boolean
-  readonly canUndo: boolean
-  readonly onCommand: (command: Command) => void
-}
+/** What a key of the bar does: a command of every tab, or a short way to hear a song. */
+export type SongCommand = Command | 'loudest' | 'short'
 
 type Entry = {
-  readonly command: Command
-  readonly label: string
+  readonly command: SongCommand
+  readonly label: ReactNode
   readonly key: string
   readonly icon: ReactNode
-  readonly isShut?: boolean
   readonly onlyDesk?: boolean
-  readonly isPrimary?: boolean
 }
 
-const entriesOf = ({
-  song,
-  isPlaying,
-  isIn,
-  mayChoose,
-  hasSongs,
-  canUndo,
-}: Props): readonly Entry[] => [
+const LISTENING: readonly Entry[] = [
+  { command: 'back', label: 'Back', key: 'Z', icon: <SkipBack aria-hidden />, onlyDesk: true },
+  { command: 'on', label: 'On', key: 'X', icon: <SkipForward aria-hidden />, onlyDesk: true },
   {
-    command: 'back',
-    label: 'Back',
-    key: 'Z',
-    icon: <SkipBack aria-hidden />,
+    command: 'short',
+    label: 'In 30 s',
+    key: 'K',
+    icon: <FastForward aria-hidden />,
     onlyDesk: true,
-    isShut: !hasSongs,
   },
+  { command: 'loudest', label: 'Loudest', key: 'L', icon: <AudioLines aria-hidden /> },
+  { command: 'all', label: 'Play', key: 'Space', icon: <Play aria-hidden /> },
+]
+const CHOOSING: readonly Entry[] = [
+  { command: 'pool', label: 'Keep', key: 'V', icon: <Plus aria-hidden /> },
   {
-    command: 'all',
-    label: isPlaying ? 'Hold' : 'Play',
-    key: 'Space',
-    icon: isPlaying ? <Pause aria-hidden /> : <Play aria-hidden />,
-    isShut: !hasSongs,
+    command: 'settle',
+    label: (
+      <>
+        Next<i> place</i>
+      </>
+    ),
+    key: 'Enter',
+    icon: <ArrowRight aria-hidden />,
   },
-  {
-    command: 'on',
-    label: 'On',
-    key: 'X',
-    icon: <SkipForward aria-hidden />,
-    onlyDesk: true,
-    isShut: !hasSongs,
-  },
-  ...(mayChoose
-    ? ([
-        {
-          command: 'pool',
-          label: isIn ? 'Take it out' : 'Put it in',
-          key: 'V',
-          icon: isIn ? <X aria-hidden /> : <Plus aria-hidden />,
-          isShut: song === null,
-          isPrimary: song !== null,
-        },
-        {
-          command: 'settle',
-          label: 'Next place',
-          key: 'Enter',
-          icon: <Check aria-hidden />,
-          isShut: !hasSongs,
-        },
-        {
-          command: 'undo',
-          label: 'Undo',
-          key: '⌫',
-          icon: <Undo2 aria-hidden />,
-          isShut: !canUndo,
-        },
-      ] as const)
-    : []),
+  { command: 'undo', label: 'Undo', key: '⌫', icon: <Undo2 aria-hidden /> },
 ]
 
-export const MusicBar = (props: Props) => {
-  const { song, hasSongs, onCommand } = props
-  const nothing = hasSongs ? 'Space plays the first song. A key or a press plays any.' : ''
+type PoolProps = {
+  readonly desk: MusicDesk
+  /** How many songs the game would like here. */
+  readonly wish: number
+  readonly mayChoose: boolean
+  readonly onKeep: (file: string) => void
+}
+
+/** The songs the game plays at the place, in their order, each to hear and with a way out. */
+export const SongPool = ({ desk, wish, mayChoose, onKeep }: PoolProps) => {
+  const { pool, settled } = desk.choiceAt(desk.get().place)
   return (
-    <section className="aud-bar music-bar" aria-label="The song in hand">
-      <div className="aud-hand">
-        <strong>{song?.title ?? 'Nothing in hand'}</strong>
-        <p>{song === null ? nothing : MusicWords.aboutOf(song)}</p>
-      </div>
+    <section className="pool" data-done={settled || undefined} aria-label="In the game">
+      <p className="side-word">
+        <b>{settled ? 'In the game, settled' : 'In the game'}</b>
+        <span>{MomentWords.poolOf(pool.length, wish)}</span>
+      </p>
+      {pool.length === 0 ? null : (
+        <ol className="pool-sounds">
+          {pool.map((file) => {
+            const title = desk.songOf(file)?.title ?? 'A song'
+            return (
+              <li key={file} className="pool-sound">
+                <button type="button" {...handsFree} onClick={() => desk.press(file)}>
+                  <Check aria-hidden />
+                  {title}
+                </button>
+                {mayChoose ? (
+                  <button
+                    type="button"
+                    className="pool-out"
+                    aria-label={`Take ${title} out`}
+                    {...handsFree}
+                    onClick={() => onKeep(file)}
+                  >
+                    <X aria-hidden />
+                  </button>
+                ) : null}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+type Props = {
+  readonly hasHand: boolean
+  readonly playing: ReturnType<MusicDesk['get']>['playing']
+  readonly isIn: boolean
+  readonly mayChoose: boolean
+  /** Whether a row of the place can be heard. */
+  readonly hasSongs: boolean
+  readonly canUndo: boolean
+  readonly onCommand: (command: SongCommand) => void
+  /** The songs that are in, or on a phone the wish. */
+  readonly children: ReactNode
+}
+
+export const MusicBar = (props: Props) => {
+  const { hasHand, playing, isIn, mayChoose, hasSongs, canUndo, onCommand, children } = props
+  const shut: Partial<Record<SongCommand, boolean>> = { pool: !hasHand, undo: !canUndo }
+  const shown = (entry: Entry): Entry => {
+    if (entry.command === 'all' && playing !== null)
+      return { ...entry, label: 'Hold', icon: <Pause aria-hidden /> }
+    if (entry.command === 'pool' && isIn)
+      return { ...entry, label: 'Take it out', icon: <X aria-hidden /> }
+    return entry
+  }
+  return (
+    <section className="aud-bar" data-tab="music" aria-label="What can be done now">
+      {children}
       <div className="aud-commands">
-        {entriesOf(props).map(
-          ({ command, label, key, icon, isShut = false, onlyDesk = false, isPrimary = false }) => (
+        {[...LISTENING, ...(mayChoose ? CHOOSING : [])].map((entry) => {
+          const { command, label, key, icon, onlyDesk = false } = shown(entry)
+          const isListening = LISTENING.includes(entry)
+          // Undoing keeps its room while there is nothing to undo, so that nothing jumps as it comes.
+          const isAway = command === 'undo' && !canUndo
+          return (
             <button
               key={command}
               type="button"
               className="aud-command"
               data-only={onlyDesk ? 'desk' : undefined}
-              data-primary={isPrimary || undefined}
-              disabled={isShut}
+              data-primary={(command === 'pool' && hasHand) || undefined}
+              data-command={command}
+              data-away={isAway || undefined}
+              aria-pressed={
+                command === 'loudest' || command === 'short' ? playing?.way === command : undefined
+              }
+              disabled={isListening ? !hasSongs : (shut[command] ?? false)}
               {...handsFree}
               onClick={() => onCommand(command)}
             >
@@ -113,10 +157,9 @@ export const MusicBar = (props: Props) => {
               <span>{label}</span>
               <kbd aria-hidden>{key}</kbd>
             </button>
-          ),
-        )}
+          )
+        })}
       </div>
-      <p className="music-level">10 dB under the narrator, and lower still while he speaks.</p>
     </section>
   )
 }

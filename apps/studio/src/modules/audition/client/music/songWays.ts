@@ -100,4 +100,4 @@ const coming = (
   ]
 }
 
-export const SongWays = { whole, loudestOf, inShort, seam, coming } as const
+export const SongWays = { LOUDEST, whole, loudestOf, inShort, seam, coming } as const

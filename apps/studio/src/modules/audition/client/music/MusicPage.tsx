@@ -1,31 +1,28 @@
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo } from 'react'
 import { useRoom } from '../../../../design/useRoom'
 import type { OpenGame } from '../../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../../shared/audition/cueSheet'
-import type { AuditionClient } from '../auditionClient'
+import type { CastingLine } from '../../../../shared/casting/castingApi'
+import { MomentSum } from '../casting/MomentSum'
+import { Steer } from '../casting/Steer'
+import { useNarrow } from '../casting/useNarrow'
 import { GameHead, type Tab, type TabCount } from '../GameHead'
-import { type Command, SONG_PLACES } from '../keys'
 import { MomentPicture } from '../MomentPicture'
 import { MomentWords } from '../momentWords'
-import { after, fetchBytes } from '../pageWorld'
 import { RoundFilm } from '../round/RoundFilm'
 import { RoundPlan } from '../round/roundPlan'
 import type { RoundPlayer } from '../round/roundPlayer'
-import { createRoundPlayers } from '../round/roundPlayers'
-import { createSoundShelf } from '../soundShelf'
 import { Strip } from '../Strip'
 import { useKeyboard } from '../useKeyboard'
-import { MusicBar } from './MusicBar'
-import { createMusicDesk } from './musicDesk'
-import { MusicWords } from './musicWords'
-import { createSongDeck, type SongVoices } from './songDeck'
-import { Songs } from './Songs'
-import { keptSpots } from './songSpots'
-import { createSongVoices } from './songVoices'
+import { MusicBar, type SongCommand, SongPool } from './MusicBar'
+import type { SongVoices } from './songDeck'
+import { SongFace } from './SongFace'
+import { type SongClient, useSongDesks, useSongsBroughtBack } from './useSongDesks'
+import { useSongFace } from './useSongFace'
 
 /**
- * The music of one place in the game (docs/specs/010-audition/audition.md, Music): the round it is heard in on the left,
- * the songs that were made for it on the right, the places as a strip above.
+ * The music of one place in the game (docs/specs/010-audition/audition.md, Music): the places as a strip above, what
+ * stands at the place in the middle, laid out by its face, and what is done with the song in hand at the foot.
  */
 
 type Props = {
@@ -33,7 +30,11 @@ type Props = {
   readonly sheet: CueSheet
   /** The place that stands on the screen. */
   readonly moment: string
-  readonly client: Pick<AuditionClient, 'fileUrl' | 'chooseMusic' | 'open'>
+  /** The newest casting of songs of each place. */
+  readonly castings: readonly CastingLine[]
+  /** Whether the studio has a judge for songs. */
+  readonly hasJudge: boolean
+  readonly client: SongClient
   /** The other tabs, with what is settled in them. */
   readonly tabs: readonly TabCount[]
   readonly onTab: (tab: Tab) => void
@@ -44,51 +45,6 @@ type Props = {
   readonly openVoices?: () => SongVoices
 }
 
-type World = Pick<Props, 'game' | 'sheet' | 'client' | 'openVoices'> & {
-  readonly urlOf: (file: string) => string
-}
-
-/** Everything that is heard here: the songs, and the rounds without their own music, which plays over it here. */
-const openWorld = ({ game, sheet, client, openVoices, urlOf }: World, first: string) => {
-  const { id } = game.game
-  const shelf = createSoundShelf(fetchBytes)
-  const rounds = RoundPlan.of(sheet)
-  const players = createRoundPlayers({
-    game,
-    sheet,
-    shelf,
-    urlOf,
-    loops: true,
-    rounds: rounds.map((round) => ({ ...round, songs: [] })),
-  })
-  const roundOf = (place: string): RoundPlayer | null => {
-    const own = rounds.find(({ songs }) => songs.some(({ moment }) => moment.id === place))
-    return players.find(({ round }) => round.id === own?.id) ?? null
-  }
-  const deck = createSongDeck({
-    voices: openVoices?.() ?? createSongVoices(shelf.context),
-    urlOf,
-    after,
-  })
-  const desk = createMusicDesk(game, first, {
-    deck,
-    gameAt: roundOf,
-    save: async (place, choice, revision) => {
-      const kept = await client.chooseMusic(id, place, choice, revision)
-      return kept.ok
-        ? { ok: true, revision: kept.value.revision }
-        : { ok: false, status: kept.status, why: kept.error.error }
-    },
-    look: async () => {
-      const looked = await client.open(id)
-      return looked.ok ? looked.value : null
-    },
-    spots: keptSpots(id),
-    now: () => performance.now(),
-  })
-  return { desk, roundOf }
-}
-
 const nameIn = (player: RoundPlayer) => (moment: string) =>
   player.round.sounds.find((one) => one.moment.id === moment)?.moment.name ?? ''
 
@@ -97,8 +53,19 @@ export const MusicPage = (props: Props) => {
   const { id, name, may } = game.game
   const mayChoose = may !== 'listens'
   const urlOf = useMemo(() => (file: string) => client.fileUrl(id, file), [client, id])
-  const [{ desk, roundOf }] = useState(() => openWorld({ ...props, urlOf }, asked))
-  const state = useSyncExternalStore(desk.listen, desk.get)
+  const desks = useSongDesks({
+    game,
+    sheet,
+    first: { moment: asked, lines: props.castings, hasJudge: props.hasJudge },
+    client,
+    urlOf,
+    openVoices: props.openVoices,
+  })
+  const { desk, casting, roundOf } = desks
+  useSongsBroughtBack(desks)
+  const face = useSongFace({ ...desks, mayChoose })
+  const isNarrow = useNarrow()
+  const state = desk.get()
   const groups = useMemo(() => MomentWords.groupsOf(sheet, 'music'), [sheet])
   const rounds = useMemo(
     () =>
@@ -114,7 +81,8 @@ export const MusicPage = (props: Props) => {
 
   useEffect(() => {
     if (desk.get().place !== asked) desk.open(asked)
-  }, [desk, asked])
+    casting.open(asked)
+  }, [desk, casting, asked])
   // A page that is closed remembers where its song stood as well.
   useEffect(() => {
     window.addEventListener('pagehide', desk.leave)
@@ -128,39 +96,37 @@ export const MusicPage = (props: Props) => {
     void player?.open()
   }, [player])
 
-  const commands = useMemo((): Readonly<Partial<Record<Command, () => void>>> => {
+  const { openPanel, keep, settle, onPlace } = face
+  const commands = useMemo((): Readonly<Partial<Record<SongCommand, () => void>>> => {
     const go = (to: string | null) => {
       if (to !== null) onMoment(to)
     }
-    return {
+    const listening = {
       back: () => desk.walk(-1),
       on: () => desk.walk(1),
       all: desk.all,
+      loudest: () => desk.hearHand('loudest'),
+      short: () => desk.hearHand('short'),
       today: desk.changeHow,
       before: () => go(desk.neighbour(-1)),
       after: () => go(desk.neighbour(1)),
+      left: openPanel.left,
+      words: openPanel.words,
       round: () => {
         const [first] = rounds
         if (first !== undefined) onRound(desk.get().place, first.id)
       },
-      ...(mayChoose
-        ? {
-            pool: () => desk.turn(),
-            settle: () => go(desk.settle()),
-            undo: () => go(desk.undo()),
-          }
-        : {}),
     }
-  }, [desk, mayChoose, onMoment, onRound, rounds])
-  const onCommand = useMemo(() => (command: Command) => commands[command]?.(), [commands])
-  const onPlace = useMemo(
-    () => (place: number) => {
-      if (place === SONG_PLACES.short) desk.hearHand('short')
-      else if (place === SONG_PLACES.loudest) desk.hearHand('loudest')
-      else desk.press(desk.songsAt()[place]?.file)
-    },
-    [desk],
-  )
+    if (!mayChoose) return listening
+    return {
+      ...listening,
+      pool: () => keep(),
+      wish: openPanel.wish,
+      settle: () => go(settle()),
+      undo: () => go(desk.undo()),
+    }
+  }, [desk, openPanel, keep, settle, mayChoose, onMoment, onRound, rounds])
+  const onCommand = useCallback((command: SongCommand) => commands[command]?.(), [commands])
   useKeyboard(onPlace, onCommand)
 
   const moment = desk.places.find((one) => one.id === state.place)
@@ -169,89 +135,97 @@ export const MusicPage = (props: Props) => {
   useRoom(moment?.picture ? pathUrl(moment.picture.src) : coverUrl)
   if (moment === undefined) return <p className="page-quiet">This game has no place for music.</p>
 
-  const { pool, settled } = desk.choiceAt(moment.id)
-  const song = desk.inHand()
-  const isPlaying = state.playing !== null
+  const { song } = face
   const film = player === null ? null : pathUrl(player.round.film)
+  const settled = desk.places.filter((of) => desk.choiceAt(of.id).settled).length
   return (
     <div className="audition">
       <GameHead
         name={name}
         cover={coverUrl}
         here="music"
-        tabs={tabs.map((one) =>
-          one.tab === 'music'
-            ? { ...one, settled: desk.places.filter((of) => desk.choiceAt(of.id).settled).length }
-            : one,
-        )}
+        tabs={tabs.map((one) => (one.tab === 'music' ? { ...one, settled } : one))}
         onTab={props.onTab}
         onGames={props.onGames}
         access={props.access}
       />
       <div className="app-body way-desk">
+        <MomentSum
+          subject="music"
+          place={desk.places.indexOf(moment) + 1}
+          standings={desk.places.map((one) => face.standing(one.id))}
+          uncast={face.uncast.length}
+          mayChoose={mayChoose}
+          hasJudge={face.hasJudge}
+          asking={face.asking}
+          onCastAll={() => void face.castAll()}
+          onStopAll={face.stopAll}
+        />
         <Strip
           rounds={rounds}
           cover={coverUrl}
           groups={groups}
           here={moment.id}
-          stateOf={(of) => {
-            const choice = desk.choiceAt(of)
-            if (choice.settled) return 'settled'
-            return choice.pool.length > 0 ? 'some' : 'open'
-          }}
+          stateOf={face.standing}
           urlOf={pathUrl}
           onOpen={onMoment}
           onRound={(to) => onRound(moment.id, to)}
         />
         <div className="desk-one">
-          <section className="row" data-tab="music" data-live aria-label={moment.name}>
-            <header className="row-head">
-              <h2>{moment.name}</h2>
-              <p>{MusicWords.metaOf(moment)}</p>
-              {settled ? <span className="row-done">Settled</span> : null}
-            </header>
-            {player === null || film === null ? (
-              <MomentPicture
-                key={moment.id}
-                moment={moment}
-                round={[]}
-                view="near"
-                onView={() => undefined}
-                urlOf={pathUrl}
-                sounding={null}
-                onPress={desk.all}
-              />
-            ) : (
-              <RoundFilm
-                key={player.round.id}
-                player={player}
-                film={film}
-                nameOf={nameIn(player)}
-                narrator={sheet.voices[0]?.name}
-                press={{ isPlaying, onPress: desk.all }}
-              />
-            )}
-            <Songs
-              desk={desk}
-              mayChoose={mayChoose}
-              moment={moment}
-              isInRound={player !== null && film !== null}
-            />
-          </section>
+          <SongFace
+            face={face}
+            moment={moment}
+            isInRound={player !== null && film !== null}
+            isNarrow={isNarrow}
+            film={
+              player === null || film === null ? (
+                <MomentPicture
+                  key={moment.id}
+                  moment={moment}
+                  round={[]}
+                  view="near"
+                  onView={() => undefined}
+                  urlOf={pathUrl}
+                  sounding={null}
+                  onPress={desk.all}
+                />
+              ) : (
+                <RoundFilm
+                  key={player.round.id}
+                  player={player}
+                  film={film}
+                  nameOf={nameIn(player)}
+                  narrator={sheet.voices[0]?.name}
+                  press={{ isPlaying: state.playing !== null, onPress: desk.all }}
+                />
+              )
+            }
+          />
         </div>
       </div>
       <output className="aud-notice">
         {state.notice === null ? null : <span>{state.notice}</span>}
       </output>
       <MusicBar
-        song={song}
-        isPlaying={isPlaying}
-        isIn={song !== null && pool.includes(song.file)}
+        hasHand={song !== null}
+        playing={state.playing}
+        isIn={song !== null && desk.choiceAt(moment.id).pool.includes(song.file)}
         mayChoose={mayChoose}
-        hasSongs={desk.songsAt().length > 0}
+        hasSongs={desk.rows().length > 0}
         canUndo={desk.canUndo()}
         onCommand={onCommand}
-      />
+      >
+        {isNarrow ? (
+          <Steer subject="music" face={face} />
+        ) : (
+          <SongPool
+            desk={desk}
+            wish={moment.music?.songs ?? 1}
+            mayChoose={mayChoose}
+            onKeep={face.keep}
+          />
+        )}
+      </MusicBar>
     </div>
   )
 }
