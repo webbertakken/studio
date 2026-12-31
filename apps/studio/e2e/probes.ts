@@ -144,6 +144,16 @@ export const probePage = (page: Page, touch: boolean, width: number): Promise<Fi
         }
       }
 
+      /** Whether a part of the page that scrolls by itself has it past its edge for now: a scroll brings it, and nothing covers it. */
+      const isScrolledAway = (element: Element, y: number): boolean => {
+        for (let part = element.parentElement; part; part = part.parentElement) {
+          if (!/auto|scroll/.test(getComputedStyle(part).overflowY)) continue
+          const { top, bottom } = part.getBoundingClientRect()
+          if (part.scrollHeight > part.clientHeight && (y < top || y > bottom)) return true
+        }
+        return false
+      }
+
       const minimum = isTouch ? 44 : 24
       for (const element of document.querySelectorAll(
         'a[href], button, input, select, textarea, summary',
@@ -178,6 +188,7 @@ export const probePage = (page: Page, touch: boolean, width: number): Promise<Fi
             top &&
             !chrome &&
             !behindDialog &&
+            !isScrolledAway(element, y) &&
             top !== element &&
             !element.contains(top) &&
             !top.contains(element)
