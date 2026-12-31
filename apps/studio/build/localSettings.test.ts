@@ -33,12 +33,13 @@ describe('localSettings', () => {
 describe('the Worker configuration', () => {
   it('takes the local settings over its own in development', () => {
     const { env } = configFor('development', file).worker
-    const { RUNA_RELAY: _, ...own } = worker.env
+    const { RUNA_RELAY: _, REFLEX_PROJECT: __, ...own } = worker.env
     expect(env).toEqual({ ...own, ...localSettings(file) })
   })
 
   it('tells Runa of nothing in development, so that its words are fixed ones', () => {
     expect(configFor('development', file).worker.env).not.toHaveProperty('RUNA_RELAY')
+    expect(configFor('development', file).worker.env).not.toHaveProperty('REFLEX_PROJECT')
   })
 
   it('reaches Runa’s relay, a Worker of the same account, by its public address', () => {

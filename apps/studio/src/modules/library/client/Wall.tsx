@@ -1,8 +1,9 @@
-// The wall (information-architecture.md, Explore): every burst at its lead's own proportions, a stack where it holds
-// more than one work. The tiles stand in the list in the order they were made; `wallLayout` says where each is drawn.
 import { Link } from '@tanstack/react-router'
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+// The wall (information-architecture.md, Explore): every burst at its lead's own proportions, a stack where it holds
+// more than one work. The tiles stand in the list in the order they were made; `wallLayout` says where each is drawn.
+import { inView } from '../../../client/inView'
 import { ago } from '../../../client/time'
 import type { NowPlayingStore, Track } from '../../../design/audio/nowPlaying'
 import type { LibraryItem } from '../../../shared/library'
@@ -147,6 +148,7 @@ export const Wall = ({
           <li
             key={lead.id}
             className="wall-place"
+            {...inView('Asset', lead.id)}
             data-stacked={stacked || undefined}
             style={{ transform: `translate(${place.left}px, ${place.top}px)`, width: place.width }}
           >

@@ -12,6 +12,7 @@ import {
   Lightbulb,
   ListChecks,
   type LucideIcon,
+  MessageSquareText,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -38,6 +39,9 @@ export type NavEntry = {
 /** The approved apps the person may install or has installed: what the app store offers. */
 export const storeApps = (apps: ReadonlyArray<AppView>): ReadonlyArray<AppView> =>
   apps.filter((app) => app.status === 'approved')
+
+/** The one entry that carries a mark: how many answers wait to be read. */
+export const REPORTS_ENTRY = 'reports'
 
 export const navigation: ReadonlyArray<NavEntry> = [
   { id: 'home', label: 'Home', to: '/', icon: House, place: 'primary', onPhoneBar: true },
@@ -122,6 +126,14 @@ export const navigation: ReadonlyArray<NavEntry> = [
     label: 'Settings',
     to: '/settings',
     icon: Settings,
+    place: 'foot',
+    onPhoneBar: false,
+  },
+  {
+    id: REPORTS_ENTRY,
+    label: 'My reports',
+    to: '/reports',
+    icon: MessageSquareText,
     place: 'foot',
     onPhoneBar: false,
   },

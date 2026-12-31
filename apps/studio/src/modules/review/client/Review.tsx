@@ -241,7 +241,10 @@ export const Review = ({ queues, queue, first, onQueue, apps, api, onChanged }: 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const typing =
-        event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement ||
+        // What lies over the page has the keys, such as the form of a report.
+        document.querySelector('dialog[open]') !== null
       const action = keys[event.key.toLowerCase()]
       if (typing || event.metaKey || event.ctrlKey || event.altKey || !action) return
       event.preventDefault()

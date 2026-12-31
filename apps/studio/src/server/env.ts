@@ -18,6 +18,10 @@ export type StudioEnv = {
   readonly RUNA_RELAY?: string | undefined
   /** Signs what the relay is told, and the keys that let Runa answer (a secret); absent in development. */
   readonly RUNA_WEBHOOK_SECRET?: string | undefined
+  /** The studio's own project at Reflex, which keeps and answers its reports (reports.md, Reflex). */
+  readonly REFLEX_PROJECT?: string | undefined
+  /** The key of the account's sites there (a secret); without it a report waits in the studio. */
+  readonly REFLEX_SITE_KEY?: string | undefined
   readonly MODE?: string | undefined
   readonly STUDIO_ORIGIN?: string | undefined
   readonly STUDIO_OWNER_EMAIL?: string | undefined

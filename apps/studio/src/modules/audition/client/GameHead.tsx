@@ -1,5 +1,6 @@
 import { ChevronDown, CloudOff } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { ReportButton } from '../../reports/client/ReportEntry'
 import type { NotSaved } from './choiceKeeper'
 
 /**
@@ -68,6 +69,9 @@ export const GameHead = ({ name, cover, here, unsaved, tabs, onTab, onGames, acc
         </button>
       ))}
     </div>
-    {access}
+    <div className="app-end">
+      {access}
+      <ReportButton />
+    </div>
   </header>
 )

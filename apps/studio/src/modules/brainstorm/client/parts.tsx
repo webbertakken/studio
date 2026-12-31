@@ -1,5 +1,3 @@
-// Brainstorm's pieces (information-architecture.md, Brainstorm): a picture tile, the picture dialog,
-// an idea card, a direction row and a part's refusal in place.
 import { Bookmark, BookmarkCheck, ChevronDown, Compass, Download, RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Pill, StateWord } from '../../../design/controls'
@@ -9,6 +7,9 @@ import type {
   DirectionView,
   QueryKind,
 } from '../../../shared/types/brainstorm'
+// Brainstorm's pieces (information-architecture.md, Brainstorm): a picture tile, the picture dialog,
+// an idea card, a direction row and a part's refusal in place.
+import { ReportButton } from '../../reports/client/ReportEntry'
 import { sentencesOf, useWholeSentences } from './wholeSentences'
 
 export const KIND_LABEL: Readonly<Record<QueryKind, string>> = {
@@ -104,7 +105,10 @@ export const PictureDialog = ({
         <>
           <img src={picture.imagePath} alt={picture.prompt} />
           <div className="picture-dialog-words">
-            <h2 className="type-title">{picture.direction}</h2>
+            <div className="picture-dialog-head">
+              <h2 className="type-title">{picture.direction}</h2>
+              <ReportButton dialog="A picture" />
+            </div>
             <p className="quiet">{picture.prompt}</p>
           </div>
           <div className="row-actions">

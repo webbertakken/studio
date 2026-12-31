@@ -1,0 +1,741 @@
+/* Reports (docs/specs/012-reports/reports.md): the ways in, the form over the page, and My reports. */
+
+/* The ways in */
+
+.report-button {
+  display: none;
+  flex: none;
+  place-items: center;
+  width: max(36px, var(--target-min));
+  height: max(36px, var(--target-min));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--room-text-quiet);
+}
+
+.report-button[data-where='dialog'] {
+  display: grid;
+}
+
+.report-button svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .report-button:hover {
+    background: var(--fill-hover);
+    color: var(--room-text);
+  }
+}
+
+@media (max-width: 760px) {
+  .report-button[data-where='phone'] {
+    display: grid;
+  }
+
+  .phone-bar .report-button {
+    margin-right: calc(-1 * var(--space-xs));
+  }
+}
+
+/* How many answers wait to be read. */
+.nav-count {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--rounded-pill);
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.nav-link:has(.nav-dot) {
+  position: relative;
+}
+
+.nav-dot {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 10px);
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--room-chrome);
+  border-radius: 50%;
+  background: var(--work-light);
+}
+
+/* The form */
+
+.report-dialog {
+  width: min(960px, calc(100vw - 2 * var(--space-lg)));
+  max-width: none;
+  max-height: min(820px, calc(100dvh - 2 * var(--space-lg)));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--room-hairline-strong);
+  border-radius: var(--rounded-stage);
+  background: var(--room-surface);
+  color: var(--room-text);
+  box-shadow: 0 40px 80px -30px oklch(0 0 0 / 0.7);
+}
+
+.report-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The well stands on a surface here, so its choice is lifted off it as well. */
+.report-dialog .segment input:checked + span {
+  background: oklch(1 0 0 / 0.16);
+}
+
+/* What is left to say after it was sent takes a few lines. */
+@media (min-width: 761px) {
+  .report-dialog:has(.report-thanks) {
+    width: 480px;
+  }
+}
+
+.report-dialog:focus-visible {
+  outline: none;
+}
+
+.report-dialog::backdrop {
+  background: oklch(0 0 0 / 0.55);
+}
+
+.report-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-md) var(--space-sm) var(--space-lg);
+}
+
+.report-head h2 {
+  font-size: 1.25rem;
+}
+
+.report-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(36px, var(--target-min));
+  height: max(36px, var(--target-min));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: oklch(1 0 0 / 0.06);
+  color: inherit;
+}
+
+.report-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.report-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.report-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: var(--space-xl);
+  padding: var(--space-xs) var(--space-lg) var(--space-lg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--room-hairline-strong) transparent;
+}
+
+.report-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.report-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.report-field > label {
+  font-weight: 600;
+}
+
+.report-field > label .quiet {
+  font-weight: 400;
+}
+
+.report-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px var(--space-sm);
+  border: 1px solid oklch(1 0 0 / 0.42);
+  border-radius: var(--rounded-control);
+  background: var(--fill-quiet);
+  color: var(--room-text);
+  font-size: var(--text-prompt);
+  line-height: 1.45;
+}
+
+textarea.report-input {
+  field-sizing: content;
+  min-height: 7lh;
+  max-height: 14lh;
+  resize: vertical;
+}
+
+.report-input[aria-invalid='true'] {
+  border-color: var(--state-failed-text);
+}
+
+.report-picture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.report-picture legend {
+  padding: 0;
+  margin-bottom: var(--space-sm);
+}
+
+/* The frame has its height before the picture is there, so nothing under it moves. */
+.report-frame {
+  display: grid;
+  place-items: center;
+  height: 230px;
+  overflow: hidden;
+  border: 1px solid var(--room-hairline);
+  border-radius: var(--rounded-art);
+  background: var(--room-ground);
+  text-align: center;
+}
+
+.report-frame[data-large] {
+  height: auto;
+}
+
+.report-shot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.report-shot:focus-visible {
+  outline-offset: -3px;
+}
+
+.report-shot img {
+  max-width: 100%;
+  max-height: 228px;
+  object-fit: contain;
+}
+
+.report-frame[data-large] .report-shot {
+  cursor: zoom-out;
+}
+
+.report-frame[data-large] img {
+  width: 100%;
+  max-height: none;
+}
+
+.report-fields:has([data-large]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.report-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.report-switch .switch {
+  flex: none;
+}
+
+.report-along {
+  width: 100%;
+}
+
+.report-along summary {
+  cursor: pointer;
+}
+
+.report-along dl {
+  margin: var(--space-sm) 0 0;
+}
+
+.report-along dl > div {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: 6px 0;
+  border-top: 1px solid var(--room-hairline);
+}
+
+.report-along dt,
+.report-errors time {
+  color: var(--room-text-quiet);
+}
+
+.report-along dt,
+.report-along dd,
+.report-errors {
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.report-along h3 {
+  margin: var(--space-md) 0 var(--space-xs);
+}
+
+.report-errors > li {
+  padding: 6px 0;
+  border-top: 1px solid var(--room-hairline);
+  white-space: pre-line;
+}
+
+.report-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-lg) var(--space-md);
+  border-top: 1px solid var(--room-hairline);
+}
+
+.report-foot .pill {
+  flex: none;
+}
+
+.report-thanks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+.report-thanks h3 {
+  font-size: 1.25rem;
+  outline: none;
+}
+
+.report-thanks p {
+  max-width: 60ch;
+}
+
+@media (max-width: 900px) {
+  .report-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* On a phone the form is the screen. */
+@media (max-width: 760px) {
+  .report-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .report-form {
+    flex: 1;
+  }
+
+  .report-head,
+  .report-fields,
+  .report-foot,
+  .report-thanks {
+    padding-inline: var(--space-md);
+  }
+
+  .report-fields {
+    flex: 1;
+    align-content: start;
+    gap: var(--space-lg);
+  }
+
+  .report-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-xs);
+    padding-bottom: max(var(--space-sm), env(safe-area-inset-bottom));
+  }
+
+  textarea.report-input {
+    min-height: 5lh;
+  }
+
+  .report-along dl > div {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+}
+
+/* My reports */
+
+.reports {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  max-width: 860px;
+}
+
+.reports-note {
+  color: var(--room-text-quiet);
+}
+
+.reports-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-xl);
+  width: 100%;
+}
+
+.reports-score {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.reports-score .type-title {
+  margin-right: 6px;
+  font-size: 1.125rem;
+}
+
+.reports-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.reports-next progress {
+  width: 180px;
+  height: 6px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--rounded-pill);
+  background: var(--room-hairline-strong);
+}
+
+.reports-next progress::-webkit-progress-bar {
+  background: var(--room-hairline-strong);
+}
+
+.reports-next progress::-webkit-progress-value {
+  background: var(--work-light);
+}
+
+.reports-next progress::-moz-progress-bar {
+  background: var(--work-light);
+}
+
+.reports-list {
+  width: 100%;
+}
+
+.report-row {
+  border-top: 1px solid var(--room-hairline);
+}
+
+.report-row:last-child {
+  border-bottom: 1px solid var(--room-hairline);
+}
+
+.report-row h2 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.report-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-sm) 0;
+  border: 0;
+  border-radius: var(--rounded-control);
+  background: none;
+  text-align: left;
+}
+
+.report-kind,
+.report-turn {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--room-text-quiet);
+  stroke-width: 1.75;
+}
+
+.report-turn {
+  transition: transform 200ms var(--ease-standard);
+}
+
+.report-summary[aria-expanded='true'] .report-turn {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .report-summary:hover .report-turn,
+  .report-summary:hover .report-kind {
+    color: var(--room-text);
+  }
+}
+
+.report-summary .row-text {
+  flex: 1;
+  gap: 2px;
+}
+
+.report-title {
+  font-size: var(--text-prompt);
+  font-weight: 560;
+}
+
+.report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-sm);
+}
+
+.report-new {
+  padding: 1px 9px;
+  border-radius: var(--rounded-pill);
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  font-weight: 620;
+}
+
+/* The metal repeats the number, which the words say. */
+.report-medal {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--medal);
+  font-size: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.report-medal svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+
+.report-medal[data-medal='bronze'] {
+  --medal: oklch(0.75 0.1 55);
+}
+
+.report-medal[data-medal='silver'] {
+  --medal: oklch(0.87 0.012 250);
+}
+
+.report-medal[data-medal='gold'] {
+  --medal: oklch(0.85 0.14 88);
+}
+
+/* What happened: one line down, a mark at each event; hollow for what is still to come. */
+.report-history {
+  padding: var(--space-xs) 0 var(--space-lg) 30px;
+}
+
+.report-event {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-lg);
+}
+
+.report-event:last-child {
+  padding-bottom: 0;
+}
+
+.report-event::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -25px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--room-text-quiet);
+}
+
+.report-event[data-open]::before {
+  border: 2px solid var(--room-text-quiet);
+  background: none;
+}
+
+.report-event:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 21px;
+  bottom: 0;
+  left: -21px;
+  width: 1px;
+  background: var(--room-hairline-strong);
+}
+
+.report-event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-xs);
+}
+
+.report-said {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.report-kept {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--room-hairline);
+  border-radius: var(--rounded-art);
+}
+
+.report-kept img {
+  min-height: 120px;
+  max-height: 260px;
+  background: var(--room-ground);
+  object-fit: contain;
+}
+
+/* Its reporter knows this one; the answer is what they came for. */
+.report-kept[data-small] img {
+  max-height: 140px;
+}
+
+.report-after {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-stars {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  width: min(100%, 520px);
+}
+
+.report-stars-row {
+  display: flex;
+  margin: 0 0 0 -8px;
+  padding: 0;
+  border: 0;
+}
+
+.report-star {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--room-text-quiet);
+}
+
+.report-star svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.5;
+}
+
+.report-stars-given {
+  display: flex;
+  gap: var(--space-hair);
+  color: var(--room-text-quiet);
+}
+
+.report-stars-given svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+
+:is(.report-star, .report-stars-given svg)[data-on] {
+  color: var(--work-light);
+}
+
+.report-star[data-on] svg,
+.report-stars-given svg[data-on] {
+  fill: currentcolor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .report-star:hover {
+    background: var(--fill-hover);
+    color: var(--room-text);
+  }
+}
+
+@media (max-width: 760px) {
+  .report-summary {
+    flex-wrap: wrap;
+  }
+
+  .report-summary .row-text {
+    flex: 1 1 calc(100% - 72px);
+  }
+
+  .report-medal {
+    order: 1;
+    width: 100%;
+    padding-left: 30px;
+  }
+}

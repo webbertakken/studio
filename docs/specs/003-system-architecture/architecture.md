@@ -29,9 +29,10 @@
 | `apps`     | Connected app manifests, menu entries, session handoff, destinations |
 | `audition` | Games, their cue sheets, who may open them, takes and choices        |
 | `games`    | Houses and their keys, what a game tells of its work, words, access  |
+| `reports`  | Bugs and ideas on their way to Reflex, the form, My reports          |
 
 - Each module owns its routes, its tables and its client screens; modules talk through exported functions, not tables.
-- The shell owns navigation, the realtime socket, the scroll, toasts and the bug report.
+- The shell owns navigation, the realtime socket, the scroll, toasts and the ways into a report.
 - A module appears in the navigation only once it has a screen; nothing links to a screen that does not exist.
 
 - A module is closed to connected apps unless it opens groups to them, with the scope their reads and their writes
@@ -175,6 +176,8 @@ Every record lies in one database, so whatever somebody without a session can ad
 - Bindings: `SIGN_IN_EMAIL` (send e-mail, sender `sign-in@studio.takken.io`).
 - `RUNA_RELAY` is where Runa's relay takes the words to be written, and the secret `RUNA_WEBHOOK_SECRET` signs them
   ([brainstorming](../008-brainstorm/brainstorming.md#words)); her relay holds the same secret as `STUDIO_WEBHOOK_SECRET`.
+- `REFLEX_PROJECT` is the studio's project at Reflex, and the secret `REFLEX_SITE_KEY` the key of its sites
+  ([reports](../012-reports/reports.md#reflex)).
 - Bindings, limits: `AUTH_RATE_LIMIT`, `REGISTER_REQUEST_RATE_LIMIT` (by network), `CLIENT_LOG_RATE_LIMIT` (by member).
 - Variables: `STUDIO_ORIGIN`, `STUDIO_OWNER_EMAIL`; secrets: `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_CLIENT_SECRET`.

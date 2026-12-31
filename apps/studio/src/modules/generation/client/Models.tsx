@@ -1,9 +1,10 @@
-// Models (information-architecture.md, Jobs, Machines, Models, Settings): each role with its
-// default model, where it runs and its price; the other models that can take the role are
-// disclosed per role, and the owner makes one the default.
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ApiResult } from '../../../client/api'
+// Models (information-architecture.md, Jobs, Machines, Models, Settings): each role with its
+// default model, where it runs and its price; the other models that can take the role are
+// disclosed per role, and the owner makes one the default.
+import { inView } from '../../../client/inView'
 import { useNow } from '../../../client/time'
 import { Pill, SectionHeading } from '../../../design/controls'
 import { listedPriceUsd } from '../../../shared/hosted/prices'
@@ -100,7 +101,7 @@ const RoleSection = ({
           </summary>
           <ul className="rows">
             {others.map((modelId) => (
-              <li key={modelId}>
+              <li key={modelId} {...inView('Model', modelId)}>
                 <span className="row-text">
                   <span>{modelId}</span>
                   <span className="quiet type-label">{routeWords(modelId, role, at)}</span>

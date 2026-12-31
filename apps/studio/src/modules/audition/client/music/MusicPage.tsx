@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo } from 'react'
+import { inView } from '../../../../client/inView'
 import { useRoom } from '../../../../design/useRoom'
 import type { OpenGame } from '../../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../../shared/audition/cueSheet'
@@ -141,7 +142,7 @@ export const MusicPage = (props: Props) => {
   const film = player === null ? null : pathUrl(player.round.film)
   const settled = desk.places.filter((of) => desk.choiceAt(of.id).settled).length
   return (
-    <div className="audition">
+    <div className="audition" {...inView('Moment', props.moment)}>
       <GameHead
         name={name}
         cover={coverUrl}

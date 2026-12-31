@@ -1,8 +1,9 @@
+import { Box, ImagePlus } from 'lucide-react'
+import { type ComponentType, useEffect, useId, useRef, useState } from 'react'
 // Make's 3D mode, the Create workflow (information-architecture.md, Make: 3D): a picture becomes a 3D model in
 // stages. The composer names the picture and shows the stages as a strip, each disclosing its settings; a run shows
 // the stage it is in, and a landed model sits in the viewer with Download and the settings it was made with.
-import { Box, ImagePlus } from 'lucide-react'
-import { type ComponentType, useEffect, useId, useRef, useState } from 'react'
+import { inView } from '../../../client/inView'
 import { Chip, Pill } from '../../../design/controls'
 import type {
   PlaygroundImage,
@@ -92,7 +93,7 @@ const RunStrip = ({
 }) => (
   <ol className="versions" aria-label="3D models">
     {runs.map((run, index) => (
-      <li key={run.id}>
+      <li key={run.id} {...inView('Run', run.id)}>
         <button
           type="button"
           className="version"

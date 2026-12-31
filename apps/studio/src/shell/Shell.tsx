@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from 'react'
 // The shell (information-architecture.md, Navigation): a slim rail on desktop; a top bar and a
 // bottom bar on phones. The page title comes from the current route's static data.
 import { NowPlayingBar } from '../design/audio/NowPlayingBar'
+import { NewsMark, RailReport, ReportButton } from '../modules/reports/client/ReportEntry'
 import type { AppView } from '../shared/apps'
 import {
   type AppNavGroup,
@@ -13,6 +14,7 @@ import {
   moreEntries,
   phoneBarEntries,
   railEntries,
+  REPORTS_ENTRY,
 } from './navigation'
 import { useTabName } from './useTabName'
 
@@ -59,6 +61,7 @@ const NavLink = ({ entry, compact }: { entry: NavEntry; compact?: boolean }) => 
     >
       <Icon className="nav-icon" aria-hidden="true" />
       <span className="nav-label">{entry.label}</span>
+      {entry.id === REPORTS_ENTRY ? <NewsMark as="count" /> : null}
     </Link>
   )
 }
@@ -114,6 +117,7 @@ const Rail = ({ profile, apps }: { profile: ReactNode; apps: ReadonlyArray<AppVi
       {railEntries('foot', apps).map((entry) => (
         <NavLink key={entry.id} entry={entry} />
       ))}
+      <RailReport />
       {profile}
     </div>
   </nav>
@@ -124,6 +128,7 @@ const PhoneBar = ({ title }: { title: string }) => (
   <header className="phone-bar">
     <span className="brand-mark" aria-hidden="true" />
     <h1 className="phone-bar-title">{title}</h1>
+    <ReportButton />
   </header>
 )
 
@@ -148,6 +153,7 @@ const BottomBar = ({ apps }: { apps: ReadonlyArray<AppView> }) => {
         >
           <Ellipsis className="nav-icon" aria-hidden="true" />
           <span className="nav-label">More</span>
+          <NewsMark as="dot" />
         </Link>
       ) : null}
     </nav>

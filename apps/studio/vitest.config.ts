@@ -7,6 +7,7 @@ import { wasmModulePlugin } from './build/wasmModulePlugin.ts'
 // Logic runs in Node; screens and controls (*.test.tsx) in jsdom.
 export default defineConfig({
   plugins: [developmentSignInPlugin(), react(), roomTokensPlugin(), wasmModulePlugin()],
+  define: { STUDIO_RELEASE: JSON.stringify('0123abc') },
   test: {
     // A test that starts the real worker takes seconds on a busy machine. Projects do not inherit
     // these from the root config.

@@ -4,6 +4,7 @@ import type { ApiResult } from '../../../client/api'
 import { CopyPill, Pill } from '../../../design/controls'
 import { type GamePerson, MAY, type May } from '../../../shared/audition/auditionApi'
 import { type Member, personName } from '../../../shared/team'
+import { ReportButton } from '../../reports/client/ReportEntry'
 import type { AuditionClient } from './auditionClient'
 
 /** Who may open a game, and its key (docs/specs/010-audition/audition.md, Who may open a game): for its owner alone. */
@@ -88,7 +89,10 @@ export const Access = ({ game, given, client, team }: Props) => {
         aria-labelledby="aud-access"
         onClose={() => setKey(null)}
       >
-        <h2 id="aud-access">Who may open this game</h2>
+        <div className="aud-dialog-head">
+          <h2 id="aud-access">Who may open this game</h2>
+          <ReportButton dialog="Who may open this game" />
+        </div>
         <p className="quiet">
           To everybody else it does not exist: no list, no search, no file. Whoever was given the
           game under Games may open it here as well.

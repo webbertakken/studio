@@ -4,3 +4,6 @@ STUDIO_OWNER_EMAIL=owner@studio.test
 # Optional locally: Google sign-in needs an OAuth client for http://localhost:5400.
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
+# Optional locally: the fake Reflex takes and answers reports (yarn workspace @studio/app fake-reflex).
+# REFLEX_PROJECT=http://127.0.0.1:5490/takken/studio
+# REFLEX_SITE_KEY=key-of-the-sites

@@ -5,6 +5,8 @@ import { Tells } from '../modules/games/server/tells'
 import { hostedGatewayOf } from '../modules/hosted/server/index'
 import { reportMissingProviderKeys } from '../modules/hosted/server/providerKeys'
 import { runHostedSweep } from '../modules/hosted/server/sweep'
+import { Handover } from '../modules/reports/server/handover'
+import { Releases } from '../modules/reports/server/releases'
 import { AskWords } from '../modules/words/server/askWords'
 import { telemetry } from '../shared/telemetry'
 import { createApp } from './app'
@@ -35,6 +37,16 @@ export default {
     await AskWords.tellAgain(env, new Date(controller.scheduledTime)).catch((error: unknown) =>
       telemetry.incident('words', 'Runa was told of nothing again', { error }),
     )
+    // The release first: it lets the answers out that wait for it (reports.md, Its version).
+    const reported = await Promise.allSettled([
+      Releases.onTheClock(env, new Date(controller.scheduledTime)),
+      Handover.onTheClock(env, new Date(controller.scheduledTime)),
+    ])
+    for (const part of reported)
+      if (part.status === 'rejected')
+        telemetry.incident('reports', 'the clock did nothing for the reports', {
+          error: part.reason,
+        })
     if (env.STUDIO_ORIGIN && env.BETTER_AUTH_SECRET) {
       const attempted = await attemptDueDeliveries({
         db: database(env.STUDIO_DB),

@@ -43,6 +43,7 @@ import { useCompositeLanded } from '../modules/make/client/editing/useCompositeL
 import { loadMake, MakeScreen } from '../modules/make/client/MakeScreen'
 import { playgroundApi } from '../modules/make/client/playgroundApi'
 import { isRunning } from '../modules/make/client/thread'
+import { reportsRoute } from '../modules/reports/client/route'
 import { Review } from '../modules/review/client/Review'
 import { loadQueues, reviewApi } from '../modules/review/client/reviewApi'
 import { Agents, agentsApi, loadAgents } from '../modules/team/client/Agents'
@@ -487,6 +488,7 @@ const studioPages = studioRoute.addChildren([
   jobsRoute,
   machinesRoute,
   modelsRoute,
+  reportsRoute,
   benchmarksRoute,
   storeRoute,
   appRoute,

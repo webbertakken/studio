@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { inView } from '../../../client/inView'
 import { useRoom } from '../../../design/useRoom'
 import type { OpenGame } from '../../../shared/audition/auditionApi'
 import type { CueSheet } from '../../../shared/audition/cueSheet'
@@ -200,7 +201,7 @@ export const SoundsPage = (props: Props) => {
   const coverUrl = cover ? pathUrl(cover.src) : null
 
   return (
-    <div className="audition">
+    <div className="audition" {...inView('Moment', props.moment)}>
       <GameHead
         name={name}
         cover={coverUrl}

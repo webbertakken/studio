@@ -1646,3 +1646,15 @@ button.app-people {
     padding-inline: 3px;
   }
 }
+.aud-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.app-end {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 4px;
+}
