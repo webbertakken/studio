@@ -52,8 +52,9 @@ const games = async (
 }
 
 const filesIn = ({ results }: ToldItem): readonly string[] =>
-  results.flatMap(({ pictures = [], places = [] }) => [
+  results.flatMap(({ pictures = [], places = [], play }) => [
     ...pictures.map((one) => one.file),
+    ...(play?.files ?? []),
     ...places.flatMap((place) => place.takes.map((one) => one.file)),
   ])
 
@@ -173,6 +174,18 @@ const newest = async (
   })
 }
 
+/** One item as `reader` sees it, with what was said of it. */
+const shown = async (
+  db: Database,
+  reader: string,
+  { gameId, line, item }: Asked & { readonly item: string },
+): Promise<Item | null> => {
+  const told = await one(db, gameId, line, item)
+  if (!told) return null
+  const said = await Words.of(db, reader, [{ gameId, line, item }])
+  return { ...told, line, said: [...said({ gameId, line, item })] }
+}
+
 /** The same lines, with one more item in the line it is of, when it lies further back: the one that stands open, so that
  *  it does not leave the page as newer ones come. */
 const withItem = async (
@@ -183,10 +196,8 @@ const withItem = async (
 ): Promise<readonly Shown[]> => {
   const at = lines.find((each) => each.gameId === game && each.line === asked.line)
   if (!at || at.items.some((each) => each.id === asked.item)) return lines
-  const told = await one(db, at.gameId, at.line, asked.item)
-  if (!told) return lines
-  const said = await Words.of(db, reader, [{ gameId: at.gameId, ...asked }])
-  const found = { ...told, line: at.line, said: [...said({ gameId: at.gameId, ...asked })] }
+  const found = await shown(db, reader, { gameId: at.gameId, ...asked })
+  if (!found) return lines
   return lines.map((each) => (each === at ? { ...at, items: [...at.items, found] } : each))
 }
 
@@ -214,4 +225,4 @@ const clearFiles = async (db: Database, bucket: R2Bucket, now: Date): Promise<nu
   return cleared
 }
 
-export const Tells = { games, items, missingOf, one, newest, withItem, clearFiles } as const
+export const Tells = { games, items, missingOf, one, shown, newest, withItem, clearFiles } as const

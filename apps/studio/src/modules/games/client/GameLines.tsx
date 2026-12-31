@@ -5,6 +5,7 @@ import { atWork, isHeard } from './boardWords'
 import type { GamesClient } from './gamesClient'
 import { ItemRow } from './ItemRow'
 import { type Drafts, OpenStop } from './OpenStop'
+import { atPlay, PlayPairs, type Tries } from './PlayPairs'
 
 /** Which stop of which item stands open. */
 export type OpenedStop = {
@@ -37,10 +38,12 @@ type Shared = {
   readonly game: GameCard
   readonly opened: OpenedStop | null
   readonly now: Date
-  readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl'>
+  readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl' | 'next'>
   readonly onOpen: (stop: OpenedStop | null) => void
   readonly onChanged: () => Promise<void>
   readonly drafts: Drafts
+  /** How far each one that was played is. */
+  readonly tries: Tries
   /** Goes to where a sound or a song is heard and chosen. */
   readonly onHear: (heard: HeardPlace) => void
   /** Shows the older ones: here, or by going to the game's own page. */
@@ -59,12 +62,15 @@ const Items = ({
   onChanged,
   onHear,
   drafts,
+  tries,
 }: Omit<Props, 'onMore'>) =>
   line.items.map((item: Item) => {
     const at = { game: game.id, line: line.id, item: item.id }
     const isHere = opened?.game === at.game && opened.line === at.line && opened.item === at.item
     const stop = isHere ? opened.stop : null
     const heard = placeOf(line, item.id)
+    const atHand = atPlay(item)
+    const shared = { line, maySteer: game.may !== 'looks', now, client, onChanged }
     return (
       <li key={item.id}>
         <ItemRow
@@ -82,26 +88,27 @@ const Items = ({
             else onOpen(to === null ? null : { ...at, stop: to })
           }}
         />
-        {stop === null ? null : (
-          <OpenStop
-            key={stop}
-            {...at}
-            line={line}
-            item={item}
-            stop={stop}
-            maySteer={game.may !== 'looks'}
-            now={now}
-            client={client}
-            drafts={drafts}
-            onChanged={onChanged}
+        {stop === null ? null : atHand?.stop === stop ? (
+          <PlayPairs
+            {...shared}
+            game={game.id}
+            first={atHand}
+            tries={tries}
+            onClose={() => onOpen(null)}
           />
+        ) : (
+          <OpenStop key={stop} {...shared} game={game.id} item={item} stop={stop} drafts={drafts} />
         )}
       </li>
     )
   })
 
+/** A wide stop is as wide as two photos of four by three at the height of the others. */
+const columnsOf = ({ stops }: ShownLine): string =>
+  stops.map(({ wide }) => `minmax(0, ${wide ? '1.6667fr' : '1fr'})`).join(' ')
+
 const LineOf = ({ line, onMore, ...shared }: Props) => (
-  <div className="gm-line" style={{ ['--stops' as string]: line.stops.length }}>
+  <div className="gm-line" style={{ ['--stops' as string]: columnsOf(line) }}>
     <div className="gm-stops type-label quiet" aria-hidden="true">
       <span>{line.name}</span>
       {line.stops.map(({ id, name }) => (

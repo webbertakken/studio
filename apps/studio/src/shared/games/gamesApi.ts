@@ -30,6 +30,17 @@ const picture = z.strictObject({
   rings: z.array(ring).max(12).optional(),
 })
 
+/** Two pictures that differ at places, which a person can look for: the first as it was, the second as it became. */
+const play = z.strictObject({
+  files: z.tuple([file, file]),
+  /** The width of each over its height. */
+  ratio: z.number().min(0.1).max(10),
+  rings: z.array(ring).min(1).max(12),
+  /** Since when the two are as they are: what was said before was said of others. */
+  at: instant,
+})
+export type Play = z.infer<typeof play>
+
 /** One of the things that could stand at a place, chosen or not. */
 const take = z.strictObject({
   id: slug,
@@ -68,6 +79,8 @@ const result = z.strictObject({
   /** What an agent does here at this moment. */
   now: z.strictObject({ says: words(80), since: instant }).optional(),
   places: z.array(place).max(12).optional(),
+  /** What a person can play here, and then judge. */
+  play: play.optional(),
   /** What the person said here before the studio heard it. */
   heard: z.strictObject({ words: words(400), at: instant }).optional(),
 })
@@ -99,7 +112,14 @@ const line = z.strictObject({
   /** Left out where a game has one line. */
   name: words(60).optional(),
   stops: z
-    .array(z.strictObject({ id: slug, name: words(40) }))
+    .array(
+      z.strictObject({
+        id: slug,
+        name: words(40),
+        /** Its two pictures stand side by side, each whole. */
+        wide: z.boolean().optional(),
+      }),
+    )
     .min(1)
     .max(10),
   choice: follows.optional(),
@@ -140,7 +160,41 @@ export const standing = z.enum([...GRANTS, 'owns'])
 export const REACHES = ['item', 'line'] as const
 export type Reach = (typeof REACHES)[number]
 
+export const RATINGS = ['good', 'so-so', 'bad'] as const
+export type Rating = (typeof RATINGS)[number]
+const rating = z.enum(RATINGS)
+
+const share = z.number().min(0).max(100)
+const count = z.number().int().min(0).max(999)
+
+/** How it went for whoever played: what agents learn from beside the words. */
+const played = z.strictObject({
+  /** After how many seconds each place was found, in the order it was told; null for one that was not. */
+  found: z.array(z.number().int().min(0).max(86_400).nullable()).max(12),
+  hints: count,
+  missed: count,
+  /** Where it looked wrong: in the first picture or the second, and at which hundredths of it. */
+  wrong: z.array(z.tuple([z.union([z.literal(0), z.literal(1)]), share, share])).max(12),
+})
+export type Played = z.infer<typeof played>
+
+const verdict = z
+  .strictObject({
+    kind: z.literal('verdict'),
+    stop: slug,
+    /** The second picture that was played: a verdict on one that was changed meanwhile counts for nothing. */
+    of: file,
+    rating: rating.optional(),
+    words: words(2000).optional(),
+    played,
+  })
+  .refine(
+    (said) => said.rating !== undefined || said.words !== undefined || said.played.wrong.length > 0,
+    'says nothing: a rating, words, or a place that looked wrong',
+  )
+
 export const newWord = z.discriminatedUnion('kind', [
+  verdict,
   z.strictObject({ kind: z.literal('choice'), stop: slug, place: slug, take: slug }),
   z.strictObject({
     kind: z.literal('wish'),
@@ -155,14 +209,18 @@ export type NewWord = z.infer<typeof newWord>
 export const WORD_STATES = ['said', 'taken', 'plays', 'refused', 'withdrawn'] as const
 export type WordState = (typeof WORD_STATES)[number]
 
+const WORD_KINDS = ['choice', 'wish', 'verdict'] as const
+
 const word = z.object({
   id: z.string(),
-  kind: z.enum(['choice', 'wish']),
+  kind: z.enum(WORD_KINDS),
   stop: z.string().nullable(),
   place: z.string().nullable(),
   take: z.string().nullable(),
-  /** The wish as it was said, or the name of the take that was chosen. */
+  /** The wish as it was said, the name of the take that was chosen, or what was said beside a rating, if anything. */
   words: z.string(),
+  /** Set for a verdict that rated. */
+  rating: rating.nullable(),
   reach: z.enum(REACHES),
   /** Who said it, by name; `mine` for the one who reads it. */
   by: z.string(),
@@ -217,17 +275,45 @@ export type Board = z.infer<typeof board>
 
 export const saidWord = z.object({ word })
 
+/** What is there to play after another; null when the reader has judged every one. */
+export const nextPlay = z.object({ item: item.nullable() })
+
+/** What people said and no agent has answered yet, house by house and oldest first. */
+export const feedback = z.object({
+  houses: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      words: z.array(
+        z.object({
+          ...word.shape,
+          game: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
+          line: z.string(),
+          item: z.string(),
+          /** Null for an item that is no more. */
+          itemName: z.string().nullable(),
+          played: played.nullable(),
+        }),
+      ),
+    }),
+  ),
+})
+export type Feedback = z.infer<typeof feedback>
+
 /** A word as the game's own keeper takes it. */
 export const takenWord = z.object({
   id: z.string(),
   game: z.string(),
   line: z.string(),
   item: z.string(),
-  kind: z.enum(['choice', 'wish']),
+  kind: z.enum(WORD_KINDS),
   stop: z.string().nullable(),
   place: z.string().nullable(),
   take: z.string().nullable(),
   words: z.string(),
+  rating: rating.nullable(),
+  /** Set for a verdict. */
+  played: played.nullable(),
   reach: z.enum(REACHES),
   by: z.string(),
   saidAt: z.string(),

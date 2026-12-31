@@ -13,11 +13,13 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
   behind, not turns that are taken.
 - A **result** is what lies at a stop: the files, who made it (a session, a model, a program, a person), when, why, the other
   takes with the reason they fell, and the versions of the results that it was made from.
-- A person's **word** is a choice or a wish:
+- A person's **word** is a choice, a wish or a verdict:
   - A **choice** is a take that lies there. It is the result, marked as theirs, and no machine writes over it until they
     take it back.
   - A **wish** is words: what should differ, or none of these. The words are kept as said. What the machine makes for them
     stays the machine's, which may better it.
+  - A **verdict** is what a person made of something they played: good, so-so or bad, words, or both. Agents learn from it;
+    the item need not change for it.
 
 ## What holds
 
@@ -26,6 +28,29 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 - What is not an item on a line is not drawn as one: rules, balance and releases stay with the game.
 - Many small things made in one go (a batch of puzzles) are one item: the recipe and its batch.
 - A person need not name the stop. They say what is wrong with what they see; the game finds where it came in.
+
+## What a person can play
+
+- Where two pictures differ at places, the game may tell them as a **play**: both files, the places, and since when they are
+  as they are. Its stop shows them side by side, each whole (`wide`), and a press opens them over the page, so that what is to
+  be found is not in sight. A stop whose picture has rings shows that picture whole too, so that no ring is cut off.
+- A press on either picture finds a place within its ring and a fifth past it (default). The arrow keys move a cross and
+  Enter presses there. A hint rings one that is left for five seconds; "Show me" ends the search.
+- "Looked wrong here" marks spots on the picture where they were seen, during the search and after it.
+- The verdict is asked once the search is over. A rating is said at once; words and marks go with it when the person says so,
+  goes on or closes. What was not heard stays, with the reason.
+- The game hears beside it how the play went: after how many seconds each place was found, hints, misses and marks.
+- Next goes on through the older ones of the line and round again, past every one that the person judged as it stands now. One
+  that was made anew since is theirs to judge again, and a verdict on what was changed meanwhile is refused (`409`).
+- A new verdict stands in the stead of the person's open one on that item.
+- Whoever may only look can play, and is asked for no verdict.
+
+## Pending feedback
+
+- Every house has a queue of the words that no agent has answered yet, the oldest first: `/games/feedback` shows it to whoever
+  may see its games, each with who has it, and whoever said a word takes it back there.
+- Agents read the same queue, by their person's access or by the house's key: `yarn studio games feedback [<house>]
+  [--key <file>]`. Reading takes nothing: a keeper still takes, holds and ends each word.
 
 ## What follows from a word
 
@@ -98,18 +123,20 @@ What a game's keeper holds itself to:
 
 All under `/api/v1/games`.
 
-| Route                                                                    | Who                 | What                                                                       |
-| ------------------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------------- |
-| `PUT /tell/games`                                                        | a house's key       | its games and lines                                                        |
-| `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key       | which pictures are missing; one picture                                    |
-| `PUT /tell/:game/items`                                                  | a house's key       | up to 50 items of a line, and which are gone                               |
-| `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key       | take, hold and end a word                                                  |
-| `GET /`                                                                  | who may look        | every game that is open to them, two items a line (default)                |
-| `GET /:game?pages=`                                                      | who may look        | one game, twelve items of a line for each page, 20 pages at most (default) |
-| `GET /:game/files/:file`                                                 | who may look        | a picture                                                                  |
-| `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer       | say a word, take it back                                                   |
-| `GET` and `POST /houses`, `POST /houses/:house/key`                      | the owner in person | houses and their keys                                                      |
-| `PUT` and `DELETE /houses/:house/people/:member`                         | the owner in person | access to one game, or to all of the house                                 |
-| `PUT` and `DELETE /houses/:house/sheets/:sheet`                          | the owner in person | the cue sheet that is of this house's games                                |
+| Route                                                                    | Who                            | What                                                                       |
+| ------------------------------------------------------------------------ | ------------------------------ | -------------------------------------------------------------------------- |
+| `PUT /tell/games`                                                        | a house's key                  | its games and lines                                                        |
+| `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key                  | which pictures are missing; one picture                                    |
+| `PUT /tell/:game/items`                                                  | a house's key                  | up to 50 items of a line, and which are gone                               |
+| `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key                  | take, hold and end a word                                                  |
+| `GET /`                                                                  | who may look                   | every game that is open to them, two items a line (default)                |
+| `GET /:game?pages=`                                                      | who may look                   | one game, twelve items of a line for each page, 20 pages at most (default) |
+| `GET /:game/files/:file`                                                 | who may look                   | a picture                                                                  |
+| `GET /:game/lines/:line/next?after=`                                     | who may look                   | what there is to play after an item, or `null`                             |
+| `GET /feedback`                                                          | who may look, or a house's key | what nobody has answered yet, house by house                               |
+| `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer                  | say a word, take it back                                                   |
+| `GET` and `POST /houses`, `POST /houses/:house/key`                      | the owner in person            | houses and their keys                                                      |
+| `PUT` and `DELETE /houses/:house/people/:member`                         | the owner in person            | access to one game, or to all of the house                                 |
+| `PUT` and `DELETE /houses/:house/sheets/:sheet`                          | the owner in person            | the cue sheet that is of this house's games                                |
 
 - A game stands in an address by a random id. Its name stands in answers to those who may see it, and nowhere else.

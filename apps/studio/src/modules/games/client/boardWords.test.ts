@@ -22,6 +22,7 @@ const word = (change: Partial<Word> = {}): Word => ({
   place: null,
   take: null,
   words: 'Warmer light',
+  rating: null,
   reach: 'item',
   by: 'Ada',
   mine: true,

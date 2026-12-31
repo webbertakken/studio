@@ -26,6 +26,7 @@ import { Games as Audition } from '../../audition/server/games'
 import { boardFor } from './board'
 import { Doors, noSuchGame } from './doors'
 import { ItemFiles } from './files'
+import { Plays } from './plays'
 import { Tells } from './tells'
 import { Words } from './words'
 
@@ -44,6 +45,12 @@ const houseOf = async (context: Context<{ Bindings: StudioEnv }>) => {
 
 /** What a house does with its key, and all it can do. */
 const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
+  .get('/feedback', async (context, next) => {
+    // Whoever comes without the key of a house is a person or their agent, and reads it below.
+    if (!Doors.isKey(context.req.header('authorization'))) return next()
+    const { db, house } = await houseOf(context)
+    return context.json(await Words.pending(db, '', await Doors.gamesOf(db, house.id)))
+  })
   .put('/tell/games', async (context) => {
     const { db, house } = await houseOf(context)
     const { games } = await parseBody(context.req.raw, toldGames)
@@ -118,6 +125,12 @@ const personRoutes = new Hono<CallerContext>()
     const asked = { most: ON_THE_BOARD, open }
     return context.json(await boardFor(databaseOf(context.env), callerOf(context), asked))
   })
+  .get('/feedback', async (context) => {
+    const [db, caller] = [databaseOf(context.env), callerOf(context)]
+    const seen = await Doors.seen(db, caller)
+    const ids = seen.map(({ row }) => row.id)
+    return context.json(await Words.pending(db, caller.userId, ids))
+  })
   .get('/houses', async (context) => {
     const [db, caller] = [databaseOf(context.env), callerOf(context)]
     const items = await Doors.houses(db, caller)
@@ -182,6 +195,12 @@ const personRoutes = new Hono<CallerContext>()
       context.req.raw,
     )
     return answer ?? noSuchGame()
+  })
+  .get('/:game/lines/:line/next', async (context) => {
+    const { db, caller, row } = await opened(context, 'looks')
+    const at = { gameId: row.id, line: context.req.param('line') }
+    const item = await Plays.next(db, caller.userId, at, context.req.query('after') ?? null)
+    return context.json({ item: item && (await Tells.shown(db, caller.userId, { ...at, item })) })
   })
   .post('/:game/lines/:line/items/:item/words', async (context) => {
     const { db, caller, row } = await opened(context, 'steers')

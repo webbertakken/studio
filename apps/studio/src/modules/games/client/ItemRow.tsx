@@ -31,18 +31,20 @@ type Props = {
 export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen, leadsTo }: Props) => {
   const results = new Map(item.results.map((one) => [one.stop, one]))
   const furthest = line.stops.findLastIndex(({ id }) => results.has(id))
-  const reached = line.stops.findLast(({ id }) => results.get(id)?.pictures !== undefined)?.id
+  const isShown = ({ id }: Line['stops'][number]) => results.get(id)?.pictures !== undefined
+  const leads = (line.stops.find((one) => one.wide && isShown(one)) ?? line.stops.findLast(isShown))
+    ?.id
   return (
     <div className="gm-row">
       <div className="gm-name">
         <h3>{item.name}</h3>
         {item.by === undefined ? null : <p className="quiet type-label">{item.by}</p>}
       </div>
-      {line.stops.map(({ id, name }, index) => {
+      {line.stops.map(({ id, name, wide }, index) => {
         const result = results.get(id)
         if (result === undefined)
           return (
-            <div key={id} className="gm-stop" data-empty>
+            <div key={id} className="gm-stop" data-empty data-wide={wide}>
               <span className="gm-frame" />
               <span className="visually-hidden">
                 {name}: {index < furthest ? 'nothing was kept' : 'not yet'}
@@ -58,6 +60,7 @@ export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen, leadsTo 
               ) : (
                 <span className="gm-words">{result.words ?? (result.now ? '' : name)}</span>
               )}
+              {result.play ? <span className="gm-play-sign">Play</span> : null}
             </span>
             <Caption under={under} stop={name} />
           </>
@@ -65,14 +68,17 @@ export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen, leadsTo 
         const looks = {
           className: 'gm-stop',
           'data-kind': under?.kind,
-          'data-last': id === reached || undefined,
+          'data-wide': wide,
+          'data-leads': id === leads || undefined,
         }
         return leadsTo === undefined ? (
           <button
             key={id}
             type="button"
             {...looks}
-            aria-expanded={open === id}
+            {...(result.play
+              ? { 'aria-haspopup': 'dialog' as const }
+              : { 'aria-expanded': open === id })}
             onClick={() => onOpen(open === id ? null : id)}
           >
             {shown}

@@ -6,6 +6,7 @@ import type { GameCard } from '../../../shared/games/gamesApi'
 import { atWork, lead } from './boardWords'
 import { GameLines, type HeardPlace, type OpenedStop } from './GameLines'
 import type { GamesClient } from './gamesClient'
+import type { Tries } from './PlayPairs'
 
 /** The games and how their agents make them (docs/specs/011-games/games.md): every game, or one. */
 
@@ -29,7 +30,7 @@ type Props = {
   readonly shown: string | null
   readonly names: readonly Pick<GameCard, 'id' | 'name'>[]
   readonly opened: OpenedStop | null
-  readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl'>
+  readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl' | 'next'>
   readonly access: ReactNode
   readonly onShow: (game: string | null) => void
   readonly onOpen: (stop: OpenedStop | null) => void
@@ -102,6 +103,7 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
   const now = useNow(givenNow)
   // What was typed and not said yet stays while other stops are looked at.
   const [drafts] = useState(() => new Map<string, string>())
+  const [tries] = useState<Tries>(() => new Map())
   const {
     games,
     names,
@@ -143,6 +145,7 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
           now={now}
           client={client}
           drafts={drafts}
+          tries={tries}
           onOpen={onOpen}
           onHear={onHear}
           onChanged={onChanged}

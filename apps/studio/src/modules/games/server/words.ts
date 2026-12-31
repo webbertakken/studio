@@ -1,14 +1,14 @@
 // A person's word on an item (docs/specs/011-games/games.md, What follows from a word): kept as it was said, taken by the
 // game's own keeper for a while at a time, and ended when the game says that it plays.
-import { and, asc, eq, gte, inArray, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, notExists, or, type SQL, sql } from 'drizzle-orm'
 import { alias, type SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import type { Database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
-import type { NewWord, TakenWord, ToldItem, Word } from '../../../shared/games/gamesApi'
+import type { Feedback, NewWord, TakenWord, ToldItem, Word } from '../../../shared/games/gamesApi'
 import { telemetry } from '../../../shared/telemetry'
-import { type gameItem, gameWord, houseGame } from './schema'
+import { gameHouse, gameItem, gameWord, houseGame } from './schema'
 
 type WordRow = typeof gameWord.$inferSelect
 type ItemRow = Pick<typeof gameItem.$inferSelect, 'gameId' | 'line' | 'item'>
@@ -32,6 +32,7 @@ const wordOf = (row: WordRow, name: string, reader: string, now: Date): Word => 
     place: row.place,
     take: row.take,
     words: row.words,
+    rating: row.rating,
     reach: row.reach,
     by: name,
     mine: row.saidBy === reader,
@@ -90,11 +91,42 @@ const chosenTake = (
   return found
 }
 
-/** The open choices at the place of a new one: it stands in their stead. */
-const withdrawChoices = (
+/** Refuses a verdict on two pictures that lie there no more. */
+const requirePlayed = (
+  told: ToldItem,
+  { stop, of: second }: Extract<NewWord, { kind: 'verdict' }>,
+) => {
+  const play = told.results.find((one) => one.stop === stop)?.play
+  if (!play) refuse(404, 'not_found', 'There is nothing to play there')
+  if (play?.files[1] !== second)
+    refuse(409, 'conflict', 'It was made anew while you played; close it and play it again')
+}
+
+/** What a word says beside where it was said; refuses one that does not fit what lies there. */
+const saidOf = (told: ToldItem, asked: NewWord) => {
+  const none = { place: null, take: null, rating: null, played: null, reach: 'item' as const }
+  if (asked.kind === 'choice') return { ...none, ...asked, words: chosenTake(told, asked).name }
+  if (asked.kind === 'wish')
+    return { ...none, ...asked, stop: asked.stop ?? null, place: asked.place ?? null }
+  requirePlayed(told, asked)
+  const { kind, stop, played, rating = null, words = '' } = asked
+  return { ...none, kind, stop, played, rating, words }
+}
+
+/** The open words that a new one stands in the stead of: a choice at its place, a verdict by the same person. */
+const replacedBy = (asked: NewWord, userId: string): SQL | undefined => {
+  if (asked.kind === 'wish') return undefined
+  return and(
+    eq(gameWord.kind, asked.kind),
+    eq(gameWord.stop, asked.stop),
+    asked.kind === 'choice' ? eq(gameWord.place, asked.place) : eq(gameWord.saidBy, userId),
+  )
+}
+
+const withdrawReplaced = (
   db: Database,
   { gameId, line, item }: ItemRow,
-  { stop, place }: Extract<NewWord, { kind: 'choice' }>,
+  replaced: SQL,
   now: Date,
 ) =>
   db
@@ -105,14 +137,12 @@ const withdrawChoices = (
         eq(gameWord.gameId, gameId),
         eq(gameWord.line, line),
         eq(gameWord.item, item),
-        eq(gameWord.kind, 'choice'),
-        eq(gameWord.stop, stop),
-        eq(gameWord.place, place),
+        replaced,
         isOpen,
       ),
     )
 
-/** Keeps a word; a choice takes the place of an open one at the same place. */
+/** Keeps a word, in the stead of the open ones that it replaces. */
 const say = async (
   db: Database,
   caller: Caller,
@@ -121,16 +151,12 @@ const say = async (
   now: Date,
 ): Promise<Word> => {
   const { gameId, line, item, told } = at
-  const said =
-    asked.kind === 'choice'
-      ? { ...asked, words: chosenTake(told, asked).name, reach: 'item' as const }
-      : { ...asked, stop: asked.stop ?? null, place: asked.place ?? null, take: null }
   const row: WordRow = {
     id: crypto.randomUUID(),
     gameId,
     line,
     item,
-    ...said,
+    ...saidOf(told, asked),
     saidBy: caller.userId,
     byAgent: caller.kind !== 'member',
     saidAt: now,
@@ -142,7 +168,8 @@ const say = async (
     endedAt: null,
   }
   const insert = db.insert(gameWord).values(row)
-  if (asked.kind === 'choice') await db.batch([withdrawChoices(db, at, asked, now), insert])
+  const replaced = replacedBy(asked, caller.userId)
+  if (replaced) await db.batch([withdrawReplaced(db, at, replaced, now), insert])
   else await insert
   telemetry.trace('games', 'a word was said', {
     game: gameId,
@@ -237,6 +264,8 @@ const take = async (
     place: row.place,
     take: row.take,
     words: row.words,
+    rating: row.rating,
+    played: row.played,
     reach: row.reach,
     by: about?.name ?? '',
     saidAt: row.saidAt.toISOString(),
@@ -301,4 +330,57 @@ const end = (
   now: Date,
 ) => change(db, houseId, held, { state: plays ? 'plays' : 'refused', says, endedAt: now })
 
-export const Words = { of, say, withdraw, take, hold, end } as const
+/** The most that is read of what waits (default); the oldest come first, so that none waits unseen. */
+const PENDING_MOST = 500
+
+/** What people said of these games and nobody answered yet, house by house. */
+const pending = async (
+  db: Database,
+  reader: string,
+  games: readonly string[],
+): Promise<Feedback> => {
+  const now = new Date()
+  const rows = await db
+    .select({
+      word: gameWord,
+      by: user.name,
+      house: { id: gameHouse.id, name: gameHouse.name },
+      game: { id: houseGame.id, slug: houseGame.slug, name: houseGame.name },
+      itemName: sql<string | null>`json_extract(${gameItem.told}, '$.name')`,
+    })
+    .from(gameWord)
+    .innerJoin(user, eq(user.id, gameWord.saidBy))
+    .innerJoin(houseGame, eq(houseGame.id, gameWord.gameId))
+    .innerJoin(gameHouse, eq(gameHouse.id, houseGame.houseId))
+    .leftJoin(
+      gameItem,
+      and(
+        eq(gameItem.gameId, gameWord.gameId),
+        eq(gameItem.line, gameWord.line),
+        eq(gameItem.item, gameWord.item),
+      ),
+    )
+    .where(and(isOneOf(gameWord.gameId, games), isOpen))
+    .orderBy(asc(gameWord.saidAt))
+    .limit(PENDING_MOST)
+  const houses = Map.groupBy(rows, ({ house }) => house.id)
+  return {
+    houses: [...houses.values()]
+      .flatMap((said) => {
+        const [first] = said
+        if (!first) return []
+        const words = said.map(({ word, by, game, itemName }) => ({
+          ...wordOf(word, by, reader, now),
+          game,
+          line: word.line,
+          item: word.item,
+          itemName,
+          played: word.played,
+        }))
+        return [{ ...first.house, words }]
+      })
+      .toSorted((one, other) => one.name.localeCompare(other.name)),
+  }
+}
+
+export const Words = { of, say, withdraw, take, hold, end, pending } as const
