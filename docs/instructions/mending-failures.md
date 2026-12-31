@@ -14,6 +14,9 @@ How an agent keeps the job queue free of failures, unattended. The queue tries a
 4. Mend it test-first, with a pull request, and merge it once its checks pass.
    - The studio deploys itself.
    - The worker releases itself, and every machine updates itself once it is idle.
+   - A mend is out once the machines run it: `studioWorkers` holds `machineName`, `agentVersion` and `lastHeartbeatAt`.
+   - Look at `gh run list --workflow release.yml` in studio-worker first, as a release that failed reaches no machine.
+     When nothing was published, run its failed job again, then mend what made it fail.
 5. A fault of one machine (a full disk, a driver) that no code can mend: say which machine, what is wrong and the one
    thing its owner must do.
 6. A job that fails the same way on the mended version is a new cause: start at 1.
