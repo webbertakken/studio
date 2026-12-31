@@ -108,6 +108,20 @@ describe('a word', () => {
     expect(await take()).toBeNull()
   })
 
+  it('is said by a person’s name, and by the name in their address while they gave none', async () => {
+    const isCalled = (name: string) =>
+      studio.env.STUDIO_DB.prepare('UPDATE user SET name = ? WHERE email = ?')
+        .bind(name, OWNER_EMAIL)
+        .run()
+    await isCalled('')
+    expect((await said(WISH)).by).toBe('owner')
+    expect((await words()).map(({ by }) => by)).toEqual(['owner'])
+    expect((await take())?.by).toBe('owner')
+    await isCalled('Ada')
+    expect((await words()).map(({ by }) => by)).toEqual(['Ada'])
+    await isCalled('')
+  })
+
   it('is refused with a reason when the game cannot do it', async () => {
     await said(WISH)
     await games.done(await end((await take())!, false, 'The photo is too dark for it'))

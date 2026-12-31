@@ -7,6 +7,7 @@ import { AssetFolder } from '../../../server/storage/assetFolder'
 import { OpenAsset } from '../../../server/storage/openAsset'
 import { isPrivateAssetKey } from '../../../server/storage/privateAssets'
 import type { ReviewItem, ReviewQueue, Verdict } from '../../../shared/review'
+import { personName } from '../../../shared/team'
 import { telemetry } from '../../../shared/telemetry'
 import { latestFileOf } from '../../apps/server/deliveries'
 import { recordAudit } from '../../team/server/team'
@@ -28,7 +29,11 @@ type Row = typeof reviewItem.$inferSelect
 
 const viewOf = async (db: Database, bucket: R2Bucket, row: Row): Promise<ReviewItem> => {
   const [sender, latest] = await Promise.all([
-    db.select({ id: user.id, name: user.name }).from(user).where(eq(user.id, row.sentBy)).get(),
+    db
+      .select({ id: user.id, name: user.name, email: user.email })
+      .from(user)
+      .where(eq(user.id, row.sentBy))
+      .get(),
     latestFileOf(bucket, row.asset),
   ])
   return {
@@ -39,7 +44,9 @@ const viewOf = async (db: Database, bucket: R2Bucket, row: Row): Promise<ReviewI
     title: row.title,
     model: row.model,
     status: row.status,
-    sentBy: sender ?? { id: row.sentBy, name: 'A former member' },
+    sentBy: sender
+      ? { id: sender.id, name: personName(sender) }
+      : { id: row.sentBy, name: 'A former member' },
     sentAt: row.sentAt.getTime(),
     decidedAt: row.decidedAt?.getTime() ?? null,
     reason: row.reason,

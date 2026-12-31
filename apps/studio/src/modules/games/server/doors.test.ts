@@ -150,14 +150,15 @@ describe('access to games', () => {
   })
 
   it('is read back by the owner, house by house', async () => {
+    await studio.env.STUDIO_DB.prepare("UPDATE user SET name = ''").run()
     await games.done(await give(owner, 'looks', null))
     await games.done(await give(owner, 'steers', harbour))
     const { items } = await (await games.call('/houses', owner)).json<{ items: House[] }>()
     expect(items.map(({ name }) => name)).toEqual(['Elsewhere', 'Quayside'])
     expect(items[1]?.games.map(({ name }) => name)).toEqual(['Harbour Lights', 'Pier'])
-    expect(items[1]?.people.map(({ game, may }) => [game, may])).toEqual([
-      [null, 'looks'],
-      [harbour, 'steers'],
+    expect(items[1]?.people.map(({ name, game, may }) => [name, game, may])).toEqual([
+      ['friend', null, 'looks'],
+      ['friend', harbour, 'steers'],
     ])
   })
 })
