@@ -59,6 +59,55 @@
   margin-top: var(--space-sm);
 }
 
+.gm-funnel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: var(--space-md) var(--space-sm);
+  margin: var(--space-md) 0 var(--space-lg);
+}
+
+.gm-line .gm-funnel li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+}
+
+.gm-part-count {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: 'wdth' 112;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.gm-funnel [data-ready] .gm-part-count {
+  color: var(--work-light);
+}
+
+.gm-part-name {
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.gm-part-says {
+  color: var(--room-text-quiet);
+  font-size: 0.78125rem;
+}
+
+.gm-part-play {
+  min-height: max(26px, var(--target-min));
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--rounded-pill);
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  font-size: 0.8125rem;
+  font-weight: 640;
+}
+
 .gm-stops,
 .gm-row {
   display: grid;

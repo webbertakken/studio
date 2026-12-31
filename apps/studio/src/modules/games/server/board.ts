@@ -6,6 +6,7 @@ import { DoneLately } from '../../audition/server/doneLately'
 import { Games as Audition } from '../../audition/server/games'
 import { Doors, noSuchGame, type OpenedGame } from './doors'
 import { heardLines } from './heardLines'
+import { Plays } from './plays'
 import { linesOf, type Shown, Tells } from './tells'
 
 type Sheet = Awaited<ReturnType<typeof Audition.openable>>[number]
@@ -37,11 +38,25 @@ const entriesOf = (games: readonly OpenedGame[], sheets: readonly Sheet[]): read
     .map((sheet) => ({ id: sheet.id, name: sheet.name, sheet })),
 ]
 
-const toldLines = ({ row }: OpenedGame, shown: readonly Shown[]): GameCard['lines'] =>
-  linesOf(row).map((line) => {
-    const found = shown.find((one) => one.gameId === row.id && one.line === line.id)
-    return { ...line, items: [...(found?.items ?? [])], more: found?.more ?? false, audition: null }
-  })
+const toldLines = (
+  db: Database,
+  reader: string,
+  { row }: OpenedGame,
+  shown: readonly Shown[],
+): Promise<GameCard['lines']> =>
+  Promise.all(
+    linesOf(row).map(async (line) => {
+      const found = shown.find((one) => one.gameId === row.id && one.line === line.id)
+      const isPlayed = line.funnel?.some(({ plays }) => plays) ?? false
+      return {
+        ...line,
+        items: [...(found?.items ?? [])],
+        more: found?.more ?? false,
+        plays: isPlayed ? await Plays.count(db, reader, { gameId: row.id, line: line.id }) : null,
+        audition: null,
+      }
+    }),
+  )
 
 type Asked = {
   /** One game alone; every game without it. */
@@ -75,7 +90,7 @@ export const boardFor = async (
       may: game ? game.may : MAY[sheet.may],
       agents: game?.row.agents ?? 0,
       heardAt: game?.row.toldAt.toISOString() ?? null,
-      lines: [...(game ? toldLines(game, shown) : []), ...heard],
+      lines: [...(game ? await toldLines(db, caller.userId, game, shown) : []), ...heard],
     } satisfies GameCard
   }
   const newest = await Tells.newest(db, caller.userId, asked, most)

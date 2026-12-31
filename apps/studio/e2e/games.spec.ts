@@ -48,7 +48,13 @@ const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
     ...(index === 0 && { wide: true }),
   }))
   const follows = { says: 'The page follows by itself.', seconds: 30 }
-  const line = { id: 'views', stops, choice: follows, wish: { says: 'A lane hears it.' } }
+  const funnel = [
+    { id: 'seen', name: 'Photos looked at', count: 18_072 },
+    { id: 'made', name: 'Being made', count: 28, says: '22 set aside' },
+    { id: 'passed', name: 'Passed all checks', count: 1, plays: true },
+    { id: 'game', name: 'In the game', count: 0 },
+  ]
+  const line = { id: 'views', stops, funnel, choice: follows, wish: { says: 'A lane hears it.' } }
   const game = { id: 'harbour', name, lines: [line], agents: 2 }
   await byKey('PUT', '/tell/games', { games: [game] })
   for (const picture of ['lit', 'out'] as const)
@@ -148,7 +154,9 @@ test('two pictures are played, judged and learned from', async ({ page }, info) 
   const house = await toldHouse(page.request, info)
   await page.goto('/games')
   const game = page.getByRole('region', { name: house.name })
-  await game.getByRole('button', { name: /Side by side/ }).click()
+  const counts = game.getByRole('list', { name: 'How many there are at each part' })
+  await expect(counts.getByRole('listitem').filter({ hasText: 'Ready to play' })).toContainText('1')
+  await counts.getByRole('button', { name: 'Play' }).click()
   const play = page.getByRole('dialog', { name: 'The ferry at the quay' })
   const changed = play.getByRole('button', { name: 'Changed photo' })
   const { width, height } = (await changed.boundingBox())!
@@ -169,6 +177,8 @@ test('two pictures are played, judged and learned from', async ({ page }, info) 
   expect(await probePage(page, info.project.use.hasTouch === true, wide)).toEqual([])
   await page.keyboard.press('Escape')
   await expect(play).toBeHidden()
+  await expect(counts.getByText('1 so-so')).toBeVisible()
+  await expect(counts.getByRole('button')).toHaveCount(0)
 
   await page.goto('/games/feedback')
   const pending = page.getByRole('region', { name: house.name })

@@ -87,6 +87,7 @@ const views = (change: Partial<ShownLine> = {}): ShownLine => ({
   wish: { says: 'A lane hears it.' },
   items: [ferry()],
   more: false,
+  plays: null,
   audition: null,
   ...change,
 })
@@ -195,6 +196,7 @@ describe('sounds', () => {
   const sounds = (more: boolean) =>
     views({
       id: 'sound',
+      plays: null,
       audition: 'a1',
       more,
       items: [

@@ -74,6 +74,7 @@ export const heardLines = (
             stops: STOPS,
             items: done[line].moments.map((moment) => itemOf(line, moment)),
             more: done[line].more,
+            plays: null,
             audition: game,
           },
         ],

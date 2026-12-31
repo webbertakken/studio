@@ -7,8 +7,8 @@ import {
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
-import { gamesOf, harbourLights, pictureName, viewOf } from './houseGames.fixture'
-import { playAfter } from './plays'
+import { gamesOf, harbourLights, LINE, pictureName, viewOf } from './houseGames.fixture'
+import { countPlays, playAfter } from './plays'
 
 let studio: StudioWorker
 let games: ReturnType<typeof gamesOf>
@@ -126,6 +126,7 @@ describe('what there is to play next', () => {
       item,
       at,
       judgedAt,
+      rating: null,
     })
     const all = [one('old', NINE), one('new', TEN), one('judged', TEN, Date.parse(TEN))]
     expect(playAfter(all, null)).toBe('new')
@@ -142,6 +143,41 @@ describe('what there is to play next', () => {
     await games.done(await say(verdict(), 'quay'), 201)
     expect((await next())?.id).toBe('ferry')
     expect(await next('ferry')).toBe(null)
+  })
+})
+
+describe('the counts of what can be played', () => {
+  it('tell what is ready from what was judged as it stands, and how it was rated', () => {
+    const one = (judgedAt: string | null, rating: 'good' | 'bad' | null = null) => ({
+      item: 'one',
+      at: TEN,
+      judgedAt: judgedAt === null ? null : Date.parse(judgedAt),
+      rating,
+    })
+    const all = [one(null), one(NINE, 'bad'), one(TEN, 'good'), one(TEN, 'good'), one(TEN)]
+    expect(countPlays(all)).toEqual({
+      ready: 2,
+      judged: 3,
+      rated: { good: 2, 'so-so': 0, bad: 0 },
+    })
+  })
+
+  it('stand on the line behind the part that can be played, for who reads it', async () => {
+    const funnel = [
+      { id: 'seen', name: 'Looked at', count: 1200 },
+      { id: 'passed', name: 'Passed', count: 2, plays: true },
+    ]
+    const read = async () => (await games.board(owner)).games[0]!.lines[0]
+    expect(await read()).toMatchObject({ plays: null })
+    await games.tellGames(house.key, harbourLights({ lines: [{ ...LINE, funnel }] }))
+    await games.done(await games.tellItems(house.key, [playable('mole', PAST, NINE)]))
+    await games.done(await say(verdict()), 201)
+    await games.done(await say(verdict({ rating: 'bad' })), 201)
+    expect(await read()).toMatchObject({
+      funnel,
+      plays: { ready: 0, judged: 2, rated: { good: 0, 'so-so': 0, bad: 1 } },
+    })
+    await games.tellGames(house.key, harbourLights())
   })
 })
 
