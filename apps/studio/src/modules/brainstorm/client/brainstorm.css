@@ -340,3 +340,10 @@ button.idea-picture-empty {
     font-size: 1.5rem;
   }
 }
+
+.picture-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}

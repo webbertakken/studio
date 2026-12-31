@@ -16,6 +16,7 @@
     "scan:build": "node scripts/scan-build.ts",
     "failures": "node scripts/failures.ts",
     "worker-logs": "node scripts/worker-logs.ts",
+    "fake-reflex": "tsx scripts/fake-reflex.ts",
     "fake-worker": "tsx scripts/fake-worker.ts",
     "fake-casting": "tsx scripts/fake-casting.ts",
     "judge-bench": "tsx scripts/judge-bench/main.ts",

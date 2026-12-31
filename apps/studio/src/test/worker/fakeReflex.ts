@@ -37,7 +37,7 @@ const reportTold = z.strictObject({
 })
 export type ReportTold = z.infer<typeof reportTold>
 
-const answerTold = z.strictObject({
+export const answerTold = z.strictObject({
   words: text(1, 2000),
   /** The version that holds it, or null when it is declined. */
   version: z.string().nullable(),

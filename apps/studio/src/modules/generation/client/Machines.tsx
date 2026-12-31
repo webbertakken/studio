@@ -1,8 +1,9 @@
+import { type ReactNode, useId, useState } from 'react'
 // Machines (information-architecture.md, Jobs, Machines, Models, Settings): one sentence first,
 // then the machines asking to join (the owner approves or turns them away), then a card per
 // machine: what it does now, its memory, its models, and for the owner whose it is, Pause or Resume, and
 // Remove once it is offline.
-import { type ReactNode, useId, useState } from 'react'
+import { inView } from '../../../client/inView'
 import { ago, useNow } from '../../../client/time'
 import { useSettle } from '../../../client/useSettle'
 import { Pill, type RunState, SectionHeading, StateWord } from '../../../design/controls'
@@ -346,7 +347,7 @@ const MachineCard = ({
     </Pill>
   )
   return (
-    <li className="machine-card surface">
+    <li className="machine-card surface" {...inView('Machine', machine.id)}>
       <div className="machine-card-head">
         <h3 className="type-title machine-name">{machine.machineName}</h3>
         <StateWord state={state}>{words}</StateWord>

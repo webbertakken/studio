@@ -1,8 +1,9 @@
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { type ReactNode, useEffect, useRef } from 'react'
 // The open work (information-architecture.md, Explore): a dialog at the wall's edge, since it covers part of the page:
 // what lies under it cannot be reached until it closes. Escape, Close or a press on the wall closes it, and the focus
 // goes back to the tile. Newer and Older walk the wall without closing it.
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { ReportButton } from '../../reports/client/ReportEntry'
 
 const Step = ({
   label,
@@ -72,6 +73,7 @@ export const OpenWork = ({
         <div className="open-work-bar">
           <Step label="Newer" icon={ChevronLeft} onStep={onNewer} />
           <Step label="Older" icon={ChevronRight} onStep={onOlder} />
+          <ReportButton where="dialog" />
           <Step label="Close" icon={X} onStep={onClose} />
         </div>
         {children}

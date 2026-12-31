@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useSettle } from '../../../client/useSettle'
 import { Chip, Pill } from '../../../design/controls'
 import type { Item, Play, Rating, ShownLine } from '../../../shared/games/gamesApi'
+import { ReportButton } from '../../reports/client/ReportEntry'
 import { RATING_WORDS } from './boardWords'
 import type { GamesClient } from './gamesClient'
 import { PhotoToPlay } from './PhotoToPlay'
@@ -322,6 +323,7 @@ export const PlayPairs = ({
       <div className="gm-play-head">
         <h2 id={titleId}>{item.name}</h2>
         <Tally playing={playing} />
+        <ReportButton where="dialog" />
         <button type="button" className="gm-play-close" aria-label="Close" onClick={close}>
           <X aria-hidden="true" className="inline-icon" />
         </button>

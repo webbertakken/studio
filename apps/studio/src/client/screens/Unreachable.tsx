@@ -1,7 +1,12 @@
 // When the studio cannot answer: say so, open the page once it does, and offer to try at once.
-import { type AnyRouter, useRouter } from '@tanstack/react-router'
+import { type AnyRouter, type ErrorComponentProps, useRouter } from '@tanstack/react-router'
+import { Bug } from 'lucide-react'
+import { useEffect } from 'react'
 import { Pill } from '../../design/controls'
+import { openReport } from '../../modules/reports/client/reporting'
+import { telemetry } from '../../shared/telemetry'
 import { useTabName } from '../../shell/useTabName'
+import { UNREACHABLE } from '../api'
 import { signedIn } from '../session'
 import { useBeat } from '../useRefresh'
 
@@ -26,16 +31,26 @@ const tryOnceItAnswers = async (router: AnyRouter) => {
   await router.invalidate()
 }
 
-export const Unreachable = () => {
+export const Unreachable = ({ error }: ErrorComponentProps) => {
   const router = useRouter()
   useTabName('Not reached')
   useBeat(tryOnceItAnswers)
+  useEffect(() => telemetry.degraded('client', 'a page could not be shown', { error }), [error])
   return (
     <main className="lone-page" id="main">
-      <h1 className="type-headline">The studio could not be reached.</h1>
-      <Pill variant="primary" onClick={() => void router.invalidate()}>
-        Try again
-      </Pill>
+      <h1 className="type-headline">
+        {error instanceof Error && error.message === UNREACHABLE.error
+          ? 'The studio could not be reached.'
+          : 'This page could not be shown.'}
+      </h1>
+      <div className="row-actions">
+        <Pill variant="primary" onClick={() => void router.invalidate()}>
+          Try again
+        </Pill>
+        <Pill icon={Bug} aria-haspopup="dialog" onClick={() => openReport('bug')}>
+          Report a bug
+        </Pill>
+      </div>
     </main>
   )
 }

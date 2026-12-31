@@ -138,7 +138,7 @@ describe('a page of the studio', () => {
     const there = studio()
     there.answer('/generation/jobs/all', BUSY)
     await openAt('/jobs')
-    await heading('The studio could not be reached.')
+    await heading('This page could not be shown.')
     const tries = () => there.asked.filter((path) => path === '/generation/jobs/all').length
     expect(tries()).toBe(1)
 

@@ -2,6 +2,7 @@
 // shell and sends signed-out visitors to sign in (information-architecture.md, Sign in).
 import { createRootRoute, createRoute, Outlet, redirect } from '@tanstack/react-router'
 import { loadApps } from '../modules/apps/client/appsApi'
+import { KeepNews } from '../modules/reports/client/ReportEntry'
 import { Shell } from '../shell/Shell'
 import { ToastProvider } from '../shell/toasts'
 import { BehindNotice } from './BehindNotice'
@@ -33,6 +34,7 @@ export const studioRoute = createRoute({
     return (
       <ToastProvider>
         <BehindNotice />
+        <KeepNews />
         <Shell profile={<Profile me={me} />} apps={apps}>
           <Outlet />
         </Shell>

@@ -1,9 +1,10 @@
+import { startTransition, useId, useOptimistic, useState } from 'react'
+import type { ApiResult } from '../../../client/api'
 // Jobs (information-architecture.md, Jobs): every run of the queue, newest first, a page at a time, as a list or by
 // machine; filtered by state and project, each counted over the whole queue; each state a word with a shape; details
 // disclosed per run; a failed run names its reason and offers Run again, a waiting one Cancel. Resolved failures show
 // only when asked, with who resolved them, when and why.
-import { startTransition, useId, useOptimistic, useState } from 'react'
-import type { ApiResult } from '../../../client/api'
+import { inView } from '../../../client/inView'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
 import { projectName } from '../../../shared/projectNames'
@@ -113,7 +114,7 @@ const JobRow = ({
     when ? ago(when, now) : undefined,
   ].filter(Boolean)
   return (
-    <li className="job-row">
+    <li className="job-row" {...inView('Job', job.id)}>
       <StateWord state={state} />
       <span className="row-text">
         <span className="job-title">{runTitleOf(job)}</span>

@@ -1,5 +1,3 @@
-// A song in Make: Music's list (information-architecture.md, Make: Music): its words, state and plan, Play and
-// Download once it landed, and what can be made from it: a new seed, its settings again, a cover by its score.
 import {
   Dices,
   Download,
@@ -12,6 +10,9 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useId, useState } from 'react'
+// A song in Make: Music's list (information-architecture.md, Make: Music): its words, state and plan, Play and
+// Download once it landed, and what can be made from it: a new seed, its settings again, a cover by its score.
+import { inView } from '../../../client/inView'
 import { ago } from '../../../client/time'
 import { CopyPill, Pill, type RunState, StateWord } from '../../../design/controls'
 import type { SongMeta } from '../../../shared/types/music'
@@ -237,7 +238,11 @@ export const SongRow = ({
   const name = songName(song)
   const words = planWords(song.plan)
   return (
-    <li className="take" data-current={playing === null ? undefined : 'true'}>
+    <li
+      className="take"
+      data-current={playing === null ? undefined : 'true'}
+      {...inView('Song', song.id)}
+    >
       <SongCover song={song} />
       <div className="take-words">
         <p className="take-prompt song-title">{name}</p>

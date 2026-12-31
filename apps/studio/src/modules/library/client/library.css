@@ -285,7 +285,7 @@
   gap: var(--space-xs);
 }
 
-.open-work-bar > :last-child {
+.open-work-bar > .report-button {
   margin-left: auto;
 }
 

@@ -1,9 +1,10 @@
-// Library (information-architecture.md, Library): everything the reader made as tiles, newest first, found by words and
-// by kind, a page at a time; the open asset shows in a side panel. The room takes its light from the picture that shows
-// it. Everyone's work is in Explore.
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { useCallback, useId, useRef } from 'react'
+// Library (information-architecture.md, Library): everything the reader made as tiles, newest first, found by words and
+// by kind, a page at a time; the open asset shows in a side panel. The room takes its light from the picture that shows
+// it. Everyone's work is in Explore.
+import { inView } from '../../../client/inView'
 import { ago } from '../../../client/time'
 import { useRoom } from '../../../design/useRoom'
 import type { LibraryPage } from '../../../shared/library'
@@ -91,7 +92,7 @@ export const Library = ({
         ) : (
           <ul className="tiles" aria-label="Library" ref={tiles}>
             {items.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} {...inView('Asset', item.id)}>
                 <Link
                   className="tile"
                   to="/library"
