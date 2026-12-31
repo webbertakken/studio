@@ -1,7 +1,7 @@
 // The games' tables (docs/specs/011-games/games.md; migration 0044).
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
-import type { Grant, Reach, WordState } from '../../../shared/games/gamesApi'
+import type { Grant, Played, Rating, Reach, WordState } from '../../../shared/games/gamesApi'
 
 const moment = (name: string) => integer(name, { mode: 'timestamp_ms' })
 const person = (name: string) =>
@@ -70,11 +70,13 @@ export const gameWord = sqliteTable(
     gameId: gameId(),
     line: text('line').notNull(),
     item: text('item').notNull(),
-    kind: text('kind', { enum: ['choice', 'wish'] }).notNull(),
+    kind: text('kind', { enum: ['choice', 'wish', 'verdict'] }).notNull(),
     stop: text('stop'),
     place: text('place'),
     take: text('take'),
     words: text('words').notNull(),
+    rating: text('rating').$type<Rating>(),
+    played: text('played', { mode: 'json' }).$type<Played>(),
     reach: text('reach').$type<Reach>().notNull(),
     saidBy: person('saidBy'),
     byAgent: integer('byAgent', { mode: 'boolean' }).notNull(),

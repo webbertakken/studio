@@ -62,7 +62,7 @@
 .gm-stops,
 .gm-row {
   display: grid;
-  grid-template-columns: 178px repeat(var(--stops), minmax(0, 1fr));
+  grid-template-columns: 178px var(--stops);
   gap: 10px 12px;
 }
 
@@ -112,6 +112,29 @@
   overflow: hidden;
   border-radius: var(--rounded-control);
   background: var(--room-surface);
+}
+
+/* Two photos of four by three, each whole, at the height of the other stops. */
+.gm-stop[data-wide] .gm-frame {
+  aspect-ratio: 8 / 3;
+}
+
+.gm-stop[data-wide] .gm-mosaic {
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.gm-play-sign {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 10px;
+  border-radius: var(--rounded-pill);
+  background: var(--work-light);
+  color: var(--work-light-ink);
+  font-size: 0.75rem;
+  font-weight: 640;
+  line-height: 20px;
 }
 
 .gm-stop[data-empty] .gm-frame {
@@ -247,11 +270,14 @@
   opacity: 0.4;
 }
 
-.gm-rings {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+/* As large as fits its tile, whole: its rings are placed in hundredths of it. */
+.gm-whole {
+  position: relative;
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  aspect-ratio: var(--ratio);
 }
 
 .gm-ring {
@@ -348,6 +374,15 @@
   object-fit: contain;
 }
 
+.gm-large .gm-whole {
+  width: min(100%, calc(72vh * var(--ratio)));
+  height: auto;
+}
+
+.gm-large .gm-whole img {
+  height: 100%;
+}
+
 .gm-large .gm-mosaic {
   height: auto;
   grid-template-rows: none;
@@ -431,6 +466,303 @@
 
 .gm-wish + .gm-follows {
   margin-top: var(--space-sm);
+}
+
+.gm-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+}
+
+.gm-play {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: max(var(--space-sm), env(safe-area-inset-top))
+    max(var(--space-md), env(safe-area-inset-right))
+    max(var(--space-sm), env(safe-area-inset-bottom))
+    max(var(--space-md), env(safe-area-inset-left));
+  border: 0;
+  background: var(--room-ground);
+  color: var(--room-text);
+}
+
+.gm-play[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  overflow-y: auto;
+}
+
+.gm-play-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.gm-play-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.125rem;
+  font-variation-settings: 'wdth' 112;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.gm-tally {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-tally-dot {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--room-text-quiet);
+  border-radius: 50%;
+}
+
+.gm-tally-dot[data-found] {
+  border-color: var(--state-done);
+  background: var(--state-done);
+}
+
+.gm-play-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(36px, var(--target-min));
+  height: max(36px, var(--target-min));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: oklch(1 0 0 / 0.06);
+  color: inherit;
+}
+
+.gm-play-stage {
+  flex: 1;
+  min-height: 220px;
+  container-type: size;
+}
+
+.gm-play-photos {
+  --caption: 22px;
+  --wide: min(100cqw, calc((100cqh - 2 * var(--caption) - 10px) / 2 * var(--ratio)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+}
+
+@container (min-aspect-ratio: 4 / 3) {
+  .gm-play-photos {
+    --wide: min(calc((100cqw - 12px) / 2), calc((100cqh - var(--caption)) * var(--ratio)));
+    flex-direction: row;
+    gap: 12px;
+  }
+}
+
+.gm-photo {
+  width: var(--wide);
+  margin: 0;
+}
+
+.gm-photo figcaption {
+  height: var(--caption);
+}
+
+.gm-photo-press {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: var(--room-surface);
+  cursor: crosshair;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gm-photo-press:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
+.gm-photo-press img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.gm-photo-broken {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: var(--space-md);
+  background: var(--room-surface);
+}
+
+.gm-ring[data-state] {
+  border-width: 3px;
+  box-shadow:
+    0 0 0 1.5px oklch(0 0 0 / 0.75),
+    inset 0 0 0 1.5px oklch(0 0 0 / 0.75);
+}
+
+.gm-ring[data-state='found'] {
+  border-color: var(--state-done);
+}
+
+.gm-ring[data-state='shown'] {
+  border-style: dashed;
+  box-shadow: 0 0 0 2px oklch(0 0 0 / 0.45);
+}
+
+.gm-ring[data-state='hint'] {
+  border-color: var(--state-waiting);
+}
+
+.gm-play[data-marking] .gm-ring {
+  opacity: 0.3;
+}
+
+.gm-mark {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.gm-mark::before,
+.gm-mark::after {
+  content: '';
+  position: absolute;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px oklch(0 0 0 / 0.8);
+}
+
+.gm-mark::before {
+  inset: 0 calc(50% - 1.5px);
+}
+
+.gm-mark::after {
+  inset: calc(50% - 1.5px) 0;
+}
+
+.gm-mark[data-kind='wrong']::before,
+.gm-mark[data-kind='wrong']::after {
+  background: var(--state-failed);
+}
+
+.gm-mark[data-kind='missed'] {
+  animation: gm-missed 900ms ease-out forwards;
+}
+
+@keyframes gm-missed {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.gm-cross {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 2px, transparent 3px);
+  box-shadow:
+    0 0 0 1.5px #000,
+    inset 0 0 0 1.5px #000;
+  transform: translate(-50%, -50%);
+}
+
+.gm-play-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.gm-play-says {
+  min-height: 20px;
+  color: var(--room-text-quiet);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.gm-judge,
+.gm-play-presses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.gm-learn {
+  flex: 1 1 260px;
+  max-width: 560px;
+}
+
+.gm-play .pill[aria-pressed='true'] {
+  background: var(--work-light);
+  color: var(--work-light-ink);
+}
+
+.gm-play .gm-said {
+  width: min(100%, 720px);
+}
+
+.gm-feedback li {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--room-hairline);
+}
+
+.gm-feedback ul {
+  margin-top: var(--space-sm);
+}
+
+.gm-feedback h3 {
+  font-size: 0.9375rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+
+.gm-feedback li .pill {
+  margin-left: calc(var(--space-md) * -1);
+}
+
+.gm-feedback h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .gm-access {
@@ -571,7 +903,7 @@
 @media (max-width: 1180px) {
   .gm-stops,
   .gm-row {
-    grid-template-columns: 132px repeat(var(--stops), minmax(0, 1fr));
+    grid-template-columns: 132px var(--stops);
   }
   .gm-more {
     margin-left: 144px;
@@ -609,9 +941,18 @@
     grid-column: 1 / -1;
     order: -2;
   }
-  .gm-stop[data-last] {
+  .gm-stop[data-leads] {
     grid-column: 1 / -1;
     order: -1;
+  }
+  .gm-feedback li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gm-tally-dot {
+    display: none;
+  }
+  .gm-play-head {
+    gap: var(--space-sm);
   }
   .gm-stop[data-empty] {
     display: none;
@@ -623,11 +964,11 @@
     flex-wrap: wrap;
     gap: 2px 6px;
   }
-  .gm-stop:not([data-last]) .gm-frame:has(.gm-words) {
+  .gm-stop:not([data-leads]) .gm-frame:has(.gm-words) {
     min-height: 52px;
     aspect-ratio: auto;
   }
-  .gm-stop:not([data-last]) .gm-words {
+  .gm-stop:not([data-leads]) .gm-words {
     padding: 6px;
     font-size: 0.75rem;
     line-height: 1.2;

@@ -1,6 +1,6 @@
 import { Pill } from '../../../design/controls'
 import type { Word } from '../../../shared/games/gamesApi'
-import { became, mayTakeBack } from './boardWords'
+import { became, mayTakeBack, wordsOf } from './boardWords'
 
 /** What was said of an item, and what became of each word. */
 export const SaidWords = ({
@@ -19,7 +19,7 @@ export const SaidWords = ({
       {words.map((word) => (
         <li key={word.id} data-state={word.state}>
           <p>
-            <span className="gm-yours">{word.mine ? 'You' : word.by}</span> {word.words}
+            <span className="gm-yours">{word.mine ? 'You' : word.by}</span> {wordsOf(word)}
           </p>
           <output className="quiet type-label">
             {word.byAgent ? 'Said by an agent. ' : ''}

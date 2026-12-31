@@ -2,10 +2,12 @@
 import { callApi, commandApi, jsonBody } from '../../../client/api'
 import {
   board,
+  feedback,
   type Grant,
   houseKey,
   houses,
   type NewWord,
+  nextPlay,
   saidWord,
 } from '../../../shared/games/gamesApi'
 
@@ -39,6 +41,14 @@ export const gamesClient = {
       method: 'POST',
       ...jsonBody(word),
     }),
+  /** What there is to play after an item. */
+  next: ({ game, line, item }: ItemPlace) =>
+    callApi(
+      `${GAMES}/${game}/lines/${line}/next?${new URLSearchParams({ after: item }).toString()}`,
+      nextPlay,
+    ),
+  /** What nobody has answered yet. */
+  feedback: () => callApi(`${GAMES}/feedback`, feedback),
   takeBack: (game: string, word: string) =>
     commandApi(`${GAMES}/${game}/words/${word}`, { method: 'DELETE' }),
   fileUrl: (game: string, file: string) => `/api/v1${GAMES}/${game}/files/${file}`,

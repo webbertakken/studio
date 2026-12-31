@@ -20,6 +20,7 @@ const word = (change: Partial<Word> = {}): Word => ({
   place: null,
   take: null,
   words: 'Warmer light',
+  rating: null,
   reach: 'item',
   by: 'Ada',
   mine: true,
@@ -107,6 +108,7 @@ const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?:
     say: vi.fn<GamesClient['say']>(async () => said),
     takeBack: vi.fn<GamesClient['takeBack']>(async () => ({ ok: true, value: null })),
     fileUrl: (_game: string, file: string) => `/files/${file}`,
+    next: vi.fn<GamesClient['next']>(async () => ({ ok: true, value: { item: null } })),
   }
   const calls = {
     onHear: vi.fn(),

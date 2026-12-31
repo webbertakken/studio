@@ -1,4 +1,5 @@
-import type { GameCard, Item, Result, Word } from '../../../shared/games/gamesApi'
+import type { GameCard, Item, Rating, Result, Word } from '../../../shared/games/gamesApi'
+import { isOfNow } from './playing'
 
 /** What the page of the games says in words (docs/specs/011-games/games.md). */
 
@@ -75,6 +76,23 @@ export const aboutTime = (seconds: number | undefined): string => {
     : `It takes about ${Math.round(hours / 24)} days.`
 }
 
+export const RATING_WORDS = {
+  good: 'Good',
+  'so-so': 'So-so',
+  bad: 'Bad',
+} as const satisfies Record<Rating, string>
+
+/** What a person said, as one line: the rating first, then their words. */
+export const wordsOf = ({
+  kind,
+  rating,
+  words,
+}: Pick<Word, 'kind' | 'rating' | 'words'>): string => {
+  if (kind !== 'verdict') return words
+  const rated = rating === null ? '' : RATING_WORDS[rating]
+  return [rated, words].filter(Boolean).join('. ') || 'Marked what looked wrong'
+}
+
 const isOpen = ({ state }: Word): boolean => state === 'said' || state === 'taken'
 
 /** What became of a word, for whoever said it. */
@@ -109,12 +127,14 @@ export const underStop = (
   stop: string,
   { result, isLive, now }: { result: Result | undefined; isLive: boolean; now: Date },
 ): Under => {
-  const word = item.said.findLast((one) => one.stop === stop && one.state !== 'refused')
+  const word = item.said.findLast(
+    (one) => one.stop === stop && one.state !== 'refused' && isOfNow(one, result?.play),
+  )
   if (word && isOpen(word))
-    return { kind: 'open-word', text: quoted(word.words), isYours: word.mine }
+    return { kind: 'open-word', text: quoted(wordsOf(word)), isYours: word.mine }
   if (result?.now && isLive)
     return { kind: 'now', text: `${result.now.says}, ${since(result.now.since, now)}` }
-  if (word) return { kind: 'word', text: quoted(word.words), isYours: word.mine }
+  if (word) return { kind: 'word', text: quoted(wordsOf(word)), isYours: word.mine }
   if (result?.heard) return { kind: 'word', text: `“${quoted(result.heard.words)}”`, isYours: true }
   const note = result?.note ?? (result?.at ? since(result.at, now) : undefined)
   return note === undefined ? null : { kind: 'note', text: note }

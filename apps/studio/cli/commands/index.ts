@@ -4,6 +4,7 @@ import { authCommands } from './auth'
 import { benchmarkCommands } from './benchmark'
 import { brainstormCommands } from './brainstorm'
 import { defaultsCommands } from './defaults'
+import { gamesCommands } from './games'
 import { jobCommands } from './jobs'
 import { judgeCommands } from './judge'
 import { modelCommands } from './model'
@@ -26,6 +27,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...judgeCommands,
   ...benchmarkCommands,
   ...auditionCommands,
+  ...gamesCommands,
   ...musicPromptCommands,
   ...playgroundCommands,
   ...playgroundSvgCommands,

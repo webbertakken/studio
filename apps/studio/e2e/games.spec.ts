@@ -42,9 +42,10 @@ const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
     expect(answer.ok(), await answer.text()).toBe(true)
     return answer
   }
-  const stops = ['Photo', 'The changes', 'Fresh eyes', 'On the page'].map((stop, index) => ({
+  const stops = ['Side by side', 'The changes', 'Fresh eyes', 'On the page'].map((stop, index) => ({
     id: `s${index}`,
     name: stop,
+    ...(index === 0 && { wide: true }),
   }))
   const follows = { says: 'The page follows by itself.', seconds: 30 }
   const line = { id: 'views', stops, choice: follows, wish: { says: 'A lane hears it.' } }
@@ -62,7 +63,19 @@ const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
           by: 'Lane 1',
           at: new Date().toISOString(),
           results: [
-            { stop: 's0', pictures: [{ file: fileOf('lit'), alt: 'A quay' }] },
+            {
+              stop: 's0',
+              pictures: [{ file: fileOf('lit'), alt: 'A quay' }, { file: fileOf('out') }],
+              play: {
+                files: [fileOf('lit'), fileOf('out')],
+                ratio: 1.3333,
+                rings: [
+                  [25, 25, 5],
+                  [75, 75, 5],
+                ],
+                at: '2030-01-01T10:00:00.000Z',
+              },
+            },
             {
               stop: 's1',
               pictures: [{ file: fileOf(stands) }],
@@ -128,4 +141,45 @@ test('a word goes in at a stop, and the rest follows by itself', async ({ page }
   await page.goto('/games/access')
   await expect(page.getByRole('heading', { name: house.name })).toBeVisible()
   expect(await probePage(page, info.project.use.hasTouch === true, width)).toEqual([])
+})
+
+test('two pictures are played, judged and learned from', async ({ page }, info) => {
+  await signIn(page.request, OWNER_EMAIL)
+  const house = await toldHouse(page.request, info)
+  await page.goto('/games')
+  const game = page.getByRole('region', { name: house.name })
+  await game.getByRole('button', { name: /Side by side/ }).click()
+  const play = page.getByRole('dialog', { name: 'The ferry at the quay' })
+  const changed = play.getByRole('button', { name: 'Changed photo' })
+  const { width, height } = (await changed.boundingBox())!
+  const { width: wide } = page.viewportSize()!
+  expect(await probePage(page, info.project.use.hasTouch === true, wide)).toEqual([])
+
+  await changed.click({ position: { x: width * 0.25, y: height * 0.25 } })
+  await expect(play.getByText('Found. One to go.')).toBeVisible()
+  await play.getByRole('button', { name: 'Original photo' }).focus()
+  await page.keyboard.press('ArrowRight')
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown'])
+    await page.keyboard.press(`Shift+${key}`)
+  await page.keyboard.press('Enter')
+  await expect(play.getByText('All found.')).toBeVisible()
+  await play.getByRole('textbox').fill('The lamp looks pasted on')
+  await play.getByRole('button', { name: 'So-so' }).click()
+  await expect(play.getByText('Heard. The agents learn from it.')).toBeVisible()
+  expect(await probePage(page, info.project.use.hasTouch === true, wide)).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(play).toBeHidden()
+
+  await page.goto('/games/feedback')
+  const pending = page.getByRole('region', { name: house.name })
+  await expect(pending.getByText('So-so. The lamp looks pasted on')).toBeVisible()
+  expect(await probePage(page, info.project.use.hasTouch === true, wide)).toEqual([])
+  const lease = { by: 'Lane 1', seconds: 60, games: ['harbour'] }
+  const { word } = (await (await house.byKey('POST', '/words/take', lease)).json()) as {
+    word: { rating: string; played: { found: (number | null)[] } }
+  }
+  expect(word.rating).toBe('so-so')
+  expect(word.played.found.every((after) => after !== null)).toBe(true)
+  await pending.getByRole('button', { name: 'Take it back' }).click()
+  await expect(pending).toBeHidden()
 })

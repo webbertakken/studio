@@ -6,6 +6,7 @@ import { useRefresh } from '../../../client/useRefresh'
 import type { Board } from '../../../shared/games/gamesApi'
 import type { Role } from '../../../shared/roles'
 import { loadTeam } from '../../team/client/teamApi'
+import { FeedbackPage } from './FeedbackPage'
 import type { OpenedStop } from './GameLines'
 import { gamesClient } from './gamesClient'
 import { GamesPage } from './GamesPage'
@@ -67,11 +68,16 @@ const Screen = ({ board, shown, asked: { pages, ...open }, role }: ScreenProps) 
       opened={openedOf(open)}
       client={gamesClient}
       access={
-        role === 'owner' ? (
-          <Link to="/games/access" className="text-link">
-            Give access
+        <nav className="gm-links" aria-label="About the games">
+          <Link to="/games/feedback" className="text-link">
+            Pending feedback
           </Link>
-        ) : null
+          {role === 'owner' ? (
+            <Link to="/games/access" className="text-link">
+              Give access
+            </Link>
+          ) : null}
+        </nav>
       }
       onShow={show}
       onOpen={(stop) => change({ ...stop, pages })}
@@ -119,6 +125,24 @@ const oneRoute = createRoute({
   },
 })
 
+const feedbackRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/games/feedback',
+  staticData: { title: 'Pending feedback' },
+  loader: async () => valueOf(await gamesClient.feedback()),
+  component: function PendingFeedback() {
+    const router = useRouter()
+    useRefresh(ASK_AGAIN_MS)
+    return (
+      <FeedbackPage
+        houses={feedbackRoute.useLoaderData().houses}
+        client={gamesClient}
+        onChanged={() => router.invalidate()}
+      />
+    )
+  },
+})
+
 const accessRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/games/access',
@@ -145,4 +169,4 @@ const accessRoute = createRoute({
   },
 })
 
-export const gamesRoutes = [allRoute, accessRoute, oneRoute] as const
+export const gamesRoutes = [allRoute, accessRoute, feedbackRoute, oneRoute] as const

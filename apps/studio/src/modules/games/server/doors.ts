@@ -98,10 +98,17 @@ const rekey = async (db: Database, caller: Caller, id: string) => {
   return { id, key }
 }
 
+const keyIn = (authorization: string | undefined): string =>
+  (authorization ?? '').replace(/^Bearer /, '')
+
+/** Whether what was sent along has the form of a house's key. */
+const isKey = (authorization: string | undefined): boolean =>
+  keyIn(authorization).startsWith(HOUSE_KEY_PREFIX)
+
 /** The house a key opens. */
 const ofKey = async (db: Database, authorization: string | undefined): Promise<HouseRow> => {
-  const key = (authorization ?? '').replace(/^Bearer /, '')
-  const row = key.startsWith(HOUSE_KEY_PREFIX)
+  const key = keyIn(authorization)
+  const row = isKey(authorization)
     ? await db
         .select()
         .from(gameHouse)
@@ -214,12 +221,19 @@ const gamesNamed = (db: Database, houseId: string, slugs: readonly string[]) =>
 const gameNamed = async (db: Database, houseId: string, slug: string): Promise<GameRow> =>
   (await gamesNamed(db, houseId, [slug]))[0] ?? noSuchGame()
 
+const gamesOf = async (db: Database, houseId: string): Promise<readonly string[]> =>
+  (await db.select({ id: houseGame.id }).from(houseGame).where(eq(houseGame.houseId, houseId))).map(
+    ({ id }) => id,
+  )
+
 export const Doors = {
   seen,
   open,
   add,
   rekey,
+  isKey,
   ofKey,
+  gamesOf,
   houses,
   give,
   withdraw,
