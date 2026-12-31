@@ -57,6 +57,12 @@ export const songActionsOf = (desks: SongDesks) => {
     desk.turn(file, wasRefused)
   }
 
+  /** Turns a song down and takes it out of what the game plays; that is one step. */
+  const turnDown = (file: string, name: string, why: RefusedFor | null) => {
+    casting.refuse(here(), { file, name }, why)
+    if (isIn(file)) desk.turn(file, true)
+  }
+
   return {
     ...steps,
     /** Keeps the song that is named or that a key means, or takes it out; one that was turned down is taken back with it. */
@@ -70,8 +76,14 @@ export const songActionsOf = (desks: SongDesks) => {
         casting.forgive(here(), file)
         return
       }
-      casting.refuse(here(), { file, name: song.title }, why)
-      if (isIn(file)) desk.turn(file, true)
+      turnDown(file, song.title, why)
+    },
+    /** Does not pick the song that is named or that a key means, without a reason; again, it takes that back. */
+    not: (file: string | null = desk.meant()) => {
+      const song = desk.songOf(file)
+      if (file === null || song === undefined) desk.say('Press a song first.')
+      else if (casting.refusalOf(here(), file) !== null) casting.forgive(here(), file)
+      else turnDown(file, song.title, null)
     },
     forgive: () => {
       const { hand } = desk.get()

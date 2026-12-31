@@ -415,6 +415,17 @@ test('songs that were cast are heard, kept, turned down and cast anew, and no ro
   await page.getByRole('button', { name: /^Undo/ }).click()
   await expect(inGame).toHaveCount(1)
 
+  const not = songs.nth(2).getByRole('button', { name: /^Not / })
+  await not.click()
+  await songs.nth(3).getByRole('button', { name: /^Not / }).click()
+  await expect(songs.nth(2)).toContainText('Turned down')
+  await expect(page.getByText('2 songs turned down')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Make new songs/ })).toBeVisible()
+  expect(await tops(), 'no row moves as songs are not picked').toEqual(atRest)
+  await check(page, 'songs-not', testInfo)
+  await not.click()
+  await expect(page.getByText('1 song turned down')).toBeVisible()
+
   await page.getByRole('button', { name: /^3 more/ }).click()
   await expect(songs).toHaveCount(8)
   await page.getByRole('button', { name: /20 made/ }).click()

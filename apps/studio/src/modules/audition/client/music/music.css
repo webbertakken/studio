@@ -151,7 +151,7 @@
   --at: 0%;
   display: grid;
   /* The second holds the tempo, the key and the maker of a song in one line. */
-  grid-template-columns: 44px minmax(272px, 27fr) minmax(0, 60fr) 4.5ch 116px;
+  grid-template-columns: 44px minmax(272px, 27fr) minmax(0, 60fr) 4.5ch 44px 116px;
   gap: 0 16px;
   align-items: center;
   height: 54px;
@@ -197,6 +197,21 @@
 }
 .song-about {
   min-width: 0;
+}
+.song-about[data-over] {
+  display: grid;
+}
+.song-about[data-over] > * {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.song-about[data-over] > i {
+  visibility: hidden;
+}
+.song-about[data-over] > span {
+  white-space: nowrap;
 }
 .song[data-refused] h3 {
   text-decoration: line-through;
@@ -246,6 +261,44 @@
   border-color: transparent;
   background: var(--work-light);
   color: var(--work-light-ink);
+}
+.song-not {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--rounded-pill);
+  background: none;
+  color: var(--room-text-quiet);
+  cursor: pointer;
+}
+.song-not:hover {
+  background: var(--fill-hover);
+  color: var(--room-text);
+}
+.song-not[aria-pressed='true'] {
+  background: var(--fill-quiet);
+  color: var(--room-text);
+}
+.song-not svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+/* What comes after the songs that were turned down: under what the game plays, or under the rows on a phone. */
+.bar-side {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.new-songs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--room-text-quiet);
+  font-size: var(--text-label);
 }
 .song-in svg {
   flex: none;
@@ -384,7 +437,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .song {
-    grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) 4.5ch 44px;
+    grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) 4.5ch 44px 44px;
     height: 72px;
   }
   /* The maker has a line of its own, in every row, so that no row differs from the next. */
@@ -428,6 +481,10 @@
   }
   .aud-bar[data-tab='music'] {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* The rows have it, and here the bar has no room for it. */
+  .aud-bar[data-tab='music'] [data-command='not'] {
+    display: none;
   }
 }
 @media (max-width: 760px) {
@@ -497,7 +554,7 @@
     background: none;
   }
   .song {
-    grid-template-columns: 44px minmax(0, 1fr) 4.5ch 44px;
+    grid-template-columns: 44px minmax(0, 1fr) 4.5ch 44px 44px;
     grid-template-rows: 22px auto 28px;
     gap: 1px 10px;
     height: auto;
@@ -526,9 +583,13 @@
   .song-name .song-maker {
     margin-block-end: 0;
   }
-  .song-in {
+  .song-not {
     grid-row: 1 / 3;
     grid-column: 4;
+  }
+  .song-in {
+    grid-row: 1 / 3;
+    grid-column: 5;
   }
   .song-time {
     grid-row: 1;

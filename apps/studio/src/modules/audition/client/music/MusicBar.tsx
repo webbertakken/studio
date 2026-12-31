@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   AudioLines,
+  Ban,
   Check,
   FastForward,
   Pause,
@@ -20,7 +21,7 @@ import type { MusicDesk } from './musicDesk'
 /** The bar at the foot: the songs the game plays, and what can be done with the song in hand, each with its key. */
 
 /** What a key of the bar does: a command of every tab, or a short way to hear a song. */
-export type SongCommand = Command | 'loudest' | 'short'
+export type SongCommand = Command | 'loudest' | 'short' | 'not'
 
 type Entry = {
   readonly command: SongCommand
@@ -44,6 +45,7 @@ const LISTENING: readonly Entry[] = [
   { command: 'all', label: 'Play', key: 'Space', icon: <Play aria-hidden /> },
 ]
 const CHOOSING: readonly Entry[] = [
+  { command: 'not', label: 'Not this', key: 'G', icon: <Ban aria-hidden />, onlyDesk: true },
   { command: 'pool', label: 'Keep', key: 'V', icon: <Plus aria-hidden /> },
   {
     command: 'settle',
@@ -109,6 +111,8 @@ type Props = {
   readonly hasHand: boolean
   readonly playing: ReturnType<MusicDesk['get']>['playing']
   readonly isIn: boolean
+  /** Whether the song in hand was turned down. */
+  readonly isRefused: boolean
   readonly mayChoose: boolean
   /** Whether a row of the place can be heard. */
   readonly hasSongs: boolean
@@ -119,8 +123,17 @@ type Props = {
 }
 
 export const MusicBar = (props: Props) => {
-  const { hasHand, playing, isIn, mayChoose, hasSongs, canUndo, onCommand, children } = props
-  const shut: Partial<Record<SongCommand, boolean>> = { pool: !hasHand, undo: !canUndo }
+  const { hasHand, playing, isIn, isRefused, mayChoose, hasSongs, canUndo } = props
+  const { onCommand, children } = props
+  const shut: Partial<Record<SongCommand, boolean>> = {
+    not: !hasHand,
+    pool: !hasHand,
+    undo: !canUndo,
+  }
+  const pressed = (command: SongCommand): boolean | undefined => {
+    if (command === 'not') return isRefused
+    return command === 'loudest' || command === 'short' ? playing?.way === command : undefined
+  }
   const shown = (entry: Entry): Entry => {
     if (entry.command === 'all' && playing !== null)
       return { ...entry, label: 'Hold', icon: <Pause aria-hidden /> }
@@ -146,9 +159,7 @@ export const MusicBar = (props: Props) => {
               data-primary={(command === 'pool' && hasHand) || undefined}
               data-command={command}
               data-away={isAway || undefined}
-              aria-pressed={
-                command === 'loudest' || command === 'short' ? playing?.way === command : undefined
-              }
+              aria-pressed={pressed(command)}
               disabled={isListening ? !hasSongs : (shut[command] ?? false)}
               {...handsFree}
               onClick={() => onCommand(command)}

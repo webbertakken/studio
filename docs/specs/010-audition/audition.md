@@ -301,7 +301,11 @@ on the right, the songs under both.
 
 - What the game plays stands in the bar, in the order it plays them, each with a way out. `Enter` settles the place, with
   the song in hand when nothing was kept.
-- A song that is turned down leaves it. Keeping it takes that back.
+- "Not this" stands beside "Keep" in each row, and in the bar for the song in hand. It turns a song down without a reason,
+  whether or not it was heard; the same press takes that back. A reason can still be given beside the film.
+- A song that is turned down leaves what the game plays. Keeping it takes that back.
+- Once a song was turned down the bar says how many were, and offers new songs with the time they take; on a phone that
+  stands under the rows. The new ones are cast from other words than those of the songs that were turned down.
 
 | Key                | What it does                                                   |
 | ------------------ | -------------------------------------------------------------- |
@@ -312,6 +316,7 @@ on the right, the songs under both.
 | `K`                | all of it in 30 seconds                                        |
 | `C`                | under the game, or alone                                       |
 | `V`                | keeps the song in hand, or takes it out                        |
+| `G`                | does not pick it, without a reason, or takes that back         |
 | `A`, `S`, `D`, `F` | turns it down: the wrong thing, ugly, tiring, too like another |
 | `/`, `N`, `M`      | says what is wanted, its words, where the songs came from      |
 

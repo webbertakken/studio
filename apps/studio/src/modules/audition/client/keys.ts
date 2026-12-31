@@ -15,8 +15,8 @@ export const HAND_PLACES = { row: 10, refuse: [20, 21, 22, 23], more: 28 } as co
 const CODES = ROWS.flat()
 const LABELS: Readonly<Record<string, string>> = { Semicolon: ';' }
 
-/** Among songs, which have no third row, two of its keys say from where the one in hand is heard. */
-export const SONG_PLACES = { short: 27, loudest: 28 } as const
+/** Among songs, which have no third row, its keys turn the one in hand down without a reason, or hear it in a short way. */
+export const SONG_PLACES = { not: 24, short: 27, loudest: 28 } as const
 
 /** What a key asks for besides a sound. */
 export type Command =

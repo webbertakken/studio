@@ -67,11 +67,14 @@ const at = ({ gameId, momentId, file }: Place) =>
     eq(auditionRefusal.file, file),
   )
 
+/** A refusal with the words of what was turned down, which only a writer reads. */
+export type KeptRefusal = Refusal & { readonly prompt: string | null }
+
 const refusals = async (
   db: Database,
   gameId: string,
   momentId?: string,
-): Promise<readonly Refusal[]> =>
+): Promise<readonly KeptRefusal[]> =>
   (
     await db
       .select()
@@ -89,16 +92,21 @@ const refusals = async (
     file: row.file,
     name: row.name,
     why: refusedFor.nullable().catch(null).parse(row.why),
+    prompt: row.prompt,
   }))
 
 /** What a file at a place is called, and whether it is a sound or a song there. */
 const takeAt = async (
   db: Database,
   { gameId, momentId, file }: Place,
-): Promise<{ readonly name: string; readonly subject: JudgeSubject } | null> => {
+): Promise<{
+  readonly name: string
+  readonly prompt: string
+  readonly subject: JudgeSubject
+} | null> => {
   const [[sound], [song]] = await db.batch([
     db
-      .select({ name: auditionTake.name })
+      .select({ name: auditionTake.name, prompt: auditionTake.prompt })
       .from(auditionTake)
       .where(
         and(
@@ -108,7 +116,7 @@ const takeAt = async (
         ),
       ),
     db
-      .select({ name: auditionSong.title })
+      .select({ name: auditionSong.title, prompt: auditionSong.prompt })
       .from(auditionSong)
       .where(
         and(
@@ -148,7 +156,7 @@ const forgive = async (db: Database, place: Place): Promise<void> => {
 /** What the brief of a moment is told of them: the wishes of the game, then its own. */
 const sinceOf = (
   { momentId, subject }: { readonly momentId: string; readonly subject: JudgeSubject },
-  said: { readonly wishes: readonly Wish[]; readonly refusals: readonly Refusal[] },
+  said: { readonly wishes: readonly Wish[]; readonly refusals: readonly KeptRefusal[] },
 ): Pick<Since, 'wishes' | 'refused'> => ({
   wishes: [null, momentId].flatMap((place) =>
     said.wishes
@@ -157,7 +165,11 @@ const sinceOf = (
   ),
   refused: said.refusals
     .filter((refusal) => refusal.subject === subject && refusal.moment === momentId)
-    .map(({ name, why }) => ({ name, why: why === null ? 'not this one' : REFUSED_FOR[why] })),
+    .map(({ name, why, prompt }) => ({
+      name,
+      why: why === null ? 'not this one' : REFUSED_FOR[why],
+      ...(prompt === null ? {} : { prompt }),
+    })),
 })
 
 /** Renames moments in one statement, so that two may trade names. */

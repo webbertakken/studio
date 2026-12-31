@@ -15,6 +15,7 @@ import type { RoundPlayer } from '../round/roundPlayer'
 import { Strip } from '../Strip'
 import { useKeyboard } from '../useKeyboard'
 import { MusicBar, type SongCommand, SongPool } from './MusicBar'
+import { NewSongs } from './NewSongs'
 import type { SongVoices } from './songDeck'
 import { SongFace } from './SongFace'
 import { type SongClient, useSongDesks, useSongsBroughtBack } from './useSongDesks'
@@ -96,7 +97,7 @@ export const MusicPage = (props: Props) => {
     void player?.open()
   }, [player])
 
-  const { openPanel, keep, settle, onPlace } = face
+  const { openPanel, keep, not, settle, onPlace } = face
   const commands = useMemo((): Readonly<Partial<Record<SongCommand, () => void>>> => {
     const go = (to: string | null) => {
       if (to !== null) onMoment(to)
@@ -121,11 +122,12 @@ export const MusicPage = (props: Props) => {
     return {
       ...listening,
       pool: () => keep(),
+      not: () => not(),
       wish: openPanel.wish,
       settle: () => go(settle()),
       undo: () => go(desk.undo()),
     }
-  }, [desk, openPanel, keep, settle, mayChoose, onMoment, onRound, rounds])
+  }, [desk, openPanel, keep, not, settle, mayChoose, onMoment, onRound, rounds])
   const onCommand = useCallback((command: SongCommand) => commands[command]?.(), [commands])
   useKeyboard(onPlace, onCommand)
 
@@ -211,6 +213,7 @@ export const MusicPage = (props: Props) => {
         hasHand={song !== null}
         playing={state.playing}
         isIn={song !== null && desk.choiceAt(moment.id).pool.includes(song.file)}
+        isRefused={song !== null && face.casting.refusalOf(moment.id, song.file) !== null}
         mayChoose={mayChoose}
         hasSongs={desk.rows().length > 0}
         canUndo={desk.canUndo()}
@@ -219,12 +222,15 @@ export const MusicPage = (props: Props) => {
         {isNarrow ? (
           <Steer subject="music" face={face} />
         ) : (
-          <SongPool
-            desk={desk}
-            wish={moment.music?.songs ?? 1}
-            mayChoose={mayChoose}
-            onKeep={face.keep}
-          />
+          <div className="bar-side">
+            <SongPool
+              desk={desk}
+              wish={moment.music?.songs ?? 1}
+              mayChoose={mayChoose}
+              onKeep={face.keep}
+            />
+            <NewSongs face={face} />
+          </div>
         )}
       </MusicBar>
     </div>

@@ -27,6 +27,11 @@ export const factsOf = ({ desk, casting, order }: Read) => {
     song,
     sourceName: song?.title ?? null,
     groups: desk.groups(),
+    /** How many songs that wait for a choice were turned down; those of the castings before the newest are over. */
+    turnedDown: (line === null || line.shortlist.length === 0
+      ? desk.songsAt(place).map(({ file }) => file)
+      : [...line.shortlist.map(({ file }) => file), ...at.back]
+    ).filter((file) => casting.refusalOf(place, file) !== null).length,
     /** The song that stands first by a judge's order, and what was said of it; null when nobody judged them. */
     first:
       first === undefined || at.heardOf(first) === null

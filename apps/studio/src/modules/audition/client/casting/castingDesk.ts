@@ -383,8 +383,8 @@ export const createCastingDesk = (
       world.did(state.moment, () => void addWish(wish.words, wish.moment))
       world.say('Taken back. What is cast from now on does not know of it.')
     },
-    /** Turns a sound down, or changes why. */
-    refuse: (moment: string, sound: Pick<Refusal, 'file' | 'name'>, why: RefusedFor) => {
+    /** Turns a sound down, or changes why; null says no reason. */
+    refuse: (moment: string, sound: Pick<Refusal, 'file' | 'name'>, why: RefusedFor | null) => {
       const before = refusalOf(moment, sound.file)
       if (before?.why === why) return
       world.did(

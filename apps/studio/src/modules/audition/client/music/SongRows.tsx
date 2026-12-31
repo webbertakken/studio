@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Pause, Play, Plus } from 'lucide-react'
+import { Ban, Check, ChevronDown, Pause, Play, Plus } from 'lucide-react'
 import { type RefObject, useEffect, useMemo, useRef } from 'react'
 import type { Song } from '../../../../shared/audition/auditionApi'
 import { REFUSED_FOR } from '../../../../shared/casting/steering'
@@ -164,8 +164,10 @@ const SongRow = ({ face, song, index, loops }: RowProps) => {
               <span className="song-about">{song.about}</span>
             )
           ) : (
-            <span className="song-about">
-              Turned down{refusal.why === null ? '' : `: ${REFUSED_FOR[refusal.why]}`}
+            // What was said of it keeps its room, so that no row moves.
+            <span className="song-about" data-over>
+              <i aria-hidden>{song.about}</i>
+              <span>Turned down{refusal.why === null ? '' : `: ${REFUSED_FOR[refusal.why]}`}</span>
             </span>
           )}
           <Maker model={song.model} />
@@ -178,6 +180,19 @@ const SongRow = ({ face, song, index, loops }: RowProps) => {
         onGoTo={(second) => desk.goTo(song.file, second)}
       />
       <span className="song-time" ref={time} aria-hidden />
+      {mayChoose ? (
+        <button
+          type="button"
+          className="song-not"
+          aria-pressed={refusal !== null}
+          aria-label={`Not ${song.title}`}
+          title="Not this one"
+          {...handsFree}
+          onClick={() => face.not(song.file)}
+        >
+          <Ban aria-hidden />
+        </button>
+      ) : null}
       {mayChoose ? (
         <button
           type="button"

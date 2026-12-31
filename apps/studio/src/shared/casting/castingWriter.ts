@@ -3,6 +3,7 @@ import type { SoundIdea } from '../audition/auditionApi'
 import { textOf } from '../brainstorm/wordsAnswer'
 import { Result } from '../kernel'
 import { JudgeLimits, type JudgeQuestion } from '../types/audioJudge'
+import type { Since } from './briefWords'
 
 /**
  * What the writers of sounds and of songs share (docs/specs/010-audition/castings.md): a language model turns a brief
@@ -241,7 +242,27 @@ const MENDING = [
 ] as const
 const NAMING = 'Last write NAME: and what it could be called now, in one to three words.'
 
+/** So many words of what was turned down are read: the newest say best what he does not want. */
+const TURNED_DOWN_MOST = 6
+
+/** The words of what he turned down, so that the next ones are made from others; nothing when none are known. */
+const turnedDown = (
+  refused: Since['refused'],
+  bare: (prompt: string) => string,
+): readonly string[] => {
+  const words = [...new Set(refused.flatMap(({ prompt }) => (prompt ? [bare(prompt)] : [])))]
+  return words.length === 0
+    ? []
+    : [
+        'He heard what these words made, and turned it down:',
+        ...words.slice(-TURNED_DOWN_MOST).map((prompt) => `- ${prompt}`),
+        'Write none that is like these: something else sounds, at another pace or in another manner. Where a way that is asked',
+        'for would come out like one of them, leave that way and find another.',
+      ]
+}
+
 export const Writing = {
+  turnedDown,
   asking,
   numbered,
   wanting,

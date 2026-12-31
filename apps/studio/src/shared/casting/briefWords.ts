@@ -11,7 +11,14 @@ export const since = z.object({
   wishes: names,
   /** The names of what is in the pool. */
   liked: names,
-  refused: z.array(z.object({ name: z.string(), why: z.string() })),
+  refused: z.array(
+    z.object({
+      name: z.string(),
+      why: z.string(),
+      /** What it was made from, for the writer alone; not known of what was turned down before it was kept. */
+      prompt: z.string().optional(),
+    }),
+  ),
   /** The idea the first ones begin at. */
   from: z.object({ name: z.string(), prompt: z.string() }).nullable(),
 })

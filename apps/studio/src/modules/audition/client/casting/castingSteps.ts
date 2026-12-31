@@ -22,6 +22,8 @@ export const castingStepsOf = ({ subject, casting, here, say, game }: World) => 
   const { at } = SUBJECT_WORDS[subject]
   return {
     cast: () => void casting.cast(here()),
+    /** Casts what stands there anew, which knows by then what was turned down. */
+    castAnew: () => void casting.cast(here(), { anew: true }),
     stop: () => void casting.stop(here()),
     stopAll: () => void casting.stopAll(),
     castAll: async (): Promise<void> => {

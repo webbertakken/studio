@@ -153,6 +153,8 @@ The examples are of "Harbour Lights", an invented game, as everywhere in [Auditi
   - No sound of the ten is taken away or moved: the person asked for them.
 - A refusal may say why in one press: the wrong thing, ugly, tiring, too like another. It leaves the shortlist of a casting
   that runs at the next hearing, and stands in every later brief of its moment until it is taken back.
+- With the refusal the words are kept that it was made from. Whoever writes the ideas of a later casting there reads those of
+  the newest six, and is told to write none that is like them: a name alone does not say what to leave.
 - A wish and a refusal follow their moment when a sheet renames it; a wish goes into every part of a split.
 - A take that was left out can be brought back: it then stands where the page of the game finds it, and can be chosen.
 
