@@ -38,6 +38,7 @@ const LINE: ShownLine = {
   stops: [{ id: 'photo', name: 'Side by side', wide: true }],
   items: [],
   more: false,
+  plays: null,
   audition: null,
 }
 

@@ -41,12 +41,11 @@ export const gamesClient = {
       method: 'POST',
       ...jsonBody(word),
     }),
-  /** What there is to play after an item. */
-  next: ({ game, line, item }: ItemPlace) =>
-    callApi(
-      `${GAMES}/${game}/lines/${line}/next?${new URLSearchParams({ after: item }).toString()}`,
-      nextPlay,
-    ),
+  /** What there is to play after an item, or first of all. */
+  next: ({ game, line, item }: Omit<ItemPlace, 'item'> & { readonly item?: string }) => {
+    const query = item === undefined ? '' : `?${new URLSearchParams({ after: item }).toString()}`
+    return callApi(`${GAMES}/${game}/lines/${line}/next${query}`, nextPlay)
+  },
   /** What nobody has answered yet. */
   feedback: () => callApi(`${GAMES}/feedback`, feedback),
   takeBack: (game: string, word: string) =>

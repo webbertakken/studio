@@ -1,7 +1,10 @@
+import { useState } from 'react'
+import { useSettle } from '../../../client/useSettle'
 import { StateWord } from '../../../design/controls'
 import type { GameCard, Item, ShownLine } from '../../../shared/games/gamesApi'
 import { auditionClient } from '../../audition/client/auditionClient'
 import { atWork, isHeard } from './boardWords'
+import { Funnel } from './Funnel'
 import type { GamesClient } from './gamesClient'
 import { ItemRow } from './ItemRow'
 import { type Drafts, OpenStop } from './OpenStop'
@@ -107,8 +110,47 @@ const Items = ({
 const columnsOf = ({ stops }: ShownLine): string =>
   stops.map(({ wide }) => `minmax(0, ${wide ? '1.6667fr' : '1fr'})`).join(' ')
 
+/** The counts of a line, and playing from there: what is ready may lie far behind the rows on the page. */
+const Counts = ({ game, line, now, client, tries, onChanged }: Omit<Props, 'onMore'>) => {
+  const [first, setFirst] = useState<ReturnType<typeof atPlay>>(null)
+  const { refusal, busy, settle } = useSettle(async () => {})
+  return (
+    <>
+      <Funnel
+        line={line}
+        isBusy={busy}
+        onPlay={() =>
+          void settle(
+            () => client.next({ game: game.id, line: line.id }),
+            ({ item }) => setFirst(item && atPlay(item)),
+          )
+        }
+      />
+      {refusal === undefined ? null : (
+        <p className="row-refusal" role="alert">
+          {refusal}
+        </p>
+      )}
+      {first ? (
+        <PlayPairs
+          game={game.id}
+          line={line}
+          first={first}
+          maySteer={game.may !== 'looks'}
+          now={now}
+          client={client}
+          tries={tries}
+          onChanged={onChanged}
+          onClose={() => setFirst(null)}
+        />
+      ) : null}
+    </>
+  )
+}
+
 const LineOf = ({ line, onMore, ...shared }: Props) => (
   <div className="gm-line" style={{ ['--stops' as string]: columnsOf(line) }}>
+    <Counts line={line} {...shared} />
     <div className="gm-stops type-label quiet" aria-hidden="true">
       <span>{line.name}</span>
       {line.stops.map(({ id, name }) => (

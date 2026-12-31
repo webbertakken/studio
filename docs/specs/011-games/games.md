@@ -24,7 +24,8 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 ## What holds
 
 - The studio knows no game's rules. Lines, prices and what follows are told by the game.
-- Nothing waits for a person. No page counts what they might judge, and doing nothing is a full answer.
+- Nothing waits for a person, and doing nothing is a full answer. What is ready for them is counted in its line's funnel, and
+  nowhere calls for them.
 - What is not an item on a line is not drawn as one: rules, balance and releases stay with the game.
 - Many small things made in one go (a batch of puzzles) are one item: the recipe and its batch.
 - A person need not name the stop. They say what is wrong with what they see; the game finds where it came in.
@@ -44,6 +45,14 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
   that was made anew since is theirs to judge again, and a verdict on what was changed meanwhile is refused (`409`).
 - A new verdict stands in the stead of the person's open one on that item.
 - Whoever may only look can play, and is asked for no verdict.
+
+## The funnel
+
+- A line may count its parts, from what was looked at to what is in the game: a number, a name and a few words each. The
+  game tells them; one it cannot count now it leaves out, and never guesses.
+- The part that can be played is told as such. Behind it the studio counts for whoever reads: what is ready to play, and
+  what they judged as it stands now, with their ratings. One that was made anew is ready again.
+- "Play" beside what is ready opens the newest of them, however far behind the rows on the page it lies.
 
 ## Pending feedback
 

@@ -107,6 +107,18 @@ const follows = z.strictObject({
 /** The lines of a game's sounds and music, which the studio tells itself: no game names a line of its own so. */
 export const HEARD_LINES = ['sound', 'music'] as const
 
+/** How many there are at a part of a line's funnel, from what was looked at to what is in the game. */
+const part = z.strictObject({
+  id: slug,
+  name: words(40),
+  count: z.number().int().min(0).max(1_000_000_000),
+  /** A few words under it: "22 set aside". */
+  says: words(60).optional(),
+  /** These can be played: the studio counts behind it what is ready for the reader, and what they judged. */
+  plays: z.boolean().optional(),
+})
+export type Part = z.infer<typeof part>
+
 const line = z.strictObject({
   id: slug.refine((id) => !HEARD_LINES.some((one) => one === id), 'is the studio’s own'),
   /** Left out where a game has one line. */
@@ -122,6 +134,7 @@ const line = z.strictObject({
     )
     .min(1)
     .max(10),
+  funnel: z.array(part).max(12).optional(),
   choice: follows.optional(),
   wish: follows.optional(),
 })
@@ -243,12 +256,23 @@ const item = z.object({
 })
 export type Item = z.infer<typeof item>
 
+/** What of a line can be played, as it stands for the reader. */
+const plays = z.object({
+  ready: z.number(),
+  judged: z.number(),
+  /** How the judged were rated; one that has words alone is in none of them. */
+  rated: z.record(rating, z.number()),
+})
+export type Plays = z.infer<typeof plays>
+
 const shownLine = z.object({
   ...line.shape,
   id: z.string(),
   items: z.array(item),
   /** Whether older ones lie behind these. */
   more: z.boolean(),
+  /** Set where the funnel has a part that can be played. */
+  plays: plays.nullable(),
   /** Set for sounds and music: the game in Audition where they are heard and chosen. */
   audition: z.string().nullable(),
 })
