@@ -1779,6 +1779,7 @@ __metadata:
     jsdom: "npm:^31.0.0"
     lucide-react: "npm:^1.80.0"
     miniflare: "npm:^5.20261207.0"
+    modern-screenshot: "npm:^4.7.0"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
     three: "npm:^0.188.0"
@@ -3513,6 +3514,13 @@ __metadata:
     kerberos:
       optional: true
   checksum: 10c0/d34580eba774dcf456d0a5a694b43f382fbb668a71d84cf8ca21e277ffc264f1423c3c0a7ce71074ca11fc9d36be10d212d7701bb1b8b461803d3191f4a7b459
+  languageName: node
+  linkType: hard
+
+"modern-screenshot@npm:^4.7.0":
+  version: 4.7.0
+  resolution: "modern-screenshot@npm:4.7.0"
+  checksum: 10c0/9c5fbe4f4c73d3dcf0ba7fb76c1671ad148fdedffc84700e0b8ca1c1640a6ab1930718ae1424b0a6517b98d8f18c898ea0e62ee0ca57a25bfce7b914df721a63
   languageName: node
   linkType: hard
 

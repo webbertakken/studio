@@ -12,6 +12,7 @@ import libraryModule from '../modules/library/server/index'
 import musicModule from '../modules/make/server/music/index'
 import playgroundModule from '../modules/make/server/playground/index'
 import sfxModule from '../modules/make/server/sfx/index'
+import { reportsRoutes } from '../modules/reports/server/routes'
 import { reviewRoutes } from '../modules/review/server/routes'
 import agentsModule from '../modules/team/server/agents/index'
 import { teamRoutes } from '../modules/team/server/routes'
@@ -68,6 +69,7 @@ export const createApp = () => {
   app.route('/', libraryModule)
   app.route(moduleApi('audition'), auditionRoutes)
   app.route(moduleApi('games'), gamesRoutes)
+  app.route(moduleApi('reports'), reportsRoutes)
   app.route(moduleApi('words'), wordsRoutes)
   app.route('/api/v1', publicApi())
 

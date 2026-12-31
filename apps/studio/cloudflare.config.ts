@@ -40,6 +40,8 @@ export const worker = defineWorker({
     LENDING_ROAD: bindings.durableObject({ worker: NAME, exportName: 'LendingRoad' }),
     // Runa's relay: Claude writes the words, and she brings them (brainstorming.md, Words).
     RUNA_RELAY: bindings.text('https://runa-relay.webber.workers.dev/studio/webhook'),
+    // Reports go to the studio's own project at Reflex, and the answers come from there (reports.md, Reflex).
+    REFLEX_PROJECT: bindings.text('https://reflex.webber.workers.dev/webbertakken/studio'),
     // Sign-in links, from the sending subdomain studio.takken.io (Cloudflare Email Service).
     SIGN_IN_EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['sign-in@studio.takken.io'] }),
     // Rate-limit namespaces are account-wide: minis' API holds 1001-1002 and its studio 2001-2002.
@@ -59,8 +61,8 @@ export const worker = defineWorker({
   },
 })
 
-/** What development binds: it tells Runa of nothing, and its words are the fixed ones. */
-const { RUNA_RELAY: _, ...localEnv } = worker.env
+/** What development binds: it tells Runa and Reflex of nothing, and its words are the fixed ones. */
+const { RUNA_RELAY: _, REFLEX_PROJECT: __, ...localEnv } = worker.env
 
 /** Development runs the same Worker with the settings in .dev.vars; every other mode is production's. */
 export const configFor = (mode: string | undefined, settingsFile: string) => ({

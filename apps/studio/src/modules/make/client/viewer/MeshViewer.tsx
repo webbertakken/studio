@@ -9,6 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Chip, StateWord } from '../../../../design/controls'
+import { DRAW_AGAIN } from '../../../../shared/drawAgain'
 import { messageOf, unreachable } from '../../../../shared/kernel'
 import { telemetry } from '../../../../shared/telemetry'
 import {
@@ -196,6 +197,7 @@ export default function MeshViewer({ modelPath, loadModel, label, onShown }: Mes
     canvas.addEventListener('keydown', keys)
     container.append(canvas)
     controls.addEventListener('change', render)
+    canvas.addEventListener(DRAW_AGAIN, render)
     const observer = new ResizeObserver(resize)
     observer.observe(container)
     scene.current = { renderer, scene: world, camera, controls, lights, room, render }
