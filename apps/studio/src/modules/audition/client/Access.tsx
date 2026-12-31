@@ -91,7 +91,7 @@ export const Access = ({ game, given, client, team }: Props) => {
       >
         <div className="aud-dialog-head">
           <h2 id="aud-access">Who may open this game</h2>
-          <ReportButton where="dialog" />
+          <ReportButton dialog="Who may open this game" />
         </div>
         <p className="quiet">
           To everybody else it does not exist: no list, no search, no file. Whoever was given the

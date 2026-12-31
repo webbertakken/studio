@@ -128,7 +128,7 @@ const PhoneBar = ({ title }: { title: string }) => (
   <header className="phone-bar">
     <span className="brand-mark" aria-hidden="true" />
     <h1 className="phone-bar-title">{title}</h1>
-    <ReportButton where="phone" />
+    <ReportButton />
   </header>
 )
 

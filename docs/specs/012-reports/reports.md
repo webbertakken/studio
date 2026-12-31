@@ -42,7 +42,7 @@ it to an agent and answers it. Reflex's own contract is
 
 ### What goes along
 
-- The page by its address, the tab, the dialog that is open, and the game by its random id.
+- The page by its address, the tab, the dialog that is open by what it is, and the game by its random id.
 - The moment, the jobs, machines, models, runs, songs and assets that stand on the screen, by their ids: an element that
   shows one says so (`inView`).
 - The release of the page, the browser, the viewport, orientation, pointer, language, connection, and whether it is a
@@ -54,7 +54,8 @@ it to an agent and answers it. Reflex's own contract is
 
 ### What never goes along
 
-- No key, token, cookie or e-mail address, and nothing that was typed in another place: of a search only its name is told.
+- No key, token, cookie or e-mail address, and nothing that was typed in another place: of a search only its name is told,
+  and of a dialog never its heading, which can be a prompt.
 - A game's name stands in no row and no log ([audition](../010-audition/audition.md#who-may-open-a-game)). The
   picture shows what its reporter may see; a report is read by the studio's owner, who may open every game.
 

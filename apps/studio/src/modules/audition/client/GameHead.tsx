@@ -71,7 +71,7 @@ export const GameHead = ({ name, cover, here, unsaved, tabs, onTab, onGames, acc
     </div>
     <div className="app-end">
       {access}
-      <ReportButton where="phone" />
+      <ReportButton />
     </div>
   </header>
 )

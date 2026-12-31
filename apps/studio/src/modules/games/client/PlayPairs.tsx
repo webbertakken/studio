@@ -323,7 +323,7 @@ export const PlayPairs = ({
       <div className="gm-play-head">
         <h2 id={titleId}>{item.name}</h2>
         <Tally playing={playing} />
-        <ReportButton where="dialog" />
+        <ReportButton dialog="A pair to play" />
         <button type="button" className="gm-play-close" aria-label="Close" onClick={close}>
           <X aria-hidden="true" className="inline-icon" />
         </button>

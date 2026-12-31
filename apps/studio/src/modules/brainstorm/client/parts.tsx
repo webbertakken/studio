@@ -107,7 +107,7 @@ export const PictureDialog = ({
           <div className="picture-dialog-words">
             <div className="picture-dialog-head">
               <h2 className="type-title">{picture.direction}</h2>
-              <ReportButton where="dialog" />
+              <ReportButton dialog="A picture" />
             </div>
             <p className="quiet">{picture.prompt}</p>
           </div>

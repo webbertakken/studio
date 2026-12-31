@@ -14,6 +14,9 @@ export type Facts = {
   readonly context: readonly ReportRow[]
 }
 
+/** On the button to report a dialog: what that dialog is (ReportEntry.tsx). */
+export const DIALOG_ATTRIBUTE = 'data-dialog'
+
 /** The places that hold a game: the part after them is its random id, never its name. */
 const GAME = /^\/(?:audition|games)\/(?!feedback$|access$)([^/]+)$/
 
@@ -46,14 +49,19 @@ export const browserInWords = (agent: string): string => {
   return `${browser ?? 'Unknown browser'} on ${system ?? 'an unknown system'}`
 }
 
-/** The name of the dialog that is open, the one on top; the form of the report is none. */
+/**
+ * The dialog that is open, the one on top, by the name that it gives itself for a report. Its heading is told nowhere: that can
+ * be a prompt that somebody typed, or the name of something private.
+ */
 const openDialog = (page: Document): string | undefined => {
   const dialog = [...page.querySelectorAll('dialog[open]')]
     .filter((one) => !one.hasAttribute(REPORT_FORM_ATTRIBUTE))
     .at(-1)
   if (!dialog) return undefined
-  const heading = page.getElementById(dialog.getAttribute('aria-labelledby') ?? '')
-  return heading?.textContent.trim() || dialog.getAttribute('aria-label') || 'Without a name'
+  return (
+    dialog.querySelector(`[${DIALOG_ATTRIBUTE}]`)?.getAttribute(DIALOG_ATTRIBUTE) ??
+    'one without a name'
+  )
 }
 
 const openTab = (page: Document): string | undefined =>

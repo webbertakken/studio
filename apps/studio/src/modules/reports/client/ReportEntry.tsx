@@ -2,6 +2,7 @@
 import { Bug } from 'lucide-react'
 import { useEffect } from 'react'
 import { useBeat } from '../../../client/useRefresh'
+import { DIALOG_ATTRIBUTE } from './facts'
 import { openReport, readNews, reportNews } from './reporting'
 import { KIND_WORDS } from './reportWords'
 
@@ -15,12 +16,16 @@ export const RailReport = () => (
   </button>
 )
 
-/** In the head of a page on a phone, where there is no rail, and in that of a dialog, which covers the rail. */
-export const ReportButton = ({ where }: { where: 'phone' | 'dialog' }) => (
+/**
+ * In the head of a page on a phone, where there is no rail, and in that of a dialog, which covers the rail. A report tells what
+ * `dialog` says, so that is what the dialog is, and never what stands in it.
+ */
+export const ReportButton = ({ dialog }: { dialog?: string }) => (
   <button
     type="button"
     className="report-button"
-    data-where={where}
+    data-where={dialog === undefined ? 'phone' : 'dialog'}
+    {...{ [DIALOG_ATTRIBUTE]: dialog }}
     aria-label={KIND_WORDS.bug.open}
     title={KIND_WORDS.bug.open}
     aria-haspopup="dialog"

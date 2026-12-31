@@ -73,7 +73,7 @@ export const OpenWork = ({
         <div className="open-work-bar">
           <Step label="Newer" icon={ChevronLeft} onStep={onNewer} />
           <Step label="Older" icon={ChevronRight} onStep={onOlder} />
-          <ReportButton where="dialog" />
+          <ReportButton dialog="An open work" />
           <Step label="Close" icon={X} onStep={onClose} />
         </div>
         {children}

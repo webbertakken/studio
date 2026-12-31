@@ -14,7 +14,8 @@ afterEach(() => {
 describe('the ways into a report', () => {
   it.each([
     ['the rail', <RailReport key="rail" />],
-    ['a phone', <ReportButton key="phone" where="phone" />],
+    ['a phone', <ReportButton key="phone" />],
+    ['a dialog', <ReportButton key="dialog" dialog="A picture" />],
   ])('open the form on a bug from %s', async (_, entry) => {
     render(entry)
     await userEvent.click(screen.getByRole('button', { name: 'Report a bug' }))

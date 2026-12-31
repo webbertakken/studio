@@ -31,8 +31,14 @@ describe('what goes along with a report', () => {
 
   it('names the dialog on top, and never its own form', () => {
     document.body.innerHTML =
-      '<dialog open aria-labelledby="t"><h2 id="t">Who may open this game</h2></dialog><dialog open data-report-form aria-label="Report"></dialog>'
+      '<dialog open><button data-dialog="Who may open this game"></button></dialog><dialog open data-report-form></dialog>'
     expect(told().get('Dialog')).toBe('Who may open this game')
+  })
+
+  it('never tells the heading of a dialog, which can be a prompt or the name of something private', () => {
+    document.body.innerHTML =
+      '<dialog open aria-labelledby="t"><h2 id="t">My secret harbour</h2></dialog>'
+    expect(told().get('Dialog')).toBe('one without a name')
   })
 
   it('has the release of the page, or none that is no release', () => {
