@@ -13,6 +13,7 @@ import {
   type Standing,
 } from '../../../shared/games/gamesApi'
 import { sha256Hex } from '../../../shared/kernel'
+import { personName } from '../../../shared/team'
 import { telemetry } from '../../../shared/telemetry'
 import { gameGrant, gameHouse, houseGame } from './schema'
 import { WHOLE_HOUSE } from './sheetGrant'
@@ -136,6 +137,7 @@ const houses = async (db: Database, caller: Caller): Promise<readonly House[]> =
         may: gameGrant.may,
         id: user.id,
         name: user.name,
+        email: user.email,
       })
       .from(gameGrant)
       .innerJoin(user, eq(user.id, gameGrant.userId))
@@ -151,7 +153,7 @@ const houses = async (db: Database, caller: Caller): Promise<readonly House[]> =
         ? [
             {
               id: one.id,
-              name: one.name,
+              name: personName(one),
               game: one.gameId === WHOLE_HOUSE ? null : one.gameId,
               may: one.may,
             },

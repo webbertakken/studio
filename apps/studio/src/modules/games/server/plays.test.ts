@@ -152,12 +152,19 @@ describe('the pending feedback', () => {
   const WISH = { kind: 'wish', words: 'Warmer light', reach: 'item' } satisfies NewWord
 
   it('lists what nobody answered yet, house by house, for a person and for the house', async () => {
+    await studio.env.STUDIO_DB.prepare("UPDATE user SET name = ''").run()
     await games.done(await say(WISH), 201)
     await games.done(await say(verdict()), 201)
     const { houses } = await read(owner)
     expect(houses.map(({ name }) => name)).toEqual(['Quayside'])
     expect(houses[0]!.words).toMatchObject([
-      { words: 'Warmer light', item: 'ferry', itemName: 'The ferry at the quay', mine: true },
+      {
+        words: 'Warmer light',
+        by: 'owner',
+        item: 'ferry',
+        itemName: 'The ferry at the quay',
+        mine: true,
+      },
       { rating: 'so-so', game: { slug: 'harbour-lights', id: game }, played: { hints: 1 } },
     ])
     expect((await read(byKey(house.key))).houses[0]!.words).toHaveLength(2)

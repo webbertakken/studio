@@ -7,11 +7,15 @@ import type { Caller } from '../../../server/caller'
 import type { Database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
 import type { Feedback, NewWord, TakenWord, ToldItem, Word } from '../../../shared/games/gamesApi'
+import { personName } from '../../../shared/team'
 import { telemetry } from '../../../shared/telemetry'
 import { gameHouse, gameItem, gameWord, houseGame } from './schema'
 
 type WordRow = typeof gameWord.$inferSelect
 type ItemRow = Pick<typeof gameItem.$inferSelect, 'gameId' | 'line' | 'item'>
+
+/** Who said a word, as `personName` reads them. */
+const speaker = { name: user.name, email: user.email }
 
 /** Written out and never bound: only then does SQLite read the index that holds the open words alone. */
 const isOpen = sql`${gameWord.state} IN ('said', 'taken')`
@@ -52,7 +56,7 @@ const of = async (db: Database, reader: string, items: readonly ItemRow[]) => {
     items.length === 0
       ? []
       : await db
-          .select({ word: gameWord, name: user.name })
+          .select({ word: gameWord, by: speaker })
           .from(gameWord)
           .innerJoin(user, eq(user.id, gameWord.saidBy))
           .where(
@@ -75,7 +79,7 @@ const of = async (db: Database, reader: string, items: readonly ItemRow[]) => {
           .orderBy(asc(gameWord.saidAt))
   const said = Map.groupBy(rows, ({ word }) => keyOf(word))
   return (item: ItemRow): readonly Word[] =>
-    (said.get(keyOf(item)) ?? []).map(({ word, name }) => wordOf(word, name, reader, now))
+    (said.get(keyOf(item)) ?? []).map(({ word, by }) => wordOf(word, personName(by), reader, now))
 }
 
 /** The take that a choice names, or why it cannot be chosen. */
@@ -178,12 +182,8 @@ const say = async (
     reach: row.reach,
     byAgent: row.byAgent,
   })
-  const name = await db
-    .select({ name: user.name })
-    .from(user)
-    .where(eq(user.id, caller.userId))
-    .get()
-  return wordOf(row, name?.name ?? '', caller.userId, now)
+  const by = await db.select(speaker).from(user).where(eq(user.id, caller.userId)).get()
+  return wordOf(row, by ? personName(by) : '', caller.userId, now)
 }
 
 /** Takes a word back that does not play yet; whoever holds it hears so when they next speak of it. */
@@ -248,7 +248,7 @@ const take = async (
     .returning()
   if (!row) return null
   const about = await db
-    .select({ slug: houseGame.slug, name: user.name })
+    .select({ slug: houseGame.slug, by: speaker })
     .from(houseGame)
     .innerJoin(user, eq(user.id, row.saidBy))
     .where(eq(houseGame.id, row.gameId))
@@ -267,7 +267,7 @@ const take = async (
     rating: row.rating,
     played: row.played,
     reach: row.reach,
-    by: about?.name ?? '',
+    by: about ? personName(about.by) : '',
     saidAt: row.saidAt.toISOString(),
     lease: token,
     until: heldUntil.toISOString(),
@@ -343,7 +343,7 @@ const pending = async (
   const rows = await db
     .select({
       word: gameWord,
-      by: user.name,
+      by: speaker,
       house: { id: gameHouse.id, name: gameHouse.name },
       game: { id: houseGame.id, slug: houseGame.slug, name: houseGame.name },
       itemName: sql<string | null>`json_extract(${gameItem.told}, '$.name')`,
@@ -370,7 +370,7 @@ const pending = async (
         const [first] = said
         if (!first) return []
         const words = said.map(({ word, by, game, itemName }) => ({
-          ...wordOf(word, by, reader, now),
+          ...wordOf(word, personName(by), reader, now),
           game,
           line: word.line,
           item: word.item,

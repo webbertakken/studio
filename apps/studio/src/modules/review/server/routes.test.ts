@@ -36,6 +36,7 @@ describe('review', () => {
   })
 
   it('queues sent work by project, once per asset, and hands it out oldest first', async () => {
+    await studio.env.STUDIO_DB.prepare("UPDATE user SET name = ''").run()
     const first = await call('POST', '/review/items', {
       asset: 'adhoc/image/job-1',
       title: 'A fox',
