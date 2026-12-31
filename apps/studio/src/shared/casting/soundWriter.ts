@@ -137,6 +137,7 @@ const ideas = (brief: SoundBrief): Asked<readonly SoundIdea[]> => {
       `Then write ${FIRST_IDEAS} ideas for its recording:`,
       ...WAYS.map((way, index) => `${index + 1}: ${way}`),
       'When the brief has one thing after another, the THING is all of it, and every idea has all of it.',
+      ...Writing.turnedDown(brief.refused, SoundPrompt.bare),
       ...(brief.liked.length + brief.refused.length === 0
         ? []
         : [

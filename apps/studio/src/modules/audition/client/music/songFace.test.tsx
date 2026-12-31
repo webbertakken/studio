@@ -297,6 +297,61 @@ describe('saying what is wanted', () => {
   })
 })
 
+describe('a song that is not picked', () => {
+  it('is turned down on its own row, without a reason and without being heard, and leaves the choice', async () => {
+    const { user, calls, chooseMusic } = open()
+    await user.click(row('Fog').getByRole('button', { name: 'Keep Fog' }))
+    await user.click(row('Fog').getByRole('button', { name: 'Not Fog' }))
+    expect(calls.refuse).toHaveBeenCalledWith('harbour', cast[1]?.file, null)
+    expect(row('Fog').getByText('Turned down')).toBeTruthy()
+    expect(within(bar()).getByRole('button', { name: 'Play' })).toBeTruthy()
+    await waitFor(() =>
+      expect(chooseMusic).toHaveBeenLastCalledWith('g', 'harbour', { pool: [], settled: false }, 1),
+    )
+  })
+
+  it('is taken back by the same press, whatever the reason was', async () => {
+    const { user, calls } = open()
+    await user.keyboard('2s')
+    const not = row('Fog').getByRole('button', { name: 'Not Fog' })
+    expect(not.getAttribute('aria-pressed')).toBe('true')
+    await user.click(not)
+    expect(calls.forgive).toHaveBeenCalledWith('harbour', cast[1]?.file)
+    expect(row('Fog').queryByText(/Turned down/)).toBeNull()
+  })
+
+  it('has a key, and a button in the bar for the song in hand', async () => {
+    const { user, calls } = open()
+    const inBar = () => within(bar()).getByRole<HTMLButtonElement>('button', { name: 'Not this' })
+    expect(inBar().disabled).toBe(true)
+    await user.keyboard('1g')
+    expect(calls.refuse).toHaveBeenCalledWith('harbour', cast[0]?.file, null)
+    expect(inBar().getAttribute('aria-pressed')).toBe('true')
+    await user.click(inBar())
+    expect(calls.forgive).toHaveBeenCalledWith('harbour', cast[0]?.file)
+  })
+
+  it('offers new songs from new words, with how many and how long, and casts them on a press', async () => {
+    const { user, calls } = open()
+    expect(screen.queryByRole('button', { name: /^Make new songs/ })).toBeNull()
+    await user.keyboard('1g2g')
+    expect(screen.getByText('2 songs turned down')).toBeTruthy()
+    await user.click(button('Make new songs about 21 minutes'))
+    expect(calls.begin).toHaveBeenCalledWith({ moments: ['harbour'], anew: true })
+    // What is being cast knows of them already.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Make new songs/ })).toBeNull(),
+    )
+  })
+
+  it('offers them for songs that were never cast, without a judge as well', async () => {
+    const { user } = openMusic({ may: 'owns', hasJudge: false })
+    await user.click(row('Low Tide').getByRole('button', { name: 'Not Low Tide' }))
+    expect(screen.getByText('1 song turned down')).toBeTruthy()
+    expect(button(/^Make new songs about/)).toBeTruthy()
+  })
+})
+
 describe('what a casting left out', () => {
   const out = songOf('Tidal')
   const line = lineOf()
@@ -360,10 +415,11 @@ describe('the keys', () => {
       songs: { harbour: [...cast] },
       castings: [lineOf()],
     })
-    await user.keyboard('1a')
+    await user.keyboard('1ag')
     fireEvent.keyDown(document.body, { code: 'Slash' })
     expect(calls.refuse).not.toHaveBeenCalled()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('group', { name: 'Turn it down' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Not / })).toBeNull()
   })
 })

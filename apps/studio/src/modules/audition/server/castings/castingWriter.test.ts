@@ -69,6 +69,31 @@ describe('the writer of a casting', () => {
     await harbour.stop(game, id)
   })
 
+  it('reads the words of what he turned down, also once that left its place', async () => {
+    const id = await begin()
+    await harbour.doJob(await harbour.toHearing(id))
+    const [first] = (await whole(id)).shortlist
+    if (first === undefined) throw new Error('no shortlist')
+    const refused = await harbour.audition.call(
+      `/games/${game}/refusals/boat.docks/${first.file}`,
+      {
+        method: 'PUT',
+        ...harbour.owner,
+        body: '{}',
+      },
+    )
+    expect(refused.status).toBe(204)
+    await harbour.db.prepare('DELETE FROM auditionTake WHERE file = ?').bind(first.file).run()
+    await harbour.stop(game, id)
+    runa.told.length = 0
+
+    await begin()
+
+    const ideas = runa.told.map(wordsOf).find((words) => !isQuestions(words)) ?? ''
+    expect(ideas).toContain('Write none that is like these')
+    expect(ideas).toContain('hits a wet plank, close by.')
+  })
+
   it('goes on when the last of its words are brought, however long that takes', async () => {
     answers = () => null
     const id = await begin()

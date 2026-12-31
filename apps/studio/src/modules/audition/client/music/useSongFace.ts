@@ -69,6 +69,7 @@ export const useSongFace = (desks: World) => {
       if (place < PLAYED) desk.press(desk.rows()[place]?.file)
       else if (place === SONG_PLACES.short) desk.hearHand('short')
       else if (place === SONG_PLACES.loudest) desk.hearHand('loudest')
+      else if (place === SONG_PLACES.not && mayChoose) actions.not()
       else if (reason !== undefined && mayChoose) actions.refuse(reason.why)
     },
     [desk, actions, mayChoose],

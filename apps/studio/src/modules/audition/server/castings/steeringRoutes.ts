@@ -50,7 +50,10 @@ export const steeringRoutes = new Hono<CallerContext>()
   })
   .get('/games/:game/refusals', async (context) => {
     const { db, row } = await opened(context, 'listens')
-    return context.json({ items: await Steering.refusals(db, row.id), nextCursor: null })
+    const items = (await Steering.refusals(db, row.id)).map(
+      ({ moment, subject, file, name, why }) => ({ moment, subject, file, name, why }),
+    )
+    return context.json({ items, nextCursor: null })
   })
   .put('/games/:game/refusals/:moment/:file', async (context) => {
     const { db, caller, row } = await opened(context, 'chooses')

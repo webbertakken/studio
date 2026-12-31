@@ -122,6 +122,7 @@ const ideas = (brief: MusicBrief): Asked<readonly SoundIdea[]> => {
       `Write ${FIRST_IDEAS} ideas for the music of this place. All belong to it, and each is of another kind:`,
       ...WAYS.map((way, index) => `${index + 1}: ${way}`),
       'No two share an instrument, and what fills the space behind is another thing in each.',
+      ...Writing.turnedDown(brief.refused, SongPrompt.bare),
       'name: one to three plain words, what the song could be called. No two alike.',
       ...HOW_A_PROMPT_READS,
       '',

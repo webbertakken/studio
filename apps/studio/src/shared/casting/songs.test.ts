@@ -71,6 +71,40 @@ describe('the words a song is made from', () => {
   })
 })
 
+describe('songs he turned down', () => {
+  const askOf = (since: Parameters<typeof briefOf>[0]) =>
+    SongWriter.ideas(briefOf(since)).messages.at(-1)?.content ?? ''
+  const brass = SongPrompt.tagged('Low brass at 60 beats a minute', { loop: true })
+  const not = (name: string, prompt?: string) => ({ name, why: 'not this one', prompt })
+
+  it('have the writer read the words they were made from, each once, and write other ones', () => {
+    const asked = askOf({
+      refused: [not('Swell', brass), not('Swell 2', brass), not('Hum', 'A soft hum')],
+    })
+
+    expect(asked).toContain('Write none that is like these')
+    expect(asked.match(/Low brass at 60 beats a minute/gu)).toHaveLength(1)
+    expect(asked).toContain('- A soft hum')
+    expect(asked).not.toContain('Instrumental, without vocals')
+  })
+
+  it('leave the ask as it is when their words are not known, or when there are none', () => {
+    expect(askOf({ refused: [not('Swell')] })).not.toContain('Write none that is like these')
+    expect(askOf({})).not.toContain('Write none that is like these')
+  })
+
+  it('are the newest six, however many there were', () => {
+    const many = Array.from({ length: 9 }, (_, index) =>
+      not(`Song ${index}`, `Words number ${index}`),
+    )
+    const asked = askOf({ refused: many })
+
+    expect(asked).not.toContain('Words number 2')
+    expect(asked).toContain('Words number 3')
+    expect(asked).toContain('Words number 8')
+  })
+})
+
 describe('the writer of songs', () => {
   it('has ten questions: seven of its own, and three that keep a song behind its game', () => {
     const asked = SongWriter.questions(briefOf()).read(

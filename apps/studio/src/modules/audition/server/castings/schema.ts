@@ -81,6 +81,8 @@ export const auditionRefusal = sqliteTable('auditionRefusal', {
   file: text('file').notNull(),
   name: text('name').notNull(),
   why: text('why'),
+  /** What it was made from: a take leaves its place with its shortlist, and the next words are to differ from these. */
+  prompt: text('prompt'),
   refusedBy: text('refusedBy')
     .notNull()
     .references(() => user.id),

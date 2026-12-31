@@ -12,6 +12,7 @@ import { WordsPanel } from '../casting/WordsPanel'
 import { handsFree } from '../handsFree'
 import { SongPool } from './MusicBar'
 import { MusicWords } from './musicWords'
+import { NewSongs } from './NewSongs'
 import { SongHow } from './SongHow'
 import { RefuseSong, SongNotes } from './SongNotes'
 import { SongRows } from './SongRows'
@@ -194,6 +195,7 @@ export const SongFace = ({ face, moment, film, isInRound, isNarrow }: Props) => 
       </div>
       <div className="song-rows">
         <SongRows face={face} loops={moment.music?.loop ?? false} />
+        {isNarrow ? <NewSongs face={face} /> : null}
       </div>
       {isNarrow ? (
         <div className="face-pool">
