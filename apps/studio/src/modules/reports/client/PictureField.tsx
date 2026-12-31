@@ -25,6 +25,11 @@ export const PictureField = ({ field, isOnOpen, onOnOpen }: Props) => {
   const [isLarge, setLarge] = useState(false)
   const isTaking = state.is === 'taking'
 
+  // A large picture takes a place of its own, which may lie below what is seen of the form.
+  useEffect(() => {
+    if (isLarge) area.current?.scrollIntoView({ block: 'start' })
+  }, [isLarge])
+
   // Pasted or dropped anywhere on the form; a paste of words stays with the field it lands in.
   useEffect(() => {
     const form = area.current?.closest('dialog')

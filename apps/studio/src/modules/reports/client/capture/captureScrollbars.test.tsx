@@ -31,6 +31,7 @@ function panel(style: string, layout: Layout): HTMLElement {
 }
 
 /** 200 x 100 inside its 1 px border, all of it filled: nothing to scroll. */
+const PANEL_WIDTH = 200
 const FITS: Layout = {
   offsetWidth: 202,
   offsetHeight: 102,
@@ -84,6 +85,13 @@ describe('the scrollbars of a capture', () => {
     expect(copy.panel.style.overflowX).toBe('hidden')
     expect(copy.panel.style.overflowY).toBe('hidden')
     expect([...copy.shared, ...copy.rules]).toEqual([])
+  })
+
+  it('draws no bar in the room that a panel keeps free for one', () => {
+    styleBars({})
+    panel(PANEL, { ...FITS, clientWidth: PANEL_WIDTH - 15 })
+
+    expect(copyOfPage().panel.style.overflowY).toBe('hidden')
   })
 
   it('keeps the bar a panel shows, its thumb as long and as far down as on screen', () => {

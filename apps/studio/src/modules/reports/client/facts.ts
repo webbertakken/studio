@@ -56,6 +56,9 @@ const openDialog = (page: Document): string | undefined => {
   return heading?.textContent.trim() || dialog.getAttribute('aria-label') || 'Without a name'
 }
 
+const openTab = (page: Document): string | undefined =>
+  page.querySelector('[role="tab"][aria-selected="true"]')?.firstChild?.textContent?.trim()
+
 const SHOWN_AS = {
   fullscreen: 'the whole screen',
   standalone: 'an installed app',
@@ -111,9 +114,12 @@ export const collectFacts = (view: Window = window): Facts => {
   const rows: readonly (readonly [string, string | null | undefined])[] = [
     ['Dialog', openDialog(page)],
     ['Game', game ?? search.get('game')],
-    ['Tab', search.get('tab')],
-    ['Moment', search.get('moment')],
-    ...[...thingsInView(page)].map(([kind, ids]) => [`${kind}s in view`, ids.join(', ')] as const),
+    ['Tab', openTab(page)],
+    ...[...thingsInView(page)].map(([kind, ids]) =>
+      ids.length === 1
+        ? ([kind, ids[0]] as const)
+        : ([`${kind}s in view`, ids.join(', ')] as const),
+    ),
     ['Browser', browserInWords(navigator.userAgent)],
     ['User agent', navigator.userAgent],
     [

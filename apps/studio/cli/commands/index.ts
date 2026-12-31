@@ -12,6 +12,7 @@ import { modelParameterCommands } from './modelParameters'
 import { musicPromptCommands } from './musicPrompts'
 import { playgroundCommands } from './playground'
 import { playgroundSvgCommands } from './playgroundSvg'
+import { reportsCommands } from './reports'
 import { sfxCommands } from './sfx'
 import { studioCommands } from './studio'
 import { workerCommands } from './workers'
@@ -28,6 +29,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...benchmarkCommands,
   ...auditionCommands,
   ...gamesCommands,
+  ...reportsCommands,
   ...musicPromptCommands,
   ...playgroundCommands,
   ...playgroundSvgCommands,

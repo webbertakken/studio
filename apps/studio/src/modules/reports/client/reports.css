@@ -94,6 +94,18 @@
   flex-direction: column;
 }
 
+/* The well stands on a surface here, so its choice is lifted off it as well. */
+.report-dialog .segment input:checked + span {
+  background: oklch(1 0 0 / 0.16);
+}
+
+/* What is left to say after it was sent takes a few lines. */
+@media (min-width: 761px) {
+  .report-dialog:has(.report-thanks) {
+    width: 480px;
+  }
+}
+
 .report-dialog:focus-visible {
   outline: none;
 }
@@ -387,6 +399,10 @@ textarea.report-input {
     padding-bottom: max(var(--space-sm), env(safe-area-inset-bottom));
   }
 
+  textarea.report-input {
+    min-height: 5lh;
+  }
+
   .report-along dl > div {
     grid-template-columns: 104px minmax(0, 1fr);
   }
@@ -634,6 +650,11 @@ textarea.report-input {
   max-height: 260px;
   background: var(--room-ground);
   object-fit: contain;
+}
+
+/* Its reporter knows this one; the answer is what they came for. */
+.report-kept[data-small] img {
+  max-height: 140px;
 }
 
 .report-after {

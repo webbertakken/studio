@@ -19,9 +19,12 @@ describe('what goes along with a report', () => {
   it('names the game by its id, and the tab and the moment that stand open', () => {
     history.replaceState(null, '', '/audition/x7Kq2?tab=music&moment=bell')
     expect(collectFacts().page).toBe('/audition/x7Kq2?tab=music&moment=bell')
+    document.body.innerHTML =
+      '<div data-in-view="Moment bell"><b role="tab" aria-selected="true">Music <small>1 / 2</small></b></div>'
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 9, 9))
     expect(Object.fromEntries(told())).toMatchObject({
       Game: 'x7Kq2',
-      Tab: 'music',
+      Tab: 'Music',
       Moment: 'bell',
     })
   })

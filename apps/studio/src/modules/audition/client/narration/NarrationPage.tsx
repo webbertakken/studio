@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { inView } from '../../../../client/inView'
 import { useRoom } from '../../../../design/useRoom'
 import type { OpenGame } from '../../../../shared/audition/auditionApi'
 import type { CueSheet, Moment } from '../../../../shared/audition/cueSheet'
@@ -204,7 +205,7 @@ export const NarrationPage = (props: Props) => {
   const { saying } = state
   const { settled } = desk.choiceAt(moment.id)
   return (
-    <div className="audition">
+    <div className="audition" {...inView('Moment', props.moment)}>
       <GameHead
         name={name}
         cover={coverUrl}

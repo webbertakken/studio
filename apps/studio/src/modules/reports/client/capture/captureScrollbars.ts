@@ -30,6 +30,8 @@ type ScrollAxis = {
   readonly content: number
   readonly scrolled: number
   readonly shortestThumb: number
+  /** Whether it has a bar while there is nothing to scroll; without, its room may be kept free all the same. */
+  readonly isAlways: boolean
   /** What the bar keeps free at either end of its track. */
   readonly ends: readonly [start: number, end: number]
 }
@@ -40,12 +42,12 @@ const canScroll = (overflow: string): boolean => overflow === 'auto' || overflow
 
 /** Where the bar of an axis stands, laid out as a browser does. */
 function shownBar(axis: ScrollAxis): ShownBar | null {
-  const { barThickness, viewed, content, scrolled, shortestThumb, ends } = axis
+  const { barThickness, viewed, content, scrolled, shortestThumb, isAlways, ends } = axis
   if (barThickness < THINNEST_BAR_PX) return null
   const [start, end] = ends
   const track = viewed - start - end
   const unseen = content - viewed
-  if (unseen <= 0) return [start, track, end]
+  if (unseen <= 0) return isAlways ? [start, track, end] : null
   const thumb = Math.min(track, Math.max(shortestThumb, (track * viewed) / content))
   const before = start + (track - thumb) * (scrolled / unseen)
   return [before, thumb, viewed - thumb - before]
@@ -68,6 +70,7 @@ function markOf(element: HTMLElement): string | null {
     content: element.scrollWidth,
     scrolled: element.scrollLeft,
     shortestThumb: pixels(thumb.minWidth),
+    isAlways: style.overflowX === 'scroll',
     ends: [pixels(track.marginLeft), pixels(track.marginRight)],
   })
   const down = shownBar({
@@ -76,6 +79,7 @@ function markOf(element: HTMLElement): string | null {
     content: element.scrollHeight,
     scrolled: element.scrollTop,
     shortestThumb: pixels(thumb.minHeight),
+    isAlways: style.overflowY === 'scroll',
     ends: [pixels(track.marginTop), pixels(track.marginBottom)],
   })
   // A scale of 1.25 reads an edge of 2 px as 1.6, which the copy, on whole pixels, would draw as 1.

@@ -11,15 +11,16 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   its count), Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
-- The rail's foot holds Machines (with "n of m ready"), Settings and the profile.
-- Phones have a top bar (page title, queue pill) and a bottom bar: Home, Games, Make, Library, More.
+- The rail's foot holds Machines (with "n of m ready"), Settings, My reports, "Report a bug" and the profile.
+- Every page can be reported with one press ([reports](../012-reports/reports.md#where-it-opens)).
+- Phones have a top bar (page title, queue pill, "Report a bug") and a bottom bar: Home, Games, Make, Library, More.
 - Every page has one level-one heading at every width: its title, or on a page with its own head what stands open.
 - The browser tab is named after the page (`Library · Studio`), the pages before sign-in as well.
 - Brainstorm sits after Make in the rail and in More on phones (default).
 - Audition sits after Brainstorm, in More on phones too; its pages follow
   [audition.md](../010-audition/audition.md) (The face).
 - Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
-- More holds Explore, Jobs, Machines, Models, Settings and the apps.
+- More holds Explore, Jobs, Machines, Models, Settings, My reports and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
 - There is no project picker; a project is a filter and a destination, never the first question.
 
@@ -313,7 +314,9 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - It reads itself again every five seconds while its tab is in view, and at once when the tab comes back into view or
   the machine back online.
 - A page that never opened says "The studio could not be reached.", stands still while that is so and opens by itself
-  once the studio answers. One that fails though the studio answers is tried every minute; "Try again" does so at once.
+  once the studio answers. "Try again" does so at once.
+- One that fails though the studio answers says "This page could not be shown." and is tried every minute.
+- Both offer "Report a bug".
 - Who is signed in is asked before the first page only. Every later page opens at once, and the question goes out
   behind it when the last answer is older than 30 seconds.
 - A page whose reader is no longer signed in gives way to sign-in, never to a note.

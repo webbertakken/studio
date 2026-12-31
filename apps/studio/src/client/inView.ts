@@ -3,7 +3,7 @@
  * names the thing it is of, and a report names those that were on the screen.
  */
 
-export type ShownThing = 'Job' | 'Machine' | 'Model' | 'Asset' | 'Run' | 'Song'
+export type ShownThing = 'Job' | 'Machine' | 'Moment' | 'Model' | 'Asset' | 'Run' | 'Song'
 
 const ATTRIBUTE = 'data-in-view'
 

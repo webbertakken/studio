@@ -33,6 +33,12 @@ const Earned = ({ points }: { points: number }) => {
   )
 }
 
+const pointsOfKinds = ({ all, bug, idea }: Points): string => {
+  const sum = pointsInWords(all)
+  if (idea === 0) return `${sum} for bugs`
+  return bug === 0 ? `${sum} for ideas` : `${sum}: ${bug} for bugs, ${idea} for ideas`
+}
+
 const Score = ({ points }: { points: Points }) => {
   const [reached, next] = [Ladder.reached(points.all), Ladder.next(points.all)]
   const from = reached?.points ?? 0
@@ -43,7 +49,7 @@ const Score = ({ points }: { points: Points }) => {
         <span className="quiet">
           {points.all === 0
             ? 'A bug that is fixed and an idea that is built earn one to three points.'
-            : `${pointsInWords(points.all)}, ${points.bug} for bugs and ${points.idea} for ideas`}
+            : pointsOfKinds(points)}
         </span>
       </p>
       {next ? (
@@ -62,11 +68,11 @@ const Score = ({ points }: { points: Points }) => {
   )
 }
 
-const Kept = ({ src, alt }: { src: string; alt: string }) => {
+const Kept = ({ src, alt, isSmall }: { src: string; alt: string; isSmall?: boolean }) => {
   const [isGone, setGone] = useState(false)
   if (isGone) return <p className="quiet type-label">This picture could not be shown.</p>
   return (
-    <a className="report-kept" href={src} target="_blank" rel="noreferrer">
+    <a className="report-kept" data-small={isSmall} href={src} target="_blank" rel="noreferrer">
       <img src={src} alt={alt} loading="lazy" onError={() => setGone(true)} />
       <span className="visually-hidden">(opens in a new tab)</span>
     </a>
@@ -112,7 +118,7 @@ const History = ({ report, client, now, onChanged }: Omit<RowProps, 'isNew'>) =>
       <Event title="You reported it" at={report.at} now={now}>
         <p className="report-said">{report.details ?? 'You gave no more than the title.'}</p>
         {number !== null && report.hasPicture ? (
-          <Kept src={client.pictureUrl(number)} alt="The page as you saw it" />
+          <Kept src={client.pictureUrl(number)} alt="The page as you saw it" isSmall />
         ) : null}
       </Event>
       {isWaiting ? (
