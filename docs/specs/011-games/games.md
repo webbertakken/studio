@@ -111,6 +111,9 @@ What a game's keeper holds itself to:
   access is given in one place. A key alone opens no sheet.
 - An agent may do what its person may, and never gives access. The studio keeps whether the person or their agent spoke.
 - Taking access back holds at once, for the person's agents too.
+- A connected app sees no game. One whose tool names a game ([connected apps](../006-connected-apps/connected-apps.md))
+  reads one thing of it: the newest rating that the owner in person gave each item, and when. Words, what an agent of the
+  owner said and what anybody else did are not in it. A name that two houses use opens neither.
 - No access, no such game and a wrong id give the same answer: `404`. Counts and sentences about work leave the game out.
 
 ## Sounds
@@ -150,6 +153,7 @@ All under `/api/v1/games`.
 | `GET /:game/files/:file`                                                 | who may look                   | a picture                                                                  |
 | `GET /:game/lines/:line/next?after=`                                     | who may look                   | what there is to play after an item, or `null`                             |
 | `GET /feedback`                                                          | who may look, or a house's key | what nobody has answered yet, house by house                               |
+| `GET /verdicts?game=`                                                    | an app with a tool of the game | how the owner last rated each item                                         |
 | `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer                  | say a word, take it back                                                   |
 | `GET` and `POST /houses`, `POST /houses/:house/key`                      | the owner in person            | houses and their keys                                                      |
 | `PUT` and `DELETE /houses/:house/people/:member`                         | the owner in person            | access to one game, or to all of the house                                 |
