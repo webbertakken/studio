@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { harbourBenchmark } from '../../src/shared/listening/judgeBenchmark.fixture'
+import { harbourPictures } from '../../src/shared/pictureBenchmark/pictureBenchmark.fixture'
 import { parseArgs } from '../args'
 import { StudioClient, TokenFile } from '../client/index'
 import { findCommand } from '../registry'
@@ -18,11 +19,11 @@ let sent: string[]
 const run = async (missing: readonly string[] | null, ...operands: string[]) => {
   const fetchImpl: typeof fetch = async (url, init) => {
     const path = new URL(url instanceof Request ? url.url : url).pathname
-    sent.push(`${init?.method} ${path.replace('/api/v1/generation/judge-benchmark', '')}`)
+    sent.push(`${init?.method} ${path.replace(/^.*(?:judge|picture)-benchmark/, '')}`)
     if (missing === null)
       return Response.json({ error: 'Sign in first', code: 'signed_out' }, { status: 401 })
     if (init?.method === 'POST') return Response.json({ missing })
-    return path.includes('/takes/')
+    return /\/(?:takes|pictures)\//.test(path)
       ? Response.json({ file: path.split('/').at(-1) }, { status: 201 })
       : Response.json({ judges: 5, cases: 278 })
   }
@@ -94,7 +95,7 @@ describe('yarn studio benchmark push', () => {
       const { lines, json } = await run(null, folder, '--dry-run')
 
       expect(lines.join('\n')).toContain('You are not signed in there')
-      expect(json).toMatchObject({ takes: 3, newTakes: null })
+      expect(json).toMatchObject({ files: 3, newFiles: null })
     })
 
     it.each([
@@ -128,5 +129,47 @@ describe('yarn studio benchmark push', () => {
 
     await expect(run([], folder)).rejects.toThrow(message)
     expect(sent).toEqual([])
+  })
+
+  describe('of picture models', () => {
+    const SCENES = ['the quay', 'without a gull', 'laid in', 'matched']
+    const names = SCENES.map((words) => nameOf(words).replace('.flac', '.webp'))
+    const [original = '', raw = '', composite = '', matched = ''] = names
+
+    beforeEach(async () => {
+      await mkdir(join(folder, 'pictures'))
+      for (const [at, words] of SCENES.entries())
+        await writeFile(join(folder, 'pictures', names[at] ?? ''), words)
+      const whole = harbourPictures({ original, raw, composite, matched })
+      await writeFile(join(folder, 'pictures.json'), JSON.stringify(whole))
+    })
+
+    it('brings the missing pictures, and the rows after them', async () => {
+      const { lines } = await run([raw], folder)
+
+      expect(sent).toEqual(['POST /pictures/missing', `PUT /pictures/${raw}`, 'PUT '])
+      expect(lines[0]).toBe(
+        '+ 24 cases, 4 models, 72 results, 3 recommendations; 1 of 4 pictures were new',
+      )
+    })
+
+    it('asks for no picture when none is named', async () => {
+      await writeFile(join(folder, 'pictures.json'), '{"models":[]}')
+
+      await run([], folder)
+
+      expect(sent).toEqual(['PUT '])
+    })
+
+    it('says who reads what, as a dry run', async () => {
+      const { lines } = await run([], folder, '--dry-run')
+
+      expect(lines.slice(1, 4)).toEqual([
+        '  4 models and how they stand, which every member reads',
+        '  24 cases, 72 results and 3 recommendations, which the owner alone opens',
+        '  4 pictures, 0 MB, which the owner alone opens',
+      ])
+      expect(sent).toEqual(['POST /pictures/missing'])
+    })
   })
 })

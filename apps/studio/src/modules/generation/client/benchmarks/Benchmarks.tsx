@@ -5,14 +5,12 @@ import { Pill } from '../../../../design/controls'
 import { BenchmarkReading } from '../../../../shared/listening/benchmarkReading'
 import type { BenchedJudge, BenchNumbers } from '../../../../shared/listening/judgeBenchmark'
 import type { JudgeSubject } from '../../../../shared/types/audioJudge'
-import { JUDGE_SUBJECTS } from '../../../../shared/types/audioJudge'
 import type { ChooseJudge, LoadedBenchmark, ReadCases } from './benchmarksApi'
 import { Cases } from './Cases'
 import { JudgesTable } from './JudgesTable'
 import type { OpenedCell } from './MarkCell'
 import { Tens } from './Tens'
 import { nameInSentence, TASK_WORDS } from './words'
-import './benchmarks.css'
 
 export type BenchmarksPlace = {
   readonly subject: JudgeSubject
@@ -27,22 +25,6 @@ type BenchmarksProps = LoadedBenchmark & {
   /** Reads again who judges. */
   readonly onChosen: () => Promise<void>
 }
-
-const Subjects = ({ place, onMove }: Pick<BenchmarksProps, 'place' | 'onMove'>) => (
-  <div className="segmented" role="radiogroup" aria-label="What is heard">
-    {JUDGE_SUBJECTS.map((subject) => (
-      <label key={subject} className="segment">
-        <input
-          type="radio"
-          name="benchmark-subject"
-          checked={place.subject === subject}
-          onChange={() => onMove({ subject, opened: null })}
-        />
-        <span>{subject === 'sound' ? 'Sounds' : 'Songs'}</span>
-      </label>
-    ))}
-  </div>
-)
 
 /** Has the judge that the benchmark chose listen from now on: the owner's press alone, as no agent chooses a judge. */
 const SwitchOn = ({
@@ -214,7 +196,6 @@ export const Benchmarks = ({
   const openedJudge = judges.find(({ model }) => model === opened?.judge)
   return (
     <div className="benchmarks">
-      <Subjects place={place} onMove={onMove} />
       <Choice
         numbers={numbers}
         subject={subject}

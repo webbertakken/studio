@@ -6,6 +6,7 @@ import { startTransition, useId, useOptimistic } from 'react'
 import { inView } from '../../../client/inView'
 import { ago, useNow } from '../../../client/time'
 import { type RunState, StateWord } from '../../../design/controls'
+import { Segmented } from '../../../design/Segmented'
 import { ShowMore } from '../../../design/ShowMore'
 import { projectName } from '../../../shared/projectNames'
 import { JobProgress } from '../../../shared/types/jobProgress'
@@ -19,7 +20,6 @@ import {
   type JobsView,
   machineOf,
   nextTryWords,
-  numberOf,
   runStateOf,
   USUAL_VIEW,
 } from './jobsView'
@@ -142,44 +142,6 @@ const JobRow = ({
     </li>
   )
 }
-
-/** One choice of a few, as radios in a pill well. */
-const Segmented = <Id extends string | undefined>({
-  label,
-  name,
-  options,
-  chosen,
-  onChoose,
-}: {
-  label: string
-  name: string
-  options: ReadonlyArray<{ readonly id: Id; readonly label: string; readonly count?: number }>
-  chosen: Id
-  onChoose: (id: Id) => void
-}) => (
-  <div className="segmented" role="radiogroup" aria-label={label}>
-    {options.map((option) => (
-      <label key={option.label} className="segment">
-        <input
-          type="radio"
-          name={name}
-          value={option.id ?? ''}
-          checked={chosen === option.id}
-          onChange={() => onChoose(option.id)}
-        />
-        <span>
-          {option.label}
-          {option.count === undefined ? null : (
-            <>
-              {' '}
-              <span className="quiet tabular segment-count">{numberOf(option.count)}</span>
-            </>
-          )}
-        </span>
-      </label>
-    ))}
-  </div>
-)
 
 /** The jobs in the view that is asked for, which grow as the page is scrolled. */
 const JobsShown = ({

@@ -1,6 +1,6 @@
 /**
  * `defaults get [--project <id>]` and `defaults set <role> <model|global> [--project <id>] --reason`:
- * the model roles (docs/specs/015-studio/model-benchmark.md, "Model selection"). Without `--project`
+ * the model roles (docs/specs/009-generation/playground.md, "Running a role"). Without `--project`
  * they read and set the global default of each role; with it, that project's override, where
  * `global` clears the override so the project follows the global default.
  */

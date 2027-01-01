@@ -45,6 +45,13 @@ const JUDGE_BENCHMARK_PRIVATE_ASSETS: PrivateAssetPolicy = {
   publicTypePrefixes: [],
 }
 
+/** Where the pictures of the benchmark of picture models lie: its own route reads them, to the owner alone. */
+export const PICTURE_BENCHMARK_FOLDER = '_picture-benchmark'
+const PICTURE_BENCHMARK_PRIVATE_ASSETS: PrivateAssetPolicy = {
+  keyPrefix: PICTURE_BENCHMARK_FOLDER,
+  publicTypePrefixes: [],
+}
+
 /** Every private-asset policy the studio enforces. */
 export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   ...SOURCE_POLICIES,
@@ -52,6 +59,7 @@ export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
   AUDITION_PRIVATE_ASSETS,
   GAMES_PRIVATE_ASSETS,
   JUDGE_BENCHMARK_PRIVATE_ASSETS,
+  PICTURE_BENCHMARK_PRIVATE_ASSETS,
 ]
 
 /** Whether `project`'s jobs and files belong to their maker alone (public-api.md, Private projects). */
