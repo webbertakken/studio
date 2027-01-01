@@ -10,6 +10,7 @@ import { assetDownloadRoutes, storageRoutes } from '../../../server/storage'
 import { clientLogRoutes } from './routes/clientLog'
 import { favouriteRoutes } from './routes/favourites'
 import { hearingInputRoutes, hearingRoutes } from './routes/hearings'
+import { jobsBoardRoutes } from './routes/jobsBoard'
 import { judgeBenchmarkRoutes } from './routes/judgeBenchmark'
 import { lendingAdminRoutes, lendingRoadRoutes } from './routes/lending'
 import { logsRoutes } from './routes/logs'
@@ -59,6 +60,8 @@ export default studioModule<GraphicsApp>({
         .route('/', modelRoleRoutes)
         .route('/', benchModelRoutes)
         .route('/', profilesRoutes)
+        // Before the queue, whose `/jobs/:id` would take it for a job.
+        .route('/', jobsBoardRoutes)
         .route('/', queueRoutes)
         .route('/', runRoutes)
         .route('/', modelConversionRoutes)

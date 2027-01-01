@@ -48,6 +48,10 @@ const studio = () => {
     ['/me', json(newOwner())],
     ['/apps', NO_APPS],
     ['/generation/jobs/all', json({ jobs: [] })],
+    [
+      '/generation/jobs/board',
+      json({ now: '2026-12-12T12:00:00Z', runs: [], next: [], waiting: 0 }),
+    ],
     ['/generation/jobs/counts', json({ counts: [] })],
     ['/generation/workers', json({ workers: [] })],
     ['/sign-in/methods', json({ google: true, email: true })],
@@ -136,10 +140,10 @@ describe('a page of the studio', () => {
   it('that cannot be read though the studio answers is tried at once, then every minute', async () => {
     const clock = vi.spyOn(Date, 'now')
     const there = studio()
-    there.answer('/generation/jobs/all', BUSY)
+    there.answer('/generation/jobs/board', BUSY)
     await openAt('/jobs')
     await heading('This page could not be shown.')
-    const tries = () => there.asked.filter((path) => path === '/generation/jobs/all').length
+    const tries = () => there.asked.filter((path) => path === '/generation/jobs/board').length
     expect(tries()).toBe(1)
 
     await beat()
@@ -172,7 +176,7 @@ describe('a page of the studio', () => {
 
     await beat()
 
-    await waitFor(() => expect(there.asked).toContain('/generation/jobs/all'))
+    await waitFor(() => expect(there.asked).toContain('/generation/jobs/board'))
     expect(there.asked).not.toContain('/apps')
   })
 
@@ -183,7 +187,7 @@ describe('a page of the studio', () => {
     expect(await screen.findByText(BEHIND)).toBeDefined()
 
     there.answer('/apps', NO_APPS)
-    there.answer('/generation/jobs/all', BUSY)
+    there.answer('/generation/jobs/board', BUSY)
     await beat()
     await waitFor(() => expect(there.asked.filter((path) => path === '/apps')).toHaveLength(2))
     expect(await screen.findByText(BEHIND)).toBeDefined()
@@ -198,7 +202,7 @@ describe('a page of the studio', () => {
     await heading('Jobs')
 
     there.answer('/me', SIGNED_OUT)
-    there.answer('/generation/jobs/all', SIGNED_OUT)
+    there.answer('/generation/jobs/board', SIGNED_OUT)
     await beat()
 
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeDefined()

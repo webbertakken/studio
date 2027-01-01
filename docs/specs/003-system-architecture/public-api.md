@@ -147,7 +147,7 @@ Everything the UI does goes through the public API, so agents and connected apps
 - A run is private wherever it ran: a call to a hosted provider keeps its maker as a job does.
 - The queue shows others such a job while a machine is or is about to be busy with it, as a private run
   (`isPrivate`): its project, kind, model, machine, state and times, without its words, error, file or id.
-  `GET /workers` names it `private`.
+  `GET /workers` names it `private`. [The board](../009-generation/generation-queue.md#the-board) says so for an hour after.
 - Its files are never open, sent to review or delivered by hand, and its runs never stand in the Library. Its maker
   reads a file by its job, `GET /jobs/:id/file`.
 - A job there without a known maker is nobody's to read.

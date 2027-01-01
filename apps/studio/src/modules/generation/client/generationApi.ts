@@ -1,6 +1,7 @@
 // The generation module's calls from the app: runs (jobs), machines (workers) and their joins.
 import { callDecoded, jsonBody } from '../../../client/api'
 import { Codec } from '../../../shared/kernel'
+import { decodeJobsBoard } from '../../../shared/types/jobsBoard'
 import type { JudgeRole } from '../../../shared/types/judgeRoles'
 import {
   decodeModelParametersView,
@@ -10,7 +11,7 @@ import { decodeModelRolesView, type ModelRole } from '../../../shared/types/mode
 import { decodeGlobalJobs, decodeJobCounts } from '../../../shared/types/queueDecoders'
 import { decodePendingWorkers, decodeWorkerList } from '../../../shared/types/workerDecoders'
 import { loadTeam } from '../../team/client/teamApi'
-import { jobsQuery, type JobsSearch } from './jobsView'
+import { jobsQuery, type JobsSearch, viewOf } from './jobsView'
 
 const BASE = '/generation'
 
@@ -25,12 +26,20 @@ const loadJobsWhere = async (query: string) => {
 /** Every project's jobs that run or wait now, newest first. */
 export const loadJobsNow = () => loadJobsWhere('?status=claimed,queued,pending')
 
+/** What the machines ran in the last hour, and what waits. */
+const loadBoard = async () => {
+  const result = await callDecoded(`${BASE}/jobs/board`, decodeJobsBoard)
+  if (!result.ok) throw new Error(result.error.error)
+  return result.value
+}
+
 /** The jobs after the first `offset` of what Jobs' address asks for. */
 export const readOlderJobs = (search: JobsSearch, offset: number) =>
   callDecoded(`${BASE}/jobs/all${jobsQuery(search, offset)}`, decodeGlobalJobs)
 
-/** The newest jobs Jobs' address asks for, and the whole queue counted. */
+/** What Jobs shows at an address: the board, or the newest jobs it asks for and the whole queue counted. */
 export const loadJobs = async (search: JobsSearch) => {
+  if (viewOf(search) === 'machines') return { board: await loadBoard(), jobs: [], counts: [] }
   const [jobs, counts] = await Promise.all([
     loadJobsWhere(jobsQuery(search)),
     callDecoded(
@@ -39,7 +48,7 @@ export const loadJobs = async (search: JobsSearch) => {
     ),
   ])
   if (!counts.ok) throw new Error(counts.error.error)
-  return { jobs, counts: counts.value.counts }
+  return { board: null, jobs, counts: counts.value.counts }
 }
 
 export const loadMachines = async (owner: boolean) => {

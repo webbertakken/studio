@@ -393,20 +393,20 @@ const jobsRoute = createRoute({
   path: '/jobs',
   staticData: { title: 'Jobs' },
   validateSearch: jobsSearch,
-  // Not the view: either one draws the same jobs.
-  loaderDeps: ({ search: { state, project, resolved } }) => ({ state, project, resolved }),
+  loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const [{ jobs, counts }, machines] = await Promise.all([loadJobs(deps), loadMachines(false)])
-    return { jobs, counts, machines: machines.workers }
+    const [shown, machines] = await Promise.all([loadJobs(deps), loadMachines(false)])
+    return { ...shown, machines: machines.workers }
   },
   component: function JobsRoute() {
     const router = useRouter()
     const navigate = useNavigate()
     useRefresh()
-    const { jobs, counts, machines } = jobsRoute.useLoaderData()
+    const { board, jobs, counts, machines } = jobsRoute.useLoaderData()
     const search = jobsRoute.useSearch()
     return (
       <Jobs
+        board={board}
         jobs={jobs}
         counts={counts}
         machines={machines}

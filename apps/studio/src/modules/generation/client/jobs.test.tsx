@@ -2,11 +2,11 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { JobsBoardView } from '../../../shared/types/jobsBoard'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
 import { Jobs } from './Jobs'
 import {
   countOf,
-  jobsByMachine,
   jobsQuery,
   jobsSearch,
   type JobsSearch,
@@ -14,6 +14,7 @@ import {
   nextTryWords,
   runStateOf,
   tookWords,
+  viewOf,
 } from './jobsView'
 import { runTitleOf } from './jobTitle'
 import type { ReadOlderJobs } from './useOlderJobs'
@@ -99,12 +100,14 @@ const renderJobs = ({
   jobs = [],
   counts = [],
   machines = [machine()],
+  board = null,
   search = { view: 'list' },
   readOlder = async () => ({ ok: true, value: { jobs: [] } }),
 }: {
   jobs?: ReadonlyArray<GlobalJobView>
   counts?: ReadonlyArray<JobCount>
   machines?: ReadonlyArray<WorkerView>
+  board?: JobsBoardView | null
   search?: JobsSearch
   readOlder?: ReadOlderJobs
 }) => {
@@ -113,6 +116,7 @@ const renderJobs = ({
   const onSearch = vi.fn(async (_search: JobsSearch) => undefined)
   render(
     <Jobs
+      board={board}
       jobs={jobs}
       counts={counts}
       machines={machines}
@@ -168,8 +172,8 @@ describe('a run that a machine lends to another', () => {
     })
   const itsCount = count({ gameId: '_lent', status: 'claimed' })
 
-  it.each(['machines', 'list'] as const)('names itself and its main, as %s', (view) => {
-    renderJobs({ jobs: [lent()], counts: [itsCount], search: { view } })
+  it('names itself and its main', () => {
+    renderJobs({ jobs: [lent()], counts: [itsCount] })
 
     expect(screen.getByText('vitest run src/room')).toBeTruthy()
     expect(screen.getByText(/^Lent to Desk · minigames/u)).toBeTruthy()
@@ -184,34 +188,20 @@ describe('a run that a machine lends to another', () => {
     expect(screen.getByText('Lent run')).toBeTruthy()
   })
 
-  it('keeps its machine busy', () => {
-    const nowWith = (...counts: JobCount[]) =>
-      jobsByMachine([], [machine()], counts, undefined).columns[0]?.now
+  it('offers nothing to press when it broke off', () => {
+    const broke = lent({ status: 'failed', lastError: 'The machine went silent' })
+    renderJobs({ jobs: [broke], counts: [{ ...itsCount, status: 'failed' }] })
 
-    expect(nowWith()).toBe('Ready')
-    expect(nowWith(itsCount)).toBe('Running a lent run')
-    expect(nowWith({ ...itsCount, jobs: 2 })).toBe('Running 2 lent runs')
-    expect(nowWith({ ...itsCount, lastWorkerId: 'w2' })).toBe('Ready')
+    expect(screen.getAllByText('The machine went silent')[0]).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull()
   })
 
-  it.each(['machines', 'list'] as const)(
-    'offers nothing to press when it broke off, as %s',
-    (view) => {
-      const broke = lent({ status: 'failed', lastError: 'The machine went silent' })
-      renderJobs({ jobs: [broke], counts: [{ ...itsCount, status: 'failed' }], search: { view } })
-
-      expect(screen.getAllByText('The machine went silent')[0]).toBeTruthy()
-      expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull()
-    },
-  )
-
-  it.each(['machines', 'list'] as const)('names an exit code that is not 0, as %s', (view) => {
+  it('names an exit code that is not 0', () => {
     const ended = (exitCode: number) =>
       lent({ id: `e${exitCode}`, status: 'done', lent: { to: 'Desk', exitCode } })
     renderJobs({
       jobs: [ended(0), ended(3)],
       counts: [{ ...itsCount, status: 'done', jobs: 2 }],
-      search: { view },
     })
 
     expect(screen.getAllByText(/Ended with exit code/u)).toHaveLength(1)
@@ -278,20 +268,25 @@ describe('Jobs', () => {
     expect(onSearch).toHaveBeenLastCalledWith({ view: 'list', project: 'poker' })
   })
 
-  it('shows by machine unless its address asks for the list', async () => {
-    const { onSearch } = renderJobs({ jobs: [job({})], counts: longQueue, search: {} })
-    expect(screen.getByRole('radio', { name: 'By machine' })).toHaveProperty('checked', true)
-    expect(screen.getByRole('table')).toBeDefined()
-
-    await userEvent.click(screen.getByRole('radio', { name: 'List' }))
-    expect(onSearch).toHaveBeenLastCalledWith({ view: 'list' })
+  it('opens by machine, and a link with a filter opens the list', () => {
+    expect(viewOf({})).toBe('machines')
+    expect(viewOf({ state: 'failed' })).toBe('list')
+    expect(viewOf({ project: 'poker' })).toBe('list')
+    expect(viewOf({ resolved: true })).toBe('list')
+    expect(viewOf({ state: 'failed', view: 'machines' })).toBe('machines')
+    expect(jobsSearch.parse({ view: 'machines' })).toEqual({ view: 'machines' })
   })
 
-  it('leaves the usual view out of the address, and still opens a link that names it', async () => {
-    const { onSearch } = renderJobs({ jobs: [job({})], counts: longQueue })
+  it('leaves the filters behind as it goes to the machines', async () => {
+    const { onSearch } = renderJobs({
+      jobs: [failed()],
+      counts: longQueue,
+      search: { view: 'list', state: 'failed' },
+    })
+
     await userEvent.click(screen.getByRole('radio', { name: 'By machine' }))
-    expect(onSearch).toHaveBeenLastCalledWith({ view: undefined })
-    expect(jobsSearch.parse({ view: 'machines' })).toEqual({ view: 'machines' })
+
+    expect(onSearch).toHaveBeenLastCalledWith({})
   })
 
   it('shows a pressed choice at once, while its jobs are still being read', async () => {
@@ -299,10 +294,10 @@ describe('Jobs', () => {
     const reading = Promise.withResolvers<undefined>()
     onSearch.mockReturnValueOnce(reading.promise)
 
-    await userEvent.click(screen.getByRole('radio', { name: /By machine/u }))
+    await userEvent.click(screen.getByRole('radio', { name: 'By machine' }))
 
-    expect(screen.getByRole('radio', { name: /By machine/u })).toHaveProperty('checked', true)
-    expect(screen.getByRole('table')).toBeDefined()
+    expect(screen.getByRole('radio', { name: 'By machine' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('list', { name: 'Runs' })).toBeDefined()
     reading.resolve(undefined)
   })
 
@@ -428,99 +423,5 @@ describe('Jobs', () => {
     expect(screen.getByText(/No runs match/u)).toBeDefined()
     renderJobs({})
     expect(screen.getByText(/No runs yet/u)).toBeDefined()
-  })
-})
-
-describe('Jobs by machine', () => {
-  const pc = machine()
-  const laptop = machine({ id: 'w2', machineName: 'UT180461', status: 'idle' })
-  const gone = machine({ id: 'w3', machineName: 'bb-c9', status: 'offline' })
-
-  it('puts each job in the column of the machine that took it', () => {
-    renderJobs({
-      jobs: [
-        job({ id: 'a', prompt: 'A harbour' }),
-        failed({ id: 'b', prompt: 'A song', lastWorkerId: 'w2', lastError: 'no uv' }),
-      ],
-      counts: longQueue,
-      machines: [pc, laptop, gone],
-      search: {},
-    })
-    const table = screen.getByRole('table')
-    const headers = within(table).getAllByRole('columnheader')
-    expect(headers.map((header) => header.textContent)).toEqual([
-      'Job',
-      'UT180461Ready10,331 done',
-      'PCWebberReady9,677 done',
-    ])
-    const cellsOf = (name: RegExp) =>
-      within(within(table).getByRole('row', { name }))
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent)
-    expect(cellsOf(/A harbour/u)).toEqual(['', 'Done2 min 54 sPCWebber'])
-    expect(cellsOf(/A song/u)).toEqual(['FailedUT180461', ''])
-    expect(within(table).getByText('no uv')).toBeDefined()
-  })
-
-  it('runs a failed job again and cancels a waiting one from its row', async () => {
-    const { api, onChanged } = renderJobs({
-      jobs: [
-        failed({ id: 'broken', prompt: 'A song' }),
-        job({ id: 'next', prompt: 'A harbour', status: 'queued', claimedBy: null }),
-        job({ id: 'made', prompt: 'A fox' }),
-      ],
-      counts: longQueue,
-      search: {},
-    })
-    const row = (name: RegExp) => within(screen.getByRole('row', { name }))
-
-    await userEvent.click(row(/A song/u).getByRole('button', { name: 'Run again' }))
-    expect(api.retry).toHaveBeenCalledWith('broken')
-    await userEvent.click(row(/A harbour/u).getByRole('button', { name: 'Cancel' }))
-    expect(api.cancel).toHaveBeenCalledWith('next')
-    expect(onChanged).toHaveBeenCalledTimes(2)
-    expect(row(/A fox/u).queryByRole('button')).toBeNull()
-  })
-
-  it('says what each machine does now', () => {
-    const { columns } = jobsByMachine(
-      [],
-      [
-        machine({ id: 'a', currentJobId: 'job-1' }),
-        machine({ id: 'b', paused: true }),
-        machine({ id: 'c', status: 'disabled' }),
-      ],
-      [],
-      undefined,
-    )
-    expect(columns.map((column) => column.now)).toEqual(['Running', 'Paused', 'Not sharing'])
-  })
-
-  it('keeps a column for an offline machine only while the page holds its job', () => {
-    const columnsFor = (jobs: ReadonlyArray<GlobalJobView>) =>
-      jobsByMachine(jobs, [pc, gone], [], undefined).columns.map((column) => column.name)
-    expect(columnsFor([job({})])).toEqual(['PCWebber'])
-    expect(columnsFor([job({ claimedBy: 'w3' })])).toEqual(['bb-c9', 'PCWebber'])
-  })
-
-  it('gives waiting jobs and jobs of a removed machine a column of their own', () => {
-    const waiting = job({ id: 'a', status: 'queued', claimedBy: null })
-    const orphan = job({ id: 'b', claimedBy: 'w9' })
-    const { columns, columnOf } = jobsByMachine([waiting, orphan], [pc], [], undefined)
-    expect(columns.map((column) => column.name)).toEqual([
-      'PCWebber',
-      'Removed machine',
-      'No machine',
-    ])
-    expect(columnOf(waiting)).toBe('none')
-    expect(columnOf(orphan)).toBe('removed')
-  })
-
-  it('counts what each machine finished for the project it is filtered by', () => {
-    const { columns } = jobsByMachine([], [pc, laptop], longQueue, 'poker')
-    expect(columns.map(({ name, done }) => [name, done])).toEqual([
-      ['UT180461', 495],
-      ['PCWebber', 0],
-    ])
   })
 })

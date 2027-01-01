@@ -279,26 +279,32 @@ what landed while the maker was away, and a wall of the team's work.
 
 ## Jobs, Machines, Models, Settings
 
-- Jobs lists runs newest first, filtered by state (a segmented control with counts) and by project; details (ids,
-  memory, attempts) expand.
+- Jobs is where Webber sees in real time how busy the machines are, and every run they do. It opens by machine; List is
+  the other view.
+- **By machine is a board of the last hour.** Each machine has a column, drawn to time, with now at the top. A run is as tall as
+  it took, so a full column is a busy machine and a gap is idle time. Chosen by Webber out of four designs (2027-01-01).
+- The next five that wait stand above the columns as thin lines, the next one nearest. They belong to no column, as any
+  machine that can may take them.
+- A column names its machine, what it runs now (or Ready, Paused, Not sharing, Offline), and how much of the hour it was busy.
+  One sentence over the board says how many machines are busy and how many runs wait.
+- Columns stand by name, so none moves while it is watched. An offline machine has one only while it ran something this hour.
+- Runs at the same time stand side by side. A run says its name once it is tall enough, and then its details; the
+  pointer shows both of any. A failed run is a thin line where it failed, as the queue keeps no start of it.
+- What a machine [lends](../009-generation/worker-pool.md#lent-runs) has a colour of its own. Only the studio's owner
+  reads its name and repository; to everybody else it is a "Lent run". Nobody can press anything on one.
+- The board has no filter, as it shows every run. An address with a filter opens the list.
+- The list holds every run there is, newest first, filtered by state (a segmented control with counts) and by project; details
+  (ids, memory, attempts) expand.
 - Every count is of the whole queue, never of what is shown: All, and each state. The filter and the view are in the
   address.
 - Older jobs join by themselves near the end, a hundred at a time; Show more is there for the keyboard and after a read
   that failed. Asked for by Webber in the place of pages (2027-01-01). The newest hundred are read again on every beat; a
   job that something happened to moves to the front, and none shows twice.
-- Jobs opens by machine; List is the other view. Asked for by Webber (2027-01-01).
-- "By machine" shows the page as a matrix: jobs down, machines across, and each job's state and how long it took in
-  the column of the machine that took it. A failed job stands under the machine its last attempt failed on.
-- A machine's column says what it does now (Running, Ready, Paused, Not sharing, Offline) and how many jobs it finished;
-  the one that finished most comes first. An offline machine has a column only while the page holds a job of it.
-- Jobs no machine took yet, and jobs of a removed machine, have a column of their own when there are any.
-- Jobs is where Webber sees how busy each machine is, so it lists what a machine
-  [lends](../009-generation/worker-pool.md#lent-runs) among the jobs, and its column says "Running a lent run". Only the
-  studio's owner reads its name and repository; to everybody else it is a "Lent run". Nobody can press anything on one.
 - Jobs has no Mine filter (default).
 - Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
-  only while a machine is busy with it or about to be, as "Private run", with nothing to press.
-- A failed run names its reason, a known one in a few words with the error itself under Details, and its recovery as a button ("Run again"); a waiting run offers Cancel; in both views.
+  only while a machine is busy with it or about to be, as "Private run", with nothing to press. The board keeps it for the
+  hour, as a gap there would say that its machine was idle.
+- A failed run names its reason, a known one in a few words with the error itself under Details, and its recovery as a button ("Run again"); a waiting run offers Cancel; both in the list.
 - Resolved failures stay hidden until the "Show resolved failures" switch is on, which opens Failed with them among the
   rest; each then says who resolved it, when and why.
 - Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per
