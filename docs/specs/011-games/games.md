@@ -113,7 +113,7 @@ What a game's keeper holds itself to:
 - Taking access back holds at once, for the person's agents too.
 - A connected app sees no game. One whose tool names a game ([connected apps](../006-connected-apps/connected-apps.md))
   reads one thing of it: the newest rating that the owner in person gave each item, and when. Words, what an agent of the
-  owner said and what anybody else did are not in it. A name that two houses use opens neither.
+  owner said, what anybody else did and a rating of what was made anew since are not in it. A name that two houses use opens neither.
 - No access, no such game and a wrong id give the same answer: `404`. Counts and sentences about work leave the game out.
 
 ## Sounds

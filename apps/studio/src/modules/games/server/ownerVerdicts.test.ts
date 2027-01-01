@@ -48,8 +48,7 @@ const verdicts = async () =>
     ({ item, rating }) => `${item}: ${rating}`,
   )
 
-const playable = (id: string) => {
-  const at = '2020-01-02T10:00:00.000Z'
+const playable = (id: string, at = '2020-01-02T10:00:00.000Z') => {
   return viewOf(file, {
     id,
     at,
@@ -87,16 +86,14 @@ afterAll(async () => {
 describe("the owner's verdicts", () => {
   it('gives the newest rating of each item, and when it was given', async () => {
     await rate('bad')
-    await sql("UPDATE gameWord SET state = 'plays', saidAt = 1000")
+    const first = '2021-01-02T10:00:00.000Z'
+    await sql("UPDATE gameWord SET state = 'plays', saidAt = unixepoch(?) * 1000", first)
     await rate('good')
     await rate('so-so', 'quay')
     expect(await verdicts()).toEqual(['ferry: good', 'quay: so-so'])
-    await sql('UPDATE gameWord SET saidAt = 500 WHERE rating = ?', 'good')
-    expect((await (await ask()).json<OwnerVerdicts>()).verdicts[0]).toEqual({
-      item: 'ferry',
-      rating: 'bad',
-      at: '1970-01-01T00:00:01.000Z',
-    })
+    await sql("UPDATE gameWord SET saidAt = unixepoch(?) * 1000 - 1 WHERE rating = 'good'", first)
+    const answer = await (await ask()).json<OwnerVerdicts>()
+    expect(answer.verdicts).toContainEqual({ item: 'ferry', rating: 'bad', at: first })
   })
 
   it('leaves out words without a rating, and a verdict that was taken back', async () => {
@@ -104,6 +101,15 @@ describe("the owner's verdicts", () => {
     const taken = await rate('bad', 'quay')
     await games.done(await games.send(owner, 'DELETE', `/${game}/words/${taken}`), 204)
     expect(await verdicts()).toEqual([])
+  })
+
+  it('leaves out a rating of what was made anew since, and keeps one of what the line shows no more', async () => {
+    await games.done(await games.tellItems(house.key, [playable('pier'), playable('mole')]))
+    await rate('bad', 'pier')
+    await rate('bad', 'mole')
+    const anew = [playable('pier', '2099-01-02T10:00:00.000Z')]
+    await games.done(await games.tellItems(house.key, anew, ['mole']))
+    expect(await verdicts()).toEqual(['mole: bad'])
   })
 
   it("leaves out what the owner's agent said, and what anybody else did", async () => {

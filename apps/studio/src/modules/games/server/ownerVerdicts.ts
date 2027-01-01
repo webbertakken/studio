@@ -7,7 +7,7 @@ import type { Database } from '../../../server/db/database'
 import type { OwnerVerdicts as Answered } from '../../../shared/games/gamesApi'
 import { telemetry } from '../../../shared/telemetry'
 import { noSuchGame } from './doors'
-import { gameWord, houseGame } from './schema'
+import { gameItem, gameWord, houseGame } from './schema'
 
 /** Whether `appId` has a tool of the game that its house calls `slug`. */
 const hasToolOf = (appId: string, slug: string) => sql`EXISTS (
@@ -34,6 +34,13 @@ const gameOf = async (db: Database, caller: Caller, slug: string): Promise<strin
   return noSuchGame()
 }
 
+/** Whether what the word was said of was made anew since: what lies there now is the owner's to judge again. */
+const isMadeAnew = sql`EXISTS (
+  SELECT 1 FROM ${gameItem}, json_each(${gameItem.told}, '$.results') AS one
+  WHERE ${gameItem.gameId} = ${gameWord.gameId} AND ${gameItem.line} = ${gameWord.line}
+    AND ${gameItem.item} = ${gameWord.item}
+    AND unixepoch(json_extract(one.value, '$.play.at')) * 1000 > ${gameWord.saidAt})`
+
 /** The newest rating that the owner gave each item in person: not one their agent gave, nor one taken back. */
 const read = async (db: Database, caller: Caller, slug: string): Promise<Answered> => {
   const gameId = await gameOf(db, caller, slug)
@@ -54,6 +61,7 @@ const read = async (db: Database, caller: Caller, slug: string): Promise<Answere
         eq(gameWord.byAgent, false),
         isNotNull(gameWord.rating),
         sql`${gameWord.state} <> 'withdrawn'`,
+        sql`NOT ${isMadeAnew}`,
       ),
     )
     .groupBy(gameWord.item)
