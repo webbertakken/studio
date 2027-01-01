@@ -8,7 +8,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 ## Navigation
 
 - Desktop has a slim rail with labels always visible: Make, Games, Brainstorm, Audition, Library, Explore, Review (with
-  its count), Jobs.
+  its count), Jobs, Benchmarks.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings, My reports, "Report a bug" and the profile.
@@ -20,7 +20,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Audition sits after Brainstorm, in More on phones too; its pages follow
   [audition.md](../010-audition/audition.md) (The face).
 - Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
-- More holds Explore, Jobs, Machines, Models, Settings, My reports and the apps.
+- Benchmarks has an entry of its own, as what runs is chosen there. Asked for by Webber (2027-01-01).
+- More holds Explore, Jobs, Benchmarks, Machines, Models, Settings, My reports and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
 - There is no project picker; a project is a filter and a destination, never the first question.
 

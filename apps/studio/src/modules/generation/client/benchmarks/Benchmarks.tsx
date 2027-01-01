@@ -1,6 +1,6 @@
 import { useSettle } from '../../../../client/useSettle'
 import { Pill } from '../../../../design/controls'
-// Models > Benchmarks (audio-judges.md, Benchmark): for each of the two jobs the judges side by side, how sure each number
+// Benchmarks (audio-judges.md, Benchmark): for each of the two jobs the judges side by side, how sure each number
 // is, which one judges and why, and what was left out. A member reads the numbers; the owner opens the cases behind them.
 import { BenchmarkReading } from '../../../../shared/listening/benchmarkReading'
 import type { BenchedJudge, BenchNumbers } from '../../../../shared/listening/judgeBenchmark'

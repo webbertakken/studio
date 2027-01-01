@@ -149,7 +149,7 @@ const bring = async (
 const push: Command = {
   path: ['benchmark', 'push'],
   usage: '<folder> [--dry-run]',
-  summary: 'brings what a benchmark of the judges found to Models > Benchmarks (the owner’s agent)',
+  summary: 'brings what a benchmark of the judges found to Benchmarks (the owner’s agent)',
   flags: { 'dry-run': 'says what it would send, and sends nothing' },
   run: async (context) => {
     const [folder] = context.operands
@@ -165,7 +165,7 @@ const push: Command = {
     return {
       lines: [
         `+ ${json.judges} judges on ${json.cases} cases; ${missing.length} of ${files.length} takes were new`,
-        `  ${context.studio}/models/benchmarks`,
+        `  ${context.studio}/benchmarks`,
       ],
       json,
     }

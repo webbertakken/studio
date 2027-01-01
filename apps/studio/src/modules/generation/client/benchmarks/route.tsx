@@ -1,6 +1,5 @@
-import { createRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { SettingsNav } from '../../../../client/screens/SettingsNav'
 import { studioRoute } from '../../../../client/studioRoute'
 import { Benchmarks, type BenchmarksPlace } from './Benchmarks'
 import { chooseJudge, loadBenchmark, readCases } from './benchmarksApi'
@@ -14,15 +13,17 @@ const searchOf = ({ subject, opened }: BenchmarksPlace) => ({
   ...opened,
 })
 
+const benchmarksSearch = z.object({
+  for: z.literal('music').optional().catch(undefined),
+  test: named,
+  judge: named,
+})
+
 export const benchmarksRoute = createRoute({
   getParentRoute: () => studioRoute,
-  path: '/models/benchmarks',
+  path: '/benchmarks',
   staticData: { title: 'Benchmarks' },
-  validateSearch: z.object({
-    for: z.literal('music').optional().catch(undefined),
-    test: named,
-    judge: named,
-  }),
+  validateSearch: benchmarksSearch,
   loader: loadBenchmark,
   component: function BenchmarksRoute() {
     const navigate = useNavigate()
@@ -30,23 +31,30 @@ export const benchmarksRoute = createRoute({
     const { for: subject = 'sound', test, judge } = benchmarksRoute.useSearch()
     const opened = test === undefined || judge === undefined ? null : { test, judge }
     return (
-      <>
-        <SettingsNav />
-        <Benchmarks
-          {...benchmarksRoute.useLoaderData()}
-          place={{ subject, opened }}
-          onMove={(place) =>
-            void navigate({
-              to: '/models/benchmarks',
-              search: searchOf(place),
-              resetScroll: false,
-            })
-          }
-          readCases={readCases}
-          chooseJudge={chooseJudge}
-          onChosen={() => router.invalidate()}
-        />
-      </>
+      <Benchmarks
+        {...benchmarksRoute.useLoaderData()}
+        place={{ subject, opened }}
+        onMove={(place) =>
+          void navigate({
+            to: '/benchmarks',
+            search: searchOf(place),
+            resetScroll: false,
+          })
+        }
+        readCases={readCases}
+        chooseJudge={chooseJudge}
+        onChosen={() => router.invalidate()}
+      />
     )
+  },
+})
+
+/** Links to the benchmarks from when they stood under Models. */
+export const benchmarksLinkRoute = createRoute({
+  getParentRoute: () => studioRoute,
+  path: '/models/benchmarks',
+  validateSearch: benchmarksSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/benchmarks', search, replace: true })
   },
 })

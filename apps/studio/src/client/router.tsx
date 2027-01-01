@@ -19,7 +19,7 @@ import { createBrainstormApi } from '../modules/brainstorm/client/brainstormApi'
 import { useWarmPictures } from '../modules/brainstorm/client/useWarmPictures'
 import { shownViewOf } from '../modules/brainstorm/client/views'
 import { gamesRoutes } from '../modules/games/client/routes'
-import { benchmarksRoute } from '../modules/generation/client/benchmarks/route'
+import { benchmarksLinkRoute, benchmarksRoute } from '../modules/generation/client/benchmarks/route'
 import {
   generationApi,
   loadJobs,
@@ -491,6 +491,7 @@ const studioPages = studioRoute.addChildren([
   modelsRoute,
   reportsRoute,
   benchmarksRoute,
+  benchmarksLinkRoute,
   storeRoute,
   appRoute,
 ])
