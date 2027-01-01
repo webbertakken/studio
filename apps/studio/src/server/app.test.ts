@@ -16,6 +16,20 @@ afterEach(async () => {
   worker = undefined
 })
 
+/** What the studio answers, its waits passing on the clock of the test. */
+const answerOf = async (path: string, init: { cookie?: string } = {}): Promise<Response> => {
+  if (!worker) throw new Error('no studio runs')
+  const answers: Response[] = []
+  void worker.request(path, init).then((answer) => answers.push(answer))
+  while (answers.length === 0) {
+    await vi.advanceTimersByTimeAsync(100)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  const [answer] = answers
+  if (!answer) throw new Error('no answer came')
+  return answer
+}
+
 describe('the studio worker', () => {
   it('answers an unknown API route with 404 not_found', async () => {
     worker = await startStudioWorker()
@@ -57,20 +71,6 @@ describe('the studio on a database that refuses every query', () => {
   let refusedUntil = 0
   let cookie = ''
 
-  /** What the studio answers a member, its waits passing on the clock of the test. */
-  const answerToMember = async (path: string): Promise<Response> => {
-    if (!worker) throw new Error('no studio runs')
-    const answers: Response[] = []
-    void worker.request(path, { cookie }).then((answer) => answers.push(answer))
-    while (answers.length === 0) {
-      await vi.advanceTimersByTimeAsync(100)
-      await new Promise((resolve) => setImmediate(resolve))
-    }
-    const [answer] = answers
-    if (!answer) throw new Error('no answer came')
-    return answer
-  }
-
   beforeEach(async () => {
     worker = await startMemoryStudio()
     cookie = await worker.signIn(OWNER_EMAIL)
@@ -88,7 +88,7 @@ describe('the studio on a database that refuses every query', () => {
   it('answers a member once the database does', async () => {
     refusedUntil = Date.now() + 5_700
 
-    const response = await answerToMember('/api/v1/me')
+    const response = await answerOf('/api/v1/me', { cookie })
 
     expect(response.status).toBe(200)
     expect(Date.now()).toBeGreaterThanOrEqual(refusedUntil)
@@ -96,9 +96,9 @@ describe('the studio on a database that refuses every query', () => {
 
   it('answers 503 unavailable with Retry-After when the database goes on refusing', async () => {
     const telemetry = installTelemetrySink()
-    refusedUntil = Date.now() + 60_000
+    refusedUntil = Infinity
 
-    const response = await answerToMember('/api/v1/me')
+    const response = await answerOf('/api/v1/me', { cookie })
     telemetry.uninstall()
 
     expect(response.status).toBe(503)
@@ -108,6 +108,37 @@ describe('the studio on a database that refuses every query', () => {
       channel: 'incident',
       scope: 'd1',
       fieldsContaining: { path: '/api/v1/me' },
+    })
+  })
+})
+
+describe('the studio on a file store that refuses every file', () => {
+  const PICTURE = '/api/v1/generation/assets/goe/creatures/golem/latest.webp'
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    'get: We encountered an internal error. Please try again. (10001)',
+    'get: Reduce your concurrent request rate for the same object. (10058)',
+  ])('answers 503 unavailable with Retry-After and blames the file store: %s', async (refusal) => {
+    const telemetry = installTelemetrySink()
+    worker = await startMemoryStudio()
+    const get = vi.spyOn(worker.env.STUDIO_ASSETS, 'get').mockRejectedValue(new Error(refusal))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+
+    const response = await answerOf(PICTURE)
+    telemetry.uninstall()
+
+    expect(get).toHaveBeenCalledTimes(5)
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('30')
+    expect(await response.json()).toMatchObject({ code: 'unavailable' })
+    telemetry.expectTelemetry({
+      channel: 'incident',
+      scope: 'r2',
+      fieldsContaining: { method: 'GET', path: PICTURE },
     })
   })
 })

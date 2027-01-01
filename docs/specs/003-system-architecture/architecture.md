@@ -156,6 +156,8 @@ Every record lies in one database, so whatever somebody without a session can ad
 - A blip, such as a lost connection, is asked again at once, twice.
 - When that did not help, the route answers `503` with `Retry-After` ([Shape](./public-api.md#shape)) and logs an incident.
 - `retryableD1` does this, and `database()` has it inside, so no caller has to think of it.
+- R2 refuses a file now and then too. `retryTransientR2Op` asks it five times; the route then answers the same `503`, and
+  the incident names R2 (`r2`), never the database (`d1`).
 
 ## Worker pool and fair queue
 
