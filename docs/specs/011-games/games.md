@@ -46,6 +46,12 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 - A new verdict stands in the stead of the person's open one on that item.
 - Whoever may only look can play, and is asked for no verdict.
 
+## Finding a game
+
+- A house may tell the names of all its games. One that told a line of its own, or has a cue sheet, has something to make.
+- Six of those stand as chips, by name (default). "Find a game" lists all of them, and finds the rest by typing, under
+  "Nothing to make yet". Asked for by Webber (2027-01-01).
+
 ## The funnel
 
 - A line may count its parts, from what was looked at to what is in the game: a number, a name and a few words each. The

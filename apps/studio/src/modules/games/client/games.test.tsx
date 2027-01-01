@@ -122,7 +122,7 @@ const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?:
     return (
       <GamesPage
         games={games}
-        names={games}
+        names={games.map(({ id, name, lines }) => ({ id, name, makes: lines.length > 0 }))}
         shown={change.shown ?? null}
         opened={opened}
         client={client}
@@ -164,20 +164,30 @@ describe('the page of the games', () => {
     expect(ids).toEqual(['busy', 'new', 'old', 'quiet'])
   })
 
-  it('finds one of many games by its name', async () => {
-    const many = Array.from({ length: 12 }, (_, n) => game({ id: `g${n}`, name: `Pier ${n}` }))
-    const { onShow } = page(many)
-    const find = screen.getByRole('searchbox', { name: 'Find a game' })
-    await userEvent.type(find, 'pier 11')
-    await press('Pier 11')
-    expect(onShow).toHaveBeenCalledWith('g11')
-    await userEvent.type(find, 'x')
+  it('offers the games with something to make, and finds the others by typing', async () => {
+    const piers = Array.from({ length: 12 }, (_, n) => game({ id: `g${n}`, name: `Pier ${n}` }))
+    const { onShow } = page([...piers, game({ id: 'mill', name: 'Old Mill', lines: [] })])
+    expect(screen.queryByRole('button', { name: 'Pier 11' })).toBeNull()
+
+    await press(/^Find a game/)
+    expect(screen.getAllByRole('option')).toHaveLength(12)
+    await userEvent.type(screen.getByRole('combobox', { name: 'Find a game' }), 'p11')
+    await userEvent.click(screen.getByRole('option', { name: 'Pier 11' }))
+    expect(onShow).toHaveBeenLastCalledWith('g11')
+
+    await press(/^Find a game/)
+    await userEvent.type(screen.getByRole('combobox'), 'mill')
+    const others = screen.getByRole('group', { name: 'Nothing to make yet' })
+    expect(within(others).getByRole('option', { name: 'Old Mill' })).toBeTruthy()
+    await userEvent.type(screen.getByRole('combobox'), 'zzz')
     expect(screen.getByText('No game by that name')).toBeTruthy()
-    await press('All games')
-    expect(onShow).toHaveBeenLastCalledWith(null)
-    const picker = screen.getByRole('combobox', { name: 'Which games' })
-    await userEvent.selectOptions(picker, 'Pier 3')
-    expect(onShow).toHaveBeenLastCalledWith('g3')
+  })
+
+  it('leads from one game back to all of them', async () => {
+    const { onShow } = page([game(), game({ id: 'g2', name: 'Pier' })], { shown: 'g2' })
+    await press(/^Find a game/)
+    await userEvent.click(screen.getByRole('option', { name: 'All games' }))
+    expect(onShow).toHaveBeenCalledWith(null)
   })
 
   it('goes to the game for older ones, and reads them there', async () => {

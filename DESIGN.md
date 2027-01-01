@@ -220,6 +220,14 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 - **Background:** white at 3.5 % over the room, with an 8 % hairline and a 5 % inner top highlight.
 - **Internal Padding:** 16 to 24 px.
 
+### Search menu
+- **Style:** a chip that opens a panel over the page (18 px, raised surface), so that nothing under it moves: a field, then the
+  list it searches. `/` opens it.
+- **Searching:** letters in order, first letters of words, words in any order, no accents, one slip. Letters that were meant
+  take the work light. What is found only by typing stands under a heading of its own.
+- **Keys:** the field keeps the focus; the arrows walk the list, Enter picks, Escape closes.
+- **Phone:** the chip fills the row and says what stands open.
+
 ### Inputs / Fields
 - **Style:** pill search fields; the composer is a 26 px rounded well with the prompt at 1 rem.
 - **Focus:** the whole composer takes the work-light ring, 3 px offset.

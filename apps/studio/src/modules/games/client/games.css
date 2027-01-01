@@ -28,15 +28,6 @@
   border: 0;
 }
 
-.gm-picker {
-  display: none;
-}
-
-.gm-find {
-  width: 160px;
-  min-height: max(34px, var(--target-min));
-}
-
 .gm-game {
   margin-top: 36px;
 }
@@ -971,12 +962,11 @@
     display: none;
   }
   .gm-finder {
-    display: none;
-  }
-  .gm-picker {
     display: block;
-    width: 100%;
     margin-top: var(--space-sm);
+  }
+  .gm-finder > .chip {
+    display: none;
   }
   .gm-game {
     margin-top: 26px;

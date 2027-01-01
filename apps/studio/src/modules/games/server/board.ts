@@ -98,7 +98,11 @@ export const boardFor = async (
   return {
     games: await Promise.all(wanted.map((one) => cardOf(one, shown))),
     names: every
-      .map(({ id, name }) => ({ id, name }))
+      .map(({ id, name, game, sheet }) => ({
+        id,
+        name,
+        makes: sheet !== undefined || (game !== undefined && linesOf(game.row).length > 0),
+      }))
       .toSorted((one, other) => one.name.localeCompare(other.name)),
   }
 }

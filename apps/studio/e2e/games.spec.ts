@@ -193,3 +193,32 @@ test('two pictures are played, judged and learned from', async ({ page }, info) 
   await pending.getByRole('button', { name: 'Take it back' }).click()
   await expect(pending).toBeHidden()
 })
+
+test('a game is found by a few of its letters', async ({ page }, info) => {
+  await signIn(page.request, OWNER_EMAIL)
+  const house = await toldHouse(page.request, info)
+  const bare = { id: 'old-mill', name: `Mill of ${house.name}`, lines: [], agents: 0 }
+  await house.byKey('PUT', '/tell/games', { games: [bare] })
+  await page.goto('/games')
+  const width = page.viewportSize()!.width
+  const open = page.getByRole('button', { name: /^Find a game|^All games/ }).last()
+  await page.waitForLoadState('networkidle')
+  const before = await page.locator('.gm-game').first().boundingBox()
+  await open.click()
+  const field = page.getByRole('combobox', { name: 'Find a game' })
+  await expect(field).toBeFocused()
+  // It lies over the page: nothing under it moves.
+  expect(await page.locator('.gm-game').first().boundingBox()).toEqual(before)
+  expect(await probePage(page, info.project.use.hasTouch === true, width)).toEqual([])
+
+  const number = house.name.split(' ').at(-1) ?? ''
+  await field.fill(`mill ${number}`)
+  const others = page.getByRole('group', { name: 'Nothing to make yet' })
+  await expect(others.getByRole('option', { name: bare.name })).toBeVisible()
+  await field.fill(`harb ${number}`)
+  await page.screenshot({ path: info.outputPath('find-a-game.png') })
+  await field.press('Enter')
+  await expect(page).toHaveURL(/\/games\/[^/]+$/u)
+  await expect(page.getByRole('region', { name: house.name })).toBeVisible()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+})

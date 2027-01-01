@@ -292,8 +292,8 @@ export type GameCard = z.infer<typeof gameCard>
 
 export const board = z.object({
   games: z.array(gameCard),
-  /** Every game that is open to the reader, by name. */
-  names: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Every game that is open to the reader, by name; `makes` once it told a line of its own or has a cue sheet. */
+  names: z.array(z.object({ id: z.string(), name: z.string(), makes: z.boolean() })),
 })
 export type Board = z.infer<typeof board>
 

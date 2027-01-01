@@ -1,0 +1,137 @@
+/* A menu that is searched (DESIGN.md, Search menu): it lies over the page, so that opening it moves nothing. */
+
+.search-menu {
+  position: relative;
+}
+
+.search-menu-open > .inline-icon:last-child {
+  margin-left: auto;
+}
+
+.search-menu-current {
+  display: none;
+}
+
+.search-menu-key {
+  padding: 0 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  color: var(--room-text-quiet);
+  font: inherit;
+  line-height: 1.4;
+}
+
+.search-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  max-height: min(420px, 45dvh);
+  overflow: hidden;
+  border: 1px solid oklch(1 0 0 / 0.12);
+  border-radius: var(--rounded-surface, 18px);
+  background: var(--room-surface-raised);
+  box-shadow: 0 24px 60px -20px oklch(0 0 0 / 0.7);
+}
+
+.search-menu-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-md);
+  border-bottom: 1px solid var(--room-hairline);
+  color: var(--room-text-quiet);
+}
+
+/* The caret and the walking option say where the focus is; the whole panel is the field's. */
+.search-menu-field > input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--room-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.search-menu-panel:focus-within {
+  outline: 2px solid var(--work-light);
+  outline-offset: -1px;
+}
+
+.search-menu-field > input::placeholder {
+  color: var(--room-text-quiet);
+}
+
+.search-menu-list {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-hair);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--room-hairline-strong) transparent;
+}
+
+.search-menu-list:empty {
+  display: none;
+}
+
+.search-menu-option {
+  display: flex;
+  align-items: center;
+  min-height: max(36px, var(--target-min));
+  padding: 0 var(--space-sm);
+  border-radius: 12px;
+  color: var(--room-text);
+  cursor: pointer;
+}
+
+.search-menu-option[aria-selected='true'] {
+  background: oklch(1 0 0 / 0.1);
+}
+
+.search-menu-option mark {
+  background: none;
+  color: var(--work-light);
+  font-weight: 700;
+}
+
+.search-menu-group {
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm) var(--space-hair);
+}
+
+.search-menu-none {
+  display: block;
+  padding: var(--space-md);
+}
+
+@media (pointer: coarse) {
+  .search-menu-key {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .search-menu-label {
+    display: none;
+  }
+  .search-menu-current {
+    display: inline;
+  }
+  .search-menu-open {
+    width: 100%;
+  }
+  .search-menu-panel {
+    width: 100%;
+    max-width: none;
+  }
+}

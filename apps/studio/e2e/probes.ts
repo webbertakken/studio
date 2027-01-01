@@ -181,7 +181,7 @@ export const probePage = (page: Page, touch: boolean, width: number): Promise<Fi
         const y = rect.top + rect.height / 2
         if (y > 0 && y < window.innerHeight && x > 0 && x < viewportWidth) {
           const top = document.elementFromPoint(x, y)
-          const chrome = top?.closest('.phone-bar, .bottom-bar, .now-playing')
+          const chrome = top?.closest('.phone-bar, .bottom-bar, .now-playing, .search-menu-panel')
           // Behind an open modal dialog nothing can be reached or focused, so nothing there is a covered target.
           const behindDialog = document.querySelector('dialog:modal')?.contains(element) === false
           if (
