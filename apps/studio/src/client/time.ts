@@ -23,6 +23,12 @@ export const ago = (stored: string, now: Date): string => {
   return dateWords.format(then)
 }
 
+/** How long something has run, to the minute: "under a minute", "3 min". */
+export const lasting = (since: string, until: Date): string => {
+  const minutes = Math.floor((until.getTime() - instantOf(since).getTime()) / MINUTE)
+  return minutes < 1 ? 'under a minute' : `${minutes} min`
+}
+
 /** The time to read "ago" against, moving on every half minute so the words stay true. */
 export const useNow = (given?: Date): Date => {
   const [now, setNow] = useState(() => new Date())

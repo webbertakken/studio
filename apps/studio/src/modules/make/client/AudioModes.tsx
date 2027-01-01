@@ -12,13 +12,12 @@ import {
   SectionHeading,
   StateWord,
 } from '../../../design/controls'
+import { useKept } from '../../../design/kept'
 import type { AudioJobStatus } from '../../../shared/audioJobStatus'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
 import { failureWords } from '../../generation/client/failureWords'
-import { type AudioApi, soundPathOf } from './audioApi'
-
-/** A sound's length in seconds: 0.5 to 30, 2 unless the maker says otherwise. */
-export const SOUND_SECONDS = { min: 0.5, max: 30, default: 2 } as const
+import { type AudioApi, SOUND_SECONDS, soundPathOf } from './audioApi'
+import { soundSeconds, soundWords } from './words'
 
 const stateOf = (status: AudioJobStatus): RunState =>
   status === 'done' ? 'done' : status === 'failed' ? 'failed' : 'running'
@@ -102,7 +101,7 @@ export const SoundMode = ({
   now: Date
 }) => {
   const secondsId = useId()
-  const [secondsText, setSecondsText] = useState(String(SOUND_SECONDS.default))
+  const [secondsText, setSecondsText] = useKept(soundSeconds)
   const seconds = Number(secondsText)
   const secondsReadable =
     secondsText.trim() !== '' && seconds >= SOUND_SECONDS.min && seconds <= SOUND_SECONDS.max
@@ -116,6 +115,7 @@ export const SoundMode = ({
     <div className="make">
       <div className="make-composer">
         <Composer
+          words={soundWords}
           placeholder="Describe a sound"
           action="Make a sound"
           meta={secondsReadable ? `${seconds} s` : ''}

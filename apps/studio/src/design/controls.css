@@ -197,6 +197,12 @@
   outline-offset: 3px;
 }
 
+/* A picture held over the page: letting go starts from it. */
+.composer:has([data-held]) {
+  border-color: var(--work-light);
+  background: oklch(1 0 0 / 0.1);
+}
+
 .composer-prompt {
   resize: none;
   min-height: 44px;
@@ -215,6 +221,7 @@
 
 .composer-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
 }
@@ -238,9 +245,6 @@
 @media (max-width: 760px) {
   .composer {
     padding: var(--space-sm);
-  }
-  .composer-bar {
-    flex-wrap: wrap;
   }
   .composer-go {
     flex-basis: 100%;

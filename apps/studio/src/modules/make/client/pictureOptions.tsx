@@ -4,6 +4,7 @@
 import { RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { Chip } from '../../../design/controls'
+import { useKept } from '../../../design/kept'
 import { localModelOf } from '../../../shared/hosted/routes'
 import { Result } from '../../../shared/kernel'
 import type {
@@ -19,6 +20,7 @@ import {
   type SetParameterDefault,
 } from './parameterControls'
 import { TypedParameters } from './typedParameters'
+import { pictureSettings } from './words'
 
 /** The parameters of the picture models a role runs locally, and how one's default is kept for the team. */
 export type PictureParameters = {
@@ -108,7 +110,7 @@ export const usePictureOptions = (
 ): PictureOptions => {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const [valuesByModel, setValuesByModel] = useState<Readonly<Record<string, TypedParameters>>>({})
+  const [valuesByModel, setValuesByModel] = useKept(pictureSettings)
   const registryModelId = localModelOf(modelId)
   const parameters =
     registryModelId === null ? [] : (pictureParameters.byModel[registryModelId] ?? [])
@@ -132,7 +134,7 @@ export const usePictureOptions = (
         id={id}
         parameters={parameters}
         values={values}
-        onValues={(next) => setValuesByModel((all) => ({ ...all, [registryModelId]: next }))}
+        onValues={(next) => setValuesByModel({ ...valuesByModel, [registryModelId]: next })}
         onSetDefault={(key, value, holder) =>
           pictureParameters.setDefault(registryModelId, key, value, holder)
         }

@@ -60,7 +60,7 @@ test("a picture is asked with the model's options typed", async ({ page }, testI
     parameters: { steps: 12 },
   })
   expect((await answer).status()).toBe(202)
-  await expect(page.getByText('Making this version')).toBeVisible()
+  await expect(page.getByText('Waiting for a machine')).toBeVisible()
   await check(page, 'picture-options-sent', testInfo)
 })
 

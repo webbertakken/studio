@@ -245,6 +245,27 @@ describe('the Playground thread', () => {
     })
   })
 
+  it('says since when a machine has a run, and nothing while it waits for one', async () => {
+    const app = makeApp()
+    await post(app, '/images/generate', { prompt: 'a busy harbour at dawn' })
+    const startedAt = '2026-10-07T12:01:00.000Z'
+    const job = (status: string) =>
+      vi.mocked(dependencies.readLocalJob).mockResolvedValueOnce({
+        status,
+        lastError: null,
+        gameId: PLAYGROUND_PROJECT_ID,
+        maker: 'member:webber',
+        startedAt,
+      })
+    // A job that waits for its next try still tells when its last one began.
+    job('queued')
+    expect((await thread(app))[0]).toMatchObject({ status: 'pending', startedAt: null })
+    job('running')
+    expect((await thread(app))[0]).toMatchObject({ status: 'pending', startedAt })
+    job('done')
+    expect((await thread(app))[0]).toMatchObject({ status: 'done', startedAt: null })
+  })
+
   it('generates a square picture when asked, and refuses a size it does not know', async () => {
     const app = makeApp()
     const { image } = decodeValue(
@@ -322,6 +343,60 @@ describe('the Playground thread', () => {
     calls.set(image.id, { ...calls.get(image.id)!, status: 'failed', error: 'moderated' })
     const settled = (await thread(app)).find((each) => each.id === image.id)
     expect(settled).toMatchObject({ status: 'failed', error: 'moderated', picturePath: null })
+  })
+
+  it('asks a failed hosted picture of its provider once more, in the same place', async () => {
+    const app = makeApp()
+    const { image: parent } = await upload(app)
+    const asked = await post(app, `/images/${parent.id}/iterate`, { prompt: 'make it stormy' })
+    const { image } = decodeValue(PlaygroundAnswer.image, await asked.json())
+    const again = () => post(app, `/images/${image.id}/again`, {})
+    expect((await again()).status).toBe(409)
+
+    calls.set(image.id, { ...calls.get(image.id)!, status: 'failed', error: 'unavailable' })
+    await thread(app)
+    const response = await again()
+    expect(response.status).toBe(202)
+    expect(decodeValue(PlaygroundAnswer.image, await response.json()).image).toMatchObject({
+      id: image.id,
+      parentId: parent.id,
+      status: 'pending',
+      error: null,
+    })
+    expect(dependencies.gateway.submit).toHaveBeenCalledTimes(2)
+    const [first, second] = vi.mocked(dependencies.gateway.submit).mock.calls.map(([call]) => call)
+    expect(second).toMatchObject({
+      modelId: first?.modelId,
+      mode: first?.mode,
+      request: { instruction: 'make it stormy' },
+      pictures: first?.pictures,
+    })
+
+    calls.set(second!.id, { ...calls.get(second!.id)!, status: 'succeeded' })
+    expect(await thread(app)).toHaveLength(2)
+    expect((await thread(app)).find((each) => each.id === image.id)).toMatchObject({
+      status: 'done',
+      picturePath: `/api/v1/playground/images/${image.id}/picture`,
+    })
+  })
+
+  it('keeps the failure when its provider refuses the second time', async () => {
+    const app = makeApp()
+    const { image: parent } = await upload(app)
+    const asked = await post(app, `/images/${parent.id}/iterate`, { prompt: 'make it stormy' })
+    const { image } = decodeValue(PlaygroundAnswer.image, await asked.json())
+    calls.set(image.id, { ...calls.get(image.id)!, status: 'failed', error: 'unavailable' })
+    await thread(app)
+    vi.mocked(dependencies.gateway.submit).mockResolvedValueOnce({
+      ok: false,
+      reason: 'cap-reached',
+      message: 'the monthly cap is reached',
+      call: null,
+    })
+    const refused = await post(app, `/images/${image.id}/again`, {})
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toMatchObject({ error: 'the monthly cap is reached' })
+    expect((await thread(app)).find((each) => each.id === image.id)?.status).toBe('failed')
   })
 
   it("generates with the model's parameters asked, as its task's options", async () => {

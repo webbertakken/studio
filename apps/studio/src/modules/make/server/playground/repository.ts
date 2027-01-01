@@ -35,8 +35,14 @@ export type StoredPlaygroundImage = {
 const COLUMNS =
   'id, uid, parentId, origin, prompt, role, modelId, route, runId, status, error, assetKey, width, height, estimateMicroUsd, shape, createdAt'
 
-/** A picture as the page sees it: served through the Playground's own authenticated route. */
-export const viewOf = (image: StoredPlaygroundImage): PlaygroundImage => ({
+/**
+ * A picture as the page sees it: served through the Playground's own authenticated route, with when a machine took
+ * the run it is in.
+ */
+export const viewOf = (
+  image: StoredPlaygroundImage,
+  startedAt: string | null = null,
+): PlaygroundImage => ({
   id: image.id,
   parentId: image.parentId,
   origin: image.origin,
@@ -52,6 +58,7 @@ export const viewOf = (image: StoredPlaygroundImage): PlaygroundImage => ({
   height: image.height,
   estimateMicroUsd: image.estimateMicroUsd,
   shape: jsonOrNull(image.shape, EditShape.decode),
+  startedAt,
   createdAt: image.createdAt,
 })
 
@@ -173,6 +180,24 @@ export class PlaygroundRepository {
         id,
         from,
       )
+      .run()
+    return result.meta.changes === 1
+  }
+
+  /**
+   * Point a picture whose hosted run failed at the run that was asked in its place, pending again; false when it was
+   * no longer that failure.
+   */
+  async askedAgain(
+    id: string,
+    failedRunId: string,
+    run: { readonly runId: string; readonly estimateMicroUsd: number },
+  ): Promise<boolean> {
+    const result = await this.database
+      .prepare(
+        `UPDATE studioPlaygroundImages SET status = 'pending', error = NULL, runId = ?, estimateMicroUsd = ? WHERE id = ? AND status = 'failed' AND runId = ?`,
+      )
+      .bind(run.runId, run.estimateMicroUsd, id, failedRunId)
       .run()
     return result.meta.changes === 1
   }

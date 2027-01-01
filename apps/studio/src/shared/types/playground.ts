@@ -40,6 +40,8 @@ export type PlaygroundImage = {
   readonly estimateMicroUsd: number
   /** The shape an edit was drawn with; null for anything else. */
   readonly shape: EditShape | null
+  /** When a team machine took its run (ISO), while it is in flight; null while it waits for one, and once it ended. */
+  readonly startedAt: string | null
   readonly createdAt: string
 }
 
@@ -81,6 +83,8 @@ export type PlaygroundSvg = {
   readonly error: string | null
   /** Where its drawing is served from (authenticated, sandboxed), once it is done. */
   readonly drawingPath: string | null
+  /** When a machine took it (ISO), while it is in flight; null while it waits for one, and once it ended. */
+  readonly startedAt: string | null
   readonly createdAt: string
   readonly settledAt: string | null
 }
@@ -104,6 +108,7 @@ const playgroundImage: Decoder<PlaygroundImage> = Codec.object({
   height: nullableNumber,
   estimateMicroUsd: Codec.number,
   shape: Codec.nullable(EditShape.decode),
+  startedAt: nullableString,
   createdAt: Codec.string,
 })
 
@@ -129,6 +134,7 @@ const playgroundSvg: Decoder<PlaygroundSvg> = Codec.object({
   status: Codec.oneOf(['pending', 'done', 'failed']),
   error: nullableString,
   drawingPath: nullableString,
+  startedAt: nullableString,
   createdAt: Codec.string,
   settledAt: nullableString,
 })

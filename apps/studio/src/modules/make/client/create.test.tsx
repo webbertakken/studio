@@ -2,6 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Pace } from '../../../shared/types/pace'
 import type {
   PlaygroundImage,
   PlaygroundMesh,
@@ -44,6 +45,7 @@ const image = (id: string, overrides: Partial<PlaygroundImage> = {}): Playground
   height: 1024,
   estimateMicroUsd: 0,
   shape: null,
+  startedAt: null,
   createdAt: '2026-12-21T10:00:00Z',
   ...overrides,
 })
@@ -83,6 +85,7 @@ const setup = (
 ) => {
   const moves = { onPick: vi.fn(), onRun: vi.fn(), onNew: vi.fn() }
   const create3d = vi.fn(async () => ok({ mesh: pending({ id: 'm9' }) }))
+  const runAgain = vi.fn(async () => ok(null))
   const onStarted = vi.fn(async () => {})
   const setDefault = vi.fn(async () => null)
   const picture = new Blob(['png'])
@@ -95,14 +98,15 @@ const setup = (
       chosenId={'chosenId' in props ? props.chosenId : 'a'}
       runId={'runId' in props ? props.runId : 'm1'}
       {...moves}
-      api={{ create3d }}
+      api={{ create3d, runAgain }}
+      pace={Pace.unknown}
       onStarted={onStarted}
       now={now}
       load={async () => picture}
       Viewer={Viewer}
     />,
   )
-  return { create3d, onStarted, setDefault, picture, ...moves }
+  return { create3d, runAgain, onStarted, setDefault, picture, ...moves }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -254,7 +258,6 @@ describe('CreateMode', () => {
     setup({ runs: [pending()] })
 
     expect(screen.getByText('Waiting for a machine')).toBeDefined()
-    expect(screen.getByText('Asked 10 min ago.')).toBeDefined()
   })
 
   it("shows each stage of a run on a machine as waiting, running or done, with the running one's time", () => {
@@ -267,20 +270,17 @@ describe('CreateMode', () => {
       ],
     })
 
-    const stages = within(screen.getByRole('status')).getByRole('list', { name: 'Progress' })
+    const stages = screen.getByRole('list', { name: 'Progress' })
     const said = within(stages)
       .getAllByRole('listitem')
       .map((item) => item.textContent)
 
     expect(said).toEqual(['Shapedone', 'Refinerunning, 3 min', 'Texturewaiting'])
-    expect(screen.getByText('On a machine for 5 min.')).toBeDefined()
-  })
-
-  it('says a run on a machine is starting until its worker names a stage', () => {
-    setup({ runs: [pending({ startedAt: '2026-12-21T11:59:30Z' })] })
-
-    expect(screen.getByText('Starting')).toBeDefined()
-    expect(screen.getByText('On a machine for under a minute.')).toBeDefined()
+    expect(screen.getByText('For 5 min.')).toBeDefined()
+    expect(screen.getAllByRole('status').map((each) => each.textContent)).toEqual([
+      'On a machine',
+      'Refine',
+    ])
   })
 
   it('leaves Refine out of the stages of a run made without it', () => {
@@ -294,7 +294,7 @@ describe('CreateMode', () => {
       ],
     })
 
-    const stages = within(screen.getByRole('status')).getByRole('list', { name: 'Progress' })
+    const stages = screen.getByRole('list', { name: 'Progress' })
 
     expect(
       within(stages)
@@ -303,13 +303,16 @@ describe('CreateMode', () => {
     ).toEqual(['Shapedone', 'Texturerunning, 2 min'])
   })
 
-  it('says why a run failed, in the stage', () => {
-    setup({
+  it('says why a run failed, in the stage, and runs it again', async () => {
+    const { runAgain, onStarted } = setup({
       runs: [run('m1', { status: 'failed', modelPath: null, error: 'out of device memory' })],
     })
 
     expect(screen.getByText('Failed: the machine ran out of memory')).toBeDefined()
     expect(screen.getByText('out of device memory').closest('details')?.open).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(runAgain).toHaveBeenCalledWith('m1')
+    expect(onStarted).toHaveBeenCalledOnce()
   })
 
   it('shows a landed model in the viewer, with Download and what it was made with', () => {

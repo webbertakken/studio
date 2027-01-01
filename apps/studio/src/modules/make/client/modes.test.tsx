@@ -54,6 +54,7 @@ const image = (id: string, overrides: Partial<PlaygroundImage> = {}): Playground
   height: 500,
   estimateMicroUsd: 0,
   shape: null,
+  startedAt: null,
   createdAt: '2026-12-12T10:00:00Z',
   ...overrides,
 })
@@ -66,6 +67,8 @@ const api = (overrides: Partial<PlaygroundApi> = {}): PlaygroundApi => ({
   composite: vi.fn(async () => ok({ image: image('e') })),
   create3d: vi.fn(),
   draw: vi.fn(),
+  askAgain: vi.fn(),
+  runAgain: vi.fn(),
   ...overrides,
 })
 
@@ -347,6 +350,7 @@ describe('SvgMode', () => {
     status: 'done',
     error: null,
     drawingPath: `/api/v1/playground/svgs/${id}/drawing`,
+    startedAt: null,
     createdAt: '2026-12-12T11:00:00Z',
     settledAt: '2026-12-12T11:01:00Z',
     ...overrides,
@@ -364,7 +368,7 @@ describe('SvgMode', () => {
         images={[image('a', { prompt: 'A harbour' })]}
         chosenId={undefined}
         runId={undefined}
-        api={{ draw: vi.fn() }}
+        api={api()}
         onPick={onPick}
         onRun={onRun}
         onStarted={vi.fn()}
@@ -391,7 +395,7 @@ describe('SvgMode', () => {
         images={[image('a', { prompt: 'A harbour' })]}
         chosenId="a"
         runId="s1"
-        api={{ draw }}
+        api={api({ draw })}
         onRun={onRun}
         onStarted={onStarted}
         now={now}
@@ -407,6 +411,28 @@ describe('SvgMode', () => {
     expect(onRun).toHaveBeenCalledWith('s2')
   })
 
+  it('says the usual time of the model that drew last, and runs a failed drawing again', async () => {
+    const runAgain = vi.fn(async () => ok(null))
+    const onStarted = vi.fn(async () => {})
+    render(
+      <SvgMode
+        {...moves}
+        drawings={[drawing('s1', { status: 'failed', drawingPath: null, error: 'x' })]}
+        images={[image('a')]}
+        chosenId="a"
+        runId="s1"
+        api={api({ runAgain })}
+        pace={{ waiting: 0, secondsByModel: { [drawing('s1').modelId]: 130 } }}
+        onStarted={onStarted}
+        now={now}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /free · about 2 min$/ })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(runAgain).toHaveBeenCalledWith('s1')
+    expect(onStarted).toHaveBeenCalledOnce()
+  })
+
   it('says a refusal under the pill', async () => {
     const draw = vi.fn(async () => ({
       ok: false as const,
@@ -420,7 +446,7 @@ describe('SvgMode', () => {
         images={[image('a')]}
         chosenId="a"
         runId={undefined}
-        api={{ draw }}
+        api={api({ draw })}
         onStarted={vi.fn()}
         now={now}
         load={async () => new Blob(['png'])}

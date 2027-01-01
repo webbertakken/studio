@@ -6,12 +6,16 @@ import { Download } from 'lucide-react'
 import { ago } from '../../../client/time'
 import { StateWord } from '../../../design/controls'
 import { useRoom } from '../../../design/useRoom'
+import { localModelOf } from '../../../shared/hosted/routes'
 import type { ModelRole } from '../../../shared/types/modelRoles'
+import { Pace } from '../../../shared/types/pace'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { SendToReview } from '../../review/client/SendToReview'
 import type { PictureParameters } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
+import { againOfPicture } from './RunAgain'
 import { RunFailed } from './RunFailed'
+import { RunProgress } from './RunProgress'
 import { faceOf, titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
 import { priceWords, Versions, WorkComposer } from './Work'
 import { WorkTitle } from './WorkTitle'
@@ -23,25 +27,50 @@ type MakeProps = {
   readonly api: PlaygroundApi
   /** The parameters of the models the roles run, behind the composer's Options. */
   readonly parameters?: PictureParameters
-  /** The words of another work, to start a new picture with. */
-  readonly startWith?: string | undefined
   readonly onPick: (imageId: string) => void
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   /** Leaves the work in focus, so that the composer starts a new picture. */
   readonly onNew: () => void
+  /** Reads the thread again, after a failed run was run again. */
+  readonly onChanged: () => Promise<void>
+  /** How fast the machines work now. */
+  readonly pace?: Pace
   readonly now: Date
 }
 
-const StageArt = ({ image }: { image: PlaygroundImage }) => {
+const StageArt = ({
+  image,
+  api,
+  onChanged,
+  pace,
+  now,
+}: { image: PlaygroundImage; pace: Pace } & Pick<MakeProps, 'api' | 'onChanged' | 'now'>) => {
   if (image.status === 'failed') {
-    return <RunFailed error={image.error} />
+    return (
+      <RunFailed
+        key={image.id}
+        error={image.error}
+        again={againOfPicture(image, api, now)}
+        onChanged={onChanged}
+      />
+    )
   }
   if (!image.picturePath || image.status !== 'done') {
     return (
-      <output className="stage-art stage-empty">
-        <StateWord state="running">Making this version</StateWord>
-        <p className="quiet">It lands here when a machine is done with it.</p>
-      </output>
+      <div className="stage-art stage-empty">
+        {image.status === 'pending' && image.route === 'local' ? (
+          <RunProgress
+            startedAt={image.startedAt}
+            model={localModelOf(image.modelId)}
+            pace={pace}
+            now={now}
+          />
+        ) : (
+          <output>
+            <StateWord state="running">Making it</StateWord>
+          </output>
+        )}
+      </div>
     )
   }
   return (
@@ -61,10 +90,11 @@ export const Make = ({
   defaults,
   api,
   parameters,
-  startWith,
   onPick,
   onStarted,
   onNew,
+  onChanged,
+  pace = Pace.unknown,
   now,
 }: MakeProps) => {
   const works = worksOf(images)
@@ -94,7 +124,7 @@ export const Make = ({
             <Versions work={work} current={focus.id} onPick={onPick} />
           ) : null}
           <section className="stage" aria-labelledby="make-title">
-            <StageArt image={focus} />
+            <StageArt image={focus} api={api} onChanged={onChanged} pace={pace} now={now} />
             <div className="stage-bar">
               <WorkTitle id="make-title" work={work} version={focus} facts={facts.join(' · ')} />
               {focus.status === 'done' && focus.picturePath ? (
@@ -124,7 +154,7 @@ export const Make = ({
           defaults={defaults}
           api={api}
           {...(parameters ? { parameters } : {})}
-          startWith={startWith}
+          pace={pace}
           onStarted={onStarted}
           onNew={onNew}
           now={now}

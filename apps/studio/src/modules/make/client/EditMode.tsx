@@ -6,10 +6,13 @@ import { Eraser, Images } from 'lucide-react'
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { Chip, Composer, type ComposerRefusal, Pill } from '../../../design/controls'
+import { useKept } from '../../../design/kept'
+import { usePictureHanded } from '../../../design/usePictureHanded'
 import { useRoom } from '../../../design/useRoom'
 import { clamp } from '../../../shared/kernel'
 import type { EditOperation, EditShape } from '../../../shared/types/editShape'
 import type { ModelRole } from '../../../shared/types/modelRoles'
+import { Pace } from '../../../shared/types/pace'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { renderEditMask } from './editing/browser'
 import { Faces } from './faces'
@@ -18,7 +21,8 @@ import { PictureChoice } from './PictureChoice'
 import { NO_PICTURE_PARAMETERS, type PictureParameters, usePictureOptions } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
 import { versionInFocus, versionNumberOf, type Work, workInFocus, worksOf } from './thread'
-import { priceWords, Versions } from './Work'
+import { editWords } from './words'
+import { costWords, Versions } from './Work'
 import { WorkTitle } from './WorkTitle'
 
 type Box = {
@@ -171,6 +175,8 @@ type EditModeProps = {
   readonly onNew: () => void
   /** The small versions of the maker's pictures. */
   readonly faces?: Faces
+  /** How fast the machines work now. */
+  readonly pace?: Pace
   readonly now: Date
   /** Renders a shape's mask; the browser's canvas unless a test hands its own. */
   readonly renderMask?: typeof renderEditMask
@@ -237,6 +243,7 @@ const EditWork = ({
   onPick,
   onStarted,
   onNew,
+  pace = Pace.unknown,
   now,
   renderMask = renderEditMask,
 }: Omit<EditModeProps, 'images' | 'faces'> & { work: Work }) => {
@@ -247,9 +254,16 @@ const EditWork = ({
   const [box, setBox] = useState<Box | null>(null)
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
   // The options follow the words: a removal runs the Remove model, any other edit the Change one.
-  const [role, setRole] = useState<EditOperation>('change')
+  const [words] = useKept(editWords)
+  const role = roleOfEdit(words)
   const options = usePictureOptions(defaults[role], parameters)
   useRoom(base?.picturePath ?? null)
+  const bring = async (picked: File) => {
+    const result = await api.upload(picked)
+    setRefusal(refusalOf(result))
+    if (result.ok) await onStarted(result.value.image)
+  }
+  const held = usePictureHanded((picked) => void bring(picked))
   if (!base?.picturePath || base.width === null || base.height === null) {
     return (
       <section className="stage" aria-labelledby="edit-title">
@@ -323,16 +337,16 @@ const EditWork = ({
       </div>
       <div className="make-composer">
         <Composer
+          words={editWords}
           placeholder={
             box
               ? 'Say what happens inside the shape; start with "remove" to take it away'
               : 'Drag or tap on the picture to draw the shape, then say what happens inside it'
           }
           action={`Make version ${next}`}
-          meta={priceWords(defaults[role], role, now.toISOString())}
+          meta={costWords(defaults[role], role, now.toISOString(), pace)}
           refusal={refusal}
           panel={options.panel}
-          onPrompt={(prompt) => setRole(roleOfEdit(prompt))}
           onSubmit={submit}
           chips={
             <>
@@ -341,7 +355,7 @@ const EditWork = ({
                   Clear shape
                 </Chip>
               ) : null}
-              <Chip icon={Images} onClick={onNew}>
+              <Chip icon={Images} data-held={held || undefined} onClick={onNew}>
                 Other picture
               </Chip>
               {options.chip}

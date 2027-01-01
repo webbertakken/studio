@@ -337,11 +337,13 @@ describe('readRun', () => {
       status: 'done',
       error: null,
       assetName: '__prototype__/image/run-1',
+      startedAt: null,
     })
     expect(await readRun(dependencies, { runId: 'run-1', route: 'hosted' })).toEqual({
       status: 'failed',
       error: 'moderated',
       assetName: '__prototype__/image/run-1',
+      startedAt: null,
     })
   })
 })

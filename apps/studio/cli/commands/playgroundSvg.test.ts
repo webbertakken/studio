@@ -21,6 +21,7 @@ const PENDING: PlaygroundSvg = {
   status: 'pending',
   error: null,
   drawingPath: null,
+  startedAt: null,
   createdAt: '2026-12-06T12:00:00.000Z',
   settledAt: null,
 }

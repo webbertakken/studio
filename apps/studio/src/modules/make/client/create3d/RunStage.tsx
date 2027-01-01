@@ -2,22 +2,17 @@
 // landed in the viewer; and under it the run's model, time, seed and the settings it was made with.
 import { Download, SlidersHorizontal } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { ago, instantOf } from '../../../../client/time'
+import { ago, instantOf, lasting } from '../../../../client/time'
 import { Pill, StateWord } from '../../../../design/controls'
 import type { ParameterDefault } from '../../../../shared/types/modelParameters'
+import { Pace } from '../../../../shared/types/pace'
 import type { PlaygroundMesh } from '../../../../shared/types/playground'
 import { keepPosterIfWanted } from '../../../library/client/keepPoster'
+import type { PlaygroundApi } from '../playgroundApi'
 import { RunFailed } from '../RunFailed'
+import { RunProgress } from '../RunProgress'
 import type { MeshViewerProps } from '../viewer/MeshViewer'
 import { type Stage, Stages } from './stages'
-
-const MINUTE_MS = 60_000
-
-/** How long something has run, to the minute: the page reads again far more often than this changes. */
-const lasting = (since: string, until: Date): string => {
-  const minutes = Math.floor((until.getTime() - instantOf(since).getTime()) / MINUTE_MS)
-  return minutes < 1 ? 'under a minute' : `${minutes} min`
-}
 
 const loadGlb = async (path: string): Promise<ArrayBuffer> => {
   const response = await fetch(path, { credentials: 'same-origin' })
@@ -27,30 +22,16 @@ const loadGlb = async (path: string): Promise<ArrayBuffer> => {
 
 const STAGE_WORDS = { waiting: 'waiting', running: 'running', done: 'done' } as const
 
-/** Whether a machine has the run, and for how long. */
-const MachineLine = ({ run, staged, now }: { run: PlaygroundMesh; staged: boolean; now: Date }) =>
-  run.startedAt === null ? (
-    <>
-      <StateWord state="waiting">Waiting for a machine</StateWord>
-      <span className="quiet type-label">Asked {ago(run.createdAt, now)}.</span>
-    </>
-  ) : (
-    <>
-      <StateWord state="running">
-        {staged && run.progress === null ? 'Starting' : 'Running'}
-      </StateWord>
-      <span className="quiet type-label">On a machine for {lasting(run.startedAt, now)}.</span>
-    </>
-  )
-
 /** A run in flight: its picture, whether a machine has it, and the stage it is in. */
 const RunningStage = ({
   run,
   stages,
+  pace,
   now,
 }: {
   run: PlaygroundMesh
   stages: ReadonlyArray<Stage>
+  pace: Pace
   now: Date
 }) => {
   const states = Stages.states(stages, run.parameters, run.progress)
@@ -58,8 +39,11 @@ const RunningStage = ({
   return (
     <div className="stage-art create-frame create-running">
       <img className="create-picture" src={run.picturePath} alt="What this model is made from" />
-      <output className="create-progress">
-        <MachineLine run={run} staged={states.length > 0} now={now} />
+      <div className="create-progress">
+        <RunProgress startedAt={run.startedAt} model={run.modelId} pace={pace} now={now} />
+        <output className="visually-hidden">
+          {states.find((stage) => stage.state === 'running')?.name}
+        </output>
         {states.length > 0 ? (
           <ol className="create-stages" aria-label="Progress">
             {states.map((stage) => (
@@ -74,10 +58,12 @@ const RunningStage = ({
             ))}
           </ol>
         ) : null}
-        <span className="quiet type-label">
-          A model&apos;s first run on a machine sets it up first (about 15 minutes).
-        </span>
-      </output>
+        {Pace.words(pace, run.modelId) === null ? (
+          <p className="quiet type-label">
+            A model&apos;s first run sets it up first, about 15 minutes.
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -86,20 +72,34 @@ export const RunStage = ({
   run,
   stages,
   modelName,
+  api,
+  onChanged,
+  pace,
   now,
   Viewer,
 }: {
   run: PlaygroundMesh
   stages: ReadonlyArray<Stage>
   modelName: string
+  api: Pick<PlaygroundApi, 'runAgain'>
+  onChanged: () => Promise<void>
+  pace: Pace
   now: Date
   Viewer: ComponentType<MeshViewerProps>
 }) => {
   if (run.status === 'failed') {
-    return <RunFailed className="stage-art create-frame stage-empty" error={run.error} />
+    return (
+      <RunFailed
+        key={run.id}
+        className="stage-art create-frame stage-empty"
+        error={run.error}
+        again={{ ask: () => api.runAgain(run.id) }}
+        onChanged={onChanged}
+      />
+    )
   }
   if (run.status !== 'done' || !run.modelPath) {
-    return <RunningStage run={run} stages={stages} now={now} />
+    return <RunningStage run={run} stages={stages} pace={pace} now={now} />
   }
   return (
     <Viewer

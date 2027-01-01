@@ -41,7 +41,8 @@ import {
   LibraryScreen,
 } from '../modules/library/client/screens'
 import { type MakeSearch, makeSearch } from '../modules/make/client/address'
-import { loadMake, MakeScreen } from '../modules/make/client/MakeScreen'
+import { loadMake, MakeScreen, takeWordsOf } from '../modules/make/client/MakeScreen'
+import { playgroundApi } from '../modules/make/client/playgroundApi'
 import { reportsRoute } from '../modules/reports/client/route'
 import { Review } from '../modules/review/client/Review'
 import { loadQueues, reviewApi } from '../modules/review/client/reviewApi'
@@ -103,15 +104,21 @@ const makeRoute = createRoute({
   validateSearch: makeSearch,
   loaderDeps: ({ search }) => ({ mode: search.mode, like: search.like }),
   // What is open is no dependency: a step to a work already read shows at once, and is read again behind it.
-  loader: async ({ deps, location, context }) => {
-    const asked = makeSearch.parse(location.search)
+  loader: async ({ deps, location, context, preload }) => {
+    const { like, ...asked } = makeSearch.parse(location.search)
+    // The words are taken once, into the composer: from then on they are the maker's, and no address brings them back.
+    if (like !== undefined) {
+      if (!preload) await takeWordsOf(like)
+      throw redirect({ to: '/', search: asked, replace: true })
+    }
     const early = startsNew(asked) ? loadMakeStart(context.me) : undefined
-    const make = await loadMake({ ...deps, chosenId: asked.v })
+    const make = await loadMake({ mode: deps.mode, chosenId: asked.v })
     // A mode that is not ready shows Image, and its start page with it.
     const showsStart = make.mode === 'image' && asked.v === undefined
     return { make, start: showsStart ? await (early ?? loadMakeStart(context.me)) : undefined }
   },
   component: function MakeRoute() {
+    const router = useRouter()
     const navigate = useNavigate()
     const search = makeRoute.useSearch()
     const { me } = makeRoute.useRouteContext()
@@ -137,14 +144,23 @@ const makeRoute = createRoute({
         onPick={(imageId) =>
           void navigate({
             to: '/',
-            search: ({ like: _started, ...previous }) => ({ ...previous, v: imageId }),
+            search: (previous) => ({ ...previous, v: imageId }),
           })
         }
         onRun={(runId) =>
           void navigate({ to: '/', search: (previous) => ({ ...previous, run: runId }) })
         }
         onNew={() => void navigate({ to: '/', search: ({ mode }) => ({ mode }) })}
-        start={<MakeStart me={me} images={make.images} data={start ?? kept} now={now} />}
+        start={
+          <MakeStart
+            me={me}
+            images={make.images}
+            data={start ?? kept}
+            api={playgroundApi}
+            onChanged={() => router.invalidate()}
+            now={now}
+          />
+        }
       />
     )
   },

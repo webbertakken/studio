@@ -453,6 +453,7 @@ describe('playground generate', () => {
     height: 880,
     estimateMicroUsd: 0,
     shape: null,
+    startedAt: null,
     createdAt: '2026-10-11T10:00:00.000Z',
   })
 

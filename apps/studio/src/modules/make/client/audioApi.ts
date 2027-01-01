@@ -15,6 +15,9 @@ import { drawSongPicture } from '../../library/client/DrawSongPicture'
 
 const project = PLAYGROUND_PROJECT_ID
 
+/** A sound's length in seconds: 0.5 to 30, 2 unless the maker says otherwise. */
+export const SOUND_SECONDS = { min: 0.5, max: 30, default: 2 } as const
+
 /** A song as Make shows it: its words, state, where it plays from once kept, and for a worker song its plan. */
 export type Song = SongRecord
 

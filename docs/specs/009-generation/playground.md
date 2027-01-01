@@ -58,7 +58,10 @@ it is free. A refused call (no key, cap reached, an impossible request) says why
   model may answer another size than the one asked for); an edit's mask is drawn at it.
 - **States**: a run in flight shows as a placeholder with its model and elapsed time; a failed or
   refused run shows its reason and keeps the shown picture. A failed run on the workers follows its job when the job
-  is run again (Jobs, Run again): pending while it runs, then done or failed anew; a hosted call is never run again.
+  is run again (Jobs, Run again): pending while it runs, then done or failed anew. A hosted call is never run again:
+  `POST /playground/images/:id/again` asks its provider anew, with the same words, model and picture, at that day's
+  price. The picture keeps its place and follows the new call. An edit's mask is not kept, so an edit is refused. A
+  pending local run says when a machine took it (`startedAt`).
 - **Reading**: `GET /playground/api/images` lists the whole thread, oldest first; `?newest=<n>` (1 to 500) answers the
   part a page shows: the `n` newest pictures, every picture that is not done and the one `with` names, each with its
   whole work (the picture it began with and every change made of it).
@@ -136,7 +139,8 @@ shapes from a picture (icons, logos, flat art).
   by the run-input route while the job is queued or running) and the temperature.
   A first run on a worker sets the model up first (about 10 minutes, 6.7 GB of weights).
 - **States**: `pending`, then `done` or `failed` with the worker's reason, settled when the run is read, as a 3D
-  run is; a failed run follows its job when the job is run again.
+  run is; a failed run follows its job when the job is run again. A pending one says when a machine took it
+  (`startedAt`).
 - **Result**: the drawing, cropped to the picture and sized in its pixels, stored in R2 under
   `__prototype__/svg/<runId>` as `application/octet-stream`, so the public asset routes never render it.
 - **Reading**: `GET /playground/api/svgs` lists the account's runs, newest first; `GET /playground/api/svgs/:id`
@@ -145,6 +149,16 @@ shapes from a picture (icons, logos, flat art).
   `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
 - **Kept**: per account in D1 (`studioPlaygroundSvgs`): model, temperature, state, error, picture and drawing
   keys, times.
+
+## Pace
+
+- `GET /playground/pace?model=<id>` (registry ids, eight at most) answers how many runs wait for a machine, everyone's,
+  and how many seconds each model usually takes once a machine has a run.
+- The usual time is the median of the model's eleven newest finished runs, so one cold start does not move it. A model
+  without finished runs has none, and Make then says the price alone.
+- The queue is counted to 100; past that Make says "100 or more".
+- The index `graphicsJobsFinished` holds all it asks: an answer reads some 130 rows at most for three models.
+- Make keeps an answer for ten minutes, and asks at every refresh only while a run of the maker waits.
 
 ## Rules
 

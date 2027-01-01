@@ -13,7 +13,7 @@ import { telemetry } from '../../../../shared/telemetry'
 import { PLAYGROUND_PROJECT_ID } from '../../../../shared/types/playground'
 import { SVG_EXTENSION, SvgTemperature } from '../../../../shared/types/svgDrawing'
 import { RunInputs } from '../../../generation/server/roles/runInputs'
-import { PictureRunOutcome, uploadedPicture } from './pictureRuns'
+import { type PictureRunJob, PictureRunOutcome, uploadedPicture } from './pictureRuns'
 import { svgViewOf, type StoredPlaygroundSvg } from './svgRepository'
 import type { PlaygroundApp } from './types'
 
@@ -22,15 +22,15 @@ const GAME = PLAYGROUND_PROJECT_ID
 /** Where a run's drawing lands: the completion route's `<game>/<kind>/<jobId>`. */
 const svgAssetKey = (id: string): string => `${GAME}/svg/${id}`
 
-/** A run brought up to its job (`PictureRunOutcome.follow`); the run as it now stands. */
+/** A run brought up to its job (`PictureRunOutcome.follow`): the run as it now stands, with its job while it has one. */
 const settled = async (
   c: Context<PlaygroundApp>,
   svg: StoredPlaygroundSvg,
-): Promise<StoredPlaygroundSvg> => {
-  if (svg.status === 'done') return svg
+): Promise<{ readonly svg: StoredPlaygroundSvg; readonly job: PictureRunJob | null }> => {
+  if (svg.status === 'done') return { svg, job: null }
   const job = await c.get('svgDependencies').readJob(svg.id)
   const change = PictureRunOutcome.follow(svg.status, job, svgAssetKey(svg.id))
-  if (!change) return svg
+  if (!change) return { svg, job }
   const settledAt = change.status === 'pending' ? null : c.get('now')()
   if (await c.get('svgRepository').follow(svg.id, svg.status, { ...change, settledAt })) {
     telemetry.trace('playground', change.status === 'pending' ? 'svg run again' : 'svg settled', {
@@ -42,7 +42,7 @@ const settled = async (
       error: change.error,
     })
   }
-  return { ...svg, ...change, settledAt }
+  return { svg: { ...svg, ...change, settledAt }, job }
 }
 
 const textOf = (value: File | string | null): string | null =>
@@ -72,8 +72,8 @@ export const svgRoutes = new Hono<PlaygroundApp>()
   // The account's runs, newest first; pending runs whose job ended are settled first.
   .get('/svgs', async (c) => {
     const stored = await c.get('svgRepository').list(c.get('uid'))
-    const svgs = await Promise.all(stored.map((svg) => settled(c, svg)))
-    return c.json({ svgs: svgs.map(svgViewOf) })
+    const runs = await Promise.all(stored.map((svg) => settled(c, svg)))
+    return c.json({ svgs: runs.map(({ svg, job }) => svgViewOf(svg, job)) })
   })
 
   // Turn a picture into a drawing (multipart: `file`, the picture; optional `modelId` and `temperature`).
@@ -153,14 +153,15 @@ export const svgRoutes = new Hono<PlaygroundApp>()
   .get('/svgs/:id', async (c) => {
     const stored = await c.get('svgRepository').get(c.get('uid'), c.req.param('id'))
     if (!stored) return c.json({ error: 'not found' }, 404)
-    return c.json({ svg: svgViewOf(await settled(c, stored)) })
+    const { svg, job } = await settled(c, stored)
+    return c.json({ svg: svgViewOf(svg, job) })
   })
 
   // A run's drawing, for its owner.
   .get('/svgs/:id/drawing', async (c) => {
     const id = c.req.param('id')
     const stored = await c.get('svgRepository').get(c.get('uid'), id)
-    const svg = stored ? await settled(c, stored) : null
+    const svg = stored ? (await settled(c, stored)).svg : null
     if (!svg?.assetKey) return c.json({ error: 'not found' }, 404)
     const drawing = await serveLatest(c.env.STUDIO_ASSETS, svg.assetKey, {
       cacheHeaders: ownerCacheHeaders,

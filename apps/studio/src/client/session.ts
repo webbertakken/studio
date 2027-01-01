@@ -1,6 +1,7 @@
 // Who is signed in, for the router. Google, the sign-in link and sign-out go through better-auth's client.
 import { magicLinkClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
+import { forgetKeptValues } from '../design/kept'
 import { SIGN_IN_PAGE, SIGNED_IN_PAGE } from '../shared/signIn'
 import { type Me, meSchema, type SignInMethods, signInMethodsSchema } from '../shared/team'
 import { telemetry } from '../shared/telemetry'
@@ -71,6 +72,9 @@ export const emailSignInLink = (email: string): Promise<boolean> =>
 /** Ends the session; false when it failed, and the reader is still signed in. */
 export const signOut = async (): Promise<boolean> => {
   const left = await did('sign-out', () => authClient.signOut())
-  if (left) signedIn.forget()
+  if (left) {
+    signedIn.forget()
+    forgetKeptValues()
+  }
   return left
 }

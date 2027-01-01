@@ -3,6 +3,7 @@
 import { loadJobsNow, loadMachines } from '../../modules/generation/client/generationApi'
 import { loadProviders } from '../../modules/hosted/client/KeysAndCaps'
 import { loadWall } from '../../modules/library/client/exploreApi'
+import { loadDrawings, loadMeshes } from '../../modules/make/client/playgroundApi'
 import { loadQueues } from '../../modules/review/client/reviewApi'
 import { loadAgents } from '../../modules/team/client/Agents'
 import type { Me } from '../../shared/team'
@@ -27,7 +28,7 @@ const orEmpty = async <Value>(part: string, load: () => Promise<Value>, empty: V
 const NO_BURSTS = { bursts: [], next: null }
 
 export const loadMakeStart = async (me: Me): Promise<MakeStartData> => {
-  const [own, team, jobs, machines, agents, hosted, queues] = await Promise.all([
+  const [own, team, jobs, machines, agents, hosted, queues, drawings, meshes] = await Promise.all([
     orEmpty('own works', () => loadWall({ maker: me.id }, BURSTS_READ), NO_BURSTS),
     orEmpty('team', () => loadWall({}, BURSTS_READ), NO_BURSTS),
     orEmpty('jobs', loadJobsNow, []),
@@ -35,6 +36,8 @@ export const loadMakeStart = async (me: Me): Promise<MakeStartData> => {
     orEmpty('agents', () => loadAgents(), { logins: [], tokens: [], linked: undefined }),
     orEmpty('providers', loadProviders, { month: '', providers: [] }),
     orEmpty('review', loadQueues, []),
+    orEmpty('drawings', loadDrawings, []),
+    orEmpty('3D models', loadMeshes, []),
   ])
   return {
     own: own.bursts,
@@ -47,6 +50,8 @@ export const loadMakeStart = async (me: Me): Promise<MakeStartData> => {
     joins: machines.joins,
     logins: agents.logins.filter((login) => login.status === 'pending'),
     providers: hosted.providers,
+    drawing: drawings[0],
+    mesh: meshes[0],
     toReview: queues.reduce((total, queue) => total + queue.waiting, 0),
   }
 }

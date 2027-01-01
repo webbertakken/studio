@@ -11,6 +11,7 @@ import { runRoleDependenciesOf } from '../../../generation/server/roles/dependen
 import { meshRoutes } from './meshes'
 import { MeshRepository } from './meshRepository'
 import { modeRoutes } from './modes'
+import { paceRoutes } from './pace'
 import { pictureRunDependenciesOf } from './pictureRunDependencies'
 import { PlaygroundRepository } from './repository'
 import { playgroundRoutes, runInputRoutes } from './routes'
@@ -38,6 +39,7 @@ export default studioModule<PlaygroundApp>({
   routes: (api) =>
     api
       .route('/', modeRoutes)
+      .route('/', paceRoutes)
       .route('/', playgroundRoutes)
       .route('/', meshRoutes)
       .route('/', svgRoutes),

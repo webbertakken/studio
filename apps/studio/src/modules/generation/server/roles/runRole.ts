@@ -81,6 +81,8 @@ export type LocalJob = {
   readonly gameId: string
   /** Who queued it (`JobMaker.stored`); null on a row that keeps none. */
   readonly maker: string | null
+  /** When a machine took it (ISO); absent or null while it waits for one. */
+  readonly startedAt?: string | null
 }
 
 export type RunRoleDependencies = {
@@ -351,6 +353,8 @@ export type RunState = {
   readonly status: 'queued' | 'running' | 'done' | 'failed'
   readonly error: string | null
   readonly assetName: string | null
+  /** When a team machine took a run (ISO), while it runs there. */
+  readonly startedAt: string | null
 }
 
 const fromCall = (call: HostedCall): RunState => ({
@@ -358,6 +362,7 @@ const fromCall = (call: HostedCall): RunState => ({
   error:
     call.status === 'succeeded' || call.status === 'submitted' ? null : (call.error ?? call.reason),
   assetName: call.assetName,
+  startedAt: null,
 })
 
 /** How a run reads that was never started, and one that is not the caller's to read. */
@@ -365,6 +370,7 @@ export const unknownRun = (route: 'local' | 'hosted'): RunState => ({
   status: 'failed',
   error: route === 'hosted' ? 'the call is unknown' : 'the job is unknown',
   assetName: null,
+  startedAt: null,
 })
 
 /** A run's state, read from its local job or advanced from its hosted call. */
@@ -390,5 +396,6 @@ export const readRun = async (
     status,
     error: status === 'failed' ? (job.lastError ?? 'the worker failed') : null,
     assetName: runAssetName(job.gameId, run.runId),
+    startedAt: status === 'running' ? (job.startedAt ?? null) : null,
   }
 }
