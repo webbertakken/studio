@@ -69,14 +69,9 @@ const faultsOf = (line: Line, { id, results }: ToldItem): readonly string[] =>
     ),
   ])
 
-const missingOf = async (bucket: R2Bucket, game: GameRow, files: readonly string[]) => {
-  const there = await ItemFiles.namesOf(bucket, game.id)
-  return [...new Set(files)].filter((one) => !there.has(one))
-}
-
 /** Keeps items of a line, all or nothing; refuses one whose pictures are not there yet. */
 const items = async (
-  { db, bucket }: { readonly db: Database; readonly bucket: R2Bucket },
+  db: Database,
   game: GameRow,
   told: z.infer<typeof toldItems>,
   now: Date,
@@ -86,7 +81,7 @@ const items = async (
     refuse(422, 'bad_request', `This game has told of no line ${told.line}`)
   const faults = told.items.flatMap((one) => faultsOf(line, one))
   if (faults.length > 0) refuse(422, 'bad_request', faults.join('\n'))
-  const missing = await missingOf(bucket, game, told.items.flatMap(filesIn))
+  const missing = await ItemFiles.missing(db, game.id, told.items.flatMap(filesIn))
   if (missing.length > 0)
     refuse(409, 'files_missing', `Send these files first:\n${missing.join('\n')}`)
   const at = (item: string) =>
@@ -203,13 +198,23 @@ const withItem = async (
 
 const NAMED_FILE = /[0-9a-f]{64}\.[a-z0-9]{2,5}/g
 
-/** Takes away the files that no item names any more; one that came today may still be waiting for its item. */
+/**
+ * Takes away the files that no item names any more; one that came today may still be waiting for its item. The name of
+ * one that the bucket lost goes as well, so that its game is asked for it anew.
+ */
 const clearFiles = async (db: Database, bucket: R2Bucket, now: Date): Promise<number> => {
   const every = await db.select({ id: houseGame.id }).from(houseGame)
   let cleared = 0
   for (const { id } of every) {
+    // The names first: a file that comes in between is then on the list alone.
+    const names = await ItemFiles.namesOf(db, id)
     const files = await ItemFiles.list(bucket, id)
-    if (files.size === 0) continue
+    const lost = names.filter((name) => !files.has(name))
+    if (lost.length > 0)
+      telemetry.incident('games', 'the bucket lost pictures of a game', {
+        game: id,
+        files: lost.length,
+      })
     const told = await db
       .select({ told: gameItem.told })
       .from(gameItem)
@@ -218,11 +223,10 @@ const clearFiles = async (db: Database, bucket: R2Bucket, now: Date): Promise<nu
     const old = [...files].flatMap(([name, came]) =>
       named.has(name) || now.getTime() - came.getTime() < DAY_MS ? [] : [name],
     )
-    for (let from = 0; from < old.length; from += 1000)
-      await ItemFiles.remove(bucket, id, old.slice(from, from + 1000))
+    await ItemFiles.remove({ db, bucket }, id, [...lost, ...old])
     cleared += old.length
   }
   return cleared
 }
 
-export const Tells = { games, items, missingOf, one, shown, newest, withItem, clearFiles } as const
+export const Tells = { games, items, one, shown, newest, withItem, clearFiles } as const

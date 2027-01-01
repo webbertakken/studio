@@ -1,10 +1,11 @@
 // Rules: docs/specs/011-games/games.md, The game's half: what a game tells is kept as it came, all of it or nothing.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { database } from '../../../server/db/database'
 import { installTelemetrySink, type TelemetrySinkHandle } from '../../../test/telemetrySink'
 import {
   OWNER_EMAIL,
   type StudioWorker,
+  startMemoryStudio,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
 import { gamesOf, harbourLights, LINE, pictureName, viewOf } from './houseGames.fixture'
@@ -32,6 +33,11 @@ afterAll(async () => {
   await studio.dispose()
 })
 
+const missing = async () => {
+  const asked = await games.byKey(key, 'POST', '/tell/harbour-lights/files', { files: [file] })
+  return (await asked.json<{ missing: string[] }>()).missing
+}
+
 describe('a tell', () => {
   it('is refused without the key of a house', async () => {
     expect((await games.byKey('sgk_wrong', 'PUT', '/tell/games', { games: [] })).status).toBe(401)
@@ -49,6 +55,20 @@ describe('a tell', () => {
     await games.done(await games.tellItems(key, [viewOf(file)]))
     const { games: shown } = await games.board(owner)
     expect(shown[0]?.lines[0]?.items).toEqual([{ ...viewOf(file), line: 'views', said: [] }])
+  })
+
+  it('knows which pictures are missing without a list of the whole bucket', async () => {
+    const memory = await startMemoryStudio()
+    const there = gamesOf(memory)
+    const { key: of } = await there.addHouse({ cookie: await memory.signIn(OWNER_EMAIL) })
+    await there.tellGames(of, harbourLights())
+    const list = vi.spyOn(memory.env.STUDIO_ASSETS, 'list')
+
+    await there.byKey(of, 'POST', '/tell/harbour-lights/files', { files: [file] })
+    await there.done(await there.sendFile(of))
+    await there.done(await there.tellItems(of, [viewOf(file)]))
+
+    expect(list).not.toHaveBeenCalled()
   })
 
   it('refuses bytes under a name that is not theirs', async () => {
@@ -156,5 +176,18 @@ describe('a tell', () => {
     expect(await Tells.clearFiles(db, bucket, new Date())).toBe(0)
     expect(await Tells.clearFiles(db, bucket, tomorrow)).toBe(1)
     expect(await Tells.clearFiles(db, bucket, tomorrow)).toBe(0)
+    expect(await missing()).toEqual([file])
+  })
+
+  it('asks anew for a picture that the bucket lost, from the next clearing on', async () => {
+    const db = database(studio.env.STUDIO_DB)
+    const bucket = studio.env.STUDIO_ASSETS
+    await games.done(await games.sendFile(key))
+    await games.done(await games.tellItems(key, [viewOf(file)]))
+    for (const { key: lost } of (await bucket.list()).objects) await bucket.delete(lost)
+
+    expect(await Tells.clearFiles(db, bucket, new Date())).toBe(0)
+    telemetry.expectTelemetry({ message: 'the bucket lost pictures of a game' })
+    expect(await missing()).toEqual([file])
   })
 })

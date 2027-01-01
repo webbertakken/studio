@@ -137,6 +137,8 @@ What a game's keeper holds itself to:
   hears a wish, so that agents never have two masters.
 - **Hold** says who has it and how it stands; **end** says that it plays, or why not.
 - A picture that no item names is cleared a day after it came.
+- The database knows by name which pictures came, so a tell costs as much as it names and never a list of the bucket.
+  The daily clearing forgets the name of one that the bucket lost, and its game is asked for it again.
 
 ## The routes
 
