@@ -1,6 +1,6 @@
 // Rules: information-architecture.md (States): a failure says why in a few words.
 import { describe, expect, it } from 'vitest'
-import { failureWords } from './failureWords'
+import { failureLine, failureWords } from './failureWords'
 
 describe('failureWords', () => {
   it.each([
@@ -18,5 +18,14 @@ describe('failureWords', () => {
     [null, 'it stopped before it was done'],
   ])('says %s in a few words', (error, words) => {
     expect(failureWords(error)).toBe(words)
+  })
+})
+
+describe('failureLine', () => {
+  it('is the reason in a few words, or the fault as it came when nobody has words for it', () => {
+    expect(failureLine('CUDA out of memory. Tried to allocate 2.00 GiB')).toBe(
+      'The machine ran out of memory',
+    )
+    expect(failureLine('sd-cli exited with code 139')).toBe('sd-cli exited with code 139')
   })
 })

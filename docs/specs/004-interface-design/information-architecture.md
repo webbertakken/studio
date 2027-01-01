@@ -287,7 +287,7 @@ what landed while the maker was away, and a wall of the team's work.
 - Jobs has no Mine filter (default).
 - Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
   only while a machine is busy with it or about to be, as "Private run", with nothing to press.
-- A failed run names its reason and its recovery as a button ("Run again"); a waiting run offers Cancel.
+- A failed run names its reason, a known one in a few words with the error itself under Details, and its recovery as a button ("Run again"); a waiting run offers Cancel; in both views.
 - Resolved failures stay hidden until the "Show resolved failures" switch is on, which opens Failed with them among the
   rest; each then says who resolved it, when and why.
 - Machines opens on one sentence ("Two of four machines are taking work"), then pending joins, then one card per

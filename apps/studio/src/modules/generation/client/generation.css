@@ -127,6 +127,22 @@
   cursor: pointer;
 }
 
+.job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.matrix .job-actions {
+  margin-top: var(--space-xs);
+}
+
+/* A quiet pill shows no edge: its word stands under the words above it. */
+.matrix .job-actions > .pill[data-variant='quiet']:first-child {
+  margin-left: calc(-1 * var(--space-md));
+}
+
 .job-details {
   flex-basis: 100%;
   padding-left: calc(92px + var(--space-sm));
