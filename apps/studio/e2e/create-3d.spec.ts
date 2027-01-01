@@ -113,7 +113,7 @@ test('a picture becomes a 3D model, stage by stage', async ({ page }, testInfo) 
       socket.send({ type: 'accept', jobId })
       socket.send({ type: 'progress', jobId, stage: 'shape', step: 1, steps: 2 })
       if (jobId === runId) {
-        const stages = page.getByRole('status').getByRole('list', { name: 'Progress' })
+        const stages = page.getByRole('list', { name: 'Progress' })
         await expect(stages.getByRole('listitem').first()).toContainText('running', {
           timeout: SEEN_WITHIN_MS,
         })
@@ -123,11 +123,7 @@ test('a picture becomes a 3D model, stage by stage', async ({ page }, testInfo) 
       socket.send({ type: 'progress', jobId, stage: 'texture', step: 2, steps: 2 })
       if (jobId === runId) {
         await expect(
-          page
-            .getByRole('status')
-            .getByRole('list', { name: 'Progress' })
-            .getByRole('listitem')
-            .last(),
+          page.getByRole('list', { name: 'Progress' }).getByRole('listitem').last(),
         ).toContainText('running', { timeout: SEEN_WITHIN_MS })
         await page.screenshot({ path: testInfo.outputPath('create-texture-running.png') })
       }

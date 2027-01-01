@@ -376,6 +376,7 @@ img.stage-art {
   }
   .make-body {
     flex-direction: column;
+    align-items: stretch;
   }
   .make-body > .versions {
     flex-direction: row;

@@ -231,6 +231,7 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 ### Inputs / Fields
 - **Style:** pill search fields; the composer is a 26 px rounded well with the prompt at 1 rem.
 - **Focus:** the whole composer takes the work-light ring, 3 px offset.
+- **A picture held over the page:** the composer takes a work-light edge and a lighter well.
 
 ### Audio player
 - **The player at the bottom:** a room-chrome band under the page, a hairline above it and a soft upward shadow;

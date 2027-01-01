@@ -46,9 +46,10 @@ what landed while the maker was away, and a wall of the team's work.
   same song once; what is still being made says so. A card opens its work, a song or a sound its mode. Library leads to
   the rest, where a picture, a drawing and a 3D model offer Open in Make.
 - Needs you holds hairline rows, each a name and a state on one line with one action, in this order: my failed pictures,
-  pieces waiting for review in one row, machines asking to join (owner), agents waiting to sign in, providers at 90 % of their cap or more (default).
+  my newest drawing and my newest 3D model when they failed (default), pieces waiting for review in one row, machines asking to join (owner), agents waiting to sign in, providers at 90 % of their cap or more (default).
 - A failure says its picture's first clause and why in a few words ("Failed: the service was down"). Two or more stand
   behind one row ("2 pictures failed"), which See them opens. Chosen by Webber (2027-01-01).
+- Its action is Run again; its name opens it (default).
 - A failure leaves when its maker cancelled it, when a later version took its place, or after three days (default).
 - New from the team holds the six newest works of the others, a burst once, each leading to Explore (default).
 - A part that cannot be read stays empty; someone new sees no Pick up again.
@@ -61,7 +62,7 @@ what landed while the maker was away, and a wall of the team's work.
 - A work is called by the first clause of its words; Prompt opens the whole of it (default).
 - A run that failed says why in a few words; What the machine said opens the error itself (default).
 - A work is a picture and every picture made from it; the composer continues from the last version that landed.
-- New picture leaves the work for an empty page: the typed words and the focus stay in the composer. Edit offers Other
+- New picture leaves the work for an empty page: the focus stays in the composer. Edit offers Other
   picture, SVG New drawing and 3D New model (default).
 - Mode is a segmented control: Image, Edit, SVG, 3D, Sound, Music; a mode shows only when a model can run it.
 - Modes that need setup are named in one link beside the control ("Music and 3D need setup").
@@ -70,6 +71,12 @@ what landed while the maker was away, and a wall of the team's work.
   review.
 - The composer floats under the stage: the prompt, a Picture chip (start from a picture), the model chip (opens the
   picker), and the primary pill with price and wait.
+- What is typed stays while the maker changes mode, work or page, one place for each mode. It is gone with a reload, and
+  at sign-out. Asked for by Webber (2026-12-23).
+- Ctrl+Enter or Cmd+Enter runs the composer; Enter is a new line.
+- A picture pasted, or dropped anywhere on the page, does what the Picture chip does. Pasted words stay words, and an
+  open dialog takes what is handed to it itself.
+- The pill says the price, and the usual time when it is known ("free · about 90 s", [pace](../009-generation/playground.md#pace)).
 - The model is chosen for the maker; the model chip discloses the picker, size, seed and role.
 - A refusal (over a cap, no machine can run it) is said in the composer, with its recovery, never as a red banner.
 - The studio answers which modes can run (`GET /playground/modes`): Image with a `generate` model, Edit with a
@@ -254,7 +261,7 @@ what landed while the maker was away, and a wall of the team's work.
 - An open work is a dialog at the wall's edge: the work, the strip of its burst, its actions and facts. The wall stays
   where it is. Newer and Older walk the wall; Escape, Close or a press on the wall closes it, and focus returns.
 - Make one like this opens Make with a picture's words in the composer as a new picture (`/?like=<id>`), nothing
-  run until the maker presses (default: pictures only).
+  run until the maker presses (default: pictures only). The address drops the work once its words are taken.
 
 ## Review
 
@@ -316,6 +323,10 @@ what landed while the maker was away, and a wall of the team's work.
 
 - Every run state reads as a word with a shape: Running (filled dot), Waiting (ring), Landed and Done (filled dot),
   Failed and Refused (square), each with its reason where it has one.
+- A run on its stage says "Waiting for a machine" and how many runs wait, never a place in line; or "On a machine", for how
+  long and how long it usually takes. One that a provider makes says "Making it".
+- A failed run offers Run again on its stage: one of a team machine runs as it was asked, one of a provider is asked anew
+  and says its price. A provider's edit offers none, as its shape has to be drawn anew (default).
 - Lists that can be empty teach the next step in one sentence with one action (default).
 
 ### What a press does
