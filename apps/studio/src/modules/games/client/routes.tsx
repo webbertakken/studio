@@ -64,6 +64,7 @@ const Screen = ({ board, shown, asked: { pages, ...open }, role }: ScreenProps) 
     <GamesPage
       games={board.games}
       names={board.names}
+      apps={studioRoute.useLoaderData().apps}
       shown={shown}
       opened={openedOf(open)}
       client={gamesClient}

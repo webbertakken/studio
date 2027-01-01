@@ -46,6 +46,11 @@
   letter-spacing: -0.02em;
 }
 
+.gm-head > .tool-links {
+  flex: 1;
+  justify-content: flex-end;
+}
+
 .gm-line {
   margin-top: var(--space-sm);
 }
@@ -960,6 +965,11 @@
   }
   .gm-stops > :not(:first-child) {
     display: none;
+  }
+  .gm-head > .tool-links {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-top: var(--space-xs);
   }
   .gm-finder {
     display: block;

@@ -1,8 +1,9 @@
 // Rules: connected-apps.md (App store): the apps offered to a person, each installed or removed by them.
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AppView } from '../../../shared/apps'
+import { renderInRouter } from '../../../test/renderInRouter'
 import { AppStore, type StoreApi } from './AppStore'
 
 const minis: AppView = {
@@ -30,15 +31,15 @@ const fakeApi = (overrides: Partial<StoreApi> = {}): StoreApi => ({
   ...overrides,
 })
 
-const renderStore = (apps: ReadonlyArray<AppView>, api = fakeApi(), owner = false) => {
+const renderStore = async (apps: ReadonlyArray<AppView>, api = fakeApi(), owner = false) => {
   const onChanged = vi.fn(async () => undefined)
-  render(<AppStore apps={apps} owner={owner} api={api} onChanged={onChanged} />)
+  await renderInRouter(<AppStore apps={apps} owner={owner} api={api} onChanged={onChanged} />)
   return { api, onChanged }
 }
 
 describe('AppStore', () => {
   it('lists each offered app with what it adds, and installs it', async () => {
-    const { api, onChanged } = renderStore([minis])
+    const { api, onChanged } = await renderStore([minis])
     const row = screen.getByRole('listitem')
     expect(within(row).getByText('Minis')).toBeTruthy()
     expect(within(row).getByText('Find the Differences, Glimpse')).toBeTruthy()
@@ -47,20 +48,29 @@ describe('AppStore', () => {
     expect(onChanged).toHaveBeenCalled()
   })
 
+  it('leads to the tools of an installed app', async () => {
+    await renderStore([{ ...minis, installed: true }])
+    const tools = within(screen.getByRole('navigation', { name: 'Tools of Minis' }))
+    expect(tools.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/apps/minis/ftd',
+      '/apps/minis/glimpse',
+    ])
+  })
+
   it('removes an installed app', async () => {
-    const { api } = renderStore([{ ...minis, installed: true }])
+    const { api } = await renderStore([{ ...minis, installed: true }])
     expect(screen.getByText('Installed')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Remove Minis' }))
     expect(api.uninstall).toHaveBeenCalledWith('minis')
   })
 
-  it('lists approved apps only', () => {
-    renderStore([minis, { ...minis, id: 'draft', name: 'Draft', status: 'pending' }])
+  it('lists approved apps only', async () => {
+    await renderStore([minis, { ...minis, id: 'draft', name: 'Draft', status: 'pending' }])
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('says why an install was refused', async () => {
-    renderStore(
+    await renderStore(
       [minis],
       fakeApi({
         install: vi.fn(async () => ({
@@ -80,13 +90,13 @@ describe('AppStore', () => {
     )
   })
 
-  it('says who offers apps when none is offered', () => {
-    renderStore([])
+  it('says who offers apps when none is offered', async () => {
+    await renderStore([])
     expect(screen.getByText(/No apps are offered to you yet/)).toBeTruthy()
   })
 
-  it('sends the owner to Settings when no app is approved', () => {
-    renderStore([], fakeApi(), true)
+  it('sends the owner to Settings when no app is approved', async () => {
+    await renderStore([], fakeApi(), true)
     expect(screen.getByRole('link', { name: 'Settings' })).toBeTruthy()
   })
 })

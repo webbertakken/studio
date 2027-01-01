@@ -1,22 +1,11 @@
-/* Connected apps (connected-apps.md): their groups in the rail, the full-height frame with its
+/* Connected apps (connected-apps.md): their tools, the full-height frame with its
    loading and down states, and their rows in Settings. */
 
-.app-group {
-  margin-top: var(--space-md);
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--room-hairline);
-}
-
-.app-group-name {
+/* An app's tools, or a game's, each a pill. */
+.tool-links {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-xs);
-  padding: 0 var(--space-xs) var(--space-hair);
-  color: var(--room-text-quiet);
-}
-
-.app-group-section {
-  padding: var(--space-sm) var(--space-xs) 2px;
 }
 
 .app-icon {
@@ -93,6 +82,10 @@
 
 .app-row {
   flex-wrap: wrap;
+}
+
+.app-row .tool-links {
+  margin-top: var(--space-xs);
 }
 
 .app-row-name {

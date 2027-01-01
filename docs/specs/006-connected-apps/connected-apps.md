@@ -8,10 +8,11 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - An app serves its manifest at `https://<app origin>/.well-known/studio-app.json`.
 - Fields:
   - `id`: lowercase slug, unique in the studio (`minis`).
-  - `name`: shown in the menu (`Minis`).
+  - `name`: shown in Apps (`Minis`).
   - `origin`: the app's origin; every entry and destination must be on it.
   - `icon`: an SVG URL on the origin, shown at 20 px.
-  - `entries`: menu entries, each `{ id, label, path, section? }`; `section` groups entries under the app.
+  - `entries`: its tools, each `{ id, label, path, game? }`; `game` names the game it is a tool of, as the game's house
+    tells it ([games](../011-games/games.md#the-games-half)).
   - `scopes`: the API scopes the app asks for (`assets:read`, `jobs:run`, `review:write`, ...).
   - `destinations`: asset kinds it accepts, each `{ id, label, kinds, endpoint }`.
   - `manifestVersion`: `1`.
@@ -24,10 +25,10 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
   shown once and kept sealed (AES-GCM under a key derived from the studio's secret).
 - An added app waits as `pending`, hidden from members; an approved one is offered in the App store; a `disabled` one
   hides again.
-- The studio re-reads every manifest daily (the 03:00 UTC cron) and on demand; a change of scopes needs the owner's approval again: new
+- The studio re-reads every manifest hourly and on demand; a change of scopes needs the owner's approval again: new
   scopes wait as `pendingScopes`, dropped ones are withdrawn at once.
 - A re-read that fails keeps the last good manifest and records why (`readErrors`).
-- The owner can disable or remove an app; its menu entries disappear and its tokens stop working at once.
+- The owner can disable or remove an app; its tools disappear and its tokens stop working at once.
 - Approving new scopes keeps the signing secret; the owner replaces a lost one with `POST /api/v1/apps/:id/secret`,
   shown once, and the old one stops verifying at once.
 
@@ -48,10 +49,11 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 
 ## In the shell
 
-- Each entry appears in the navigation under the app's name, with its icon.
-- Only approved apps the person installed show; on desktop each is a group below a hairline in the rail, on phones a
-  group in More.
-- An entry with a `section` is listed under that section label within its app.
+- No app has a place of its own in the menu. Chosen by Webber (2027-01-01).
+- A tool of a game stands on that game's page, beside its name, whether or not the game told of any work; the game then has
+  something to make. All tools of an app stand in Apps, those without a game there alone.
+- Only the tools of approved apps that the person installed show.
+- The menu marks Games while a game's tool is open, and Apps while another is.
 - An entry opens at `/apps/<appId>/<entryId>/<rest>` and renders the app in a full-height iframe.
 - The iframe is sandboxed: `allow-scripts allow-same-origin allow-forms allow-downloads allow-popups`.
 - The app must answer with `Content-Security-Policy: frame-ancestors <studio origin>`.

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useSettle } from '../../../client/useSettle'
 import { StateWord } from '../../../design/controls'
+import type { AppTool } from '../../../shared/apps'
 import type { GameCard, Item, ShownLine } from '../../../shared/games/gamesApi'
+import { ToolLinks } from '../../apps/client/ToolLinks'
 import { auditionClient } from '../../audition/client/auditionClient'
 import { atWork, isHeard } from './boardWords'
 import { Funnel } from './Funnel'
@@ -39,6 +41,8 @@ export const addressOf = ({ game, tab, moment }: HeardPlace): string =>
 
 type Shared = {
   readonly game: GameCard
+  /** What apps offer to make things for it. */
+  readonly tools: ReadonlyArray<AppTool>
   readonly opened: OpenedStop | null
   readonly now: Date
   readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl' | 'next'>
@@ -178,7 +182,7 @@ const LineOf = ({ line, onMore, ...shared }: Props) => (
 
 /** A game with its lines, newest work first. */
 export const GameLines = (shared: Shared) => {
-  const { game, now } = shared
+  const { game, tools, now } = shared
   const { isBusy, says } = atWork(game, now)
   return (
     <section className="gm-game" aria-labelledby={`game-${game.id}`}>
@@ -189,6 +193,7 @@ export const GameLines = (shared: Shared) => {
         ) : (
           <span className="quiet type-label">{says}</span>
         )}
+        <ToolLinks of={game.name} tools={tools} />
       </div>
       {game.lines
         .filter((line) => line.items.length > 0)

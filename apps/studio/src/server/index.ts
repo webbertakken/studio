@@ -20,8 +20,8 @@ export { WorkerConnections } from '../modules/generation/server/WorkerConnection
 
 const app = createApp()
 
-/** The hour (UTC) the daily manifest re-read runs in: a quiet hour for the team in Europe. */
-const MANIFEST_REREAD_HOUR_UTC = 3
+/** The hour (UTC) the daily clearing runs in: a quiet hour for the team in Europe. */
+const CLEARING_HOUR_UTC = 3
 
 export default {
   fetch: (request, env, context) => app.fetch(request, env, context),
@@ -59,12 +59,15 @@ export default {
       if (attempted > 0) telemetry.trace('apps', 'due deliveries attempted', { attempted })
     }
     const at = new Date(controller.scheduledTime)
-    if (at.getUTCMinutes() < 5) reportMissingProviderKeys(env)
-    // Once a day, every connected app's manifest is read again (connected-apps.md, Registration), and the pictures of
-    // the games that nothing shows any more go (games.md, The game's half).
-    if (at.getUTCHours() === MANIFEST_REREAD_HOUR_UTC && at.getUTCMinutes() < 5) {
+    const isOnTheHour = at.getUTCMinutes() < 5
+    if (isOnTheHour) {
+      reportMissingProviderKeys(env)
+      // What an app changed of its tools is here within the hour (connected-apps.md, Registration).
       const reread = await rereadEveryApp(database(env.STUDIO_DB), fetch, at)
       telemetry.trace('apps', 'manifests re-read', reread)
+    }
+    // Once a day, the pictures of the games that nothing shows any more go (games.md, The game's half).
+    if (isOnTheHour && at.getUTCHours() === CLEARING_HOUR_UTC) {
       const cleared = await Tells.clearFiles(database(env.STUDIO_DB), env.STUDIO_ASSETS, at)
       telemetry.trace('games', 'pictures that no item names were cleared', { files: cleared })
     }

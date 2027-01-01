@@ -2,9 +2,11 @@
 // person.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import type { AppView } from '../../../shared/apps'
 import type { GameCard, House, Item, ShownLine, Word } from '../../../shared/games/gamesApi'
+import { renderInRouter } from '../../../test/renderInRouter'
 import type { OpenedStop } from './GameLines'
 import type { GamesClient } from './gamesClient'
 import { GamesPage, inOrder } from './GamesPage'
@@ -95,6 +97,7 @@ const views = (change: Partial<ShownLine> = {}): ShownLine => ({
 const game = (change: Partial<GameCard> = {}): GameCard => ({
   id: 'g1',
   name: 'Harbour Lights',
+  slug: 'harbour-lights',
   may: 'owns',
   agents: 2,
   heardAt: TEN_AGO,
@@ -104,7 +107,11 @@ const game = (change: Partial<GameCard> = {}): GameCard => ({
 
 const said = { ok: true, value: { word: word() } } as const
 
-const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?: string } = {}) => {
+const page = (
+  games: readonly GameCard[],
+  change: { opened?: OpenedStop; shown?: string; apps?: ReadonlyArray<AppView> } = {},
+  draw: (screen: ReactNode) => unknown = render,
+) => {
   const client = {
     say: vi.fn<GamesClient['say']>(async () => said),
     takeBack: vi.fn<GamesClient['takeBack']>(async () => ({ ok: true, value: null })),
@@ -122,7 +129,13 @@ const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?:
     return (
       <GamesPage
         games={games}
-        names={games.map(({ id, name, lines }) => ({ id, name, makes: lines.length > 0 }))}
+        names={games.map(({ id, name, slug, lines }) => ({
+          id,
+          name,
+          slug,
+          makes: lines.length > 0,
+        }))}
+        apps={change.apps ?? []}
         shown={change.shown ?? null}
         opened={opened}
         client={client}
@@ -133,8 +146,8 @@ const page = (games: readonly GameCard[], change: { opened?: OpenedStop; shown?:
       />
     )
   }
-  render(<Held />)
-  return { client, ...calls }
+  const drawn = draw(<Held />)
+  return { client, drawn, ...calls }
 }
 
 const CHANGES = { game: 'g1', line: 'views', item: 'ferry', stop: 'changes' }
@@ -181,6 +194,45 @@ describe('the page of the games', () => {
     expect(within(others).getByRole('option', { name: 'Old Mill' })).toBeTruthy()
     await userEvent.type(screen.getByRole('combobox'), 'zzz')
     expect(screen.getByText('No game by that name')).toBeTruthy()
+  })
+
+  it('holds the tools of a game, before it told of any work', async () => {
+    const workbench: AppView = {
+      id: 'workbench',
+      name: 'Workbench',
+      origin: 'https://workbench.test',
+      icon: 'https://workbench.test/icon.svg',
+      status: 'approved',
+      entries: [
+        { id: 'lamps', label: 'Lamps', path: '/lamps', game: 'harbour-lights' },
+        { id: 'mill', label: 'Mill', path: '/mill', game: 'old-mill' },
+        { id: 'papers', label: 'Papers', path: '/papers' },
+      ],
+      destinations: [],
+      approvedScopes: [],
+      pendingScopes: [],
+      readAt: '2026-12-12T00:00:00.000Z',
+      readErrors: null,
+      installed: true,
+      allowedMembers: null,
+    }
+    const quiet = [game({ lines: [] }), game({ id: 'g2', name: 'Pier', slug: 'pier', lines: [] })]
+
+    await page([quiet[0]!], { shown: 'g1', apps: [workbench] }, renderInRouter).drawn
+    const tools = within(screen.getByRole('navigation', { name: 'Tools of Harbour Lights' }))
+    expect(tools.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/apps/workbench/lamps',
+    ])
+
+    document.body.innerHTML = ''
+    page(quiet, { apps: [workbench] })
+    await press(/^Find a game/)
+    const found = screen.getAllByRole('option').map((option) => option.textContent)
+    expect(found).toEqual(['Harbour Lights'])
+
+    document.body.innerHTML = ''
+    page([quiet[0]!], { shown: 'g1', apps: [{ ...workbench, installed: false }] })
+    expect(screen.queryByRole('link', { name: 'Lamps' })).toBeNull()
   })
 
   it('leads from one game back to all of them', async () => {

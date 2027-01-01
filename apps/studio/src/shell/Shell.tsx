@@ -1,15 +1,14 @@
 import { Link, useMatches, useRouterState } from '@tanstack/react-router'
 import { Ellipsis } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 // The shell (information-architecture.md, Navigation): a slim rail on desktop; a top bar and a
 // bottom bar on phones. The page title comes from the current route's static data.
 import { NowPlayingBar } from '../design/audio/NowPlayingBar'
 import { NewsMark, RailReport, ReportButton } from '../modules/reports/client/ReportEntry'
 import type { AppView } from '../shared/apps'
 import {
-  type AppNavGroup,
-  appNavGroups,
-  isAppPath,
+  entryOfAppPage,
+  isInMore,
   type NavEntry,
   moreEntries,
   phoneBarEntries,
@@ -51,13 +50,23 @@ const usePageTitle = (): { title: string | undefined; hidden: boolean } => {
   }
 }
 
-const NavLink = ({ entry, compact }: { entry: NavEntry; compact?: boolean }) => {
+const NavLink = ({
+  entry,
+  isHeld,
+  compact,
+}: {
+  entry: NavEntry
+  /** The open page belongs to it, though its address is another's: a tool of a connected app. */
+  isHeld: boolean
+  compact?: boolean
+}) => {
   const Icon = entry.icon
   return (
     <Link
       to={entry.to}
       className={compact ? 'nav-link nav-link-compact' : 'nav-link'}
       activeOptions={{ exact: entry.to === '/' || entry.exact === true, includeSearch: false }}
+      {...(isHeld ? { 'aria-current': 'page' } : {})}
     >
       <Icon className="nav-icon" aria-hidden="true" />
       <span className="nav-label">{entry.label}</span>
@@ -73,55 +82,27 @@ const Brand = () => (
   </Link>
 )
 
-const AppIcon = ({ src }: { src: string }) => (
-  <img className="app-icon" src={src} alt="" width={20} height={20} loading="lazy" />
-)
-
-/** One connected app: its name and icon, then its entries, grouped by their sections. */
-export const AppGroup = ({ group, compact }: { group: AppNavGroup; compact?: boolean }) => (
-  <div className="rail-group app-group">
-    <p className="app-group-name type-label">
-      <AppIcon src={group.icon} />
-      {group.name}
-    </p>
-    {group.entries.map((entry, index) => (
-      <Fragment key={entry.entryId}>
-        {entry.section && entry.section !== group.entries[index - 1]?.section ? (
-          <p className="app-group-section type-label quiet">{entry.section}</p>
-        ) : null}
-        <Link
-          to="/apps/$appId/$entryId/$"
-          params={{ appId: group.appId, entryId: entry.entryId, _splat: '' }}
-          className={compact ? 'nav-link more-link' : 'nav-link'}
-          activeOptions={{ exact: false }}
-        >
-          <span className="nav-label">{entry.label}</span>
-        </Link>
-      </Fragment>
-    ))}
-  </div>
-)
-
-const Rail = ({ profile, apps }: { profile: ReactNode; apps: ReadonlyArray<AppView> }) => (
-  <nav className="rail" aria-label="Main">
-    <Brand />
-    <div className="rail-group">
-      {railEntries('primary').map((entry) => (
-        <NavLink key={entry.id} entry={entry} />
-      ))}
-    </div>
-    {appNavGroups(apps).map((group) => (
-      <AppGroup key={group.appId} group={group} />
-    ))}
-    <div className="rail-group rail-foot">
-      {railEntries('foot', apps).map((entry) => (
-        <NavLink key={entry.id} entry={entry} />
-      ))}
-      <RailReport />
-      {profile}
-    </div>
-  </nav>
-)
+const Rail = ({ profile, apps }: { profile: ReactNode; apps: ReadonlyArray<AppView> }) => {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const held = entryOfAppPage(pathname, apps)
+  return (
+    <nav className="rail" aria-label="Main">
+      <Brand />
+      <div className="rail-group">
+        {railEntries('primary').map((entry) => (
+          <NavLink key={entry.id} entry={entry} isHeld={entry.id === held} />
+        ))}
+      </div>
+      <div className="rail-group rail-foot">
+        {railEntries('foot', apps).map((entry) => (
+          <NavLink key={entry.id} entry={entry} isHeld={entry.id === held} />
+        ))}
+        <RailReport />
+        {profile}
+      </div>
+    </nav>
+  )
+}
 
 /** On a phone this bar stands in the place of the page bar, so it carries the page's heading. */
 const PhoneBar = ({ title }: { title: string }) => (
@@ -134,17 +115,14 @@ const PhoneBar = ({ title }: { title: string }) => (
 
 const BottomBar = ({ apps }: { apps: ReadonlyArray<AppView> }) => {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  // More stays current on every page it holds (information-architecture.md, Navigation).
-  const inMore =
-    pathname === '/more' ||
-    isAppPath(pathname) ||
-    moreEntries(apps).some((entry) => pathname.startsWith(entry.to))
+  const held = entryOfAppPage(pathname, apps)
+  const inMore = isInMore(pathname, apps)
   return (
     <nav className="bottom-bar" aria-label="Main">
       {phoneBarEntries().map((entry) => (
-        <NavLink key={entry.id} entry={entry} compact />
+        <NavLink key={entry.id} entry={entry} isHeld={entry.id === held} compact />
       ))}
-      {moreEntries(apps).length > 0 || appNavGroups(apps).length > 0 ? (
+      {moreEntries(apps).length > 0 ? (
         <Link
           to="/more"
           className="nav-link nav-link-compact"

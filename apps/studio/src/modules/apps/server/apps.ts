@@ -396,7 +396,7 @@ export const rereadApp = async (
   return { ok: true, value: viewOf(next) }
 }
 
-/** The daily re-read (connected-apps.md, Registration): every app's manifest, one after another. */
+/** The hourly re-read (connected-apps.md, Registration): every app's manifest, one after another. */
 export const rereadEveryApp = async (
   db: Database,
   fetcher: typeof fetch,

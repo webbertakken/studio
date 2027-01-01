@@ -1,11 +1,12 @@
 // The app store (connected-apps.md, App store): the approved apps offered to the person, each with what it adds, and
-// Install or Remove. An installed app's entries join the navigation; a removed one's leave it.
+// Install or Remove. An installed app's tools stand here, and a game's tools on the game's page as well.
 import { useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { Pill } from '../../../design/controls'
-import type { AppView } from '../../../shared/apps'
+import { appTools, type AppView } from '../../../shared/apps'
 import { storeApps } from '../../../shell/navigation'
 import { appRefusalWords } from './Apps'
+import { ToolLinks } from './ToolLinks'
 
 export type StoreApi = {
   readonly install: (appId: string) => Promise<ApiResult<unknown>>
@@ -42,9 +43,13 @@ const StoreRow = ({
           {app.name}
           {app.installed ? <span className="parameter-tag type-label">Installed</span> : null}
         </span>
-        <span className="quiet type-label">
-          {app.entries.map((entry) => entry.label).join(', ')}
-        </span>
+        {app.installed ? (
+          <ToolLinks of={app.name} tools={appTools([app])} />
+        ) : (
+          <span className="quiet type-label">
+            {app.entries.map((entry) => entry.label).join(', ')}
+          </span>
+        )}
       </span>
       <span className="row-actions">
         <Pill
@@ -79,8 +84,7 @@ export const AppStore = ({ apps, owner, api, onChanged }: StoreProps) => {
   return (
     <section className="apps app-store" aria-label="Apps">
       <p className="quiet">
-        Install an app to add its tools to your navigation. Removing it hides them again; your work
-        in it stays.
+        Install an app to use its tools. Removing it hides them; your work in it stays.
       </p>
       <ul className="rows">
         {offered.map((app) => (

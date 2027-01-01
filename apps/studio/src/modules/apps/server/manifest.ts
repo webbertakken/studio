@@ -1,5 +1,6 @@
 // The connected-app manifest (connected-apps.md, Manifest): read, validated, every error named.
 import { z } from 'zod'
+import { gameSlug } from '../../../shared/games/gamesApi'
 import { type Scope, scopes } from '../../../shared/scopes'
 
 export const MANIFEST_PATH = '/.well-known/studio-app.json'
@@ -17,7 +18,8 @@ const entry = z.object({
     .string()
     .regex(/^\/(?!\/)[^\s]*$/, 'must be a path on the app, starting with one /')
     .max(200),
-  section: label.optional(),
+  /** The game it is a tool of, by the name its house tells the studio. */
+  game: gameSlug.optional(),
 })
 
 const destination = z.object({

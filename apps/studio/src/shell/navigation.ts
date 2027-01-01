@@ -167,33 +167,21 @@ export const moreEntries = (apps: ReadonlyArray<AppView>): ReadonlyArray<NavEntr
   return navigation.filter((entry) => !onBar.has(entry.id) && shown(entry, apps))
 }
 
-/** A connected app's menu group (connected-apps.md, In the shell): approved apps the person installed, in order. */
-export type AppNavGroup = {
-  readonly appId: string
-  readonly name: string
-  readonly icon: string
-  readonly entries: ReadonlyArray<{
-    readonly entryId: string
-    readonly label: string
-    readonly section: string | undefined
-    readonly to: string
-  }>
+/** The entry of the menu that a page of a connected app belongs to: Games for a game's tool, else Apps; null elsewhere. */
+export const entryOfAppPage = (pathname: string, apps: ReadonlyArray<AppView>): string | null => {
+  const [, root, appId, entryId] = pathname.split('/')
+  if (root !== 'apps' || !appId) return null
+  const page = apps.find((app) => app.id === appId)?.entries.find((entry) => entry.id === entryId)
+  return page?.game === undefined ? 'apps' : 'games'
 }
 
-export const appNavGroups = (apps: ReadonlyArray<AppView>): ReadonlyArray<AppNavGroup> =>
-  apps
-    .filter((app) => app.status === 'approved' && app.installed)
-    .map((app) => ({
-      appId: app.id,
-      name: app.name,
-      icon: app.icon,
-      entries: app.entries.map((entry) => ({
-        entryId: entry.id,
-        label: entry.label,
-        section: entry.section,
-        to: `/apps/${app.id}/${entry.id}`,
-      })),
-    }))
-
-/** Whether a studio path is inside a connected app, so More stays current on a phone. */
-export const isAppPath = (pathname: string): boolean => pathname.startsWith('/apps/')
+/** Whether More holds the page on a phone, and stays current there: a page of an app is where its entry is. */
+export const isInMore = (pathname: string, apps: ReadonlyArray<AppView>): boolean => {
+  const held = entryOfAppPage(pathname, apps)
+  return (
+    pathname === '/more' ||
+    moreEntries(apps).some((entry) =>
+      held === null ? pathname.startsWith(entry.to) : entry.id === held,
+    )
+  )
+}

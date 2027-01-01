@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNow } from '../../../client/time'
 import { Chip } from '../../../design/controls'
 import { SearchMenu } from '../../../design/SearchMenu'
+import { appTools, type AppView } from '../../../shared/apps'
 import type { Board, GameCard } from '../../../shared/games/gamesApi'
 import { atWork, lead } from './boardWords'
 import { GameLines, type HeardPlace, type OpenedStop } from './GameLines'
@@ -27,6 +28,8 @@ type Props = {
   /** The one game that stands open; null for all of them. */
   readonly shown: string | null
   readonly names: Board['names']
+  /** The apps of the person, whose tools stand with their games. */
+  readonly apps: ReadonlyArray<AppView>
   readonly opened: OpenedStop | null
   readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl' | 'next'>
   readonly access: ReactNode
@@ -80,6 +83,7 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
   const {
     games,
     names,
+    apps,
     shown,
     access,
     opened,
@@ -90,7 +94,12 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
     onOlder,
     onChanged,
   } = props
-  const working = inOrder(games.filter(hasWork), now)
+  const toolsOf = ({ slug }: Pick<GameCard, 'slug'>) => appTools(apps, slug)
+  // One game stands there with its tools before it told of any work.
+  const working = inOrder(
+    games.filter((game) => hasWork(game) || (shown !== null && toolsOf(game).length > 0)),
+    now,
+  )
   if (names.length === 0)
     return (
       <div className="games">
@@ -104,11 +113,18 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
         <p className="gm-lead">{lead(games, now)}</p>
         {access}
       </div>
-      {names.length > 1 ? <Finder names={names} shown={shown} onShow={onShow} /> : null}
+      {names.length > 1 ? (
+        <Finder
+          names={names.map((game) => ({ ...game, makes: game.makes || toolsOf(game).length > 0 }))}
+          shown={shown}
+          onShow={onShow}
+        />
+      ) : null}
       {working.map((game) => (
         <GameLines
           key={game.id}
           game={game}
+          tools={toolsOf(game)}
           opened={opened}
           now={now}
           client={client}

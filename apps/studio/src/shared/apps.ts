@@ -10,7 +10,8 @@ export const appEntrySchema = z.object({
   id: z.string(),
   label: z.string(),
   path: z.string(),
-  section: z.string().optional(),
+  /** The game it is a tool of, by the name its house tells the studio. */
+  game: z.string().optional(),
 })
 
 export type AppEntry = z.infer<typeof appEntrySchema>
@@ -101,6 +102,22 @@ export type StudioMessage =
     }
   | { readonly type: 'studio:navigate'; readonly path: string }
   | { readonly type: 'studio:theme'; readonly theme: StudioTheme }
+
+/** One page of an app, as the studio leads to it. */
+export type AppTool = { readonly appId: string; readonly entryId: string; readonly label: string }
+
+/** The pages of the apps that a person has installed: those that are tools of `game`, or all of them. */
+export const appTools = (
+  apps: ReadonlyArray<Pick<AppView, 'id' | 'status' | 'installed' | 'entries'>>,
+  game?: string | null,
+): ReadonlyArray<AppTool> =>
+  apps
+    .filter((app) => app.status === 'approved' && app.installed)
+    .flatMap((app) =>
+      app.entries
+        .filter((entry) => game === undefined || (game !== null && entry.game === game))
+        .map((entry) => ({ appId: app.id, entryId: entry.id, label: entry.label })),
+    )
 
 const trimSlashes = (path: string) => path.replace(/^\/+|\/+$/g, '')
 

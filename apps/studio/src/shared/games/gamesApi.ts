@@ -10,6 +10,8 @@ export const HOUSE_KEY_PREFIX = 'sgk_'
 export const ITEMS_A_TELL = 50
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/i)
+/** What a house calls one of its games. */
+export const gameSlug = slug
 const file = z.string().regex(FILE_NAME)
 const instant = z.iso.datetime({ offset: true })
 const words = (most: number) => z.string().trim().min(1).max(most)
@@ -282,6 +284,8 @@ export const gameCard = z.object({
   /** A random id: a name never stands in an address or a log. */
   id: z.string(),
   name: z.string(),
+  /** What its house calls it, which an app's tool names; null for a sheet by itself. */
+  slug: z.string().nullable(),
   may: standing,
   agents: z.number(),
   /** When the game last told anything; null for one that never did. */
@@ -293,7 +297,9 @@ export type GameCard = z.infer<typeof gameCard>
 export const board = z.object({
   games: z.array(gameCard),
   /** Every game that is open to the reader, by name; `makes` once it told a line of its own or has a cue sheet. */
-  names: z.array(z.object({ id: z.string(), name: z.string(), makes: z.boolean() })),
+  names: z.array(
+    gameCard.pick({ id: true, name: true, slug: true }).extend({ makes: z.boolean() }),
+  ),
 })
 export type Board = z.infer<typeof board>
 
