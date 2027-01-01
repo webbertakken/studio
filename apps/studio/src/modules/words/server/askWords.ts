@@ -4,7 +4,6 @@
  * asks here: with `ask` where somebody waits at a page, and with `order` where nobody does.
  */
 import { database, type Database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import type { StudioEnv } from '../../../server/env'
 import {
   LONGEST_ANSWER,
@@ -75,7 +74,7 @@ type Desk = { readonly db: Database; readonly runa: RunaRelay }
 
 const deskOf = (env: StudioEnv): Desk | null => {
   const runa = runaRelayOf(env)
-  return runa === null ? null : { db: database(retryableD1(env.STUDIO_DB)), runa }
+  return runa === null ? null : { db: database(env.STUDIO_DB), runa }
 }
 
 /** Has the relay take a task; false when it did not, and the clock tries again. */

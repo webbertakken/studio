@@ -1,7 +1,13 @@
 // Rules: architecture.md (Environment, Admission); public-api.md (Shape).
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installTelemetrySink } from '../test/telemetrySink'
-import { type StudioWorker, startStudioWorker } from '../test/worker/studioWorker'
+import { refusingD1 } from '../test/worker/refusingD1'
+import {
+  OWNER_EMAIL,
+  startMemoryStudio,
+  type StudioWorker,
+  startStudioWorker,
+} from '../test/worker/studioWorker'
 
 let worker: StudioWorker | undefined
 
@@ -44,5 +50,64 @@ describe('the studio worker', () => {
       headers: { upgrade: 'websocket' },
     })
     expect(response.status).toBe(401)
+  })
+})
+
+describe('the studio on a database that refuses every query', () => {
+  let refusedUntil = 0
+  let cookie = ''
+
+  /** What the studio answers a member, its waits passing on the clock of the test. */
+  const answerToMember = async (path: string): Promise<Response> => {
+    if (!worker) throw new Error('no studio runs')
+    const answers: Response[] = []
+    void worker.request(path, { cookie }).then((answer) => answers.push(answer))
+    while (answers.length === 0) {
+      await vi.advanceTimersByTimeAsync(100)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    const [answer] = answers
+    if (!answer) throw new Error('no answer came')
+    return answer
+  }
+
+  beforeEach(async () => {
+    worker = await startMemoryStudio()
+    cookie = await worker.signIn(OWNER_EMAIL)
+    refusedUntil = 0
+    Object.assign(worker.env, {
+      STUDIO_DB: refusingD1(worker.env.STUDIO_DB, () => Date.now() < refusedUntil),
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('answers a member once the database does', async () => {
+    refusedUntil = Date.now() + 5_700
+
+    const response = await answerToMember('/api/v1/me')
+
+    expect(response.status).toBe(200)
+    expect(Date.now()).toBeGreaterThanOrEqual(refusedUntil)
+  })
+
+  it('answers 503 unavailable with Retry-After when the database goes on refusing', async () => {
+    const telemetry = installTelemetrySink()
+    refusedUntil = Date.now() + 60_000
+
+    const response = await answerToMember('/api/v1/me')
+    telemetry.uninstall()
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).toBe('30')
+    expect(await response.json()).toMatchObject({ code: 'unavailable' })
+    telemetry.expectTelemetry({
+      channel: 'incident',
+      scope: 'd1',
+      fieldsContaining: { path: '/api/v1/me' },
+    })
   })
 })

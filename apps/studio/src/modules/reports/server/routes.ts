@@ -3,7 +3,6 @@
 import { type Context, Hono } from 'hono'
 import { type CallerContext, requireCaller, resolveCaller } from '../../../server/caller'
 import { database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import { refuse } from '../../../server/errors'
 import { defer } from '../../../server/shared/defer'
 import { parseBody } from '../../../server/shared/parseBody'
@@ -25,7 +24,7 @@ const opened = (context: Context<CallerContext>) => {
     return refuse(403, 'members_only', 'A connected app may not report for a member')
   return {
     caller,
-    db: database(retryableD1(context.env.STUDIO_DB)),
+    db: database(context.env.STUDIO_DB),
     reflex: reflexOf(context.env),
   }
 }

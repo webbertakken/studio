@@ -1,4 +1,5 @@
 // Rules: architecture.md (Observability): four channels, one JSON line per entry, typed scopes.
+import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installTelemetrySink } from '../test/telemetrySink'
 import { consoleTelemetrySink, telemetry } from './telemetry'
@@ -71,5 +72,41 @@ describe('telemetry', () => {
     })
     expect(infoLog).toHaveBeenCalledOnce()
     expect(warnLog).toHaveBeenCalledOnce()
+  })
+
+  it('says what lies behind an error', () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const refused = new Error('D1_ERROR: D1 DB is overloaded.')
+
+    consoleTelemetrySink({
+      channel: 'incident',
+      scope: 'http',
+      message: 'm',
+      error: new Error('Failed query: select 1\nparams: ', { cause: refused }),
+    })
+
+    expect(JSON.parse(String(errorLog.mock.calls[0]?.[0]))).toMatchObject({
+      error: { cause: { name: 'Error', message: 'D1_ERROR: D1 DB is overloaded.' } },
+    })
+  })
+
+  it('leaves out the values that a failed query was asked with', () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const failed = new DrizzleQueryError(
+      'insert into "run" ("prompt") values (?)',
+      ['a birthday card\nfor Anna'],
+      new Error('Network connection lost.'),
+    )
+
+    consoleTelemetrySink({ channel: 'incident', scope: 'http', message: 'm', error: failed })
+
+    const line = String(errorLog.mock.calls[0]?.[0])
+    expect(line).not.toContain('Anna')
+    expect(JSON.parse(line)).toMatchObject({
+      error: {
+        message: 'Failed query: insert into "run" ("prompt") values (?)',
+        stack: expect.stringContaining('telemetry.test.ts') as unknown,
+      },
+    })
   })
 })

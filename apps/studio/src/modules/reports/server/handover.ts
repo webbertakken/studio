@@ -4,7 +4,6 @@
  */
 import { asc, eq, lte } from 'drizzle-orm'
 import { type Database, database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import type { StudioEnv } from '../../../server/env'
 import { MINUTE_MS, SECOND_MS } from '../../../shared/kernel'
 import { telemetry } from '../../../shared/telemetry'
@@ -57,12 +56,12 @@ export const Handover = {
   /** Hands over one that just came in. */
   now: async (env: StudioEnv, id: string, now: Date): Promise<void> => {
     const reflex = reflexOf(env)
-    if (reflex) await handOne(database(retryableD1(env.STUDIO_DB)), reflex, id, now)
+    if (reflex) await handOne(database(env.STUDIO_DB), reflex, id, now)
   },
 
   /** Hands over all that are due; once Reflex is away the others wait for the next run. */
   onTheClock: async (env: StudioEnv, now: Date): Promise<void> => {
-    const db = database(retryableD1(env.STUDIO_DB))
+    const db = database(env.STUDIO_DB)
     const due = await db
       .select({ id: sentReport.id })
       .from(sentReport)

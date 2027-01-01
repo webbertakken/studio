@@ -5,7 +5,6 @@ import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import { type CallerContext, requireCaller, resolveCaller } from '../../../server/caller'
 import { type Database, database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import type { StudioEnv } from '../../../server/env'
 import { refuse } from '../../../server/errors'
 import { parseBody } from '../../../server/shared/parseBody'
@@ -36,8 +35,7 @@ const ON_THE_BOARD = 2
 const A_PAGE = 12
 const PAGES_MOST = 20
 
-const databaseOf = (env: Pick<StudioEnv, 'STUDIO_DB'>): Database =>
-  database(retryableD1(env.STUDIO_DB))
+const databaseOf = (env: Pick<StudioEnv, 'STUDIO_DB'>): Database => database(env.STUDIO_DB)
 
 const houseOf = async (context: Context<{ Bindings: StudioEnv }>) => {
   const db = databaseOf(context.env)

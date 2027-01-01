@@ -3,7 +3,6 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import { type Database, database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import { refuse } from '../../../server/errors'
 import { newSecret } from '../../../shared/agentAccess'
 import {
@@ -35,7 +34,7 @@ import { storedChoiceOf, takesChoice } from './storedChoice'
 
 export type GameRow = typeof auditionGame.$inferSelect
 
-export const auditionDatabase = (binding: D1Database): Database => database(retryableD1(binding))
+export const auditionDatabase = (binding: D1Database): Database => database(binding)
 
 /** The one answer to no access, no such game and a wrong id: which of them it is, it does not say. */
 export const noSuchGame = (): never => refuse(404, 'not_found', 'No such game')

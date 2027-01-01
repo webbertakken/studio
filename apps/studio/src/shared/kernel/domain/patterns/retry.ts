@@ -3,25 +3,30 @@ import { sleep } from '../../fabric/patterns/sleep'
 /**
  * The wait before a retry, doubling each time: `baseMs · 2^retry`, capped at `maxMs`. A `full`
  * jitter draws the wait uniformly from zero to that ceiling (AWS "full jitter"), so callers that
- * failed together spread out; `none` waits the ceiling itself.
+ * failed together spread out; a `half` one draws it from half the ceiling up ("equal jitter"), for a
+ * cause that needs some time to pass; `none` waits the ceiling itself.
  */
 export type Backoff = {
   /** The wait before the first retry, in ms. */
   readonly baseMs: number
   /** The longest single wait, in ms; unbounded when omitted. */
   readonly maxMs?: number | undefined
-  readonly jitter: 'full' | 'none'
+  readonly jitter: 'full' | 'half' | 'none'
 }
+
+/** The part of the ceiling that is waited for certain; chance decides on the rest. */
+const CERTAIN = { full: 0, half: 0.5, none: 1 } as const
 
 export const Backoff = {
   /**
    * The wait before retry `retry` (0 is the first retry). A negative or fractional `retry` reads as
-   * the whole retries before it. `random` answers in [0, 1) and is read only for a `full` jitter.
+   * the whole retries before it. `random` answers in [0, 1).
    */
   delayMs: (backoff: Backoff, retry: number, random: () => number = Math.random): number => {
     const doublings = Math.max(0, Math.floor(retry))
     const ceiling = Math.min(backoff.maxMs ?? Infinity, backoff.baseMs * 2 ** doublings)
-    return backoff.jitter === 'full' ? ceiling * random() : ceiling
+    const certain = CERTAIN[backoff.jitter]
+    return ceiling * (certain + (1 - certain) * random())
   },
 } as const
 

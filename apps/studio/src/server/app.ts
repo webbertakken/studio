@@ -24,6 +24,7 @@ import { publicJwks } from './auth/appTokens'
 import { authDoor } from './auth/authDoor'
 import { AUTH_BASE_PATH, AuthNotConfigured, authSecret } from './auth/authServer'
 import { type CallerContext, resolveCaller } from './caller'
+import { isTransientD1Error } from './db/withD1Retry'
 import type { StudioEnv } from './env'
 import { ApiRefusal, answerRefusal } from './errors'
 
@@ -87,6 +88,21 @@ export const createApp = () => {
       return answerRefusal(
         context,
         new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio'),
+      )
+    }
+    if (isTransientD1Error(error)) {
+      telemetry.incident('d1', 'the database did not answer', {
+        error,
+        method: context.req.method,
+        path: context.req.path,
+      })
+      return answerRefusal(
+        context,
+        new ApiRefusal(
+          503,
+          'unavailable',
+          'The studio is too busy to answer. Try again in a moment',
+        ),
       )
     }
     telemetry.incident('http', 'unhandled error', {
