@@ -1,11 +1,10 @@
 /**
- * Model roles (docs/specs/015-studio/model-benchmark.md, "Model selection"): which model removes,
+ * Model roles (docs/specs/009-generation/playground.md, "Running a role"): which model removes,
  * changes or generates, as a global default per role and an optional override per game, resolved
  * by one rule. Shared by the worker routes, the studio pages and the `yarn studio` CLI.
  */
 import { Codec, isPlainObject, type Decoder, memberOf } from '../kernel'
-import type { BenchMode } from './bench'
-import { isBenchId } from './benchParsers'
+import { type BenchMode, isBenchId } from './bench'
 import type { JudgeRole } from './judgeRoles'
 
 export const MODEL_ROLES = ['remove', 'change', 'generate'] as const

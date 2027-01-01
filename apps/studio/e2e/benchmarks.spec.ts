@@ -1,9 +1,11 @@
 import { expect, type Page, test, type TestInfo } from '@playwright/test'
-// The benchmark of the judges (audio-judges.md, Benchmark) from the push of an agent to the case an owner hears, with
-// six judges of "Harbour Lights", which were never measured. Each screen passes the probes at five widths.
+// The benchmarks from the push of an agent to the case an owner opens: of the judges (audio-judges.md, Benchmark), with six
+// judges of "Harbour Lights", and of picture models (picture-benchmark.md), with four of them. None was ever measured. Each
+// screen passes the probes at five widths.
 import { createHash } from 'node:crypto'
 import { Wav } from '../src/shared/audition/ear/wav'
 import { harbourBenchmark } from '../src/shared/listening/judgeBenchmark.fixture'
+import { bringHarbourPictures } from './harbourPictures'
 import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
@@ -36,6 +38,13 @@ const push = async (page: Page) => {
   expect(pushed.ok(), await pushed.text()).toBe(true)
 }
 
+const signIn = async (page: Page) => {
+  const signedIn = await page.request.post('/api/v1/development/sign-in', {
+    data: { email: OWNER_EMAIL },
+  })
+  expect(signedIn.ok()).toBe(true)
+}
+
 const check = async (page: Page, name: string, testInfo: TestInfo) => {
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => document.fonts.ready)
@@ -48,17 +57,14 @@ const check = async (page: Page, name: string, testInfo: TestInfo) => {
 test('six judges stand side by side, and a case behind a number is heard', async ({
   page,
 }, testInfo) => {
-  const signedIn = await page.request.post('/api/v1/development/sign-in', {
-    data: { email: OWNER_EMAIL },
-  })
-  expect(signedIn.ok()).toBe(true)
+  await signIn(page)
   await push(page)
 
   await page.goto('/models')
   await page.getByRole('link', { name: 'How well the judges hear' }).click()
-  await expect(page).toHaveURL(/\/benchmarks$/u)
+  await expect(page).toHaveURL(/\/benchmarks\?for=sound$/u)
   await page.goto('/models/benchmarks')
-  await expect(page).toHaveURL(/\/benchmarks$/u)
+  await expect(page).toHaveURL(/\/benchmarks\?for=sound$/u)
   const menu = page.getByRole('navigation', { name: 'Main' })
   if ((page.viewportSize()?.width ?? 0) > 760)
     await expect(menu.getByRole('link', { name: 'Benchmarks' })).toHaveAttribute(
@@ -89,4 +95,44 @@ test('six judges stand side by side, and a case behind a number is heard', async
 
   await page.goBack()
   await expect(cases).toHaveCount(0)
+})
+
+test('two picture models stand beside the original, and a check behind a number opens', async ({
+  page,
+}, testInfo) => {
+  await signIn(page)
+  await page.goto('/benchmarks')
+  await bringHarbourPictures(page)
+  await page.reload()
+
+  const first = page.getByRole('listitem').filter({ hasText: 'The quay at low tide' })
+  await expect(first.getByRole('img', { name: 'Petrel on The quay at low tide' })).toBeVisible()
+  await check(page, 'pictures', testInfo)
+
+  await first.getByRole('button', { name: 'Zoom in on Petrel on The quay at low tide' }).click()
+  await expect(first.getByRole('button', { name: 'Zoom out', exact: true })).toBeVisible()
+  await first.getByRole('button', { name: 'Zoom out', exact: true }).click()
+
+  await first.getByRole('button', { name: '2 of 3 checks' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: '2. no lantern, plain wall' })).toBeVisible()
+  await check(page, 'pictures-check', testInfo)
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('heading', { name: 'The rest stays in its place' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await page
+    .getByLabel('The other model')
+    .selectOption({ value: 'cormorant-of-the-outer-skerries' })
+  await expect(page).toHaveURL(/other=cormorant/)
+  await page.getByText('All numbers').click()
+  await page.getByText(/^Why Petrel is recommended$/).click()
+  await check(page, 'pictures-longest', testInfo)
+
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.getByRole('radio', { name: 'Make' }).click({ force: true })
+  await expect(page).toHaveURL(/bench=generate/)
+  await expect(page.getByText('The whole prompt').first()).toBeVisible()
+  await check(page, 'pictures-made', testInfo)
 })

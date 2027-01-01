@@ -20,7 +20,7 @@ are buttons in one group, arrow keys move between them.
 
 ## Running a role
 
-Every picture the Playground makes runs a **model role** (model-benchmark.md, "Model selection"):
+Every picture the Playground makes runs a **model role** (`/models`, chosen on the [picture benchmark](./picture-benchmark.md)):
 `generate` for a new picture, `change` for an iteration or a changed shape, `remove` for a removed
 shape. One service, **run a role**, is the only way the studio runs one, for the Playground and the
 Find the Differences editor alike:

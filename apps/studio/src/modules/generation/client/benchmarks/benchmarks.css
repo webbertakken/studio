@@ -1,13 +1,21 @@
 /* Benchmarks (audio-judges.md, Benchmark): the judges side by side, each number as so many dots of ten. */
 
+.benchmarks-page,
 .benchmarks {
   display: flex;
   flex-direction: column;
+}
+
+.benchmarks-page {
+  gap: var(--space-lg);
+}
+
+.benchmarks {
   gap: var(--space-xl);
   max-width: 1180px;
 }
 
-.benchmarks > .segmented {
+.benchmarks-page > .segmented {
   align-self: flex-start;
 }
 

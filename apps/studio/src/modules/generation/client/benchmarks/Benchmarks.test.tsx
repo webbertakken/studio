@@ -73,13 +73,15 @@ describe('who judges', () => {
     expect(screen.getByText(/asks the least of a machine/)).toBeDefined()
   })
 
-  it('is the studio’s own choice where there is one, and says when the benchmark chose otherwise', async () => {
-    render(<Page defaults={{ sound: 'harbour-ear', music: 'gull' }} />)
+  it('is the studio’s own choice where there is one, and says when the benchmark chose otherwise', () => {
+    const defaults = { sound: 'harbour-ear', music: 'gull' }
+    const { unmount } = render(<Page defaults={defaults} />)
 
     expect(
       screen.getByRole('heading', { name: 'The studio listens to sounds with Harbour Ear' }),
     ).toBeDefined()
-    await userEvent.click(screen.getByRole('radio', { name: 'Songs' }))
+    unmount()
+    render(<Page defaults={defaults} start={{ subject: 'music', opened: null }} />)
     expect(
       screen.getByRole('heading', { name: 'The studio listens to songs with Gull' }),
     ).toBeDefined()

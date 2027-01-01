@@ -17,6 +17,7 @@ import { modelConversionRoutes } from './routes/modelConversions'
 import { modelParameterRoutes } from './routes/modelParameters'
 import { modelRoleRoutes } from './routes/modelRoles'
 import { modelsRoutes } from './routes/models'
+import { pictureBenchmarkRoutes } from './routes/pictureBenchmark'
 import { profilesRoutes } from './routes/profiles'
 import { queueRoutes } from './routes/queue'
 import { queueWorkerRoutes } from './routes/queueWorkerRoutes'
@@ -57,5 +58,9 @@ export default studioModule<GraphicsApp>({
         .route('/', storageRoutes),
   },
   routes: (api) =>
-    api.route('/', favouriteRoutes).route('/', hearingRoutes).route('/', judgeBenchmarkRoutes),
+    api
+      .route('/', favouriteRoutes)
+      .route('/', hearingRoutes)
+      .route('/', judgeBenchmarkRoutes)
+      .route('/', pictureBenchmarkRoutes),
 })

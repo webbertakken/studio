@@ -20,7 +20,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - Audition sits after Brainstorm, in More on phones too; its pages follow
   [audition.md](../010-audition/audition.md) (The face).
 - Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
-- Benchmarks has an entry of its own, as what runs is chosen there. Asked for by Webber (2027-01-01).
+- Benchmarks has an entry of its own, as what runs is chosen there: Pictures, Sounds, Songs. Asked for by Webber
+  (2027-01-01).
 - More holds Explore, Jobs, Benchmarks, Machines, Models, Settings, My reports and the apps.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
 - There is no project picker; a project is a filter and a destination, never the first question.

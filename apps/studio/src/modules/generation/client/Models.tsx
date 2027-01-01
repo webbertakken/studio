@@ -143,7 +143,7 @@ const Judges = ({ judges }: Pick<ModelsProps, 'judges'>) => (
         )
       })}
     </ul>
-    <Link to="/benchmarks" className="text-link">
+    <Link to="/benchmarks" search={{ for: 'sound' }} className="text-link">
       How well the judges hear
     </Link>
   </section>
