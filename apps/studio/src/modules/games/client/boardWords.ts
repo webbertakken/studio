@@ -146,6 +146,7 @@ export const underStop = (
     return { kind: 'now', text: `${result.now.says}, ${since(result.now.since, now)}` }
   if (word) return { kind: 'word', text: quoted(wordsOf(word)), isYours: word.mine }
   if (result?.heard) return { kind: 'word', text: `“${quoted(result.heard.words)}”`, isYours: true }
-  const note = result?.note ?? (result?.at ? since(result.at, now) : undefined)
+  const note =
+    result?.asks?.words ?? result?.note ?? (result?.at ? since(result.at, now) : undefined)
   return note === undefined ? null : { kind: 'note', text: note }
 }

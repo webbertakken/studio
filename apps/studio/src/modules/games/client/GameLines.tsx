@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { useSettle } from '../../../client/useSettle'
 import { StateWord } from '../../../design/controls'
 import type { AppTool } from '../../../shared/apps'
-import type { GameCard, Item, ShownLine } from '../../../shared/games/gamesApi'
+import type { Answered, GameCard, Item, ShownLine } from '../../../shared/games/gamesApi'
 import { ToolLinks } from '../../apps/client/ToolLinks'
 import { auditionClient } from '../../audition/client/auditionClient'
+import { answerOf, askedAt } from './answering'
+import { AnswerQuestions } from './AnswerQuestions'
 import { atWork, isHeard } from './boardWords'
-import { Funnel } from './Funnel'
+import { Funnel, type Opens } from './Funnel'
 import type { GamesClient } from './gamesClient'
 import { ItemRow } from './ItemRow'
 import { type Drafts, OpenStop } from './OpenStop'
@@ -59,6 +61,12 @@ type Shared = {
 
 type Props = Shared & { readonly line: ShownLine }
 
+/** From an item that was answered a person goes on among those that were answered so. */
+const amongOf = (item: Item): Answered => {
+  const answer = answerOf(item)
+  return answer === null ? 'not' : answer ? 'yes' : 'no'
+}
+
 const Items = ({
   game,
   line,
@@ -103,6 +111,14 @@ const Items = ({
             tries={tries}
             onClose={() => onOpen(null)}
           />
+        ) : askedAt(item)?.result.stop === stop ? (
+          <AnswerQuestions
+            {...shared}
+            game={game.id}
+            first={item}
+            among={amongOf(item)}
+            onClose={() => onOpen(null)}
+          />
         ) : (
           <OpenStop key={stop} {...shared} game={game.id} item={item} stop={stop} drafts={drafts} />
         )}
@@ -114,22 +130,22 @@ const Items = ({
 const columnsOf = ({ stops }: ShownLine): string =>
   stops.map(({ wide }) => `minmax(0, ${wide ? '1.6667fr' : '1fr'})`).join(' ')
 
-/** The counts of a line, and playing from there: what is ready may lie far behind the rows on the page. */
+/** The counts of a line, and what is played or answered from there: it may lie far behind the rows on the page. */
 const Counts = ({ game, line, now, client, tries, onChanged }: Omit<Props, 'onMore'>) => {
   const [first, setFirst] = useState<ReturnType<typeof atPlay>>(null)
+  const [asked, setAsked] = useState<{ readonly item: Item; readonly among: Answered }>()
+  const open = (opens: Opens) =>
+    void settle(
+      () => client.next({ game: game.id, line: line.id }, opens === 'plays' ? undefined : opens),
+      ({ item }) => {
+        if (opens === 'plays') setFirst(item && atPlay(item))
+        else if (item) setAsked({ item, among: opens })
+      },
+    )
   const { refusal, busy, settle } = useSettle(async () => {})
   return (
     <>
-      <Funnel
-        line={line}
-        isBusy={busy}
-        onPlay={() =>
-          void settle(
-            () => client.next({ game: game.id, line: line.id }),
-            ({ item }) => setFirst(item && atPlay(item)),
-          )
-        }
-      />
+      <Funnel line={line} isBusy={busy} onOpen={open} />
       {refusal === undefined ? null : (
         <p className="row-refusal" role="alert">
           {refusal}
@@ -146,6 +162,18 @@ const Counts = ({ game, line, now, client, tries, onChanged }: Omit<Props, 'onMo
           tries={tries}
           onChanged={onChanged}
           onClose={() => setFirst(null)}
+        />
+      ) : null}
+      {asked ? (
+        <AnswerQuestions
+          game={game.id}
+          line={line}
+          first={asked.item}
+          among={asked.among}
+          maySteer={game.may !== 'looks'}
+          client={client}
+          onChanged={onChanged}
+          onClose={() => setAsked(undefined)}
         />
       ) : null}
     </>

@@ -13,13 +13,14 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
   behind, not turns that are taken.
 - A **result** is what lies at a stop: the files, who made it (a session, a model, a program, a person), when, why, the other
   takes with the reason they fell, and the versions of the results that it was made from.
-- A person's **word** is a choice, a wish or a verdict:
+- A person's **word** is a choice, a wish, a verdict or an answer:
   - A **choice** is a take that lies there. It is the result, marked as theirs, and no machine writes over it until they
     take it back.
   - A **wish** is words: what should differ, or none of these. The words are kept as said. What the machine makes for them
     stays the machine's, which may better it.
   - A **verdict** is what a person made of something they played: good, so-so or bad, words, or both. Agents learn from it;
     the item need not change for it.
+  - An **answer** is a yes or a no to what the game asks there.
 
 ## What holds
 
@@ -46,6 +47,19 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 - A new verdict stands in the stead of the person's open one on that item.
 - Whoever may only look can play, and is asked for no verdict.
 
+## Questions
+
+- A game may **ask** something at one stop of an item: a question, and the two buttons that say yes and no to it. Whoever may
+  steer answers, and a new answer stands in the stead of the last, whoever gave it.
+- An answer stands the moment it is given. It is no errand: no keeper is handed it, it is never pending feedback, and the game
+  reads it in the [stock](#the-stock-and-the-bell). Taken back, the question waits again.
+- The questions of a line are gone through one after the other: what it is about, large, the question and its two answers.
+  An answer goes on by itself to the next one that waits, and is heard meanwhile; one that was refused comes back with the
+  reason. The left arrow says no and the right arrow yes, as the buttons lie.
+- Undo puts back what stood before the last answer, and shows that one again. Back and Next go through them without an answer.
+- Those that were answered yes, and those that were answered no, are gone through the same way, to change them.
+- Whoever may only look goes through them, and answers nothing.
+
 ## Finding a game
 
 - A house may tell the names of all its games. One that told a line of its own, has a cue sheet or a tool of an
@@ -59,6 +73,8 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
   game tells them; one it cannot count now it leaves out, and never guesses.
 - The part that can be played is told as such. Behind it the studio counts for whoever reads: what is ready to play, and
   what they judged as it stands now, with their ratings. One that was made anew is ready again.
+- A line that asks something counts what waits for an answer, what was answered yes and what was answered no, and each count
+  opens the newest of them.
 - "Play" beside what is ready opens the newest of them, however far behind the rows on the page it lies.
 
 ## Pending feedback
@@ -140,7 +156,7 @@ What a game's keeper holds itself to:
 - An item may carry a **parcel**: files and data for its game. The studio keeps it, hands it on and never reads it. An item
   without one is not ready for its game.
 - The **stock** of a line is every item that has a parcel, in one answer: its mark, which is another one as soon as the parcel
-  is, and how the owner in person last rated it as it stands. An item that goes, or is told without a parcel, leaves it.
+  is, how the owner in person last rated it as it stands, and what was answered there. An item that goes, or is told without a parcel, leaves it.
 - A game keeps its own copy of what it plays: it reads the whole stock every few minutes and mends each difference. State is
   compared and no event is replayed, so a copy cannot drift.
 - The stock is read from an index, however large items and parcels are, and `304` answers whoever has it as it stands.
@@ -159,6 +175,8 @@ What a game's keeper holds itself to:
 - **Tell**: its games with their lines, how many agents are at it, and what follows from a choice, from a wish and from a wish for
   all; then its
   items, each with a result at every stop. Pictures go first, by their bytes; what is not there is named.
+- Two programs may tell one game: a line that is **told by itself** stays as it is while the game is told again, stands in the
+  stead of one by its id that is told with the game, and goes with its items when it is taken off.
 - A game that keeps loose files reads them for this; no agent works otherwise. What it tells is kept whole or not at all.
 - **Take**: the oldest open word of the games it names. A keeper asks every ten seconds (default). The one who directs a line
   hears a wish, so that agents never have two masters.
@@ -176,15 +194,16 @@ All under `/api/v1/games`.
 | `PUT /tell/games`                                                        | a house's key                  | its games and lines                                                        |
 | `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key                  | which pictures are missing; one picture                                    |
 | `PUT /tell/:game/items`                                                  | a house's key                  | up to 50 items of a line, and which are gone                               |
+| `PUT` and `DELETE /tell/:game/lines/:line`                               | a house's key                  | a line by itself; taken off, its items go too                              |
 | `PUT /tell/bell`                                                         | a house's key                  | the address that hears of a stock that changed, or `null`                  |
-| `GET /stock/:game/:line`                                                 | a house's key                  | every item that has a parcel: its mark and the owner's word                |
+| `GET /stock/:game/:line`                                                 | a house's key                  | every item that has a parcel: its mark, the owner's word, the answer       |
 | `POST /stock/:game/:line/parcels`                                        | a house's key                  | up to 50 parcels                                                           |
 | `GET /stock/:game/files/:file`                                           | a house's key                  | a file of the game                                                         |
 | `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key                  | take, hold and end a word                                                  |
 | `GET /`                                                                  | who may look                   | every game that is open to them, two items a line (default)                |
 | `GET /:game?pages=`                                                      | who may look                   | one game, twelve items of a line for each page, 20 pages at most (default) |
 | `GET /:game/files/:file`                                                 | who may look                   | a picture                                                                  |
-| `GET /:game/lines/:line/next?after=`                                     | who may look                   | what there is to play after an item, or `null`                             |
+| `GET /:game/lines/:line/next?after=&answered=`                           | who may look                   | what there is to play after an item, or what was answered so               |
 | `GET /feedback`                                                          | who may look, or a house's key | what nobody has answered yet, house by house                               |
 | `GET /verdicts?game=`                                                    | an app with a tool of the game | how the owner last rated each item                                         |
 | `POST /:game/lines/:line/items/:item/words`, `DELETE /:game/words/:word` | who may steer                  | say a word, take it back                                                   |

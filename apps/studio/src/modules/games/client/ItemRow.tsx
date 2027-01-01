@@ -1,4 +1,5 @@
 import type { Item, Line } from '../../../shared/games/gamesApi'
+import { answerOf } from './answering'
 import { type Under, underStop } from './boardWords'
 import { StopPicture } from './StopPicture'
 
@@ -61,6 +62,9 @@ export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen, leadsTo 
                 <span className="gm-words">{result.words ?? (result.now ? '' : name)}</span>
               )}
               {result.play ? <span className="gm-play-sign">Play</span> : null}
+              {result.asks && answerOf(item) === null ? (
+                <span className="gm-play-sign">Answer</span>
+              ) : null}
             </span>
             <Caption under={under} stop={name} />
           </>
@@ -76,7 +80,7 @@ export const ItemRow = ({ item, line, open, isLive, now, urlOf, onOpen, leadsTo 
             key={id}
             type="button"
             {...looks}
-            {...(result.play
+            {...(result.play || result.asks
               ? { 'aria-haspopup': 'dialog' as const }
               : { 'aria-expanded': open === id })}
             onClick={() => onOpen(open === id ? null : id)}

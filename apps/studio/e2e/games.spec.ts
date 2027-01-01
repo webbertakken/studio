@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type TestInfo } from '@playwright
 // The games (docs/specs/011-games/games.md), the whole way: a house tells of an item, a person chooses another take on the
 // page, the game's keeper takes the word, and the page says by itself that it plays. Then what a member may see of it.
 import { createHash } from 'node:crypto'
+import { crc32, deflateSync } from 'node:zlib'
 import { probePage } from './probes'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
@@ -236,4 +237,131 @@ test('a game is found by a few of its letters', async ({ page }, info) => {
   await expect(page).toHaveURL(/\/games\/[^/]+$/u)
   await expect(page.getByRole('region', { name: house.name })).toBeVisible()
   await expect(page.getByRole('combobox')).toHaveCount(0)
+})
+
+/** A picture of `width` by `height` with a sky, a sea and a boat between them, so that a cut or a squeeze is seen. */
+const postcard = (width: number, height: number, hue: number): Buffer => {
+  const rows = Buffer.alloc((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const isBoat = Math.hypot(x - width / 2, y - height / 2) < Math.min(width, height) / 6
+      const isEdge = Math.min(x, y, width - 1 - x, height - 1 - y) < 6
+      const shade = y < height / 2 ? [150, 180, hue] : [20, 70, hue / 2]
+      rows.set(
+        isEdge ? [255, 255, 255] : isBoat ? [230, 90, 40] : shade,
+        y * (width * 3 + 1) + 1 + x * 3,
+      )
+    }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    length.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([length, body, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 2, 0, 0, 0], 8)
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  return Buffer.concat([
+    signature,
+    chunk('IHDR', head),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+test('what a game asks is answered one after the other, and found back', async ({ page }, info) => {
+  await signIn(page.request, OWNER_EMAIL)
+  const house = await toldHouse(page.request, info)
+  const isTouch = info.project.use.hasTouch === true
+  const { width } = page.viewportSize()!
+  const cards = [
+    { name: 'The ferry at the quay', bytes: postcard(900, 600, 220) },
+    {
+      name: 'The lighthouse, seen from the long stairs behind the old harbour master’s office',
+      bytes: postcard(500, 900, 200),
+    },
+    { name: 'Nets', bytes: postcard(1200, 400, 180) },
+  ]
+  const fileOfCard = ({ bytes }: (typeof cards)[number]) =>
+    `${createHash('sha256').update(bytes).digest('hex')}.png`
+  for (const one of cards)
+    await house.byKey('PUT', `/tell/harbour/files/${fileOfCard(one)}`, one.bytes)
+  await house.byKey('PUT', '/tell/harbour/lines/postcards', {
+    id: 'postcards',
+    name: 'Postcards',
+    stops: [{ id: 'card', name: 'The card' }],
+  })
+  await house.byKey('PUT', '/tell/harbour/items', {
+    line: 'postcards',
+    items: cards.map((one, at) => ({
+      id: `card-${at}`,
+      name: one.name,
+      at: new Date(Date.UTC(2030, 0, 2, 10, 9 - at)).toISOString(),
+      results: [
+        {
+          stop: 'card',
+          pictures: [{ file: fileOfCard(one), alt: 'A boat on the water' }],
+          asks:
+            at === 1
+              ? {
+                  words:
+                    'Should this one hang on the wall beside the door, where everybody who comes in sees it first?',
+                  yes: 'Hang it beside the door',
+                  no: 'Leave it in the drawer',
+                }
+              : { words: 'Hang this one up?', yes: 'Hang it', no: 'Leave it out' },
+        },
+      ],
+    })),
+  })
+  await page.goto('/games')
+  const game = page.getByRole('region', { name: house.name })
+  const counts = game.getByRole('list', { name: 'How many there are at each part' }).last()
+  const waits = counts.getByRole('listitem').filter({ hasText: 'To answer' })
+  await expect(waits).toContainText('3')
+  await counts.scrollIntoViewIfNeeded()
+  expect(await probePage(page, isTouch, width)).toEqual([])
+  await page.screenshot({ path: info.outputPath('line.png') })
+
+  await counts.getByRole('button', { name: 'Answer', exact: true }).click()
+  const seen = async (at: number) => {
+    const dialog = page.getByRole('dialog', { name: cards[at]!.name })
+    const picture = dialog.getByRole('img', { name: 'A boat on the water' })
+    await expect(picture).toBeVisible()
+    await expect
+      .poll(() => picture.evaluate((one: HTMLImageElement) => one.naturalWidth))
+      .toBeGreaterThan(0)
+    expect(await probePage(page, isTouch, width)).toEqual([])
+    await expect(dialog.getByRole('group').getByRole('button').last()).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath(`card-${at}.png`) })
+    return dialog
+  }
+  await (await seen(0)).getByRole('button', { name: 'Hang it' }).click()
+  await seen(1)
+  if (isTouch) await page.getByRole('button', { name: 'Leave it in the drawer' }).click()
+  else await page.keyboard.press('ArrowLeft')
+  await seen(2)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await seen(1)
+  await page.getByRole('button', { name: 'Leave it in the drawer' }).click()
+  await (await seen(2)).getByRole('button', { name: 'Hang it' }).click()
+  await expect(page.getByText('Nothing else waits.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+
+  await expect(waits).toContainText('0')
+  await counts.getByRole('button', { name: 'Look: Answered no' }).click()
+  const found = await seen(1)
+  await expect(found.getByRole('button', { name: 'Leave it in the drawer' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await found.getByRole('button', { name: 'Hang it beside the door' }).click()
+  await expect(page.getByText('There is no other one.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  const yes = counts.getByRole('listitem').filter({ hasText: 'Answered yes' })
+  await expect(yes).toContainText('3')
 })
