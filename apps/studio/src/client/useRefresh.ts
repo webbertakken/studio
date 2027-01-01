@@ -3,7 +3,7 @@
 import { type AnyRouter, useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
-/** How often a live page (Jobs, Machines, Home) reads again. */
+/** How often a live page (Jobs, Machines, Make) reads again. */
 export const REFRESH_INTERVAL_MS = 5000
 
 /** Runs `run`, one function for every render, on every beat. */

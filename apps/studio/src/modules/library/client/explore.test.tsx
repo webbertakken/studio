@@ -146,7 +146,7 @@ describe('Explore', () => {
   it('starts a picture of my own from another’s words, and offers no words where there are none', async () => {
     const view = await show(pageOf([fox]), { selected: 'picture.fox' })
     const like = screen.getByRole('link', { name: 'Make one like this' })
-    expect(like.getAttribute('href')).toBe('/make?like=picture.fox')
+    expect(like.getAttribute('href')).toBe('/?like=picture.fox')
     view.unmount()
     await show(pageOf([song]), { selected: 'song.s' })
     expect(screen.queryByRole('link', { name: 'Make one like this' })).toBeNull()

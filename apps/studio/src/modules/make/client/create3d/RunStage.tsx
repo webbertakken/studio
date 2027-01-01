@@ -88,22 +88,12 @@ export const RunStage = ({
   now,
   Viewer,
 }: {
-  run: PlaygroundMesh | undefined
+  run: PlaygroundMesh
   stages: ReadonlyArray<Stage>
   modelName: string
   now: Date
   Viewer: ComponentType<MeshViewerProps>
 }) => {
-  if (!run) {
-    return (
-      <div className="stage-art create-frame stage-empty">
-        <h2 className="type-title" id="create-title">
-          Turn a picture into a 3D model.
-        </h2>
-        <p className="quiet">One object on a plain ground works best.</p>
-      </div>
-    )
-  }
   if (run.status === 'failed') {
     return (
       <output className="stage-art create-frame stage-empty">

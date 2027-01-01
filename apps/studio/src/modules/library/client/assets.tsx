@@ -28,14 +28,16 @@ export const wordsOf = (item: LibraryItem): string => item.title?.trim() || KIND
 
 const LONGEST_TITLE = 60
 
-/** What an asset is called: the first clause of its words, since a prompt can run for a page. */
-export const titleOf = (item: LibraryItem): string => {
-  const words = wordsOf(item)
+/** The first clause of a prompt, which can run for a page. */
+export const clauseOf = (words: string): string => {
   const clause = words.split(/[,:;\n]|\.\s/, 1)[0]?.trim() || words
   return clause.length > LONGEST_TITLE
     ? `${clause.slice(0, LONGEST_TITLE).replace(/\s+\S*$/, '')}…`
     : clause
 }
+
+/** What an asset is called. */
+export const titleOf = (item: LibraryItem): string => clauseOf(wordsOf(item))
 
 /** Who made it (`me` reads You), else where it was made. */
 export const madeByOf = (item: LibraryItem, me?: string): string => {

@@ -13,6 +13,12 @@ import { CreateMode } from './CreateMode'
 import type { PictureParameters } from './pictureOptions'
 import type { MeshViewerProps } from './viewer/MeshViewer'
 
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}))
+
 const now = new Date('2026-12-21T12:00:00Z')
 const ok = <Value,>(value: Value) => ({ ok: true as const, value })
 
@@ -71,8 +77,11 @@ const setup = (
     models?: ReadonlyArray<PlaygroundMeshModel>
     images?: ReadonlyArray<PlaygroundImage>
     byModel?: PictureParameters['byModel']
+    chosenId?: string | undefined
+    runId?: string | undefined
   } = {},
 ) => {
+  const moves = { onPick: vi.fn(), onRun: vi.fn(), onNew: vi.fn() }
   const create3d = vi.fn(async () => ok({ mesh: pending({ id: 'm9' }) }))
   const onStarted = vi.fn(async () => {})
   const setDefault = vi.fn(async () => null)
@@ -83,7 +92,9 @@ const setup = (
       models={props.models ?? [PIXAL, CHAIN]}
       parameters={{ byModel: props.byModel ?? { [CHAIN.id]: CHAIN_PARAMETERS }, setDefault }}
       images={props.images ?? [image('a')]}
-      chosenId={undefined}
+      chosenId={'chosenId' in props ? props.chosenId : 'a'}
+      runId={'runId' in props ? props.runId : 'm1'}
+      {...moves}
       api={{ create3d }}
       onStarted={onStarted}
       now={now}
@@ -91,7 +102,7 @@ const setup = (
       Viewer={Viewer}
     />,
   )
-  return { create3d, onStarted, setDefault, picture }
+  return { create3d, onStarted, setDefault, picture, ...moves }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -117,14 +128,15 @@ describe('CreateMode', () => {
     expect(createPill().textContent).toBe('Create free · about 8 min')
   })
 
-  it("creates from the picture in focus with the model's own settings when nothing is set", async () => {
-    const { create3d, onStarted, picture } = setup()
+  it("creates from the chosen picture with the model's own settings when nothing is set", async () => {
+    const { create3d, onStarted, picture, onRun } = setup()
 
     await userEvent.click(createPill())
 
     expect(screen.getByText('From “Ninki Nanka”')).toBeDefined()
     expect(create3d).toHaveBeenCalledWith(picture, CHAIN.id, {})
     expect(onStarted).toHaveBeenCalled()
+    expect(onRun).toHaveBeenCalledWith('m9')
   })
 
   it("creates from a picture of the maker's own once one is picked", async () => {
@@ -335,19 +347,45 @@ describe('CreateMode', () => {
     })
   })
 
-  it('lists the runs as the versions strip and shows the one picked', async () => {
-    setup({ runs: [run('m2'), run('m1', { status: 'failed', modelPath: null, error: 'no mesh' })] })
+  it('lists the runs as the versions strip, and opens the one picked', async () => {
+    const { onRun } = setup({
+      runs: [run('m2'), run('m1', { status: 'failed', modelPath: null, error: 'no mesh' })],
+    })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Model 1, failed' }))
-
-    expect(screen.getByRole('button', { name: 'Model 2, landed' })).toBeDefined()
     expect(screen.getByText('no mesh')).toBeDefined()
+    await userEvent.click(screen.getByRole('button', { name: 'Model 2, landed' }))
+
+    expect(onRun).toHaveBeenCalledWith('m2')
   })
 
-  it('teaches the first step when there are no runs', () => {
-    setup()
+  it('opens no model by itself: a picture is chosen, and the models made before wait under it', async () => {
+    const { onPick, onRun } = setup({ runs: [run('m1')], runId: undefined, chosenId: undefined })
 
-    expect(screen.getByRole('heading', { name: 'Turn a picture into a 3D model.' })).toBeDefined()
+    expect(screen.queryByRole('application')).toBeNull()
+    expect(createPill()).toHaveProperty('disabled', true)
+    await userEvent.click(screen.getByRole('button', { name: /^Ninki Nanka/u }))
+    expect(onPick).toHaveBeenCalledWith('a')
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'Your 3D models' })).getByRole('button'),
+    )
+    expect(onRun).toHaveBeenCalledWith('m1')
+  })
+
+  it('makes an open model again from its own picture when no other is chosen', async () => {
+    const { create3d } = setup({ runs: [run('m1')], chosenId: undefined })
+
+    expect(screen.getByText('From the same picture')).toBeDefined()
+    await userEvent.click(createPill())
+
+    expect(create3d).toHaveBeenCalledWith(expect.anything(), CHAIN.id, {})
+  })
+
+  it('leaves an open model for a new one', async () => {
+    const { onNew } = setup({ runs: [run('m1')] })
+
+    await userEvent.click(screen.getByRole('button', { name: 'New model' }))
+
+    expect(onNew).toHaveBeenCalled()
   })
 })
 

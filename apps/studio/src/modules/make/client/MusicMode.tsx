@@ -2,13 +2,13 @@ import { Music2 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { nowPlaying, type NowPlayingStore } from '../../../design/audio/nowPlaying'
-import { Chip, Composer, type ComposerRefusal } from '../../../design/controls'
+import { Chip, Composer, type ComposerRefusal, SectionHeading } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
 import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { ACE_MUSIC_ATTRIBUTION } from '../../../shared/types/music'
 import { type AudioApi, type Song, songPathOf } from './audioApi'
-// Make's Music mode (information-architecture.md, Make: Music): songs run as rows, newest first, each with Play, its
-// plan and what can be made from it; the composer below describes the next song. With a music model on the studio's
+// Make's Music mode (information-architecture.md, Make: Music): the composer describes the next song; under it the
+// songs run as rows, newest first, each with Play, its plan and what can be made from it. With a music model on the studio's
 // machines every option of the model is one disclosure away, each with its default; without one, Suno takes words.
 import type { DefaultHolder } from './parameterControls'
 import { SongComposer } from './songComposer'
@@ -196,41 +196,6 @@ export const MusicMode = ({
   }
   return (
     <div className="make">
-      <section className="stage" aria-labelledby="music-title">
-        <h2 className="visually-hidden" id="music-title">
-          Songs
-        </h2>
-        {rowRefusal ? <output className="composer-refusal">{rowRefusal}</output> : null}
-        {songs.length === 0 ? (
-          <div className="stage-art stage-empty">
-            <p className="type-title">Make your first song.</p>
-            <p className="quiet">
-              {model
-                ? 'Describe its style, voice and instruments below, add lyrics for a sung song, or start from an example.'
-                : 'Describe its mood, its instruments and where it plays.'}
-            </p>
-          </div>
-        ) : (
-          <ol className="takes" aria-label="Songs">
-            {songs.map((song) => (
-              <SongRow
-                key={song.id}
-                song={song}
-                now={now}
-                onAgain={(picked) => void again(picked)}
-                onReuse={(picked) => fill(SongDraft.fromSong(picked))}
-                onCover={(picked) => {
-                  const cover = SongDraft.coverOf(picked)
-                  if (cover) fill(cover)
-                }}
-                onDraw={(picked) => void drawPicture(picked)}
-                playing={playingNow.current?.id === song.id ? playingNow.playing : null}
-                onPlay={play}
-              />
-            ))}
-          </ol>
-        )}
-      </section>
       <div className="make-composer">
         {model ? (
           <>
@@ -263,6 +228,36 @@ export const MusicMode = ({
           <SunoComposer api={api} onStarted={onStarted} />
         )}
       </div>
+      <section className="stage" aria-labelledby="music-title">
+        <SectionHeading id="music-title">Your songs</SectionHeading>
+        {rowRefusal ? <output className="composer-refusal">{rowRefusal}</output> : null}
+        {songs.length === 0 ? (
+          <p className="empty-line">
+            {model
+              ? 'Nothing yet. Describe its style, voice and instruments above, add lyrics for a sung song, or start from an example.'
+              : 'Nothing yet. Describe its mood, its instruments and where it plays.'}
+          </p>
+        ) : (
+          <ol className="takes" aria-label="Songs">
+            {songs.map((song) => (
+              <SongRow
+                key={song.id}
+                song={song}
+                now={now}
+                onAgain={(picked) => void again(picked)}
+                onReuse={(picked) => fill(SongDraft.fromSong(picked))}
+                onCover={(picked) => {
+                  const cover = SongDraft.coverOf(picked)
+                  if (cover) fill(cover)
+                }}
+                onDraw={(picked) => void drawPicture(picked)}
+                playing={playingNow.current?.id === song.id ? playingNow.playing : null}
+                onPlay={play}
+              />
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   )
 }

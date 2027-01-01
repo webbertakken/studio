@@ -1,5 +1,5 @@
 // Rules: information-architecture.md (Make: modes, Edit, SVG, Sound, Music).
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
@@ -146,14 +146,70 @@ describe('Edit shapes', () => {
 
 describe('EditMode', () => {
   const props = {
-    chosenId: undefined,
+    chosenId: 'a',
     defaults: { generate: 'z-image-turbo', change: 'qwen-image-edit-2511', remove: null },
     onPick: vi.fn(),
+    onNew: vi.fn(),
     now,
   }
 
-  it('says there is nothing to edit without a landed picture', () => {
-    render(<EditMode {...props} images={[]} api={api()} onStarted={vi.fn()} renderMask={vi.fn()} />)
+  it('asks which picture to edit while none is chosen, each work once by its newest picture', async () => {
+    const onPick = vi.fn()
+    render(
+      <EditMode
+        {...props}
+        chosenId={undefined}
+        images={[
+          image('a', { prompt: 'A harbour, at dusk' }),
+          image('b', { parentId: 'a', createdAt: '2026-12-12T11:00:00Z' }),
+          image('broken', { status: 'failed', picturePath: null }),
+        ]}
+        api={api()}
+        onPick={onPick}
+        onStarted={vi.fn()}
+      />,
+    )
+    const choice = within(screen.getByRole('region', { name: 'Your pictures' }))
+    expect(choice.getAllByRole('button')).toHaveLength(1)
+    await userEvent.click(choice.getByRole('button', { name: /A harbour 2 versions/ }))
+    expect(onPick).toHaveBeenCalledWith('b')
+  })
+
+  it("edits a picture of the maker's own, and says why one is refused", async () => {
+    const upload = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 413,
+        error: { error: 'The picture is too large', code: 'refused' },
+      })
+      .mockResolvedValueOnce(ok({ image: image('own') }))
+    const onStarted = vi.fn(async () => {})
+    render(
+      <EditMode
+        {...props}
+        chosenId={undefined}
+        images={[]}
+        api={api({ upload })}
+        onStarted={onStarted}
+      />,
+    )
+    const own = new File(['png'], 'own.png', { type: 'image/png' })
+    await userEvent.upload(screen.getByLabelText('Edit a picture of your own'), own)
+    expect(screen.getByText('The picture is too large')).toBeTruthy()
+    await userEvent.upload(screen.getByLabelText('Edit a picture of your own'), own)
+    expect(onStarted).toHaveBeenCalledWith(expect.objectContaining({ id: 'own' }))
+  })
+
+  it('says there is nothing to edit in a picture that has not landed', () => {
+    render(
+      <EditMode
+        {...props}
+        images={[image('a', { status: 'pending', picturePath: null })]}
+        api={api()}
+        onStarted={vi.fn()}
+      />,
+    )
     expect(screen.getByRole('heading', { name: 'Nothing to edit yet.' })).toBeTruthy()
   })
 
@@ -296,16 +352,47 @@ describe('SvgMode', () => {
     ...overrides,
   })
 
-  it('turns the picture in focus into a drawing (IA, Make: SVG)', async () => {
+  const moves = { onPick: vi.fn(), onRun: vi.fn(), onNew: vi.fn() }
+
+  it('chooses the picture to draw, with the drawings made before under it', async () => {
+    const onPick = vi.fn()
+    const onRun = vi.fn()
+    render(
+      <SvgMode
+        {...moves}
+        drawings={[drawing('s1')]}
+        images={[image('a', { prompt: 'A harbour' })]}
+        chosenId={undefined}
+        runId={undefined}
+        api={{ draw: vi.fn() }}
+        onPick={onPick}
+        onRun={onRun}
+        onStarted={vi.fn()}
+        now={now}
+      />,
+    )
+    expect(screen.queryByRole('img', { name: 'The drawing' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Draw it/ })).toHaveProperty('disabled', true)
+    await userEvent.click(screen.getByRole('button', { name: /A harbour/ }))
+    expect(onPick).toHaveBeenCalledWith('a')
+    await userEvent.click(screen.getByRole('button', { name: 'Drawing 1, landed' }))
+    expect(onRun).toHaveBeenCalledWith('s1')
+  })
+
+  it('turns the chosen picture into a drawing and opens it (IA, Make: SVG)', async () => {
+    const onRun = vi.fn()
     const picture = new Blob(['png'])
     const draw = vi.fn(async () => ok({ svg: drawing('s2', { status: 'pending' }) }))
     const onStarted = vi.fn(async () => {})
     render(
       <SvgMode
+        {...moves}
         drawings={[drawing('s1')]}
         images={[image('a', { prompt: 'A harbour' })]}
-        chosenId={undefined}
+        chosenId="a"
+        runId="s1"
         api={{ draw }}
+        onRun={onRun}
         onStarted={onStarted}
         now={now}
         load={async () => picture}
@@ -317,6 +404,7 @@ describe('SvgMode', () => {
     await userEvent.click(screen.getByRole('button', { name: /Draw “A harbour”/ }))
     expect(draw).toHaveBeenCalledWith(picture)
     expect(onStarted).toHaveBeenCalled()
+    expect(onRun).toHaveBeenCalledWith('s2')
   })
 
   it('says a refusal under the pill', async () => {
@@ -327,9 +415,11 @@ describe('SvgMode', () => {
     }))
     render(
       <SvgMode
+        {...moves}
         drawings={[]}
         images={[image('a')]}
-        chosenId={undefined}
+        chosenId="a"
+        runId={undefined}
         api={{ draw }}
         onStarted={vi.fn()}
         now={now}

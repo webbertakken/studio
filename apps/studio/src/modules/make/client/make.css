@@ -1,64 +1,127 @@
-/* Home, Make and Library (information-architecture.md; DESIGN.md, The work in focus): the work at
-   3:2 on Home, on a radial-lit stage on Make; versions as 56 px thumbnails; tiles show only the
+/* Make and Library (information-architecture.md; DESIGN.md, The work in focus): an empty composer under a question, with
+   the maker's works as cards; an open work on a radial-lit stage, its versions as 56 px thumbnails; tiles show only the
    picture, their words on hover, focus or touch. */
 
-.home {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
-  gap: var(--space-section) var(--space-column);
-  align-items: start;
-}
-
-.home-work,
-.home-work-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  min-width: 0;
-}
-
-.home-work {
-  gap: var(--space-lg);
-}
-
-.home-picture {
-  display: block;
-  overflow: hidden;
-  border-radius: var(--rounded-stage);
-  box-shadow:
-    0 1px 0 oklch(1 0 0 / 0.08) inset,
-    0 40px 80px -30px oklch(0 0 0 / 0.7),
-    0 0 0 1px oklch(1 0 0 / 0.06);
-}
-
-.home-picture img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-}
-
-.home-title {
+.maker-question {
+  margin-bottom: var(--space-md);
   font-size: 3rem;
   font-stretch: 116%;
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.02;
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 
-.home-below,
-.home-recent {
-  grid-column: 1 / -1;
+/* With nothing open the page reads from the left: the question, the modes, the composer, then what was made. */
+.maker:not([data-open]) .make,
+.start {
+  gap: var(--space-section);
 }
 
-.home-below {
+.maker:not([data-open]) .make-composer {
+  margin-inline: 0;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  min-height: 60vh;
+  margin-top: var(--space-section);
+}
+
+.start-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-column);
-  padding-top: var(--space-xl);
+  gap: var(--space-section) var(--space-column);
+  align-items: start;
+}
+
+.start-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.start-now {
+  padding-top: var(--space-md);
   border-top: 1px solid var(--room-hairline);
+}
+
+.work-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-lg) var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-cards-large {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.work-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-art);
+  background: none;
+  color: var(--room-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.work-card-face {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  margin-bottom: var(--space-xs);
+  border-radius: var(--rounded-art);
+  outline: 1px solid oklch(1 0 0 / 0.06);
+  outline-offset: -1px;
+}
+
+.work-card-face > img,
+.work-card-face > .tile-glyph {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: var(--room-surface);
+}
+
+.work-card-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-card:focus-visible {
+  outline: 2px solid var(--work-light);
+  outline-offset: 4px;
+}
+
+.work-card[aria-pressed='true'] .work-card-face {
+  outline: 2px solid var(--work-light);
+  outline-offset: 2px;
+}
+
+.picture-choice-hint {
+  margin: 0 0 var(--space-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .work-card:hover .work-card-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .versions {
@@ -245,21 +308,26 @@
 }
 
 @media (max-width: 1180px) {
-  .home {
+  .start-pair {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 760px) {
-  .home {
-    gap: 40px;
-  }
-  .home-title {
+  .maker-question {
     font-size: 2.125rem;
   }
-  .home-below {
-    grid-template-columns: minmax(0, 1fr);
+  .maker:not([data-open]) .make,
+  .start {
     gap: 40px;
+  }
+  .start {
+    margin-top: 40px;
+  }
+  .work-cards,
+  .work-cards-large {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md) var(--space-sm);
   }
   .make-body {
     flex-direction: column;

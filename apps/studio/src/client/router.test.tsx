@@ -1,7 +1,7 @@
 // The studio's own routes against a studio that comes and goes
 // (information-architecture.md, When the studio cannot be reached).
 import { RouterProvider } from '@tanstack/react-router'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppView } from '../shared/apps'
@@ -202,6 +202,78 @@ describe('a page of the studio', () => {
     await beat()
 
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeDefined()
+  })
+})
+
+describe('Make, the first page', () => {
+  const PICTURE = {
+    id: 'fox',
+    parentId: null,
+    origin: 'generate',
+    prompt: 'A fox',
+    role: 'generate',
+    modelId: 'z-image-turbo',
+    route: 'local',
+    status: 'done',
+    error: null,
+    asset: null,
+    picturePath: '/fox.png',
+    width: 100,
+    height: 80,
+    estimateMicroUsd: 0,
+    shape: null,
+    createdAt: '2026-12-12T09:00:00Z',
+  }
+  const makeStudio = () => {
+    const there = studio()
+    there.answer('/playground/images', json({ images: [PICTURE] }))
+    there.answer('/playground/modes', json({ ready: ['image', 'edit'], needsSetup: [] }))
+    there.answer(
+      '/generation/model-roles',
+      json({
+        defaults: { generate: 'z-image-turbo', change: null, remove: null },
+        overrides: [],
+        records: { generate: null, change: null, remove: null },
+        judges: { judge_sound: null, judge_music: null },
+      }),
+    )
+    return there
+  }
+  const question = () => screen.findByRole('heading', { name: 'What shall we make?' })
+
+  it('opens with nothing selected, and the works of before one press away', async () => {
+    makeStudio()
+    const router = await openAt('/')
+
+    await question()
+    expect(screen.getByRole('button', { name: /^Make a picture/u })).toBeDefined()
+    const works = await screen.findByRole('region', { name: 'Pick up again' })
+    await userEvent.click(within(works).getByRole('link', { name: /A fox/u }))
+
+    expect(await screen.findByRole('heading', { name: 'A fox' })).toBeDefined()
+    expect(router.state.location.search).toEqual({ v: 'fox' })
+    expect(screen.queryByRole('heading', { name: 'What shall we make?' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Studio' }))
+    await question()
+    expect(router.state.location.search).toEqual({})
+  })
+
+  it('keeps the links to Make from before: the mode and the picture they name open', async () => {
+    makeStudio()
+    const router = await openAt('/make?v=fox&mode=edit')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(router.state.location.search).toEqual({ v: 'fox', mode: 'edit' })
+    expect(await screen.findByRole('heading', { name: 'A fox' })).toBeDefined()
+  })
+
+  it('reads what the start page shows only while nothing is open', async () => {
+    const there = makeStudio()
+    await openAt('/?v=fox')
+
+    await screen.findByRole('heading', { name: 'A fox' })
+    expect(there.asked).not.toContain('/library/bursts')
   })
 })
 

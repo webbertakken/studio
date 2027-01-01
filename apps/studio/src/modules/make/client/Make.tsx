@@ -1,6 +1,7 @@
 // Make (information-architecture.md, Make): the version in focus on a lit stage, the versions
 // beside it, the work's title and facts under it with Download, and the composer floating beneath.
-// The room takes its light from the version in focus.
+// With nothing in focus the composer stands alone and starts a new picture. The room takes its light
+// from the version in focus, else from the newest picture.
 import { Download } from 'lucide-react'
 import { ago } from '../../../client/time'
 import { StateWord } from '../../../design/controls'
@@ -10,7 +11,7 @@ import type { PlaygroundImage } from '../../../shared/types/playground'
 import { SendToReview } from '../../review/client/SendToReview'
 import type { PictureParameters } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
-import { titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
+import { faceOf, titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
 import { priceWords, Versions, WorkComposer } from './Work'
 
 type MakeProps = {
@@ -24,18 +25,12 @@ type MakeProps = {
   readonly startWith?: string | undefined
   readonly onPick: (imageId: string) => void
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
+  /** Leaves the work in focus, so that the composer starts a new picture. */
+  readonly onNew: () => void
   readonly now: Date
 }
 
-const StageArt = ({ image }: { image: PlaygroundImage | undefined }) => {
-  if (!image) {
-    return (
-      <div className="stage-art stage-empty">
-        <p className="type-title">Make your first picture.</p>
-        <p className="quiet">Describe it below, or start from a picture of your own.</p>
-      </div>
-    )
-  }
+const StageArt = ({ image }: { image: PlaygroundImage }) => {
   if (image.status === 'failed') {
     return (
       <output className="stage-art stage-empty">
@@ -73,11 +68,14 @@ export const Make = ({
   startWith,
   onPick,
   onStarted,
+  onNew,
   now,
 }: MakeProps) => {
-  const work = workInFocus(worksOf(images), chosenId)
+  const works = worksOf(images)
+  const work = workInFocus(works, chosenId)
   const focus = work ? versionInFocus(work, chosenId) : undefined
-  useRoom(focus?.status === 'done' ? focus.picturePath : null)
+  const lit = focus ?? works.map(faceOf).find((face) => face !== undefined)
+  useRoom(lit?.status === 'done' ? lit.picturePath : null)
   const facts =
     work && focus
       ? [
@@ -94,13 +92,13 @@ export const Make = ({
       : []
   return (
     <div className="make">
-      <div className="make-body">
-        {work && work.versions.length > 1 ? (
-          <Versions work={work} current={focus?.id} onPick={onPick} />
-        ) : null}
-        <section className="stage" aria-labelledby="make-title">
-          <StageArt image={focus} />
-          {work && focus ? (
+      {work && focus ? (
+        <div className="make-body">
+          {work.versions.length > 1 ? (
+            <Versions work={work} current={focus.id} onPick={onPick} />
+          ) : null}
+          <section className="stage" aria-labelledby="make-title">
+            <StageArt image={focus} />
             <div className="stage-bar">
               <div className="stage-title">
                 <h2 className="type-title" id="make-title">
@@ -125,13 +123,9 @@ export const Make = ({
                 </span>
               ) : null}
             </div>
-          ) : (
-            <h2 className="visually-hidden" id="make-title">
-              New picture
-            </h2>
-          )}
-        </section>
-      </div>
+          </section>
+        </div>
+      ) : null}
       <div className="make-composer">
         <WorkComposer
           work={work}
@@ -141,6 +135,7 @@ export const Make = ({
           {...(parameters ? { parameters } : {})}
           startWith={startWith}
           onStarted={onStarted}
+          onNew={onNew}
           now={now}
         />
       </div>
