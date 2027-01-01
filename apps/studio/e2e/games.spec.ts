@@ -54,7 +54,14 @@ const toldHouse = async (request: APIRequestContext, info: TestInfo) => {
     { id: 'passed', name: 'Passed all checks', count: 1, plays: true },
     { id: 'game', name: 'In the game', count: 0 },
   ]
-  const line = { id: 'views', stops, funnel, choice: follows, wish: { says: 'A lane hears it.' } }
+  const line = {
+    id: 'views',
+    stops,
+    funnel,
+    choice: follows,
+    wish: { says: 'A lane hears it.' },
+    wishForAll: { says: 'The older ones are held against it too.' },
+  }
   const game = { id: 'harbour', name, lines: [line], agents: 2 }
   await byKey('PUT', '/tell/games', { games: [game] })
   for (const picture of ['lit', 'out'] as const)
@@ -143,6 +150,14 @@ test('a word goes in at a stop, and the rest follows by itself', async ({ page }
     'aria-pressed',
     'true',
   )
+
+  await game.getByRole('textbox', { name: 'Say what should differ' }).fill('Never a red lamp')
+  await expect(game.getByText('A lane hears it.')).toBeVisible()
+  await game.getByRole('button', { name: 'For all, old and new' }).click()
+  await expect(game.getByText('The older ones are held against it too.')).toBeVisible()
+  expect(await probePage(page, info.project.use.hasTouch === true, width)).toEqual([])
+  await game.getByRole('button', { name: 'Say it' }).click()
+  await expect(became.getByText(/For all, old and new. Heard/)).toBeVisible()
 
   await page.goto('/games/access')
   await expect(page.getByRole('heading', { name: house.name })).toBeVisible()

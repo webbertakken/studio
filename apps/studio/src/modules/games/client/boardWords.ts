@@ -1,4 +1,4 @@
-import type { GameCard, Item, Rating, Result, Word } from '../../../shared/games/gamesApi'
+import type { GameCard, Item, Rating, Reach, Result, Word } from '../../../shared/games/gamesApi'
 import { isOfNow } from './playing'
 
 /** What the page of the games says in words (docs/specs/011-games/games.md). */
@@ -76,6 +76,12 @@ export const aboutTime = (seconds: number | undefined): string => {
     : `It takes about ${Math.round(hours / 24)} days.`
 }
 
+/** How far a wish reaches, as the press beside it says it. */
+export const REACH_WORDS = {
+  item: 'For this one',
+  line: 'For all, old and new',
+} as const satisfies Record<Reach, string>
+
 export const RATING_WORDS = {
   good: 'Good',
   'so-so': 'So-so',
@@ -103,6 +109,10 @@ export const became = (word: Word, now: Date): string => {
     return [`${word.heldBy ?? 'Somebody'} has it`, word.says].filter(Boolean).join('. ')
   return `Heard ${since(word.at, now).slice(6)}. Waits for the game to take it.`
 }
+
+/** What became of a word, behind how far it reaches where that is further than its item. */
+export const reachedAndBecame = (word: Word, now: Date): string =>
+  `${word.reach === 'line' ? `${REACH_WORDS.line}. ` : ''}${became(word, now)}`
 
 export const mayTakeBack = isOpen
 

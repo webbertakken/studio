@@ -3,7 +3,7 @@ import { useNow } from '../../../client/time'
 import { useSettle } from '../../../client/useSettle'
 import { Pill } from '../../../design/controls'
 import type { Feedback } from '../../../shared/games/gamesApi'
-import { became, wordsOf } from './boardWords'
+import { reachedAndBecame, wordsOf } from './boardWords'
 import type { GamesClient } from './gamesClient'
 
 /** What people said and no agent has answered yet (docs/specs/011-games/games.md, Pending feedback), house by house. */
@@ -43,10 +43,7 @@ const Row = ({ word, now, client, onChanged }: RowProps) => {
         <p>
           <span className="gm-yours">{word.mine ? 'You' : word.by}</span> {wordsOf(word)}
         </p>
-        <p className="quiet type-label">
-          {word.reach === 'line' ? 'For all from now on. ' : ''}
-          {became(word, now)}
-        </p>
+        <p className="quiet type-label">{reachedAndBecame(word, now)}</p>
         {word.mine ? (
           <Pill
             variant="quiet"

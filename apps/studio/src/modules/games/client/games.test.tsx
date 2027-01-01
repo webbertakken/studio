@@ -87,6 +87,7 @@ const views = (change: Partial<ShownLine> = {}): ShownLine => ({
   ],
   choice: { says: 'The page follows by itself.', seconds: 30 },
   wish: { says: 'A lane hears it.' },
+  wishForAll: { says: 'The older ones are looked at too.', seconds: 7200 },
   items: [ferry()],
   more: false,
   plays: null,
@@ -324,7 +325,7 @@ describe('a stop that is open', () => {
     expect(screen.queryByRole('button', { name: 'Use this one' })).toBeNull()
   })
 
-  it('takes a wish for this one, or for all from now on', async () => {
+  it('takes a wish for this one, or for all, and says before the press what follows from each', async () => {
     const { client } = page([game()], { opened: CHANGES })
     await press('The rope')
     const field = screen.getByRole('textbox', { name: 'Say what should differ' })
@@ -338,8 +339,12 @@ describe('a stop that is open', () => {
     })
     expect(field).toHaveProperty('value', '')
     await userEvent.type(field, 'Never red')
+    expect(screen.getByText('A lane hears it.')).toBeTruthy()
     expect(screen.getByText('Nobody has timed it yet.')).toBeTruthy()
-    await press('For all from now on')
+    await press('For all, old and new')
+    expect(screen.getByText('The older ones are looked at too.')).toBeTruthy()
+    expect(screen.getByText('It takes about 2 hours.')).toBeTruthy()
+    expect(screen.queryByText('A lane hears it.')).toBeNull()
     await press('Say it')
     expect(client.say.mock.lastCall?.[1]).toMatchObject({ words: 'Never red', reach: 'line' })
   })
@@ -398,7 +403,7 @@ describe('a stop that is open', () => {
     const { client } = page([game({ lines })], { opened: CHANGES })
     const list = within(screen.getByRole('list', { name: 'What was said' }))
     expect(list.getByText('Said by an agent. On the page')).toBeTruthy()
-    expect(list.getByText(/For all from now on. Heard 11:50/)).toBeTruthy()
+    expect(list.getByText(/For all, old and new. Heard 11:50/)).toBeTruthy()
     await userEvent.click(list.getByRole('button', { name: 'Take it back' }))
     expect(client.takeBack).toHaveBeenCalledExactlyOnceWith('g1', 'w2')
   })

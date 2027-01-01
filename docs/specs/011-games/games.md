@@ -84,7 +84,8 @@ What a game's keeper holds itself to:
 
 - What does not hang on the word stays as it is, byte for byte.
 - What plays goes on playing until the new one has passed every stop. An item that is thrown out leaves at once.
-- An item is held against what stood: only what the word makes worse can stop it, never a rule that came later.
+- An item that a word about it makes anew is held against what stood: only what the word makes worse can stop it, never a
+  rule that came later.
 - A rule of count or taste yields to a choice, and the item says which. What only a person in person may allow stays so.
 - A verdict on something that was changed meanwhile counts for nothing.
 
@@ -97,10 +98,18 @@ What a game's keeper holds itself to:
 
 ## How far a word reaches
 
-- A word holds for its item. The wider form is offered beside it, in the person's own words: every item of its line from now
-  on.
-- A wide word looks forward: the game's own rules take it up, and what stands already is left as it is.
-- The narrow word wins from the wide one.
+- A word holds for its item. The wider form is offered beside it, in the person's own words: every item of its line, what is
+  made already and what is still to come.
+- A wide word looks forward: the game's own rules take it up.
+- It looks back as well: the game holds every item that stands against it, and makes those anew that break it. Asked for by
+  Webber (2027-01-01).
+  - What breaks it goes on standing until the new one has passed every stop, and is then held against the word again.
+  - Each item that is made anew for it says so at its stop.
+  - How far it is stands at the word: how many were looked at, how many break it, how many were made anew.
+  - It ends when none that stands breaks it. One that only a count over many could break, breaks nothing by itself.
+  - Taken back, it stops: what was made anew for it stays, and the rest is left as it is.
+- The line tells what follows from a wide word by itself, and the page says so before the press.
+- The narrow word wins from the wide one: a choice stands, whatever rule came after it.
 
 ## Who may see and steer
 
@@ -130,7 +139,8 @@ What a game's keeper holds itself to:
 
 - A **house** has one key and holds games: one house has many, another just one. The owner adds it, and sees the key once.
 - The game's own repository has the command that tells and the keeper that takes. No frame, no manifest, no code of a game here.
-- **Tell**: its games with their lines, how many agents are at it, and what follows from a choice and from a wish; then its
+- **Tell**: its games with their lines, how many agents are at it, and what follows from a choice, from a wish and from a wish for
+  all; then its
   items, each with a result at every stop. Pictures go first, by their bytes; what is not there is named.
 - A game that keeps loose files reads them for this; no agent works otherwise. What it tells is kept whole or not at all.
 - **Take**: the oldest open word of the games it names. A keeper asks every ten seconds (default). The one who directs a line
