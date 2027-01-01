@@ -28,7 +28,7 @@ import { FinishedSound } from './finishedSound'
 import { GameFiles } from './gameFiles'
 import { auditionDatabase, Games } from './games'
 import { Songs } from './music'
-import { opened } from './openedGame'
+import { opened, openedSheet } from './openedGame'
 import { Push } from './push'
 import { CHARACTERS_MOST, Recordings } from './recordings'
 import { sayLine } from './sayLine'
@@ -159,7 +159,7 @@ const personRoutes = new Hono<CallerContext>()
     return context.json(await Games.add(db, caller, name, new Date()), 201)
   })
   .get('/games/:game', async (context) => {
-    const { db, row, may } = await opened(context, 'listens')
+    const { db, row, may } = await openedSheet(context, 'listens')
     context.header('Cache-Control', 'private, no-store')
     return context.json(await Games.read(db, row, may))
   })
@@ -199,7 +199,7 @@ const personRoutes = new Hono<CallerContext>()
     return context.json({ revision: await Songs.choose(db, at, asked, new Date()) })
   })
   .post('/games/:game/sounds/:moment/ideas', async (context) => {
-    const { db, caller, row, may } = await opened(context, 'chooses')
+    const { db, caller, row, may } = await openedSheet(context, 'chooses')
     const asked = await parseBody(context.req.raw, askedIdeas)
     const moment = context.req.param('moment')
     const game = await Games.read(db, row, may)
@@ -225,7 +225,7 @@ const personRoutes = new Hono<CallerContext>()
     return context.json({ revision: kept })
   })
   .put('/games/:game/scripts/:moment', async (context) => {
-    const { db, caller, row } = await opened(context, 'chooses')
+    const { db, caller, row } = await openedSheet(context, 'chooses')
     const { choice, revision } = await parseBody(context.req.raw, written)
     const momentId = context.req.param('moment')
     const moment = Games.sheetOf(row)?.moments.find((one) => one.id === momentId)
@@ -249,7 +249,7 @@ const personRoutes = new Hono<CallerContext>()
     return context.json({ standing, left, most: CHARACTERS_MOST } satisfies StudioVoice)
   })
   .post('/games/:game/scripts/:moment/lines/:line/say', async (context) => {
-    const { db, caller, row } = await opened(context, 'chooses')
+    const { db, caller, row } = await openedSheet(context, 'chooses')
     const asked = await parseBody(context.req.raw, askedVoice)
     const { moment, line } = context.req.param()
     const place = { db, gameId: row.id, sheet: Games.sheetOf(row), moment, line }

@@ -1,5 +1,6 @@
 // Audition's games (docs/specs/010-audition/audition.md): who may open one, what stands in it, and what was chosen.
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm'
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import { type Database, database } from '../../../server/db/database'
@@ -34,6 +35,14 @@ import { storedChoiceOf, takesChoice } from './storedChoice'
 
 export type GameRow = typeof auditionGame.$inferSelect
 
+/** Who asks to open which game, and what they have to be allowed there. */
+export type Opening = {
+  readonly db: Database
+  readonly caller: Caller
+  readonly id: string
+  readonly need: Standing
+}
+
 export const auditionDatabase = (binding: D1Database): Database => database(binding)
 
 /** The one answer to no access, no such game and a wrong id: which of them it is, it does not say. */
@@ -52,9 +61,18 @@ const standingOf = (userId: string) => {
   WHEN ${auditionAccess.may} IS NOT NULL OR ${isGivenSheet(userId, sheet, 'looks')} THEN 'listens' END`
 }
 
-const gamesFor = (db: Database, userId: string) =>
+/** What a game is known by. Its sheet and the files of that are large, so they are read where they are used alone. */
+const NAMED = { id: auditionGame.id, name: auditionGame.name, pushedAt: auditionGame.pushedAt }
+
+type NamedGame = Pick<GameRow, keyof typeof NAMED>
+
+const gamesFor = <Columns extends Record<string, SQLiteColumn>>(
+  db: Database,
+  userId: string,
+  columns: Columns,
+) =>
   db
-    .select({ row: auditionGame, may: standingOf(userId) })
+    .select({ row: columns, may: standingOf(userId) })
     .from(auditionGame)
     .innerJoin(user, eq(user.id, userId))
     .leftJoin(
@@ -62,7 +80,7 @@ const gamesFor = (db: Database, userId: string) =>
       and(eq(auditionAccess.gameId, auditionGame.id), eq(auditionAccess.userId, userId)),
     )
 
-const lineOf = ({ id, name, pushedAt }: GameRow, may: Standing): GameLine => ({
+const lineOf = ({ id, name, pushedAt }: NamedGame, may: Standing): GameLine => ({
   id,
   name,
   may,
@@ -72,7 +90,7 @@ const lineOf = ({ id, name, pushedAt }: GameRow, may: Standing): GameLine => ({
 /** The games `caller` may open, by name; a connected app opens none. */
 const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> => {
   if (caller.kind === 'app') return []
-  const rows = await gamesFor(db, caller.userId).orderBy(asc(auditionGame.name))
+  const rows = await gamesFor(db, caller.userId, NAMED).orderBy(asc(auditionGame.name))
   return rows.flatMap(({ row, may }) => (may === null ? [] : [lineOf(row, may)]))
 }
 
@@ -80,16 +98,10 @@ const list = async (db: Database, caller: Caller): Promise<readonly GameLine[]> 
 const openable = async (db: Database, caller: Caller) => {
   if (caller.kind === 'app') return []
   const { id, name, sheetId, houseId } = auditionGame
-  const rows = await db
-    .select({ id, name, sheetId, houseId, may: standingOf(caller.userId) })
-    .from(auditionGame)
-    .innerJoin(user, eq(user.id, caller.userId))
-    .leftJoin(
-      auditionAccess,
-      and(eq(auditionAccess.gameId, auditionGame.id), eq(auditionAccess.userId, caller.userId)),
-    )
-    .orderBy(asc(auditionGame.name))
-  return rows.flatMap(({ may, ...row }) => (may === null ? [] : [{ ...row, may }]))
+  const rows = await gamesFor(db, caller.userId, { id, name, sheetId, houseId }).orderBy(
+    asc(auditionGame.name),
+  )
+  return rows.flatMap(({ row, may }) => (may === null ? [] : [{ ...row, may }]))
 }
 
 /** A game whose standing was checked already. */
@@ -113,17 +125,15 @@ const pulled = async (db: Database, id: string, now: Date): Promise<void> => {
   telemetry.trace('audition', 'a game took what is settled', { game: id })
 }
 
-/** The game, when `caller` may do at least `need` with it; to anybody without access it does not exist. */
-const open = async (
-  db: Database,
-  caller: Caller,
-  id: string,
-  need: Standing,
-): Promise<{ readonly row: GameRow; readonly may: Standing }> => {
+/** `columns` of the game, when `caller` may do at least `need` with it; without access it does not exist. */
+const openColumns = async <Columns extends Record<string, SQLiteColumn>>(
+  columns: Columns,
+  { db, caller, id, need }: Opening,
+) => {
   const found =
     caller.kind === 'app'
       ? undefined
-      : await gamesFor(db, caller.userId).where(eq(auditionGame.id, id)).get()
+      : await gamesFor(db, caller.userId, columns).where(eq(auditionGame.id, id)).get()
   if (!found || found.may === null) {
     telemetry.trace('audition', 'a game was not opened', { callerKind: caller.kind, game: id })
     return noSuchGame()
@@ -135,6 +145,12 @@ const open = async (
     return refuse(403, 'forbidden', 'Only the owner does this, signed in to the studio')
   return { row, may }
 }
+
+/** The game, for whoever may do at least `need` with it. */
+const open = (opening: Opening) => openColumns(NAMED, opening)
+
+/** The same with its sheet. */
+const openSheet = (opening: Opening) => openColumns(getTableColumns(auditionGame), opening)
 
 const newKey = async () => {
   const key = newSecret(GAME_KEY_PREFIX)
@@ -365,6 +381,7 @@ export const Games = {
   pulled,
   list,
   open,
+  openSheet,
   add,
   rekey,
   ofKey,

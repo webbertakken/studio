@@ -295,6 +295,23 @@ describe('signing in by Google', () => {
     expect(stranger.headers.get('location')).toContain('/sign-in?error=NOT_INVITED')
   })
 
+  it('knows who comes back, and signs out a session that had its time', async () => {
+    const idOf = async (response: Response) =>
+      (
+        await (
+          await studio.request('/api/v1/me', { cookie: cookiesOf(response) })
+        ).json<{ id?: string }>()
+      ).id
+    const first = await signInAs(OWNER_EMAIL)
+    const again = await signInAs(OWNER_EMAIL)
+    expect(again.headers.get('location')).toBe('/')
+    expect(await idOf(first)).toBeTruthy()
+    expect(await idOf(again)).toBe(await idOf(first))
+
+    await studio.env.STUDIO_DB.prepare('UPDATE session SET expiresAt = 1').run()
+    expect(await idOf(again)).toBeUndefined()
+  })
+
   it('refuses an answer from Google in a browser that did not begin', async () => {
     const answer = await signInAs(OWNER_EMAIL, { withCookie: false })
     expect(answer.headers.get('location')).toContain('/sign-in?error=')

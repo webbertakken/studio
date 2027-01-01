@@ -83,6 +83,7 @@ it, neither a sheet, a line, a prompt nor a picture.
   those who may open it, and nowhere else.
 - Pictures, takes and sheets are read through a signed-in route that checks every request. They are sent with
   `Cache-Control: private, no-cache` and an `ETag`, so that a withdrawal holds at once.
+- That check reads no sheet: a page asks for a hundred files at once, and a sheet is some 100 KB.
 - The public download never serves them, and an app's public manifest does not say that a sheet exists.
 
 | Where a game could show                    | What a member without access sees                                |

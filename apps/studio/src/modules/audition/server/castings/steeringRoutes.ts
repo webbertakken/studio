@@ -10,7 +10,7 @@ import { askedMoreHeard, type MoreHeard } from '../../../../shared/casting/moreH
 import { askedRefusal, askedWish, askedWords } from '../../../../shared/casting/steering'
 import type { JudgeSubject } from '../../../../shared/types/audioJudge'
 import { type GameRow, Games } from '../games'
-import { opened } from '../openedGame'
+import { opened, openedSheet } from '../openedGame'
 import { CastingStore } from './castingStore'
 import { changeWords } from './changeWords'
 import { MoreHearing } from './hearMore'
@@ -23,7 +23,7 @@ const mayWishAt = (game: GameRow, { moment, subject }: z.infer<typeof askedWish>
 
 /** The words of the sound or the song in hand, changed by a wish. */
 const changed = (subject: JudgeSubject) => async (context: Context<CallerContext>) => {
-  const { caller, row } = await opened(context, 'chooses')
+  const { caller, row } = await openedSheet(context, 'chooses')
   const asked = await parseBody(context.req.raw, askedWords)
   const at = { subject, moment: context.req.param('moment') ?? '' }
   return context.json(await changeWords(context.env, caller.userId, row, { ...asked, ...at }))
@@ -35,7 +35,7 @@ export const steeringRoutes = new Hono<CallerContext>()
     return context.json({ items: await Steering.wishes(db, row.id), nextCursor: null })
   })
   .post('/games/:game/wishes', async (context) => {
-    const { db, caller, row } = await opened(context, 'chooses')
+    const { db, caller, row } = await openedSheet(context, 'chooses')
     const asked = await parseBody(context.req.raw, askedWish)
     if (!mayWishAt(row, asked))
       return refuse(404, 'not_found', 'No such moment with a sound, or with music')
@@ -72,7 +72,7 @@ export const steeringRoutes = new Hono<CallerContext>()
     return context.body(null, 204)
   })
   .post('/games/:game/sounds/:moment/hearings', async (context) => {
-    const { caller, row } = await opened(context, 'chooses')
+    const { caller, row } = await openedSheet(context, 'chooses')
     const asked = await parseBody(context.req.raw, askedMoreHeard)
     const place = { game: row, momentId: context.req.param('moment'), userId: caller.userId }
     const id = await MoreHearing.begin(context.env, place, asked)
