@@ -153,6 +153,72 @@ describe('a job in words', () => {
   })
 })
 
+describe('a run that a machine lends to another', () => {
+  const lent = (overrides: Partial<GlobalJobView> = {}): GlobalJobView =>
+    job({
+      id: 'lent-1',
+      gameId: '_lent',
+      kind: 'tests',
+      model: 'minigames',
+      prompt: 'vitest run src/room',
+      status: 'claimed',
+      completedAt: null,
+      lent: { to: 'Desk', exitCode: null },
+      ...overrides,
+    })
+  const itsCount = count({ gameId: '_lent', status: 'claimed' })
+
+  it.each(['machines', 'list'] as const)('names itself and its main, as %s', (view) => {
+    renderJobs({ jobs: [lent()], counts: [itsCount], search: { view } })
+
+    expect(screen.getByText('vitest run src/room')).toBeTruthy()
+    expect(screen.getByText(/^Lent to Desk · minigames/u)).toBeTruthy()
+  })
+
+  it('is a lent run and no more to everybody but the owner', () => {
+    renderJobs({
+      jobs: [lent({ isPrivate: true, model: null, prompt: null })],
+      counts: [itsCount],
+    })
+
+    expect(screen.getByText('Lent run')).toBeTruthy()
+  })
+
+  it('keeps its machine busy', () => {
+    const nowWith = (...counts: JobCount[]) =>
+      jobsByMachine([], [machine()], counts, undefined).columns[0]?.now
+
+    expect(nowWith()).toBe('Ready')
+    expect(nowWith(itsCount)).toBe('Running a lent run')
+    expect(nowWith({ ...itsCount, jobs: 2 })).toBe('Running 2 lent runs')
+    expect(nowWith({ ...itsCount, lastWorkerId: 'w2' })).toBe('Ready')
+  })
+
+  it.each(['machines', 'list'] as const)(
+    'offers nothing to press when it broke off, as %s',
+    (view) => {
+      const broke = lent({ status: 'failed', lastError: 'The machine went silent' })
+      renderJobs({ jobs: [broke], counts: [{ ...itsCount, status: 'failed' }], search: { view } })
+
+      expect(screen.getAllByText('The machine went silent')[0]).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull()
+    },
+  )
+
+  it.each(['machines', 'list'] as const)('names an exit code that is not 0, as %s', (view) => {
+    const ended = (exitCode: number) =>
+      lent({ id: `e${exitCode}`, status: 'done', lent: { to: 'Desk', exitCode } })
+    renderJobs({
+      jobs: [ended(0), ended(3)],
+      counts: [{ ...itsCount, status: 'done', jobs: 2 }],
+      search: { view },
+    })
+
+    expect(screen.getAllByText(/Ended with exit code/u)).toHaveLength(1)
+    expect(screen.getByText(/Ended with exit code 3/u)).toBeTruthy()
+  })
+})
+
 describe('the machine of a job', () => {
   it('is the one that holds or finished it, or the last a failed job was tried on', () => {
     expect(machineOf(job({}))).toBe('w1')
@@ -167,9 +233,9 @@ describe('the machine of a job', () => {
 
 describe('the address of Jobs', () => {
   it('asks for the jobs of a state and a project, from where the page ends', () => {
-    expect(jobsQuery({})).toBe('?limit=100')
+    expect(jobsQuery({})).toBe('?lent=include&limit=100')
     expect(jobsQuery({ state: 'waiting', project: 'poker', resolved: true }, 200)).toBe(
-      '?limit=100&offset=200&status=pending%2Cqueued&project=poker&resolved=include',
+      '?lent=include&limit=100&offset=200&status=pending%2Cqueued&project=poker&resolved=include',
     )
   })
 

@@ -2,11 +2,18 @@
 // column of the machine that took it.
 import { ago } from '../../../client/time'
 import { StateWord } from '../../../design/controls'
-import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
 import { failureLine } from './failureWords'
 import { JobActions, type JobsApi } from './JobActions'
-import { jobsByMachine, nextTryWords, numberOf, runStateOf, tookWords } from './jobsView'
+import {
+  exitWords,
+  jobsByMachine,
+  nextTryWords,
+  numberOf,
+  runStateOf,
+  tookWords,
+  whereforeWords,
+} from './jobsView'
 import { runTitleOf } from './jobTitle'
 
 type JobsMatrixProps = {
@@ -65,10 +72,13 @@ export const JobsMatrix = ({
                 <th scope="row" className="matrix-job">
                   <span className="job-title">{runTitleOf(job)}</span>
                   <span className="matrix-meta quiet type-label">
-                    {[projectName(job.gameId), job.model, job.updatedAt && ago(job.updatedAt, now)]
+                    {[...whereforeWords(job), job.updatedAt && ago(job.updatedAt, now)]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
+                  {exitWords(job) ? (
+                    <span className="matrix-meta quiet type-label">{exitWords(job)}</span>
+                  ) : null}
                   {nextTry ? <span className="matrix-meta type-label">{nextTry}</span> : null}
                   {(state === 'failed' || nextTry) && job.lastError ? (
                     <span
