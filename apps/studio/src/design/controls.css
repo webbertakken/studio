@@ -197,6 +197,12 @@
   outline-offset: 3px;
 }
 
+/* A picture held over the page: letting go starts from it. */
+.composer:has([data-held]) {
+  border-color: var(--work-light);
+  background: oklch(1 0 0 / 0.1);
+}
+
 .composer-prompt {
   resize: none;
   min-height: 44px;

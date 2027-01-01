@@ -6,13 +6,15 @@ import { useRef, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { Chip, Composer, type ComposerRefusal, StateWord } from '../../../design/controls'
 import { listedPriceUsd } from '../../../shared/hosted/prices'
-import { productionRouteOf } from '../../../shared/hosted/routes'
+import { localModelOf, productionRouteOf } from '../../../shared/hosted/routes'
 import { type ModelRole, modeOfRole } from '../../../shared/types/modelRoles'
+import { Pace } from '../../../shared/types/pace'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { PictureChip } from './PictureChip'
 import { NO_PICTURE_PARAMETERS, type PictureParameters, usePictureOptions } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
 import { versionNumberOf, type Work } from './thread'
+import { pictureWords } from './words'
 
 const usd = new Intl.NumberFormat('en-GB', {
   style: 'currency',
@@ -27,6 +29,12 @@ export const priceWords = (modelId: string | null, role: ModelRole, at: string):
   const price = listedPriceUsd(modelId ?? '', modeOfRole(role), at)
   return price > 0 ? usd.format(price) : 'priced by its provider'
 }
+
+/** What a run asks of the maker, said before the press: its price, and the usual time when it is known. */
+export const costWords = (modelId: string | null, role: ModelRole, at: string, pace: Pace) =>
+  [priceWords(modelId, role, at), Pace.words(pace, localModelOf(modelId))]
+    .filter(Boolean)
+    .join(' · ')
 
 const versionWords = (image: PlaygroundImage) =>
   image.status === 'failed' ? 'failed' : image.status === 'done' ? 'landed' : 'running'
@@ -77,8 +85,8 @@ type WorkComposerProps = {
   readonly api: PlaygroundApi
   /** The parameters of the models the roles run; none: no Options. */
   readonly parameters?: PictureParameters
-  /** The words of another work: the composer starts a new picture with them, to change and run. */
-  readonly startWith?: string | undefined
+  /** How fast the machines work now. */
+  readonly pace: Pace
   /** After a run starts or a picture is uploaded: the new picture, now in focus. */
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
   /** Leaves the work in focus, so that the composer starts a new picture. */
@@ -99,7 +107,7 @@ export const WorkComposer = ({
   defaults,
   api,
   parameters = NO_PICTURE_PARAMETERS,
-  startWith,
+  pace,
   onStarted,
   onNew,
   now,
@@ -127,13 +135,13 @@ export const WorkComposer = ({
   }
   return (
     <Composer
-      startWith={startWith}
+      words={pictureWords}
       promptRef={field}
       placeholder={
         continues ? 'Say what to change, or start a new picture' : 'Describe a picture to make'
       }
       action={action}
-      meta={priceWords(defaults[role], role, now.toISOString())}
+      meta={costWords(defaults[role], role, now.toISOString(), pace)}
       refusal={refusal}
       panel={options.panel}
       onSubmit={async (prompt) => {

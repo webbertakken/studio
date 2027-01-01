@@ -5,6 +5,8 @@ import { type ComponentType, useEffect, useId, useState } from 'react'
 // the stage it is in, and a landed model sits in the viewer with Download and the settings it was made with.
 import { inView } from '../../../client/inView'
 import { Chip, Pill, SectionHeading } from '../../../design/controls'
+import { useKept } from '../../../design/kept'
+import type { Pace } from '../../../shared/types/pace'
 import type {
   PlaygroundImage,
   PlaygroundMesh,
@@ -24,6 +26,7 @@ import { faceOf, titleOf, versionInFocus, workInFocus, worksOf } from './thread'
 import { TypedParameters } from './typedParameters'
 import type { MeshViewerProps } from './viewer/MeshViewer'
 import { ModelViewer } from './viewer/ModelViewer'
+import { meshModelId, meshSettings } from './words'
 
 /** The chained model is chosen for the maker when the studio has it (playground.md, "3D"). */
 const PREFERRED_MODEL_ID = 'trellis2-ultrashape'
@@ -37,13 +40,15 @@ type CreateModeProps = {
   readonly chosenId: string | undefined
   /** The 3D model on the stage; none while a new one starts. */
   readonly runId: string | undefined
-  readonly api: Pick<PlaygroundApi, 'create3d'>
+  readonly api: Pick<PlaygroundApi, 'create3d' | 'runAgain'>
   readonly onPick: (imageId: string) => void
   readonly onRun: (meshId: string) => void
   readonly onNew: () => void
   /** The small versions of the maker's pictures. */
   readonly faces?: Faces
   readonly onStarted: () => Promise<void>
+  /** How fast the machines work now. */
+  readonly pace: Pace
   readonly now: Date
   /** Reads a picture's bytes through the member's session; a test hands its own. */
   readonly load?: (url: string) => Promise<Blob>
@@ -159,8 +164,8 @@ const SourceLine = ({ source }: { source: Source | undefined }) => (
 
 /** The composer's draft: the model chosen, and what is typed for each model. */
 const useDraft = (models: ReadonlyArray<PlaygroundMeshModel>, parameters: PictureParameters) => {
-  const [pickedModelId, setPickedModelId] = useState<string | undefined>()
-  const [valuesByModel, setValuesByModel] = useState<Readonly<Record<string, TypedParameters>>>({})
+  const [pickedModelId, setPickedModelId] = useKept(meshModelId)
+  const [valuesByModel, setValuesByModel] = useKept(meshSettings)
   const model =
     models.find((each) => each.id === pickedModelId) ??
     models.find((each) => each.id === PREFERRED_MODEL_ID) ??
@@ -172,7 +177,7 @@ const useDraft = (models: ReadonlyArray<PlaygroundMeshModel>, parameters: Pictur
     modelParameters,
     stages: Stages.of(modelParameters),
     values: valuesByModel[modelId] ?? {},
-    setValues: (next: TypedParameters) => setValuesByModel((all) => ({ ...all, [modelId]: next })),
+    setValues: (next: TypedParameters) => setValuesByModel({ ...valuesByModel, [modelId]: next }),
     pickModel: setPickedModelId,
     setDefault: ((key, value, holder) =>
       parameters.setDefault(modelId, key, value, holder)) satisfies SetParameterDefault,
@@ -349,6 +354,7 @@ export const CreateMode = ({
   onNew,
   onStarted,
   faces = Faces.none,
+  pace,
   now,
   load = loadPicture,
   Viewer = ModelViewer,
@@ -372,6 +378,9 @@ export const CreateMode = ({
               run={shown}
               stages={Stages.of(shownParameters)}
               modelName={shownModelName}
+              api={api}
+              onChanged={onStarted}
+              pace={pace}
               now={now}
               Viewer={Viewer}
             />

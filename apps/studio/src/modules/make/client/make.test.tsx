@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { failuresOf, Needs, needsOf } from '../../../client/screens/MakeStart'
+import type { Pace } from '../../../shared/types/pace'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { pictureParameters } from '../../../test/pictureParameters'
 import { renderInRouter } from '../../../test/renderInRouter'
@@ -29,6 +30,7 @@ const image = (id: string, overrides: Partial<PlaygroundImage> = {}): Playground
   height: 880,
   estimateMicroUsd: 0,
   shape: null,
+  startedAt: null,
   createdAt: `2026-12-12T10:0${id.length}:00Z`,
   ...overrides,
 })
@@ -80,15 +82,26 @@ describe('Needs you', () => {
     'Replicate failed: Prediction failed: Async prediction failed: ModelError: Service is temporarily unavailable. Please try again later. (E004) (1cah9wlWR9)'
   const failed = (id: string, overrides: Partial<PlaygroundImage> = {}) =>
     image(id, { status: 'failed', error: DOWN, prompt: INK, picturePath: null, ...overrides })
-  const show = (images: ReadonlyArray<PlaygroundImage>) =>
-    renderInRouter(<Needs failures={failuresOf(images, now)} needs={[]} />)
+  const again = {
+    askAgain: vi.fn(async () => ({ ok: true as const, value: { image: image('f') } })),
+    runAgain: vi.fn<PlaygroundApi['runAgain']>(async () => ({ ok: true, value: undefined })),
+  }
+  const onChanged = vi.fn(async () => undefined)
+  const show = (images: ReadonlyArray<PlaygroundImage>, runs = {}) =>
+    renderInRouter(
+      <Needs
+        failures={failuresOf({ images, ...runs }, again, now)}
+        needs={[]}
+        onChanged={onChanged}
+      />,
+    )
 
   it('says a failure in a short name and a few words, never the prompt or the error', async () => {
     await show([failed('f')])
     const row = screen.getByRole('listitem')
-    expect(row.textContent).toMatch(/^A loose ink drawing.*…Failed: the service was downOpen$/)
+    expect(row.textContent).toMatch(/^A loose ink drawing.*…Failed: the service was downRun again$/)
     expect(row.textContent?.length).toBeLessThan(110)
-    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('/?v=f')
+    expect(screen.getByRole('link', { name: /^A loose ink/ }).getAttribute('href')).toBe('/?v=f')
   })
 
   it('holds more failures behind one row, which opens them', async () => {
@@ -97,7 +110,7 @@ describe('Needs you', () => {
       '2 pictures failedFailed: the service was downSee them',
     )
     await userEvent.click(screen.getByRole('button', { name: 'See them' }))
-    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Run again' })).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: 'Hide them' }))
     expect(screen.queryByRole('link')).toBeNull()
   })
@@ -107,15 +120,59 @@ describe('Needs you', () => {
     expect(screen.getByRole('listitem').textContent).toBe('2 pictures failedSee them')
   })
 
+  it('runs a failure again from its row, and says there why it could not', async () => {
+    again.runAgain.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      error: { error: 'Job not found', code: 'refused' },
+    })
+    await show([failed('f')])
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(screen.getByRole('alert').textContent).toBe('This run is gone. Make it anew.')
+    expect(onChanged).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(again.runAgain).toHaveBeenLastCalledWith('f')
+    expect(onChanged).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it("says the price of a provider's picture, and only opens a provider's edit", async () => {
+    const hosted = { route: 'hosted', modelId: 'flux-3', role: 'change' } as const
+    await show([
+      failed('p', { ...hosted, origin: 'iterate', prompt: 'A pier' }),
+      failed('e', { ...hosted, origin: 'edit', prompt: 'An edit' }),
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'See them' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Run again US\$/ }))
+    expect(again.askAgain).toHaveBeenCalledWith('p')
+    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('/?v=e')
+  })
+
+  it('asks for the newest drawing and the newest 3D model that failed', async () => {
+    const run = { status: 'failed', error: 'out of memory', createdAt: '2026-12-12T09:00:00Z' }
+    await show([], { drawing: { ...run, id: 's1' }, mesh: { ...run, id: 'm1' } })
+    expect(screen.getByRole('listitem').textContent).toMatch(/^2 runs failed/)
+    await userEvent.click(screen.getByRole('button', { name: 'See them' }))
+    expect(screen.getByRole('link', { name: 'Drawing' }).getAttribute('href')).toBe(
+      '/?mode=svg&run=s1',
+    )
+    expect(screen.getByRole('link', { name: '3D model' }).getAttribute('href')).toBe(
+      '/?mode=3d&run=m1',
+    )
+  })
+
   it('leaves out what was cancelled, tried again since, or failed days ago', () => {
     expect(
       failuresOf(
-        [
-          failed('cancelled', { error: 'Cancelled by user' }),
-          failed('replaced', { createdAt: '2026-12-12T09:00:00Z' }),
-          image('later', { parentId: 'replaced', createdAt: '2026-12-12T09:05:00Z' }),
-          failed('old', { createdAt: '2026-12-08T09:00:00Z' }),
-        ],
+        {
+          images: [
+            failed('cancelled', { error: 'Cancelled by user' }),
+            failed('replaced', { createdAt: '2026-12-12T09:00:00Z' }),
+            image('later', { parentId: 'replaced', createdAt: '2026-12-12T09:05:00Z' }),
+            failed('old', { createdAt: '2026-12-08T09:00:00Z' }),
+          ],
+        },
+        again,
         now,
       ),
     ).toEqual([])
@@ -153,6 +210,7 @@ describe('Needs you', () => {
 })
 
 describe('Make', () => {
+  const onChanged = vi.fn(async () => undefined)
   const api = (): PlaygroundApi => ({
     generate: vi.fn(async () => ({ ok: true as const, value: { image: image('n') } })),
     iterate: vi.fn(async () => ({ ok: true as const, value: { image: image('n') } })),
@@ -161,6 +219,8 @@ describe('Make', () => {
     composite: vi.fn(),
     create3d: vi.fn(),
     draw: vi.fn(),
+    askAgain: vi.fn(),
+    runAgain: vi.fn(),
   })
   const defaults = { generate: 'z-image-turbo', change: 'qwen-image-edit-2511', remove: null }
 
@@ -175,6 +235,7 @@ describe('Make', () => {
         api={calls}
         onPick={vi.fn()}
         onNew={vi.fn()}
+        onChanged={onChanged}
         onStarted={onStarted}
         now={now}
       />,
@@ -198,6 +259,7 @@ describe('Make', () => {
         api={calls}
         onPick={vi.fn()}
         onNew={vi.fn()}
+        onChanged={onChanged}
         onStarted={vi.fn(async () => undefined)}
         now={now}
       />,
@@ -222,6 +284,7 @@ describe('Make', () => {
           api={calls}
           onPick={setChosenId}
           onNew={() => setChosenId(undefined)}
+          onChanged={onChanged}
           onStarted={vi.fn(async () => undefined)}
           now={now}
         />
@@ -237,6 +300,70 @@ describe('Make', () => {
     expect(calls.generate).toHaveBeenCalledWith('A lighthouse', {})
   })
 
+  const stage = (shown: PlaygroundImage, calls: PlaygroundApi, pace?: Pace) =>
+    render(
+      <Make
+        images={[shown]}
+        chosenId={shown.id}
+        defaults={defaults}
+        api={calls}
+        onPick={vi.fn()}
+        onNew={vi.fn()}
+        onChanged={onChanged}
+        onStarted={vi.fn()}
+        {...(pace ? { pace } : {})}
+        now={now}
+      />,
+    )
+  const pace = {
+    waiting: 7,
+    secondsByModel: { 'z-image-turbo-q4_k_m.gguf': 22, 'qwen-image-edit-2511': 91 },
+  }
+  const pending = (overrides: Partial<PlaygroundImage>) =>
+    image('p', { status: 'pending', picturePath: null, ...overrides })
+
+  it('finds the words again after the maker was elsewhere', async () => {
+    const first = stage(image('a'), api())
+    await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
+    first.unmount()
+    stage(image('a'), api())
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt').value).toBe('A lighthouse')
+  })
+
+  it('says the usual time beside the price', () => {
+    stage(image('a'), api(), pace)
+    expect(screen.getByRole('button', { name: 'Make version 2 free · about 90 s' })).toBeDefined()
+  })
+
+  it('says how many runs wait while one waits for a machine', () => {
+    stage(pending({}), api(), pace)
+    expect(screen.getByRole('status').textContent).toBe('Waiting for a machine')
+    expect(screen.getByText('7 runs wait.')).toBeDefined()
+  })
+
+  it('says how long a machine has had a run, and how long it usually takes', () => {
+    stage(pending({ startedAt: '2026-12-12T11:57:00Z' }), api(), pace)
+    expect(screen.getByRole('status').textContent).toBe('On a machine')
+    expect(screen.getByText('For 3 min, usually about 20 s.')).toBeDefined()
+  })
+
+  it('speaks of no machine for a provider, nor for an edit being put in its picture', () => {
+    const { unmount } = stage(pending({ route: 'hosted' }), api(), pace)
+    expect(screen.getByRole('status').textContent).toBe('Making it')
+    unmount()
+    stage(pending({ status: 'landed' }), api(), pace)
+    expect(screen.getByRole('status').textContent).toBe('Making it')
+  })
+
+  it('runs a failed version again from its stage', async () => {
+    const calls = { ...api(), runAgain: vi.fn(async () => ({ ok: true as const, value: null })) }
+    onChanged.mockClear()
+    stage(image('f', { status: 'failed', error: 'x', picturePath: null }), calls)
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(calls.runAgain).toHaveBeenCalledWith('f')
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
   it('is called by the first clause of its words, with the whole prompt folded', () => {
     const prompt = 'A harbour: boats, nets and gulls, in a thin morning fog'
     render(
@@ -247,6 +374,7 @@ describe('Make', () => {
         api={api()}
         onPick={vi.fn()}
         onNew={vi.fn()}
+        onChanged={onChanged}
         onStarted={vi.fn()}
         now={now}
       />,
@@ -272,6 +400,7 @@ describe('Make', () => {
         api={calls}
         onPick={vi.fn()}
         onNew={vi.fn()}
+        onChanged={onChanged}
         onStarted={vi.fn()}
         now={now}
       />,
@@ -291,6 +420,7 @@ describe('Make', () => {
         api={api()}
         onPick={vi.fn()}
         onNew={vi.fn()}
+        onChanged={onChanged}
         onStarted={vi.fn()}
         now={now}
       />,
@@ -309,6 +439,8 @@ describe('Make: picture options', () => {
     composite: vi.fn(),
     create3d: vi.fn(),
     draw: vi.fn(),
+    askAgain: vi.fn(),
+    runAgain: vi.fn(),
   })
   const defaults = { generate: 'z-image-turbo', change: 'flux-3', remove: null }
   const parametersWith = (overrides = {}) => ({
@@ -334,6 +466,7 @@ describe('Make: picture options', () => {
         parameters={parameters}
         onPick={vi.fn()}
         onNew={vi.fn()}
+        onChanged={vi.fn()}
         onStarted={vi.fn(async () => undefined)}
         now={now}
       />,

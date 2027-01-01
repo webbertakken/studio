@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { nowPlaying, type NowPlayingStore } from '../../../design/audio/nowPlaying'
 import { Chip, Composer, type ComposerRefusal, SectionHeading } from '../../../design/controls'
+import { useKept } from '../../../design/kept'
 import type { MusicModel } from '../../../shared/music/songs'
 import type { ParameterValue } from '../../../shared/types/modelParameters'
 import { ACE_MUSIC_ATTRIBUTION } from '../../../shared/types/music'
@@ -14,6 +15,7 @@ import type { DefaultHolder } from './parameterControls'
 import { SongComposer } from './songComposer'
 import { SONG_EXAMPLES, SongDraft } from './songDraft'
 import { planWords, songName, SongRow } from './songRows'
+import { songDraft, sunoWords } from './words'
 
 /** How often a running song is asked for news. */
 export const SONG_POLL_MS = 5000
@@ -79,6 +81,7 @@ const SunoComposer = ({
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
   return (
     <Composer
+      words={sunoWords}
       placeholder="Describe a song"
       action="Make a song"
       meta="a few minutes"
@@ -145,7 +148,7 @@ export const MusicMode = ({
       tracks.findIndex((track) => track.id === song.id),
     )
   }
-  const [draft, setDraft] = useState(SongDraft.empty)
+  const [draft, setDraft] = useKept(songDraft)
   // A song in the list that fills the composer remounts it, so it opens on what that song set.
   const [fills, setFills] = useState(0)
   const captionRef = useRef<HTMLTextAreaElement>(null)

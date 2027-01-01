@@ -1,7 +1,9 @@
-// The Picture chip (information-architecture.md, Make): starts from a picture of the maker's own.
+// The Picture chip (information-architecture.md, Make): starts from a picture of the maker's own, picked here, pasted,
+// or dropped anywhere on the page.
 import { ImagePlus } from 'lucide-react'
 import { useRef } from 'react'
 import { Chip } from '../../../design/controls'
+import { usePictureHanded } from '../../../design/usePictureHanded'
 
 export const PictureChip = ({
   label,
@@ -14,9 +16,15 @@ export const PictureChip = ({
   onPicked: (file: File) => void
 }) => {
   const file = useRef<HTMLInputElement>(null)
+  const held = usePictureHanded(onPicked, !disabled)
   return (
     <>
-      <Chip icon={ImagePlus} onClick={() => file.current?.click()} disabled={disabled}>
+      <Chip
+        icon={ImagePlus}
+        data-held={held || undefined}
+        onClick={() => file.current?.click()}
+        disabled={disabled}
+      >
         Picture
       </Chip>
       <input

@@ -41,6 +41,20 @@ const PROMPT_MAX = 2000
 /** The most pictures `newest` asks for; the whole thread is asked for without it. */
 const NEWEST_MAX = 500
 
+/** What a change is made of: the picture's bytes, and its size as it is stored. */
+const changedPicture = async (bucket: R2Bucket, parent: StoredPlaygroundImage) => {
+  const object = parent.assetKey ? await readLatestAsset(bucket, parent.assetKey) : null
+  if (!object) return null
+  const bytes = new Uint8Array(await object.arrayBuffer())
+  const size = PictureSize.ofHeader(bytes)
+  return {
+    bytes,
+    width: size?.width ?? parent.width ?? 1024,
+    height: size?.height ?? parent.height ?? 768,
+    contentType: object.httpMetadata?.contentType ?? 'image/webp',
+  }
+}
+
 /** A stored picture's own size; null when it cannot be read (the recorded size then stands). */
 const sizeOf = async (
   bucket: R2Bucket,
@@ -125,26 +139,35 @@ const boxOf = (shape: EditShape) => ({
 const sizeOfRequest = (value: unknown): GenerateSize | null =>
   value === undefined ? 'landscape' : GenerateSizes.of(value)
 
+/** A picture as it now stands, and when a team machine took the run it is in. */
+type Settled = { readonly image: StoredPlaygroundImage; readonly startedAt: string | null }
+
+const settledAs = (image: StoredPlaygroundImage, startedAt: string | null = null): Settled => ({
+  image,
+  startedAt,
+})
+
 /**
  * Settle a pending picture whose run has landed or failed; a failed local one follows its job when the job is run
- * again (Jobs, Run again): pending while it runs, then settled anew. A hosted call is never run again.
+ * again (Jobs, Run again): pending while it runs, then settled anew. A hosted call is never run again: another is
+ * asked in its place (`/again`).
  */
 const settle = async (
   c: Context<PlaygroundApp>,
   image: StoredPlaygroundImage,
-): Promise<StoredPlaygroundImage> => {
-  if (!image.runId || !image.route) return image
+): Promise<Settled> => {
+  if (!image.runId || !image.route) return settledAs(image)
   const from = image.status
   const follows = from === 'pending' || (from === 'failed' && image.route === 'local')
-  if (!follows) return image
+  if (!follows) return settledAs(image)
   const state = await readRun(c.get('runRoleDeps'), { runId: image.runId, route: image.route })
-  if (from === 'failed' && state.status === 'failed') return image
+  if (from === 'failed' && state.status === 'failed') return settledAs(image)
   if (state.status !== 'done' && state.status !== 'failed') {
-    if (from === 'pending') return image
+    if (from === 'pending') return settledAs(image, state.startedAt)
     const reopened = { status: 'pending' as const, error: null, assetKey: null }
     await c.get('playgroundRepository').settle(image.id, from, reopened)
     telemetry.trace('playground', 'picture run again', { imageId: image.id, route: image.route })
-    return { ...image, ...reopened }
+    return settledAs({ ...image, ...reopened }, state.startedAt)
   }
   // An edit's run is the model's whole frame: it lands, and the page clips and composites it.
   const landed = state.status === 'done' && image.origin === 'edit'
@@ -163,7 +186,7 @@ const settle = async (
     status: outcome.status,
     route: image.route,
   })
-  return { ...image, ...outcome, ...size }
+  return settledAs({ ...image, ...outcome, ...size })
 }
 
 /** Record a run as a pending picture, or answer why it did not start. */
@@ -225,7 +248,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
             holding: c.req.query('with') ?? null,
           })
     const images = await Promise.all(stored.map((image) => settle(c, image)))
-    return c.json({ images: images.map(viewOf) })
+    return c.json({ images: images.map(({ image, startedAt }) => viewOf(image, startedAt)) })
   })
 
   // Upload a picture (multipart: file).
@@ -322,13 +345,9 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
     if (!prompt) return c.json({ error: 'a prompt is required' }, 400)
     const parameters = parametersOf(fields.parameters)
     if (parameters === null) return c.json({ error: PARAMETERS_REFUSED }, 400)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, parent.assetKey)
-    if (!object) return c.json({ error: 'the picture is missing from storage' }, 502)
-    const bytes = new Uint8Array(await object.arrayBuffer())
-    const dimensions = PictureSize.ofHeader(bytes)
+    const picture = await changedPicture(c.env.STUDIO_ASSETS, parent)
+    if (!picture) return c.json({ error: 'the picture is missing from storage' }, 502)
     const id = c.get('newId')()
-    const width = dimensions?.width ?? parent.width ?? 1024
-    const height = dimensions?.height ?? parent.height ?? 768
     const result = await runRole(c.get('runRoleDeps'), {
       role: 'change',
       gameId: GAME,
@@ -336,12 +355,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       runId: id,
       requestedBy: c.get('actor').label,
       instruction: prompt,
-      picture: {
-        bytes,
-        width,
-        height,
-        contentType: object.httpMetadata?.contentType ?? 'image/webp',
-      },
+      picture,
       seed: JobSeed.fresh(),
       ...(parameters ? { parameters } : {}),
     })
@@ -354,8 +368,8 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
         parentId: parent.id,
         origin: 'iterate',
         prompt,
-        width,
-        height,
+        width: picture.width,
+        height: picture.height,
         createdAt: c.get('now')(),
       },
       'change',
@@ -379,12 +393,8 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       return c.json({ error: 'an edit needs a prompt, a role (change or remove) and a shape' }, 400)
     if (!(mask instanceof File)) return c.json({ error: "an edit needs the shape's mask" }, 400)
     if (edit.parameters === null) return c.json({ error: PARAMETERS_REFUSED }, 400)
-    const object = await readLatestAsset(c.env.STUDIO_ASSETS, parent.assetKey)
-    if (!object) return c.json({ error: 'the picture is missing from storage' }, 502)
-    const bytes = new Uint8Array(await object.arrayBuffer())
-    const dimensions = PictureSize.ofHeader(bytes)
-    const width = dimensions?.width ?? parent.width ?? 1024
-    const height = dimensions?.height ?? parent.height ?? 768
+    const picture = await changedPicture(c.env.STUDIO_ASSETS, parent)
+    if (!picture) return c.json({ error: 'the picture is missing from storage' }, 502)
     const id = c.get('newId')()
     const result = await runRole(c.get('runRoleDeps'), {
       role: edit.role,
@@ -393,12 +403,7 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
       runId: id,
       requestedBy: c.get('actor').label,
       instruction: edit.role === 'remove' ? objectOf(edit.prompt) : edit.prompt,
-      picture: {
-        bytes,
-        width,
-        height,
-        contentType: object.httpMetadata?.contentType ?? 'image/webp',
-      },
+      picture,
       mask: { bytes: new Uint8Array(await mask.arrayBuffer()) },
       box: boxOf(edit.shape),
       seed: JobSeed.fresh(),
@@ -413,13 +418,60 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
         parentId: parent.id,
         origin: 'edit',
         prompt: edit.prompt,
-        width,
-        height,
+        width: picture.width,
+        height: picture.height,
         shape: JSON.stringify(edit.shape),
         createdAt: c.get('now')(),
       },
       edit.role,
     )
+  })
+
+  /**
+   * Ask a failed hosted picture of its provider once more, with the words, the model and the picture it was asked
+   * with; each call has its price. A local run is run again through its job (`/generation/jobs/:id/retry`), and an
+   * edit is drawn anew: its mask is not kept.
+   */
+  .post('/images/:id/again', async (c) => {
+    const repository = c.get('playgroundRepository')
+    const image = await repository.get(c.get('uid'), c.req.param('id'))
+    if (!image) return c.json({ error: 'not found' }, 404)
+    const { origin, prompt, runId: failedRunId } = image
+    if (
+      image.status !== 'failed' ||
+      image.route !== 'hosted' ||
+      failedRunId === null ||
+      prompt === null ||
+      (origin !== 'generate' && origin !== 'iterate')
+    )
+      return c.json({ error: 'this picture cannot be run again' }, 409)
+    const parent = image.parentId ? await repository.get(c.get('uid'), image.parentId) : null
+    const picture = parent ? await changedPicture(c.env.STUDIO_ASSETS, parent) : null
+    if (origin === 'iterate' && !picture)
+      return c.json({ error: 'the picture it was made from is gone' }, 409)
+    const result = await runRole(c.get('runRoleDeps'), {
+      role: origin === 'iterate' ? 'change' : 'generate',
+      gameId: GAME,
+      modelId: image.modelId,
+      runId: c.get('newId')(),
+      requestedBy: c.get('actor').label,
+      seed: JobSeed.fresh(),
+      ...(picture ? { instruction: prompt, picture } : { prompt }),
+    })
+    if (!result.ok) return c.json({ error: result.message, reason: result.reason }, 409)
+    const run = {
+      runId: result.run.runId,
+      estimateMicroUsd: microUsdOf(result.run.plan.estimateUsd),
+    }
+    if (!(await repository.askedAgain(image.id, failedRunId, run))) {
+      telemetry.degraded('playground', 'a picture was asked again twice; one call has no picture', {
+        imageId: image.id,
+        runId: run.runId,
+      })
+      return c.json({ error: 'this picture is already being made again' }, 409)
+    }
+    telemetry.trace('playground', 'picture run again', { imageId: image.id, route: image.route })
+    return c.json({ image: viewOf({ ...image, ...run, status: 'pending', error: null }) }, 202)
   })
 
   // Store an edit's composite (multipart: file); the picture is then done.
@@ -457,7 +509,8 @@ export const playgroundRoutes = new Hono<PlaygroundApp>()
   .get('/images/:id', async (c) => {
     const stored = await c.get('playgroundRepository').get(c.get('uid'), c.req.param('id'))
     if (!stored) return c.json({ error: 'not found' }, 404)
-    return c.json({ image: viewOf(await settle(c, stored)) })
+    const { image, startedAt } = await settle(c, stored)
+    return c.json({ image: viewOf(image, startedAt) })
   })
 
   // A picture's file, for its owner.

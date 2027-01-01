@@ -7,6 +7,7 @@
 import type { D1Like } from '../../../../server/db/d1Like'
 import type { PlayerUid } from '../../../../shared/kernel'
 import type { PlaygroundSvg } from '../../../../shared/types/playground'
+import type { PictureRunJob } from './pictureRuns'
 
 export type StoredPlaygroundSvg = {
   readonly id: string
@@ -27,13 +28,17 @@ const COLUMNS =
   'id, uid, modelId, temperature, status, error, pictureKey, assetKey, createdAt, settledAt'
 
 /** A run as callers see it. */
-export const svgViewOf = (svg: StoredPlaygroundSvg): PlaygroundSvg => ({
+export const svgViewOf = (
+  svg: StoredPlaygroundSvg,
+  job: PictureRunJob | null = null,
+): PlaygroundSvg => ({
   id: svg.id,
   modelId: svg.modelId,
   temperature: svg.temperature,
   status: svg.status,
   error: svg.error,
   drawingPath: svg.assetKey ? `/api/v1/playground/svgs/${svg.id}/drawing` : null,
+  startedAt: svg.status === 'pending' ? (job?.startedAt ?? null) : null,
   createdAt: svg.createdAt,
   settledAt: svg.settledAt,
 })

@@ -153,7 +153,13 @@ export const Explore = ({
             }
             actions={
               chosen.kind === 'picture' && chosen.prompt ? (
-                <Link className="pill" data-variant="primary" to="/" search={{ like: chosen.id }}>
+                <Link
+                  className="pill"
+                  data-variant="primary"
+                  to="/"
+                  search={{ like: chosen.id }}
+                  preload={false}
+                >
                   <Sparkles className="pill-icon" aria-hidden="true" />
                   <span>Make one like this</span>
                 </Link>

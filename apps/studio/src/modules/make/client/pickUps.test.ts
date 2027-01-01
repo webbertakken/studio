@@ -22,6 +22,7 @@ const image = (id: string, overrides: Partial<PlaygroundImage> = {}): Playground
   height: 880,
   estimateMicroUsd: 0,
   shape: null,
+  startedAt: null,
   createdAt: '2026-12-12T09:00:00Z',
   ...overrides,
 })

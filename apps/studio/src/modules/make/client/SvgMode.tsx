@@ -5,6 +5,7 @@ import { Download, PenTool } from 'lucide-react'
 import { useState } from 'react'
 import { ago } from '../../../client/time'
 import { Chip, Pill, SectionHeading, StateWord } from '../../../design/controls'
+import { Pace } from '../../../shared/types/pace'
 import type { PlaygroundImage, PlaygroundSvg } from '../../../shared/types/playground'
 import { clauseOf } from '../../library/client/assets'
 import { loadPicture } from './editing/browser'
@@ -13,6 +14,7 @@ import { PictureChip } from './PictureChip'
 import { PictureChoice } from './PictureChoice'
 import type { PlaygroundApi } from './playgroundApi'
 import { RunFailed } from './RunFailed'
+import { RunProgress } from './RunProgress'
 import { faceOf, titleOf, versionInFocus, workInFocus, worksOf } from './thread'
 
 type SvgModeProps = {
@@ -21,13 +23,15 @@ type SvgModeProps = {
   readonly chosenId: string | undefined
   /** The drawing on the stage; none while a new one starts. */
   readonly runId: string | undefined
-  readonly api: Pick<PlaygroundApi, 'draw'>
+  readonly api: Pick<PlaygroundApi, 'draw' | 'runAgain'>
   readonly onPick: (imageId: string) => void
   readonly onRun: (drawingId: string) => void
   readonly onNew: () => void
   readonly onStarted: () => Promise<void>
   /** The small versions of the maker's pictures. */
   readonly faces?: Faces
+  /** How fast the machines work now. */
+  readonly pace?: Pace
   readonly now: Date
   /** Reads a picture's bytes through the member's session; a test hands its own. */
   readonly load?: (url: string) => Promise<Blob>
@@ -36,16 +40,34 @@ type SvgModeProps = {
 const drawingWords = (drawing: PlaygroundSvg) =>
   drawing.status === 'failed' ? 'failed' : drawing.status === 'done' ? 'landed' : 'running'
 
-const DrawingStage = ({ drawing, now }: { drawing: PlaygroundSvg; now: Date }) => {
+const DrawingStage = ({
+  drawing,
+  api,
+  onChanged,
+  pace,
+  now,
+}: {
+  drawing: PlaygroundSvg
+  api: Pick<PlaygroundApi, 'runAgain'>
+  onChanged: () => Promise<void>
+  pace: Pace
+  now: Date
+}) => {
   if (drawing.status === 'failed') {
-    return <RunFailed error={drawing.error} />
+    return (
+      <RunFailed
+        key={drawing.id}
+        error={drawing.error}
+        again={{ ask: () => api.runAgain(drawing.id) }}
+        onChanged={onChanged}
+      />
+    )
   }
   if (drawing.status !== 'done' || !drawing.drawingPath) {
     return (
-      <output className="stage-art stage-empty">
-        <StateWord state="running">Drawing</StateWord>
-        <p className="quiet">Started {ago(drawing.createdAt, now)}; it lands here when done.</p>
-      </output>
+      <div className="stage-art stage-empty">
+        <RunProgress startedAt={drawing.startedAt} model={drawing.modelId} pace={pace} now={now} />
+      </div>
     )
   }
   return <img className="stage-art" src={drawing.drawingPath} alt="The drawing" />
@@ -85,6 +107,10 @@ const DrawingStrip = ({
   </ol>
 )
 
+/** What a drawing asks of the maker: nothing but the time that the model which drew last usually takes. */
+const costOfDrawing = ([last]: ReadonlyArray<PlaygroundSvg>, pace: Pace): string =>
+  ['free', Pace.words(pace, last?.modelId ?? null)].filter(Boolean).join(' · ')
+
 export const SvgMode = ({
   drawings,
   images,
@@ -96,6 +122,7 @@ export const SvgMode = ({
   onNew,
   onStarted,
   faces = Faces.none,
+  pace = Pace.unknown,
   now,
   load = loadPicture,
 }: SvgModeProps) => {
@@ -129,7 +156,7 @@ export const SvgMode = ({
             <DrawingStrip drawings={drawings} shownId={shown.id} onRun={onRun} />
           ) : null}
           <section className="stage" aria-labelledby="svg-title">
-            <DrawingStage drawing={shown} now={now} />
+            <DrawingStage drawing={shown} api={api} onChanged={onStarted} pace={pace} now={now} />
             <div className="stage-bar">
               <div className="stage-title">
                 <h2 className="type-title" id="svg-title">
@@ -173,7 +200,7 @@ export const SvgMode = ({
               <Pill
                 variant="primary"
                 icon={PenTool}
-                meta="free"
+                meta={costOfDrawing(drawings, pace)}
                 disabled={!picture || busy}
                 onClick={() => {
                   if (picture?.picturePath) void draw(() => load(picture.picturePath ?? ''))

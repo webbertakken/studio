@@ -1,6 +1,6 @@
 import { ListMusic, Mic, Music2, Repeat, SlidersHorizontal, X } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react'
-import { Chip, type ComposerRefusal, Pill } from '../../../design/controls'
+import { Chip, type ComposerRefusal, Pill, runOnModifiedEnter } from '../../../design/controls'
 import type { MusicModel } from '../../../shared/music/songs'
 import { SONG_TITLE_MAX } from '../../../shared/music/songWords'
 import type { ParameterValue } from '../../../shared/types/modelParameters'
@@ -61,6 +61,8 @@ const LyricsEditor = ({
           '[Verse 1 - Soft Vocal, Piano]\nOne phrase a line, as it is sung\n\n[Chorus - Full Band]\nWrite the chorus out each time it returns'
         }
         value={lyrics}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        onKeyDown={runOnModifiedEnter}
         onChange={(event) => onLyrics(event.target.value)}
       />
     </div>
@@ -289,6 +291,8 @@ export const SongComposer = ({
             : 'Describe a song: its style, voice, instruments and mood'
         }
         value={draft.caption}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        onKeyDown={runOnModifiedEnter}
         aria-describedby={refusal ? `${captionId}-refusal` : undefined}
         onChange={(event) => onDraft({ ...draft, caption: event.target.value })}
       />

@@ -222,6 +222,7 @@ describe('Make, the first page', () => {
     height: 80,
     estimateMicroUsd: 0,
     shape: null,
+    startedAt: null,
     createdAt: '2026-12-12T09:00:00Z',
   }
   const makeStudio = () => {
@@ -303,6 +304,42 @@ describe('Make, the first page', () => {
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'))
     expect(links).toEqual(['/explore', '/explore?item=picture.lion'])
+  })
+
+  it('takes the words of a work into the composer once, and keeps what becomes of them', async () => {
+    const there = makeStudio()
+    there.answer(
+      '/library/items/picture.fox',
+      json({
+        id: 'picture.fox',
+        kind: 'picture',
+        project: '__prototype__',
+        title: 'A fox at dawn',
+        prompt: 'A fox at dawn',
+        model: null,
+        machine: null,
+        maker: { id: 'ada', name: 'Ada' },
+        agent: null,
+        parameters: {},
+        madeAt: '2026-12-12T09:00:00Z',
+        asset: 'fox',
+        file: '/fox.png',
+        face: '/fox.png',
+        width: 100,
+        height: 80,
+        wantsPoster: false,
+      }),
+    )
+    const router = await openAt('/?like=picture.fox')
+    const prompt = await screen.findByLabelText<HTMLTextAreaElement>('Prompt')
+    expect(prompt.value).toBe('A fox at dawn')
+    expect(router.state.location.search).toEqual({})
+    await userEvent.type(prompt, ', in snow')
+    await act(() => router.navigate({ to: '/more' }))
+    await act(() => router.navigate({ to: '/' }))
+    expect((await screen.findByLabelText<HTMLTextAreaElement>('Prompt')).value).toBe(
+      'A fox at dawn, in snow',
+    )
   })
 
   it('reads what the start page shows only while nothing is open', async () => {

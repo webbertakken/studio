@@ -11,6 +11,12 @@ import { clauseOf, Face, KindMark, madeByOf, titleOf } from '../../modules/libra
 import type { MakeSearch } from '../../modules/make/client/address'
 import { Faces } from '../../modules/make/client/faces'
 import { type PickUp, pickUpsOf } from '../../modules/make/client/pickUps'
+import {
+  type Again,
+  againOfPicture,
+  type RunAgainApi,
+  useRunAgain,
+} from '../../modules/make/client/RunAgain'
 import { worksOf } from '../../modules/make/client/thread'
 import { PictureFace, WorkCard } from '../../modules/make/client/WorkCard'
 import type { AgentLoginView } from '../../shared/agentAccess/wire'
@@ -18,7 +24,7 @@ import type { HostedProviderView } from '../../shared/hosted/views'
 import type { LibraryItem } from '../../shared/library'
 import type { LibraryBurst } from '../../shared/libraryBursts'
 import type { Me } from '../../shared/team'
-import type { PlaygroundImage } from '../../shared/types/playground'
+import type { PlaygroundImage, PlaygroundMesh, PlaygroundSvg } from '../../shared/types/playground'
 import type { GlobalJobView, PendingWorkerView, WorkerView } from '../../shared/types/worker'
 import { ago, instantOf } from '../time'
 
@@ -41,6 +47,9 @@ export type MakeStartData = {
   readonly joins: ReadonlyArray<PendingWorkerView>
   readonly logins: ReadonlyArray<AgentLoginView>
   readonly providers: ReadonlyArray<HostedProviderView>
+  /** The maker's newest drawing and newest 3D model: one that failed asks for them. */
+  readonly drawing: PlaygroundSvg | undefined
+  readonly mesh: PlaygroundMesh | undefined
   /** How many pieces wait for a verdict, in every queue together. */
   readonly toReview: number
 }
@@ -53,6 +62,8 @@ type Need = {
   readonly action: string
   readonly to: string
   readonly search?: MakeSearch
+  /** How a failed run is run again, from its row; its name then opens it. */
+  readonly again?: Again
 }
 
 /** A failure asks for its maker this long. */
@@ -61,27 +72,67 @@ const FAILURE_ASKS_MS = 3 * 24 * 60 * 60 * 1000
 /** What a run says when its maker stopped it: nothing they need to hear. */
 const CANCELLED = /cancelled by user/i
 
-/** The maker's pictures that failed, newest first: not one they cancelled, nor one a later version took the place of. */
+type Run = Pick<PlaygroundImage, 'id' | 'status' | 'error' | 'createdAt'>
+
+/** Whether a run failed in a way its maker wants to hear of: lately, and not by their own hand. */
+const asksFor = ({ status, error, createdAt }: Run, now: Date): boolean =>
+  status === 'failed' &&
+  !CANCELLED.test(error ?? '') &&
+  now.getTime() - instantOf(createdAt).getTime() < FAILURE_ASKS_MS
+
+const failedRow = (
+  { id, error }: Run,
+  row: { readonly title: string; readonly opens: MakeSearch; readonly again: Again | undefined },
+): Need => ({
+  id: `failed-${id}`,
+  title: row.title,
+  detail: `Failed: ${failureWords(error)}`,
+  action: 'Open',
+  to: '/',
+  search: row.opens,
+  ...(row.again ? { again: row.again } : {}),
+})
+
+/**
+ * The maker's runs that failed: pictures, newest first, but not one a later version took the place of; then their
+ * newest drawing and their newest 3D model.
+ */
 export const failuresOf = (
-  images: ReadonlyArray<PlaygroundImage>,
+  {
+    images,
+    drawing,
+    mesh,
+  }: { readonly images: ReadonlyArray<PlaygroundImage> } & Partial<
+    Pick<MakeStartData, 'drawing' | 'mesh'>
+  >,
+  api: RunAgainApi,
   now: Date,
-): ReadonlyArray<Need> =>
-  worksOf(images)
+): ReadonlyArray<Need> => [
+  ...worksOf(images)
     .flatMap(({ versions }) => versions.at(-1) ?? [])
-    .filter(
-      (image) =>
-        image.status === 'failed' &&
-        !CANCELLED.test(image.error ?? '') &&
-        now.getTime() - instantOf(image.createdAt).getTime() < FAILURE_ASKS_MS,
-    )
-    .map((image) => ({
-      id: `failed-${image.id}`,
-      title: clauseOf(image.prompt ?? 'Uploaded picture'),
-      detail: `Failed: ${failureWords(image.error)}`,
-      action: 'Open',
-      to: '/',
-      search: { v: image.id },
-    }))
+    .filter((image) => asksFor(image, now))
+    .map((image) =>
+      failedRow(image, {
+        title: clauseOf(image.prompt ?? 'Uploaded picture'),
+        opens: { v: image.id },
+        again: againOfPicture(image, api, now),
+      }),
+    ),
+  ...[
+    { run: drawing, title: 'Drawing', mode: 'svg' },
+    { run: mesh, title: '3D model', mode: '3d' },
+  ].flatMap(({ run, title, mode }) =>
+    run && asksFor(run, now)
+      ? [
+          failedRow(run, {
+            title,
+            opens: { mode, run: run.id },
+            again: { ask: () => api.runAgain(run.id) },
+          }),
+        ]
+      : [],
+  ),
+]
 
 /** What else needs the reader, in order (information-architecture.md, Make: nothing open): reviews, approvals, caps. */
 export const needsOf = (
@@ -128,29 +179,56 @@ export const needsOf = (
     })),
 ]
 
-const NeedRow = ({ need: { title, detail, action, to, search } }: { need: Need }) => (
-  <li className="need">
-    <span className="row-text">
-      <span className="need-title">{title}</span>
-      {detail ? <span className="quiet type-label">{detail}</span> : null}
-    </span>
-    <Link className="pill" data-variant="secondary" to={to} search={search ?? {}}>
-      {action}
-    </Link>
-  </li>
-)
+type Changed = { readonly onChanged: () => Promise<void> }
+
+const NeedRow = ({
+  need: { title, detail, action, to, search = {}, again },
+  onChanged,
+}: { need: Need } & Changed) => {
+  const { refusal, button } = useRunAgain(again, onChanged)
+  return (
+    <li className="need">
+      <span className="row-text">
+        {button ? (
+          <Link className="need-title need-opens" to={to} search={search}>
+            {title}
+          </Link>
+        ) : (
+          <span className="need-title">{title}</span>
+        )}
+        {refusal ? (
+          <span className="row-refusal" role="alert">
+            {refusal}
+          </span>
+        ) : detail ? (
+          <span className="quiet type-label">{detail}</span>
+        ) : null}
+      </span>
+      {button ?? (
+        <Link className="pill" data-variant="secondary" to={to} search={search}>
+          {action}
+        </Link>
+      )}
+    </li>
+  )
+}
 
 /** One failure is a row of its own; more stand behind one row, which opens them. */
-const Failures = ({ failures }: { failures: ReadonlyArray<Need> }) => {
+const Failures = ({ failures, onChanged }: { failures: ReadonlyArray<Need> } & Changed) => {
   const [open, setOpen] = useState(false)
   const reasons = new Set(failures.map((failure) => failure.detail))
   if (failures.length < 2)
-    return failures.map((failure) => <NeedRow key={failure.id} need={failure} />)
+    return failures.map((failure) => (
+      <NeedRow key={failure.id} need={failure} onChanged={onChanged} />
+    ))
+  const kind = failures.every(({ search }) => search?.v !== undefined) ? 'pictures' : 'runs'
   return (
     <>
       <li className="need">
         <span className="row-text">
-          <span className="need-title">{failures.length} pictures failed</span>
+          <span className="need-title">
+            {failures.length} {kind} failed
+          </span>
           {reasons.size === 1 ? (
             <span className="quiet type-label">{failures[0]?.detail}</span>
           ) : null}
@@ -159,7 +237,11 @@ const Failures = ({ failures }: { failures: ReadonlyArray<Need> }) => {
           {open ? 'Hide them' : 'See them'}
         </Pill>
       </li>
-      {open ? failures.map((failure) => <NeedRow key={failure.id} need={failure} />) : null}
+      {open
+        ? failures.map((failure) => (
+            <NeedRow key={failure.id} need={failure} onChanged={onChanged} />
+          ))
+        : null}
     </>
   )
 }
@@ -167,17 +249,18 @@ const Failures = ({ failures }: { failures: ReadonlyArray<Need> }) => {
 export const Needs = ({
   failures,
   needs,
+  onChanged,
 }: {
   failures: ReadonlyArray<Need>
   needs: ReadonlyArray<Need>
-}) =>
+} & Changed) =>
   failures.length + needs.length === 0 ? (
     <p className="empty-line">Nothing needs you.</p>
   ) : (
     <ul className="rows">
-      <Failures failures={failures} />
+      <Failures failures={failures} onChanged={onChanged} />
       {needs.map((need) => (
-        <NeedRow key={need.id} need={need} />
+        <NeedRow key={need.id} need={need} onChanged={onChanged} />
       ))}
     </ul>
   )
@@ -267,14 +350,17 @@ export const MakeStart = ({
   me,
   images,
   data,
+  api,
+  onChanged,
   now,
 }: {
   me: Me
   images: ReadonlyArray<PlaygroundImage>
   /** Undefined until it is read. */
   data: MakeStartData | undefined
+  api: RunAgainApi
   now: Date
-}) => {
+} & Changed) => {
   if (!data) return <div className="start" aria-busy="true" />
   const works = pickUpsOf(images, data.own, PICK_UPS_MAX)
   return (
@@ -289,7 +375,11 @@ export const MakeStart = ({
       <div className="start-pair">
         <section aria-labelledby="start-needs">
           <SectionHeading id="start-needs">Needs you</SectionHeading>
-          <Needs failures={failuresOf(images, now)} needs={needsOf(data, me.role === 'owner')} />
+          <Needs
+            failures={failuresOf({ ...data, images }, api, now)}
+            needs={needsOf(data, me.role === 'owner')}
+            onChanged={onChanged}
+          />
         </section>
         {data.team.length > 0 ? <NewFromTeam team={data.team} me={me} /> : null}
       </div>

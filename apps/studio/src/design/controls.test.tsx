@@ -1,7 +1,7 @@
 // Rules: information-architecture.md (Make): the composer's primary pill names the action, the price
 // and the wait; a refusal is said in the composer with its recovery. DESIGN.md: state is a word and
 // a shape, never colour alone.
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Composer, CopyPill, Pill, StateWord } from './controls'
@@ -55,6 +55,34 @@ describe('Composer', () => {
       />,
     )
     expect(screen.getByRole('button', { name: 'Make version 6 free · ~20 s' })).toBeDefined()
+  })
+
+  it('runs on Ctrl+Enter and on Cmd+Enter, and keeps Enter for a new line', async () => {
+    const onSubmit = vi.fn<(prompt: string) => void>()
+    render(<Composer placeholder="Say" action="Make" meta="free" onSubmit={onSubmit} />)
+    const prompt = screen.getByLabelText('Prompt')
+    await userEvent.type(prompt, 'fog{Enter}')
+    expect(onSubmit).not.toHaveBeenCalled()
+    await userEvent.type(prompt, '{Control>}{Enter}{/Control}')
+    await userEvent.type(prompt, '{Meta>}{Enter}{/Meta}')
+    expect(onSubmit.mock.calls).toEqual([['fog'], ['fog']])
+    fireEvent.keyDown(prompt, { key: 'Enter', ctrlKey: true, repeat: true })
+    fireEvent.keyDown(prompt, { key: 'Enter', ctrlKey: true, isComposing: true })
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps what was written on while the words before it were taken', async () => {
+    let answer = (_taken: boolean) => {}
+    const onSubmit = () => new Promise<boolean>((resolve) => (answer = resolve))
+    render(<Composer placeholder="Say" action="Make" meta="free" onSubmit={onSubmit} />)
+    const prompt = screen.getByLabelText<HTMLTextAreaElement>('Prompt')
+    await userEvent.type(prompt, 'fog{Control>}{Enter}{/Control}')
+    await userEvent.type(prompt, ' and rain')
+    await act(async () => answer(true))
+    expect(prompt.value).toBe('fog and rain')
+    await userEvent.type(prompt, '{Control>}{Enter}{/Control}')
+    await act(async () => answer(true))
+    expect(prompt.value).toBe('')
   })
 
   it('hands on the trimmed prompt', async () => {

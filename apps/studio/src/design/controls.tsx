@@ -10,6 +10,7 @@ import {
   useId,
   useState,
 } from 'react'
+import { heldValue, type KeptValue, useKept } from './kept'
 
 type PillVariant = 'primary' | 'secondary' | 'quiet'
 
@@ -123,6 +124,14 @@ export const SectionHeading = ({
 
 export type ComposerRefusal = { readonly message: string; readonly recovery?: ReactNode }
 
+/** Ctrl+Enter, or Cmd+Enter on a Mac, runs the form a field is in; Enter alone stays a new line. */
+export const runOnModifiedEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const runs = event.key === 'Enter' && (event.ctrlKey || event.metaKey)
+  if (!runs || event.repeat || event.nativeEvent.isComposing) return
+  event.preventDefault()
+  event.currentTarget.form?.requestSubmit()
+}
+
 type ComposerProps = {
   readonly placeholder: string
   readonly action: string
@@ -132,13 +141,11 @@ type ComposerProps = {
   /** What a chip opened (a run's options), drawn between the prompt and the bar. */
   readonly panel?: ReactNode
   readonly refusal?: ComposerRefusal | undefined
-  /** The words already in the field when it opens. */
-  readonly startWith?: string | undefined
+  /** Where the words are kept while the composer is away; without it they go with it. */
+  readonly words?: KeptValue<string>
   /** The field, for a press that hands it the focus. */
   readonly promptRef?: Ref<HTMLTextAreaElement>
-  /** The prompt as it is typed, for a composer whose options follow its words. */
-  readonly onPrompt?: (prompt: string) => void
-  /** Answers whether the prompt was taken; a taken prompt clears the field. */
+  /** Answers whether the prompt was taken; a taken prompt clears the field, unless it was written on since. */
   readonly onSubmit: (prompt: string) => void | Promise<boolean>
 }
 
@@ -149,14 +156,15 @@ export const Composer = ({
   chips,
   panel,
   refusal,
-  startWith = '',
+  words,
   promptRef,
-  onPrompt,
   onSubmit,
 }: ComposerProps) => {
   const promptId = useId()
   const refusalId = useId()
-  const [prompt, setPrompt] = useState(startWith)
+  const [own] = useState(() => heldValue(''))
+  const kept = words ?? own
+  const [prompt, setPrompt] = useKept(kept)
   const [busy, setBusy] = useState(false)
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -165,10 +173,7 @@ export const Composer = ({
     setBusy(true)
     const taken = await onSubmit(trimmed)
     setBusy(false)
-    if (taken === true) {
-      setPrompt('')
-      onPrompt?.('')
-    }
+    if (taken === true && kept.read().trim() === trimmed) setPrompt('')
   }
   return (
     <form className="composer" onSubmit={(event) => void submit(event)}>
@@ -183,10 +188,9 @@ export const Composer = ({
         placeholder={placeholder}
         value={prompt}
         aria-describedby={refusal ? refusalId : undefined}
-        onChange={(event) => {
-          setPrompt(event.target.value)
-          onPrompt?.(event.target.value)
-        }}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        onKeyDown={runOnModifiedEnter}
+        onChange={(event) => setPrompt(event.target.value)}
       />
       {panel}
       {refusal ? (

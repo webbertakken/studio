@@ -21,6 +21,7 @@ const DONE: PlaygroundImage = {
   height: 1024,
   estimateMicroUsd: 0,
   shape: null,
+  startedAt: null,
   createdAt: '2026-10-04T12:00:00.000Z',
 }
 

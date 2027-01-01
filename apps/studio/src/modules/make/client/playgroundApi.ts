@@ -1,9 +1,12 @@
 // The Playground's calls from the app (Make): the member's thread of pictures, the modes
 // that can run, edits by shape, drawings and 3D models.
 import { callDecoded, jsonBody } from '../../../client/api'
+import { telemetry } from '../../../shared/telemetry'
 import type { EditOperation, EditShape } from '../../../shared/types/editShape'
 import type { ParameterValues } from '../../../shared/types/modelParameters'
+import { Pace } from '../../../shared/types/pace'
 import { MakeModes, PlaygroundAnswer } from '../../../shared/types/playground'
+import { generationApi } from '../../generation/client/generationApi'
 
 const BASE = '/playground'
 
@@ -45,6 +48,17 @@ export const loadDrawings = async () => {
   return result.value.svgs
 }
 
+/** How fast the machines run `models` now; nothing when it cannot be read, as the page does without. */
+export const loadPace = async (models: ReadonlyArray<string>): Promise<Pace | undefined> => {
+  const asked = new URLSearchParams(models.map((model) => ['model', model]))
+  const result = await callDecoded(`${BASE}/pace?${asked}`, Pace.decode)
+  if (result.ok) return result.value
+  telemetry.degraded('client', 'the pace could not be read; Make says no usual time', {
+    reason: result.error.error,
+  })
+  return undefined
+}
+
 /** A run's parameters as its request carries them: none when none are asked, so the model's defaults apply. */
 const askedParameters = (parameters: ParameterValues) =>
   Object.keys(parameters).length > 0 ? { parameters } : {}
@@ -68,6 +82,11 @@ export const playgroundApi = {
       method: 'POST',
       ...jsonBody({ prompt, ...askedParameters(parameters) }),
     }),
+  /** Ask a failed hosted picture of its provider once more, at its price. */
+  askAgain: (imageId: string) =>
+    callDecoded(`${BASE}/images/${imageId}/again`, PlaygroundAnswer.image, { method: 'POST' }),
+  /** Run a failed run of a team machine again, as it was asked: a picture, a drawing or a 3D model. */
+  runAgain: (runId: string) => generationApi.retry(runId),
   upload: async (file: File) =>
     callDecoded(`${BASE}/images`, PlaygroundAnswer.image, {
       method: 'POST',

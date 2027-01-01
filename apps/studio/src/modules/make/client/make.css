@@ -56,6 +56,20 @@
   white-space: nowrap;
 }
 
+/* The name of a failed run opens it, as its button runs it again; a finger has the whole of its line. */
+.need-opens {
+  display: block;
+  min-height: var(--target-min);
+  color: inherit;
+  line-height: max(1.5em, var(--target-min));
+  text-decoration: none;
+}
+
+.need-opens:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .start-now {
   padding-top: var(--space-md);
   border-top: 1px solid var(--room-hairline);
