@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { harbourBenchmark } from '../../src/shared/listening/judgeBenchmark.fixture'
-import { harbourPictures } from '../../src/shared/pictureBenchmark/pictureBenchmark.fixture'
+import type { Comparison } from '../../src/shared/pictureBenchmark/pictureBenchmark'
+import {
+  harbourModel,
+  harbourPictures,
+} from '../../src/shared/pictureBenchmark/pictureBenchmark.fixture'
+import { standingOf } from '../../src/shared/pictureBenchmark/standing'
 import { parseArgs } from '../args'
 import { StudioClient, TokenFile } from '../client/index'
 import { findCommand } from '../registry'
@@ -16,18 +21,8 @@ const FILES = TAKES.map(nameOf)
 let folder: string
 let sent: string[]
 
-const run = async (missing: readonly string[] | null, ...operands: string[]) => {
-  const fetchImpl: typeof fetch = async (url, init) => {
-    const path = new URL(url instanceof Request ? url.url : url).pathname
-    sent.push(`${init?.method} ${path.replace(/^.*(?:judge|picture)-benchmark/, '')}`)
-    if (missing === null)
-      return Response.json({ error: 'Sign in first', code: 'signed_out' }, { status: 401 })
-    if (init?.method === 'POST') return Response.json({ missing })
-    return /\/(?:takes|pictures)\//.test(path)
-      ? Response.json({ file: path.split('/').at(-1) }, { status: 201 })
-      : Response.json({ judges: 5, cases: 278 })
-  }
-  const args = parseArgs(['benchmark', 'push', ...operands])
+const runCommand = (words: readonly string[], fetchImpl: typeof fetch) => {
+  const args = parseArgs([...words])
   const found = findCommand(benchmarkCommands, args.positionals)
   if (found === null) throw new Error('no such command')
   return found.command.run({
@@ -40,6 +35,20 @@ const run = async (missing: readonly string[] | null, ...operands: string[]) => 
     say: () => undefined,
     openBrowser: async () => false,
   })
+}
+
+const run = async (missing: readonly string[] | null, ...operands: string[]) => {
+  const fetchImpl: typeof fetch = async (url, init) => {
+    const path = new URL(url instanceof Request ? url.url : url).pathname
+    sent.push(`${init?.method} ${path.replace(/^.*(?:judge|picture)-benchmark/, '')}`)
+    if (missing === null)
+      return Response.json({ error: 'Sign in first', code: 'signed_out' }, { status: 401 })
+    if (init?.method === 'POST') return Response.json({ missing })
+    return /\/(?:takes|pictures)\//.test(path)
+      ? Response.json({ file: path.split('/').at(-1) }, { status: 201 })
+      : Response.json({ judges: 5, cases: 278 })
+  }
+  return runCommand(['benchmark', 'push', ...operands], fetchImpl)
 }
 
 beforeEach(async () => {
@@ -171,5 +180,50 @@ describe('yarn studio benchmark push', () => {
       ])
       expect(sent).toEqual(['POST /pictures/missing'])
     })
+  })
+})
+
+describe('yarn studio benchmark standings', () => {
+  const model = (id: string, passed: number, run: number) => ({
+    ...harbourModel(id),
+    standing: { ...standingOf([]), run, passed, costPerPassUsd: passed === 0 ? null : 0.048 },
+  })
+  const shown: Comparison = {
+    mode: 'removal',
+    caseCount: 8,
+    models: [model('gannet', 3, 8), model('petrel', 5, 8), model('puffin', 0, 0)],
+    chosen: { modelId: 'gannet', since: '2026-12-13T10:00:00.000Z' },
+    recommended: {
+      modelId: 'petrel',
+      decidedAt: '2026-12-02T09:00:00.000Z',
+      reasoning: 'It passes most.',
+    },
+    pair: { reference: 'gannet', other: 'petrel' },
+    cases: [],
+  }
+  const standings = (...flags: string[]) => {
+    const asked: string[] = []
+    const answer = runCommand(['benchmark', 'standings', ...flags], async (url) => {
+      asked.push(new URL(url instanceof Request ? url.url : url).search)
+      return Response.json(shown)
+    })
+    return { asked, answer }
+  }
+
+  it('tells the models that ran, the best first, and which one works and which is recommended', async () => {
+    const { asked, answer } = standings('--mode', 'removal')
+    const { lines, json } = await answer
+
+    expect(asked).toEqual(['?mode=removal'])
+    expect(lines[0]).toBe('removal: 8 cases, 2 of 3 models ran')
+    expect(lines[2]).toMatch(/^petrel +5 of 8 .*recommended/)
+    expect(lines[3]).toMatch(/^gannet +3 of 8 .*at work/)
+    expect(lines.at(-1)).toBe('petrel is recommended (2026-12-02): It passes most.')
+    expect(json).toMatchObject({ mode: 'removal', caseCount: 8 })
+  })
+
+  it('asks which work, when none or another is named', async () => {
+    await expect(standings().answer).rejects.toThrow('removal, edit or generate')
+    await expect(standings('--mode', 'paint').answer).rejects.toThrow('removal, edit or generate')
   })
 })

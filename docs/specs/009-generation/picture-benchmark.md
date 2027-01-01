@@ -40,6 +40,13 @@ Its runner stands outside this repository, as its cases are private matter; the 
 - A model whose licence is for research only is never recommended.
 - Only the owner's agents bring anything in, and none of it is the owner's word.
 
+## Its jobs
+
+- A runner has the studio's own machines work through the queue, as jobs of the private project `_bench`
+  (`POST /generation/jobs/create`), and reads each picture with its job (`GET /generation/jobs/:id/file`).
+- A job that changes a picture names its original as `/generation/picture-benchmark/inputs/<job>/<file>`, which opens it
+  without a credential while that very job waits or is at work, and never otherwise.
+
 ## The owner's word
 
 - Good or not good, and a note of at most 500 characters, on one result. Only the owner says it, in person: an agent of
@@ -50,6 +57,7 @@ Its runner stands outside this repository, as its cases are private matter; the 
 
 - A member reads how each model stands, and which is recommended.
 - The cases, their pictures and the reasoning of a recommendation, which names cases, are the owner's and their agents'.
+- `yarn studio benchmark standings --mode <removal|edit|generate>` tells an agent how the models stand.
 - The rows are in D1 (`pictureBench*`), the pictures under `_picture-benchmark/`, which no public route reads.
 
 ## The page

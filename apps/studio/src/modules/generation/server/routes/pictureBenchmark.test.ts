@@ -222,6 +222,53 @@ describe('who reads it', () => {
   })
 })
 
+describe('a job of the benchmark', () => {
+  /** Queued as the runner does it, for a machine to change the original. */
+  const queue = async (id: string, told: { project?: string; path?: string } = {}) => {
+    const { project = '_bench', path = `${API}/inputs/${id}/${files.original}` } = told
+    const queued = await worker.request('/api/v1/generation/jobs/create', {
+      method: 'POST',
+      cookie: owner,
+      body: JSON.stringify({
+        id,
+        projectId: project,
+        model: 'z-image-turbo-q4_k_m.gguf',
+        task: { kind: 'image', prompt: 'no gull', refImageUrl: `https://studio.test${path}` },
+      }),
+    })
+    expect(queued.status).toBe(201)
+  }
+  const fetched = (id: string, file = files.original) =>
+    worker.request(`${API}/inputs/${id}/${file}`)
+
+  it('hands its original to the machine that has it, without a sign-in, until it is done', async () => {
+    await bringPictures()
+    await queue('bench-quay-1')
+
+    const picture = await fetched('bench-quay-1')
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('cache-control')).toBe('private, no-store')
+    expect(new Uint8Array(await picture.arrayBuffer())).toEqual(PICTURES[0])
+
+    await worker.env.STUDIO_DB.prepare(
+      "UPDATE graphicsJobs SET status = 'done' WHERE id = 'bench-quay-1'",
+    ).run()
+    expect((await fetched('bench-quay-1')).status).toBe(404)
+  })
+
+  it('hands out nothing else: no other picture, and none for another job', async () => {
+    await bringPictures()
+    await queue('bench-quay-2')
+    await queue('quay-of-another-project', { project: 'adhoc' })
+    await queue('bench-without-picture', { path: '/elsewhere.webp' })
+
+    expect((await fetched('bench-quay-2', files.raw)).status).toBe(404)
+    expect((await fetched('quay-of-another-project')).status).toBe(404)
+    expect((await fetched('bench-without-picture')).status).toBe(404)
+    expect((await fetched('bench-nobody-queued')).status).toBe(404)
+  })
+})
+
 describe('the owner’s word', () => {
   const petrel = async () =>
     (await read('mode=removal&reference=petrel')).cases?.[0]?.results['petrel']?.owner

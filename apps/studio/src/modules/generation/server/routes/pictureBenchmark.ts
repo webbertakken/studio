@@ -18,6 +18,7 @@ import {
 import { telemetry } from '../../../../shared/telemetry'
 import { BENCH_MODES } from '../../../../shared/types/bench'
 import { roleOfBenchMode } from '../../../../shared/types/modelRoles'
+import { BenchJobs } from '../pictureBenchmark/benchJobs'
 import { PictureBenchmarkStore } from '../pictureBenchmark/pictureBenchmarkStore'
 import { ModelRoleRepository } from '../roles/modelRoleRepository'
 import type { GraphicsApp } from '../types'
@@ -36,6 +37,30 @@ const asked = z.object({
 
 const fileOf = (name: string): string =>
   BENCH_PICTURE.test(name) ? name : refuse(400, 'bad_asset', 'A picture is named <sha256>.webp')
+
+/**
+ * The original a job of the benchmark works on. Released machines fetch a job's picture without a credential, so its
+ * address, which nobody can work out, opens it while that job is under way.
+ */
+export const benchInputRoutes = new Hono<GraphicsApp>().get(
+  '/picture-benchmark/inputs/:job/:file',
+  async (c) => {
+    const { job, file } = c.req.param()
+    const isAsked =
+      BENCH_PICTURE.test(file) && (await BenchJobs.asksFor(c.get('database'), job, c.req.path))
+    const picture = isAsked
+      ? await PictureBenchmarkStore.pictures.serve(c.env.STUDIO_ASSETS, file, {
+          cache: 'private, no-store',
+        })
+      : null
+    if (picture !== null) return picture
+    telemetry.trace('models', 'an original of the picture benchmark was not handed out', {
+      jobId: job,
+      isFileGone: isAsked,
+    })
+    return c.notFound()
+  },
+)
 
 export const pictureBenchmarkRoutes = new Hono<GraphicsApp>()
   .get('/picture-benchmark', async (c) => {
