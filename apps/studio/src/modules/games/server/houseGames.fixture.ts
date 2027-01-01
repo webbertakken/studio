@@ -102,6 +102,7 @@ export const gamesOf = (studio: StudioWorker) => {
         may: string
         lines: { items: Item[]; more: boolean }[]
       }[]
+      names: { id: string; name: string; makes: boolean }[]
     }>()
 
   return { call, send, byKey, done, addHouse, tellGames, sendFile, tellItems, board }

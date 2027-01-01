@@ -140,6 +140,14 @@ describe('the sounds of a game', () => {
     ])
   })
 
+  it('make a game one with something to make, as a line of its own does', async () => {
+    const bare = { id: 'old-mill', name: 'Old Mill', lines: [], agents: 0 }
+    await games.done(await games.byKey(house.key, 'PUT', '/tell/games', { games: [bare] }))
+    const makes = async () =>
+      Object.fromEntries((await games.board(owner)).names.map((one) => [one.name, one.makes]))
+    expect(await makes()).toEqual({ 'Harbour Lights': true, 'Old Mill': false })
+  })
+
   it('are nowhere for a person without access', async () => {
     const stranger = await joinTeam(studio, owner.cookie, 'stranger@studio.test')
     expect(await board(stranger)).toEqual([])

@@ -1,17 +1,15 @@
 import type { ReactNode } from 'react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useNow } from '../../../client/time'
 import { Chip } from '../../../design/controls'
-import type { GameCard } from '../../../shared/games/gamesApi'
+import { SearchMenu } from '../../../design/SearchMenu'
+import type { Board, GameCard } from '../../../shared/games/gamesApi'
 import { atWork, lead } from './boardWords'
 import { GameLines, type HeardPlace, type OpenedStop } from './GameLines'
 import type { GamesClient } from './gamesClient'
 import type { Tries } from './PlayPairs'
 
 /** The games and how their agents make them (docs/specs/011-games/games.md): every game, or one. */
-
-/** Past so many games they are found by name as well (default). */
-const FOUND_BY_NAME_FROM = 9
 
 const hasWork = ({ lines }: GameCard): boolean => lines.some((line) => line.items.length > 0)
 
@@ -28,7 +26,7 @@ type Props = {
   readonly games: readonly GameCard[]
   /** The one game that stands open; null for all of them. */
   readonly shown: string | null
-  readonly names: readonly Pick<GameCard, 'id' | 'name'>[]
+  readonly names: Board['names']
   readonly opened: OpenedStop | null
   readonly client: Pick<GamesClient, 'say' | 'takeBack' | 'fileUrl' | 'next'>
   readonly access: ReactNode
@@ -40,35 +38,18 @@ type Props = {
   readonly now?: Date
 }
 
-/** On a phone the games are one list to pick from, as chips would fill the screen before any work shows. */
-const Picker = ({ names, shown, onShow }: Pick<Props, 'names' | 'shown' | 'onShow'>) => (
-  <select
-    className="field gm-picker"
-    aria-label="Which games"
-    value={shown ?? ''}
-    onChange={({ target }) => onShow(target.value === '' ? null : target.value)}
-  >
-    <option value="">All games</option>
-    {names.map(({ id, name }) => (
-      <option key={id} value={id}>
-        {name}
-      </option>
-    ))}
-  </select>
-)
+/** So many games stand beside the menu as chips, for one press (default). */
+const CHIPS_MOST = 6
+const ALL = ''
 
+/** The way to a game: a few as chips, and a menu that finds any. On a phone the menu alone, as chips would fill it. */
 const Finder = ({ names, shown, onShow }: Pick<Props, 'names' | 'shown' | 'onShow'>) => {
-  const [asked, setAsked] = useState('')
-  const id = useId()
-  const isMany = names.length >= FOUND_BY_NAME_FROM
-  const wanted = asked.trim().toLowerCase()
-  const listed =
-    wanted === ''
-      ? names.slice(0, FOUND_BY_NAME_FROM - 1)
-      : names.filter(({ name }) => name.toLowerCase().includes(wanted))
-  const current = names.find((one) => one.id === shown)
-  const chips =
-    current && !listed.includes(current) && wanted === '' ? [current, ...listed] : listed
+  const made = names.filter((game) => game.makes)
+  const current = names.find((game) => game.id === shown)
+  const first = made.slice(0, CHIPS_MOST)
+  const chips = current && !first.includes(current) ? [current, ...first] : first
+  const choices =
+    made.length > 0 && shown !== null ? [{ id: ALL, name: 'All games' }, ...made] : made
   return (
     <fieldset className="gm-finder" aria-label="Games">
       <Chip aria-pressed={shown === null} onClick={() => onShow(null)}>
@@ -79,22 +60,14 @@ const Finder = ({ names, shown, onShow }: Pick<Props, 'names' | 'shown' | 'onSho
           {game.name}
         </Chip>
       ))}
-      {isMany ? (
-        <>
-          <label className="visually-hidden" htmlFor={id}>
-            Find a game
-          </label>
-          <input
-            id={id}
-            type="search"
-            className="field gm-find"
-            placeholder="Find a game"
-            value={asked}
-            onChange={(event) => setAsked(event.target.value)}
-          />
-        </>
-      ) : null}
-      {listed.length === 0 ? <span className="quiet">No game by that name</span> : null}
+      <SearchMenu
+        label="Find a game"
+        current={current?.name ?? 'All games'}
+        choices={choices}
+        others={{ title: 'Nothing to make yet', choices: names.filter((game) => !game.makes) }}
+        none="No game by that name"
+        onPick={(id) => onShow(id === ALL ? null : id)}
+      />
     </fieldset>
   )
 }
@@ -131,12 +104,7 @@ export const GamesPage = ({ now: givenNow, ...props }: Props) => {
         <p className="gm-lead">{lead(games, now)}</p>
         {access}
       </div>
-      {names.length > 1 ? (
-        <>
-          <Finder names={names} shown={shown} onShow={onShow} />
-          <Picker names={names} shown={shown} onShow={onShow} />
-        </>
-      ) : null}
+      {names.length > 1 ? <Finder names={names} shown={shown} onShow={onShow} /> : null}
       {working.map((game) => (
         <GameLines
           key={game.id}
