@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AppView } from '../shared/apps'
 import {
-  appNavGroups,
-  isAppPath,
+  entryOfAppPage,
+  isInMore,
   moreEntries,
   navigation,
   PHONE_BAR_ENTRIES_MAX,
@@ -23,8 +23,8 @@ const app = (
   icon: `https://${id}.test/icon.svg`,
   status,
   entries: [
-    { id: 'ftd', label: 'Differences', path: '/ftd' },
-    { id: 'settings', label: 'Game settings', path: '/settings', section: 'Setup' },
+    { id: 'ftd', label: 'Differences', path: '/ftd', game: 'harbour-lights' },
+    { id: 'settings', label: 'Game settings', path: '/settings' },
   ],
   destinations: [],
   approvedScopes: [],
@@ -68,26 +68,25 @@ describe('navigation', () => {
   })
 })
 
-describe('appNavGroups', () => {
-  it('shows only the apps the person installed', () => {
-    expect(appNavGroups([app('minis', 'approved', false)])).toEqual([])
+describe('a page of a connected app', () => {
+  it('belongs to Games when it is a tool of a game, and to Apps otherwise', () => {
+    const apps = [app('minis', 'approved')]
+    expect(entryOfAppPage('/apps/minis/ftd/3', apps)).toBe('games')
+    expect(entryOfAppPage('/apps/minis/settings', apps)).toBe('apps')
+    expect(entryOfAppPage('/apps', apps)).toBeNull()
+    expect(entryOfAppPage('/settings/apps', apps)).toBeNull()
   })
 
-  it('shows approved apps only, each entry at its studio path (connected-apps.md, In the shell)', () => {
-    const groups = appNavGroups([
-      app('minis', 'approved'),
-      app('waits', 'pending'),
-      app('off', 'disabled'),
-    ])
-    expect(groups.map((group) => group.appId)).toEqual(['minis'])
-    expect(groups[0]?.entries).toEqual([
-      { entryId: 'ftd', label: 'Differences', section: undefined, to: '/apps/minis/ftd' },
-      { entryId: 'settings', label: 'Game settings', section: 'Setup', to: '/apps/minis/settings' },
-    ])
+  it('is in More on a phone only when its entry is', () => {
+    const apps = [app('minis', 'approved')]
+    expect(isInMore('/apps/minis/settings', apps)).toBe(true)
+    expect(isInMore('/apps/minis/ftd', apps)).toBe(false)
+    expect(isInMore('/jobs', apps)).toBe(true)
+    expect(isInMore('/games', apps)).toBe(false)
   })
 
-  it('knows an app path from a studio one', () => {
-    expect(isAppPath('/apps/minis/ftd/3')).toBe(true)
-    expect(isAppPath('/settings/apps')).toBe(false)
+  it('has no entry of its own in the menu', () => {
+    const everywhere = [...railEntries('primary'), ...railEntries('foot', [store])]
+    expect(everywhere.filter((entry) => entry.to.startsWith('/apps/'))).toEqual([])
   })
 })

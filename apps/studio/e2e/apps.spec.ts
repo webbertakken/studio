@@ -105,7 +105,7 @@ test('a connected app installed from the store opens in the shell with the membe
   await expect(studio.getByText(/Waiting for approval/)).toBeVisible()
   await studio.getByRole('button', { name: 'Approve' }).click()
   await expect(studio.locator('.app-secret-value')).toHaveText(/^[0-9a-f]{64}$/)
-  await expect(studio.getByRole('link', { name: 'Bench' })).toHaveCount(0)
+  await expect(studio.getByRole('link', { name: 'Bench', exact: true })).toHaveCount(0)
 
   // The store (connected-apps.md, App store): approved, the app waits there until its person installs it.
   await studio.goto('/apps')
@@ -115,15 +115,18 @@ test('a connected app installed from the store opens in the shell with the membe
   await expect(studio.getByText('Installed')).toBeVisible()
   await check(studio, 'store-installed', testInfo)
 
-  // The installed app joins the navigation: the rail on a desktop, More on a phone.
-  const phone = !(await studio.locator('.rail').isVisible())
-  if (phone) {
-    await studio.getByRole('link', { name: 'More' }).click()
-    await check(studio, 'more-installed', testInfo)
-  }
+  // Its tools stand there, and never in the menu, which says where the open one belongs.
   const before = studio.url()
-  const menu = studio.locator(phone ? '.page' : '.rail')
-  await menu.getByRole('link', { name: 'Bench' }).click()
+  await expect(studio.getByRole('link', { name: 'Bench', exact: true })).toHaveCount(1)
+  await studio
+    .getByRole('navigation', { name: 'Tools of Workbench' })
+    .getByRole('link', { name: 'Bench', exact: true })
+    .click()
+  if (await studio.locator('.rail').isVisible())
+    await expect(studio.locator('.rail').getByRole('link', { name: 'Apps' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   await expect(studio).toHaveURL(/\/apps\/e2e-app\/bench$/)
   const app = studio.frameLocator('iframe[title="Workbench: Bench"]')
   await expect(app.locator('#who')).toHaveText('Signed in as owner')

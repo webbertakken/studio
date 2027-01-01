@@ -11,7 +11,7 @@ const valid = {
   origin: ORIGIN,
   icon: `${ORIGIN}/icon.svg`,
   entries: [
-    { id: 'ftd', label: 'Find the Differences', path: '/ftd', section: 'Games' },
+    { id: 'ftd', label: 'Find the Differences', path: '/ftd', game: 'harbour-lights' },
     { id: 'settings', label: 'Game settings', path: '/settings' },
   ],
   scopes: ['jobs:run', 'assets:read'],
@@ -74,6 +74,15 @@ describe('the app manifest', () => {
     expect(
       errorsOf({ ...valid, entries: [{ id: 'x', label: 'X', path: '//evil.example' }] }),
     ).toEqual(['entries.0.path: must be a path on the app, starting with one /'])
+  })
+
+  it('refuses a game by a name no house could tell, and passes over fields it does not know', () => {
+    const entry = { id: 'x', label: 'X', path: '/x' }
+    expect(errorsOf({ ...valid, entries: [{ ...entry, game: 'Harbour Lights' }] })).toHaveLength(1)
+    expect(parseManifest({ ...valid, entries: [{ ...entry, section: 'Setup' }] }, ORIGIN)).toEqual({
+      ok: true,
+      manifest: { ...valid, entries: [entry] },
+    })
   })
 
   it('refuses an unknown scope and the owner-only team:write', () => {

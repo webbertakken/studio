@@ -87,6 +87,7 @@ export const boardFor = async (
     return {
       id,
       name,
+      slug: game?.row.slug ?? null,
       may: game ? game.may : MAY[sheet.may],
       agents: game?.row.agents ?? 0,
       heardAt: game?.row.toldAt.toISOString() ?? null,
@@ -101,6 +102,7 @@ export const boardFor = async (
       .map(({ id, name, game, sheet }) => ({
         id,
         name,
+        slug: game?.row.slug ?? null,
         makes: sheet !== undefined || (game !== undefined && linesOf(game.row).length > 0),
       }))
       .toSorted((one, other) => one.name.localeCompare(other.name)),

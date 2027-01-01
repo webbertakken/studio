@@ -3,8 +3,7 @@
 import { Link } from '@tanstack/react-router'
 import { NewsMark } from '../../modules/reports/client/ReportEntry'
 import type { AppView } from '../../shared/apps'
-import { appNavGroups, moreEntries, REPORTS_ENTRY } from '../../shell/navigation'
-import { AppGroup } from '../../shell/Shell'
+import { moreEntries, REPORTS_ENTRY } from '../../shell/navigation'
 import { SignOut } from '../SignOut'
 
 export const More = ({ apps }: { apps: ReadonlyArray<AppView> }) => (
@@ -23,9 +22,6 @@ export const More = ({ apps }: { apps: ReadonlyArray<AppView> }) => (
         )
       })}
     </ul>
-    {appNavGroups(apps).map((group) => (
-      <AppGroup key={group.appId} group={group} compact />
-    ))}
     <SignOut />
   </>
 )

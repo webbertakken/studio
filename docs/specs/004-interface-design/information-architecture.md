@@ -9,8 +9,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 - Desktop has a slim rail with labels always visible: Make, Games, Brainstorm, Audition, Library, Explore, Review (with
   its count), Jobs, Benchmarks.
-- Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
-  Game settings).
+- A connected app has no section of its own: its tools stand with their games, and in Apps
+  ([connected apps](../006-connected-apps/connected-apps.md#in-the-shell)).
 - The rail's foot holds Machines (with "n of m ready"), Settings, My reports, "Report a bug" and the profile.
 - Every page can be reported with one press ([reports](../012-reports/reports.md#where-it-opens)).
 - Phones have a top bar (page title, queue pill, "Report a bug") and a bottom bar: Make, Games, Library, More.

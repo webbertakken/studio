@@ -8,6 +8,7 @@ const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_00
 const game = (change: Partial<GameCard> = {}): GameCard => ({
   id: 'g1',
   name: 'Harbour Lights',
+  slug: null,
   may: 'owns',
   agents: 2,
   heardAt: minutesAgo(1),
