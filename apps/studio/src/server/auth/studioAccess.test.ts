@@ -1,6 +1,6 @@
 // Who may call the studio's API (architecture.md, Auth; team.md, Agents): a member by session, an
 // agent by a token a member approved, capped below the owner; nobody else.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { aPlayerUid } from '../../shared/kernel/testing'
 import { OWNER_EMAIL, startStudioWorker, type StudioWorker } from '../../test/worker/studioWorker'
 import { createStudioDatabase } from '../db/studioClient'
@@ -37,6 +37,15 @@ describe('resolveStudioAccess', () => {
 
     expect(access).toMatchObject({ ok: true, uid: ownerId, role: 'owner' })
     expect(access.ok && access.actor.kind).toBe('person')
+  })
+
+  it('asks the database once for a member, the session with its person', async () => {
+    const asked = vi.spyOn(worker.env.STUDIO_DB, 'prepare')
+
+    await resolveStudioAccess(worker.env, requestWith({ cookie: ownerCookie }))
+
+    expect(asked).toHaveBeenCalledTimes(1)
+    asked.mockRestore()
   })
 
   it("admits an agent by its token, as an agent, never with the owner's role", async () => {

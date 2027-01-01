@@ -114,7 +114,11 @@ export const authOptions = (env: StudioEnv) => {
     user: { additionalFields: { role: { type: 'string', required: false, input: false } } },
     // Google's answer is matched to the browser that began by a cookie that browser holds, never by a row here.
     account: { storeStateStrategy: 'cookie' },
-    advanced: { ipAddress: { disableIpTracking: true } },
+    advanced: {
+      ipAddress: { disableIpTracking: true },
+      // A session comes with its user in one statement: each statement is a round trip to the database.
+      database: { joins: true },
+    },
     // Off, because it counts nothing without the visitor's address: the door counts by network (authDoor.ts), and
     // the links to one e-mail are counted in the database (linkAllowance.ts).
     rateLimit: { enabled: false },

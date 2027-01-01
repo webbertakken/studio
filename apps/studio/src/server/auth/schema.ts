@@ -1,5 +1,6 @@
 // better-auth's tables (architecture.md, Auth). A member's role lives on their user; a removed
 // member keeps the record without a role (team.md, Members).
+import { relations } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { Role } from '../../shared/roles'
 
@@ -59,6 +60,20 @@ export const account = sqliteTable(
     uniqueIndex('account_provider_account_uq').on(table.providerId, table.accountId),
   ],
 )
+
+// What better-auth reads a session with its user over, in one statement (authServer.ts).
+export const userRelations = relations(user, ({ many }) => ({
+  sessions: many(session),
+  accounts: many(account),
+}))
+
+export const sessionRelations = relations(session, ({ one }) => ({
+  user: one(user, { fields: [session.userId], references: [user.id] }),
+}))
+
+export const accountRelations = relations(account, ({ one }) => ({
+  user: one(user, { fields: [account.userId], references: [user.id] }),
+}))
 
 /** The sign-in links mailed to an e-mail in the last day (linkAllowance.ts). */
 export const signInLinkMail = sqliteTable(
