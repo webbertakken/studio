@@ -137,6 +137,7 @@ export function makeFakeRepository(): {
   recordJobProgress: ReturnType<typeof vi.fn>
   loadJobForOffer: ReturnType<typeof vi.fn>
   ingestLogs: ReturnType<typeof vi.fn>
+  keepLentRuns: ReturnType<typeof vi.fn>
   tagContributions: ReturnType<typeof vi.fn>
   readContribution: ReturnType<typeof vi.fn>
 } {
@@ -167,6 +168,7 @@ export function makeFakeRepository(): {
   // modelSource is null.
   const loadJobForOffer = vi.fn(async (jobId: string) => makeStubJob({ id: jobId }) as unknown)
   const ingestLogs = vi.fn(async () => undefined)
+  const keepLentRuns = vi.fn(async () => true)
   const tagContributions = vi.fn(async (_workerId: string, _machineId: string) => 0)
   const readContribution = vi.fn(
     async (_workerId: string, _machineId: string | undefined): Promise<WorkerContribution> => ({
@@ -192,6 +194,7 @@ export function makeFakeRepository(): {
     recordJobProgress,
     loadJobForOffer: loadJobForOffer as never,
     ingestLogs,
+    keepLentRuns,
     tagContributions,
     readContribution,
   }
@@ -214,6 +217,7 @@ export function makeFakeRepository(): {
     recordJobProgress,
     loadJobForOffer,
     ingestLogs,
+    keepLentRuns,
   }
 }
 

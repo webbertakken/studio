@@ -13,6 +13,7 @@
  * so a single `switch` covers every case at parse time.
  */
 import type { JobStage } from './jobProgress'
+import type { LentRun } from './lentRun'
 import type {
   JobClaimResponse,
   WorkerCapabilities,
@@ -129,6 +130,15 @@ type WorkerProgressFrame = JobStage & {
   readonly jobId: string
 }
 
+/**
+ * All that the machine runs for another one now, and what of it ended since (worker-pool.md, "Lent runs"); optional,
+ * as `progress` is. Mirrors `LentRuns` in the worker's `src/ws/types.rs`.
+ */
+type WorkerLentRunsFrame = {
+  readonly type: 'lentRuns'
+  readonly runs: ReadonlyArray<LentRun>
+}
+
 export type WorkerInbound =
   | WorkerHelloFrame
   | WorkerHeartbeatFrame
@@ -139,12 +149,13 @@ export type WorkerInbound =
   | WorkerLogBatchFrame
   | WorkerReadyForMoreFrame
   | WorkerProgressFrame
+  | WorkerLentRunsFrame
 
 /**
  * The optional inbound frames this studio takes, listed in `welcome`: a worker sends one only to a studio that lists
  * it, because an unknown frame closes the socket.
  */
-export const WORKER_ACCEPTED_FRAMES = ['progress'] as const satisfies ReadonlyArray<
+export const WORKER_ACCEPTED_FRAMES = ['progress', 'lentRuns'] as const satisfies ReadonlyArray<
   WorkerInbound['type']
 >
 

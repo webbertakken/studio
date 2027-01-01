@@ -101,7 +101,7 @@ describe('hello + welcome', () => {
     expect(frames[0]?.type).toBe('welcome')
     expect(frames[0]?.workerId).toBe('w-1')
     // worker-pool.md, "Stage progress": a worker sends `progress` only to a studio that lists it.
-    expect(frames[0]?.accepts).toEqual(['progress'])
+    expect(frames[0]?.accepts).toEqual(['progress', 'lentRuns'])
     expect(fake.persistHeartbeat).toHaveBeenCalled()
     // The store also persists an attachment so hibernation works.
     expect(ws.getAttachment()?.authenticated).toBe(true)

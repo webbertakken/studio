@@ -199,6 +199,8 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
   [private job](../003-system-architecture/public-api.md#private-projects) counts only while a machine is busy with it.
   The index `graphicsJobsCounted` holds all it asks, so a count reads no job itself.
 
+- `lent=include` adds the [lent runs](worker-pool.md#lent-runs) of the machines to both, in their place by time.
+
 ## Resolved failures
 
 A failed job stays in the queue as the record of what went wrong. Once its cause is fixed, or it was

@@ -125,8 +125,8 @@ Frames are tagged JSON (`apps/studio/src/shared/types/workerWs.ts`), validated s
 - A frame for a job the worker does not hold is ignored and logged (`studioDispatch`, "progress ignored"): the
   studio may have taken the job back while the worker still ran it.
 - A malformed frame is a `protocol_violation`, as any other.
-- `welcome` lists the optional frames this studio takes: `"accepts": ["progress"]` (`WORKER_ACCEPTED_FRAMES`).
-- A worker sends `progress` only to a studio that lists it, because a studio closes the socket on an unknown frame.
+- `welcome` lists the optional frames this studio takes: `"accepts": ["progress", "lentRuns"]` (`WORKER_ACCEPTED_FRAMES`).
+- A worker sends an optional frame only to a studio that lists it, because a studio closes the socket on an unknown frame.
 - A worker that never sends `progress` is served as before; its jobs show no stage.
 
 | Close code | Error code           | When                                                                                  |
@@ -584,6 +584,24 @@ such a machine ([studio-worker, Lend to Spinner](https://github.com/webbertakken
 | `main-away`          | 503    | the machine that is lent to does not wait at the moment |
 | `too-many`           | 429    | the lender has 16 connections                           |
 | `no-such-connection` | 404    | the lender is gone, or its connection was taken already |
+
+### Lent runs
+
+Jobs shows how busy each machine is, so a machine tells the studio what it runs for another one.
+Webber asked for it on 2027-01-01. The studio still reads nothing of what goes along the road: the lending machine tells it.
+
+- The frame is `{ "type": "lentRuns", "runs": [{ "id", "lentTo", "name", "repository", "startedAt", "endedAt"?, "exitCode"?,
+  "why"? }] }`, at most 64 runs. `lentTo` is what the other machine is called. Texts are clipped at 300 characters.
+- **It tells all that runs now**, and what ended since it last told. So a run that it names no more has failed, as its
+  machine stopped. It tells at every change, as it connects, and each minute while something runs.
+- A run that says nothing for 3 minutes reads as failed, "The machine went silent", until its machine speaks again.
+- A run that came to its end is done, whatever its exit code; Jobs names a code that is not 0. One that broke off has failed.
+- **It is no job of the queue.** It stands in a table of its own (`lentRun`, migration 0055), counts in no contribution, and
+  nobody can cancel, resolve or run it again here. `GET /jobs/all` and `/jobs/counts` hold it only with `lent=include`, under
+  the project `_lent`, so no agent that mends failures meets one.
+- **Only the studio's owner in person reads its name, its repository and why it broke off.** Everybody else, the owner's agents
+  included, sees a lent run: its machine, whom it is lent to, its state and its times.
+- Its times are the machine's own, never later than the studio's. It is kept for 30 days (default).
 
 ## Relocation
 

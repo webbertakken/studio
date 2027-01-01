@@ -103,6 +103,44 @@ describe('the pages are told of the job', () => {
   })
 })
 
+describe('what a worker runs for another machine', () => {
+  const lentRunsFrame = JSON.stringify({
+    type: 'lentRuns',
+    runs: [
+      {
+        id: 'r1',
+        lentTo: 'Desk',
+        name: 'vitest',
+        repository: 'repo',
+        startedAt: '2027-01-02T12:00:00Z',
+      },
+    ],
+  })
+
+  it('is told to the pages when it changed', async () => {
+    expect(await toldBy(floor, () => floor.say(socket, lentRunsFrame))).toEqual([jobsOf('_lent')])
+  })
+
+  it('is not told again when it is as it was', async () => {
+    floor.fake.keepLentRuns.mockResolvedValueOnce(false)
+
+    expect(await toldBy(floor, () => floor.say(socket, lentRunsFrame))).toEqual([])
+  })
+
+  it('ends no session when it could not be kept', async () => {
+    floor.fake.keepLentRuns.mockRejectedValueOnce(new Error('D1 is busy'))
+
+    expect(await toldBy(floor, () => floor.say(socket, lentRunsFrame))).toEqual([])
+    expect(floor.connected()).toEqual(['w-1'])
+  })
+
+  it('ends the session when it is malformed', async () => {
+    await floor.say(socket, JSON.stringify({ type: 'lentRuns', runs: [{ id: 'r1' }] }))
+
+    expect(socket.closes).toHaveLength(1)
+  })
+})
+
 describe('the pages are told that the workers changed', () => {
   it('as one says hello', async () => {
     const other = await floor.socketOf('w-2')
