@@ -395,6 +395,26 @@ describe('Jobs by machine', () => {
     expect(within(table).getByText('no uv')).toBeDefined()
   })
 
+  it('runs a failed job again and cancels a waiting one from its row', async () => {
+    const { api, onChanged } = renderJobs({
+      jobs: [
+        failed({ id: 'broken', prompt: 'A song' }),
+        job({ id: 'next', prompt: 'A harbour', status: 'queued', claimedBy: null }),
+        job({ id: 'made', prompt: 'A fox' }),
+      ],
+      counts: longQueue,
+      search: {},
+    })
+    const row = (name: RegExp) => within(screen.getByRole('row', { name }))
+
+    await userEvent.click(row(/A song/u).getByRole('button', { name: 'Run again' }))
+    expect(api.retry).toHaveBeenCalledWith('broken')
+    await userEvent.click(row(/A harbour/u).getByRole('button', { name: 'Cancel' }))
+    expect(api.cancel).toHaveBeenCalledWith('next')
+    expect(onChanged).toHaveBeenCalledTimes(2)
+    expect(row(/A fox/u).queryByRole('button')).toBeNull()
+  })
+
   it('says what each machine does now', () => {
     const { columns } = jobsByMachine(
       [],

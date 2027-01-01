@@ -1,17 +1,17 @@
-import { startTransition, useId, useOptimistic, useState } from 'react'
-import type { ApiResult } from '../../../client/api'
+import { startTransition, useId, useOptimistic } from 'react'
 // Jobs (information-architecture.md, Jobs): every run of the queue, newest first, by machine or as a list, more of them as
 // the page is scrolled; filtered by state and project, each counted over the whole queue; each state a word with a shape; details
 // disclosed per run; a failed run names its reason and offers Run again, a waiting one Cancel. Resolved failures show
 // only when asked, with who resolved them, when and why.
 import { inView } from '../../../client/inView'
 import { ago, useNow } from '../../../client/time'
-import { Pill, type RunState, StateWord } from '../../../design/controls'
+import { type RunState, StateWord } from '../../../design/controls'
 import { ShowMore } from '../../../design/ShowMore'
 import { projectName } from '../../../shared/projectNames'
 import { JobProgress } from '../../../shared/types/jobProgress'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
-import type { GenerationApi } from './generationApi'
+import { failureLine } from './failureWords'
+import { JobActions, type JobsApi } from './JobActions'
 import { JobsMatrix } from './JobsMatrix'
 import {
   countOf,
@@ -46,7 +46,7 @@ type JobsProps = {
   readonly counts: ReadonlyArray<JobCount>
   readonly machines: ReadonlyArray<WorkerView>
   readonly readOlder: ReadOlderJobs
-  readonly api: Pick<GenerationApi, 'retry' | 'cancel'>
+  readonly api: JobsApi
   readonly onChanged: () => Promise<void>
   readonly now?: Date
   readonly search: JobsSearch
@@ -59,9 +59,6 @@ const resolutionLine = (job: GlobalJobView, now: Date): string | undefined =>
   job.resolvedAt
     ? `Resolved by ${job.resolvedBy ?? 'someone'} ${ago(job.resolvedAt, now)}: ${job.resolution ?? ''}`
     : undefined
-
-const mayCancel = (job: GlobalJobView): boolean =>
-  !job.isPrivate && (job.status === 'pending' || job.status === 'queued')
 
 /** The id a run goes by, to look it up with; another member's private run has none to tell. */
 const RunId = ({ job }: { job: GlobalJobView }) =>
@@ -80,7 +77,9 @@ const JobOutcome = ({ job, now }: { job: GlobalJobView; now: Date }) => {
     <>
       {nextTry ? <span>{nextTry}</span> : null}
       {(job.status === 'failed' || nextTry) && job.lastError ? (
-        <span className={resolved ? 'job-reason quiet' : 'job-reason'}>{job.lastError}</span>
+        <span className={resolved ? 'job-reason quiet' : 'job-reason'}>
+          {failureLine(job.lastError)}
+        </span>
       ) : null}
       {resolved ? <span className="quiet job-resolution">{resolved}</span> : null}
     </>
@@ -98,18 +97,8 @@ const JobRow = ({
   machineName: string | undefined
   now: Date
 } & Pick<JobsProps, 'api' | 'onChanged'>) => {
-  const [refusal, setRefusal] = useState<string | undefined>()
-  const [busy, setBusy] = useState(false)
   const state = runStateOf(job.status)
-  const act = async (call: () => Promise<ApiResult<unknown>>) => {
-    setBusy(true)
-    const result = await call()
-    setBusy(false)
-    setRefusal(result.ok ? undefined : result.error.error)
-    if (result.ok) await onChanged()
-  }
   const when = job.updatedAt ?? job.completedAt ?? job.startedAt ?? job.claimedAt
-  const nextTry = nextTryWords(job, now)
   const meta = [
     projectName(job.gameId),
     job.model,
@@ -125,22 +114,7 @@ const JobRow = ({
         <span className="quiet type-label">{meta.join(' · ')}</span>
         <JobOutcome job={job} now={now} />
       </span>
-      <span className="row-actions">
-        {state === 'failed' || (nextTry && !job.isPrivate) ? (
-          <Pill
-            variant="secondary"
-            disabled={busy}
-            onClick={() => void act(() => api.retry(job.id))}
-          >
-            {nextTry ? 'Try now' : 'Run again'}
-          </Pill>
-        ) : null}
-        {mayCancel(job) ? (
-          <Pill variant="quiet" disabled={busy} onClick={() => void act(() => api.cancel(job.id))}>
-            Cancel
-          </Pill>
-        ) : null}
-      </span>
+      <JobActions job={job} api={api} onChanged={onChanged} now={now} />
       <details className="job-details">
         <summary className="text-link">Details</summary>
         <dl className="facts">
@@ -157,7 +131,7 @@ const JobRow = ({
               <dd>{machineName ?? machineOf(job)}</dd>
             </>
           ) : null}
-          {job.lastError && state !== 'failed' && !nextTry ? (
+          {job.lastError ? (
             <>
               <dt>Last error</dt>
               <dd>{job.lastError}</dd>
@@ -165,11 +139,6 @@ const JobRow = ({
           ) : null}
         </dl>
       </details>
-      {refusal ? (
-        <p className="row-refusal" role="alert">
-          {refusal}
-        </p>
-      ) : null}
     </li>
   )
 }
@@ -234,10 +203,22 @@ const JobsShown = ({
   // The oldest that wait are taken first, so what the count no longer holds left from the end.
   const jobs = held.slice(0, Math.max(newest.length, countOf(counts, { state, project })))
   const names = new Map(machines.map((machine) => [machine.id, machine.machineName]))
+  const settled = async (id: string) => {
+    forget(id)
+    await onChanged()
+  }
   return (
     <>
       {view === 'machines' ? (
-        <JobsMatrix jobs={jobs} machines={machines} counts={counts} project={project} now={now} />
+        <JobsMatrix
+          jobs={jobs}
+          machines={machines}
+          counts={counts}
+          project={project}
+          api={api}
+          onChanged={settled}
+          now={now}
+        />
       ) : (
         <ul className="rows" aria-label="Runs">
           {jobs.map((job) => (
@@ -246,10 +227,7 @@ const JobsShown = ({
               job={job}
               machineName={names.get(machineOf(job) ?? '')}
               api={api}
-              onChanged={async () => {
-                forget(job.id)
-                await onChanged()
-              }}
+              onChanged={() => settled(job.id)}
               now={now}
             />
           ))}

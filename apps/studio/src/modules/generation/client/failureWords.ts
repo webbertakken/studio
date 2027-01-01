@@ -9,5 +9,14 @@ const REASONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/unavailable|overloaded|rate limit|too many requests/i, 'the service was down'],
 ]
 
+const knownReason = (error: string | null): string | undefined =>
+  REASONS.find(([pattern]) => pattern.test(error ?? ''))?.[1]
+
 export const failureWords = (error: string | null): string =>
-  REASONS.find(([pattern]) => pattern.test(error ?? ''))?.[1] ?? 'it stopped before it was done'
+  knownReason(error) ?? 'it stopped before it was done'
+
+/** The reason as a line of its own, where runs are looked after: a fault nobody has words for is told as it came. */
+export const failureLine = (error: string): string => {
+  const reason = knownReason(error)
+  return reason === undefined ? error : reason.charAt(0).toUpperCase() + reason.slice(1)
+}

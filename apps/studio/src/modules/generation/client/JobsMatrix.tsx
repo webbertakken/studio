@@ -4,6 +4,8 @@ import { ago } from '../../../client/time'
 import { StateWord } from '../../../design/controls'
 import { projectName } from '../../../shared/projectNames'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
+import { failureLine } from './failureWords'
+import { JobActions, type JobsApi } from './JobActions'
 import { jobsByMachine, nextTryWords, numberOf, runStateOf, tookWords } from './jobsView'
 import { runTitleOf } from './jobTitle'
 
@@ -12,10 +14,21 @@ type JobsMatrixProps = {
   readonly machines: ReadonlyArray<WorkerView>
   readonly counts: ReadonlyArray<JobCount>
   readonly project: string | undefined
+  readonly api: JobsApi
+  /** Reads again what a press on the job `id` changed. */
+  readonly onChanged: (id: string) => Promise<void>
   readonly now: Date
 }
 
-export const JobsMatrix = ({ jobs, machines, counts, project, now }: JobsMatrixProps) => {
+export const JobsMatrix = ({
+  jobs,
+  machines,
+  counts,
+  project,
+  api,
+  onChanged,
+  now,
+}: JobsMatrixProps) => {
   const { columns, columnOf } = jobsByMachine(jobs, machines, counts, project)
   return (
     // A region with a name takes focus, so a keyboard scrolls it when the machines outgrow the page.
@@ -63,9 +76,10 @@ export const JobsMatrix = ({ jobs, machines, counts, project, now }: JobsMatrixP
                         job.resolvedAt ? 'matrix-reason quiet' : 'matrix-reason job-reason'
                       }
                     >
-                      {job.lastError}
+                      {failureLine(job.lastError)}
                     </span>
                   ) : null}
+                  <JobActions job={job} api={api} onChanged={() => onChanged(job.id)} now={now} />
                 </th>
                 {columns.map((column) => (
                   <td key={column.key} data-taken={column.key === place ? state : undefined}>
