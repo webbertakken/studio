@@ -10,7 +10,9 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { graphicsJobs, studioWorkers } from '../../../../server/db/graphicsSchema'
 import type { WorkerCapabilities, WorkerContribution, WorkerLogEntry } from '../../../../shared'
+import type { LentRun } from '../../../../shared/types/lentRun'
 import { countCompletion, readContribution, tagContributions } from '../contribution'
+import { keepLentRuns } from '../lending/lentRuns'
 import { nextTry } from '../retryPlan'
 import { RunInputs } from '../roles/runInputs'
 import { nowIso } from '../routes/timestamps'
@@ -161,6 +163,9 @@ export type WorkerConnectionsRepository = {
   readContribution(workerId: string, machineId: string | undefined): Promise<WorkerContribution>
 
   ingestLogs(workerId: string, entries: readonly WorkerLogEntry[]): Promise<void>
+
+  /** Keep what a worker runs for another machine; whether a page would show a change. */
+  keepLentRuns(workerId: string, runs: readonly LentRun[], now: number): Promise<boolean>
 }
 
 export function createRepository(database: GraphicsDatabase): WorkerConnectionsRepository {
@@ -316,6 +321,10 @@ export function createRepository(database: GraphicsDatabase): WorkerConnectionsR
 
     async ingestLogs(workerId, entries) {
       await ingestLogs(database, workerId, entries)
+    },
+
+    keepLentRuns(workerId, runs, now) {
+      return keepLentRuns(database, workerId, runs, now)
     },
 
     tagContributions(workerId, machineId) {

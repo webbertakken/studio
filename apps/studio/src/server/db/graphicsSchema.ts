@@ -269,6 +269,29 @@ export const studioWorkerContributions = sqliteTable(
   (table) => [primaryKey({ columns: [table.workerId, table.kind, table.day] })],
 )
 
+/** What a machine runs for another one, as it tells it (migration 0055, worker-pool.md, Lent runs): no job of the queue. */
+export const lentRuns = sqliteTable(
+  'lentRun',
+  {
+    workerId: text('workerId').notNull(),
+    id: text('id').notNull(),
+    lentTo: text('lentTo').notNull(),
+    name: text('name').notNull(),
+    repository: text('repository').notNull(),
+    /** claimed, done or failed, as a job says it. */
+    status: text('status').notNull(),
+    startedAt: text('startedAt').notNull(),
+    endedAt: text('endedAt'),
+    exitCode: integer('exitCode'),
+    why: text('why'),
+    /** When it began or ended, which is its place among the jobs. */
+    updatedAt: text('updatedAt').notNull(),
+    /** When its machine last said that it runs. */
+    heardAt: text('heardAt').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.workerId, table.id] })],
+)
+
 /** Worker-streamed log entries. */
 export const workerLogs = sqliteTable('workerLogs', {
   id: integer('id').primaryKey({ autoIncrement: true }),

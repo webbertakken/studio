@@ -155,6 +155,9 @@ export type QueueJobView = {
   readonly generatedAt: string | null
 }
 
+/** What a machine is called that another one runs for, and what that run ended with. */
+export type LentTo = { readonly to: string; readonly exitCode: number | null }
+
 /**
  * Raw queue row for the studio-wide jobs overview. Unlike `QueueJobView` this is read straight from
  * the `graphicsJobs` table across every project (ad-hoc jobs included), not reconstructed
@@ -189,6 +192,8 @@ export type GlobalJobView = {
   readonly resolvedAt: string | null
   readonly resolvedBy: string | null
   readonly resolution: string | null
+  /** For a run that its machine lends to another (worker-pool.md, "Lent runs"); null for a job of the queue. */
+  readonly lent: LentTo | null
 }
 
 /** How many jobs of one project are in one state and were last taken by one machine (`GET /jobs/counts`). */

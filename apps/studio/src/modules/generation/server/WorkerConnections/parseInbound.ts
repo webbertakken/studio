@@ -12,6 +12,7 @@ import { WORKER_REJECT_CODES } from '../../../../shared'
  */
 import { isPlainObject, memberOf } from '../../../../shared/kernel'
 import { JobProgress } from '../../../../shared/types/jobProgress'
+import { LentRun } from '../../../../shared/types/lentRun'
 import { TaskInputs } from '../../../../shared/types/taskInputs'
 import { MachineId } from '../../../../shared/workers/machineId'
 
@@ -181,6 +182,11 @@ const FRAME_PARSERS: Readonly<
     const stage = JobProgress.stageOf(body)
     if (stage === null) return fail('invalid_payload', 'progress.stage, step or steps')
     return { ok: true, frame: { type: 'progress', jobId: body.jobId, ...stage } }
+  },
+  lentRuns: (body) => {
+    const runs = LentRun.parseAll(body.runs)
+    if (runs === null) return fail('invalid_payload', 'lentRuns.runs')
+    return { ok: true, frame: { type: 'lentRuns', runs } }
   },
 }
 

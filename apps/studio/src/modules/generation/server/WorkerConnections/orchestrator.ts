@@ -23,6 +23,7 @@ import { constantTimeEqual } from '../workerAuth'
 import { STALE_CLAIM_GRACE_MS, type QueuedJob } from './candidateSelection'
 import type { CompletedJob } from './doMessages'
 import { JobDispatch } from './jobDispatch'
+import { keepToldLentRuns } from './lentRunsTold'
 import {
   heartbeatFingerprint,
   heartbeatNeedsPersist,
@@ -182,6 +183,9 @@ export class WorkerConnectionsOrchestrator {
         if (gameId !== null) broadcastToClients(this.state, { type: 'jobsChanged', gameId })
         break
       }
+      case 'lentRuns':
+        await keepToldLentRuns(this.repo, this.state, session, frame.runs, this.clock())
+        break
     }
   }
 

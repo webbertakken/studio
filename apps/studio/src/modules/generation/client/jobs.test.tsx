@@ -44,6 +44,7 @@ const job = (overrides: Partial<GlobalJobView>): GlobalJobView => ({
   resolvedAt: null,
   resolvedBy: null,
   resolution: null,
+  lent: null,
   ...overrides,
 })
 

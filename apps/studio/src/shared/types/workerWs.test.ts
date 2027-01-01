@@ -182,6 +182,7 @@ describe('WorkerInbound', () => {
       { type: 'logBatch', entries: [] },
       { type: 'readyForMore' },
       { type: 'progress', jobId: 'j', stage: 'refine', step: 2, steps: 3 },
+      { type: 'lentRuns', runs: [] },
     ]
     for (const v of variants) {
       switch (v.type) {
@@ -204,13 +205,16 @@ describe('WorkerInbound', () => {
         case 'readyForMore':
           expect(v.type).toBe('readyForMore')
           break
+        case 'lentRuns':
+          expect(Array.isArray(v.runs)).toBe(true)
+          break
         default: {
           const exhaustive: never = v
           throw new Error(`unhandled inbound: ${JSON.stringify(exhaustive)}`)
         }
       }
     }
-    expect(variants.length).toBe(9)
+    expect(variants.length).toBe(10)
   })
 })
 

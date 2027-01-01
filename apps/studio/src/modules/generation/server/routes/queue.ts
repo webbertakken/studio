@@ -1,4 +1,5 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { unionAll } from 'drizzle-orm/sqlite-core'
 import { type Context, Hono } from 'hono'
 import { database as appDatabase } from '../../../../server/db/database'
 import { graphicsJobs } from '../../../../server/db/graphicsSchema'
@@ -38,6 +39,7 @@ import { deliveryWorld } from '../../../apps/server/routes'
 import { withParameterDefaults } from '../enqueue'
 import { QUEUED_ANEW, QUEUED_ANEW_SQL } from '../jobResolution'
 import { jobStatusOf } from '../jobStatus'
+import { countLentRuns, selectLentRuns, veiledLentRun } from '../lending/lentRuns'
 import { OverrideHolder, readJobOverrides } from '../modelParameterStore'
 import { resolveModelSourceFromDatabase } from '../resolveModelSource'
 import { RunInputs } from '../roles/runInputs'
@@ -107,6 +109,7 @@ const veiled = async (job: GlobalJobView): Promise<GlobalJobView> => ({
   resolvedAt: null,
   resolvedBy: null,
   resolution: null,
+  lent: null,
 })
 
 /**
@@ -136,6 +139,21 @@ const jobsAskedFor = (c: Context<GraphicsApp>) => {
     ),
   } as const
 }
+
+/**
+ * What of the runs that machines lend to each other goes with the jobs that are asked for: none unless asked
+ * (`lent=include`), as nobody can mend, cancel or run them again here.
+ */
+const lentAskedFor = ({ req }: Context<GraphicsApp>) =>
+  req.query('lent') === 'include'
+    ? {
+        project: req.query('project'),
+        status: req.query('status'),
+        worker: req.query('worker'),
+        model: req.query('model'),
+        resolved: req.query('resolved'),
+      }
+    : null
 
 /** A whole number of `least` or more from a query, `fallback` when absent, or null when it is none. */
 const wholeNumber = (text: string | undefined, least: number, fallback: number): number | null => {
@@ -167,8 +185,8 @@ export const queueRoutes = new Hono<GraphicsApp>()
       return c.json({ error: `limit is 1 to ${JOBS_PAGE_MAX}, offset 0 or more` }, 400)
     }
 
-    const rows = await c
-      .get('database')
+    const database = c.get('database')
+    const jobsAsked = database
       .select({
         id: graphicsJobs.id,
         gameId: graphicsJobs.gameId,
@@ -192,10 +210,19 @@ export const queueRoutes = new Hono<GraphicsApp>()
         resolvedBy: graphicsJobs.resolvedBy,
         resolution: graphicsJobs.resolution,
         maker: graphicsJobs.maker,
+        lentTo: sql<string | null>`NULL`.as('lentTo'),
+        exitCode: sql<number | null>`NULL`.as('exitCode'),
       })
       .from(graphicsJobs)
       .where(asked.where)
-      .orderBy(desc(graphicsJobs.updatedAt), desc(graphicsJobs.id))
+    const lent = lentAskedFor(c)
+    const lentAsked = lent && selectLentRuns(database, lent, Date.now())
+    const newestFirst = [desc(graphicsJobs.updatedAt), desc(graphicsJobs.id)]
+    const rows = await (
+      lentAsked
+        ? unionAll(jobsAsked, lentAsked).orderBy(...newestFirst)
+        : jobsAsked.orderBy(...newestFirst)
+    )
       .limit(limit)
       .offset(offset)
       .all()
@@ -219,14 +246,18 @@ export const queueRoutes = new Hono<GraphicsApp>()
       lastError: row.lastError,
       prompt: row.prompt,
       progress: JobProgress.read(row.status, row.progressJson),
-      resultPath: resultPathOf(row),
+      resultPath: row.lentTo === null ? resultPathOf(row) : null,
       resolvedAt: row.resolvedAt,
       resolvedBy: row.resolvedBy,
       resolution: row.resolution,
+      lent: row.lentTo === null ? null : { to: row.lentTo, exitCode: row.exitCode },
     })
-    const jobs = await Promise.all(
-      rows.map(async (row) => (isJobOpenTo(caller, row) ? viewOf(row) : veiled(viewOf(row)))),
-    )
+    const seen = async (row: (typeof rows)[number]): Promise<GlobalJobView> => {
+      if (row.lentTo !== null)
+        return caller.role === 'owner' ? viewOf(row) : veiledLentRun(viewOf(row))
+      return isJobOpenTo(caller, row) ? viewOf(row) : veiled(viewOf(row))
+    }
+    const jobs = await Promise.all(rows.map(seen))
     return c.json({ jobs })
   })
 
@@ -235,8 +266,9 @@ export const queueRoutes = new Hono<GraphicsApp>()
   .get('/jobs/counts', async (c) => {
     const asked = jobsAskedFor(c)
     if (!asked.ok) return c.json({ error: asked.reason }, 400)
-    const rows = await c
-      .get('database')
+    const database = c.get('database')
+    const lent = lentAskedFor(c)
+    const jobsCounted = database
       .select({
         gameId: graphicsJobs.gameId,
         status: graphicsJobs.status,
@@ -248,8 +280,12 @@ export const queueRoutes = new Hono<GraphicsApp>()
       // In the order of the index `graphicsJobsCounted`, so that it alone answers.
       .groupBy(graphicsJobs.status, graphicsJobs.gameId, graphicsJobs.lastWorkerId)
       .all()
+    const [rows, lentCounts] = await Promise.all([
+      jobsCounted,
+      lent ? countLentRuns(database, lent, Date.now()) : Promise.resolve([]),
+    ])
     const counts: JobCount[] = rows.map((row) => ({ ...row, status: jobStatusOf(row.status) }))
-    return c.json({ counts })
+    return c.json({ counts: [...counts, ...lentCounts] })
   })
 
   // Marks failed jobs resolved (generation-queue.md, "Resolved failures"): each stays failed, with
