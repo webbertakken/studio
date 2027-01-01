@@ -4,7 +4,6 @@
  */
 import { eq } from 'drizzle-orm'
 import { database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import type { StudioEnv } from '../../../server/env'
 import { RELEASE } from '../../../shared/release'
 import { telemetry } from '../../../shared/telemetry'
@@ -15,7 +14,7 @@ export const Releases = {
   onTheClock: async (env: StudioEnv, now: Date, release: string = RELEASE): Promise<void> => {
     const reflex = reflexOf(env)
     if (!reflex) return
-    const db = database(retryableD1(env.STUDIO_DB))
+    const db = database(env.STUDIO_DB)
     const told = await db.select().from(toldRelease).where(eq(toldRelease.release, release)).get()
     if (told || !(await reflex.tellRelease(release))) return
     await db.insert(toldRelease).values({ release, toldAt: now }).onConflictDoNothing()

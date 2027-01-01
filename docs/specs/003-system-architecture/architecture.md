@@ -140,6 +140,16 @@ Every record lies in one database, so whatever somebody without a session can ad
 - A day that grows by more than 100 MB and five times the usual day logs an incident, once (default).
 - The usual day is the median of the last 14.
 
+### A database that is too busy
+
+- Once the queries of ten seconds cost D1 too much, it refuses every query for some seconds, whoever asks
+  (`D1 DB is overloaded`). One wide search by hand is enough.
+- Each query is then asked again until D1 takes it, up to eight times within 11.5 seconds (default). D1 ran none of what
+  it refused, so a write is safe to repeat.
+- A blip, such as a lost connection, is asked again at once, twice.
+- When that did not help, the route answers `503` with `Retry-After` ([Shape](./public-api.md#shape)) and logs an incident.
+- `retryableD1` does this, and `database()` has it inside, so no caller has to think of it.
+
 ## Worker pool and fair queue
 
 - Eligibility and claiming follow the minis worker-pool rules (kind, engine, VRAM, idle, paused, compare-and-set).
@@ -205,4 +215,6 @@ Every record lies in one database, so whatever somebody without a session can ad
 - Every decision point and failure logs with a recognisable scope; no silent path.
 - One facade, `shared/telemetry.ts`: a closed `TelemetryScope` union, one JSON line per entry, `once` and `changeOnly`
   rate keys, and `background` for fire-and-forget promises.
+- A logged error says what caused it, and leaves out the values that a failed query was asked with: they hold what people
+  wrote.
 - Tests read entries through `installTelemetrySink` (`src/test/telemetrySink.ts`), never console prose.

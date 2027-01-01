@@ -2,7 +2,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { database } from '../../../server/db/database'
-import { retryableD1 } from '../../../server/db/withD1Retry'
 import type { StudioEnv } from '../../../server/env'
 import { refuse } from '../../../server/errors'
 import { defer } from '../../../server/shared/defer'
@@ -36,7 +35,7 @@ export const wordsRoutes = new Hono<{ Bindings: StudioEnv }>().post(
       'answer' in said.data
         ? { state: 'answered' as const, answer: said.data.answer }
         : { state: 'refused' as const, answer: said.data.refused }
-    const db = database(retryableD1(context.env.STUDIO_DB))
+    const db = database(context.env.STUDIO_DB)
     const became = await WordsTasks.bring(db, id, what, new Date())
     telemetry.trace('words', 'words were brought', { task: id, state: what.state, became })
     if (became === 'unknown') return refuse(404, 'not_found', 'No such task')

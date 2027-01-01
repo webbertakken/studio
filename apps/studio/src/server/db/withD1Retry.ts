@@ -11,6 +11,9 @@
  *     reset.` (STUDIO-WORKER-A — a wording the earlier `storage caused object
  *     to be reset` signature missed, so the query never retried)
  *
+ * It also refuses every query for some seconds, whoever asks, once the queries of the last ten cost
+ * it too much (`D1 DB is overloaded`): that is waited out.
+ *
  * Left unhandled these surface as unhandled 500s and flood Sentry
  * (STUDIO-WORKER-1…5). `retryableD1` wraps a `D1Database` binding so every
  * query issued through it — including via drizzle, and from Durable-Object
@@ -22,7 +25,7 @@
  */
 
 import { messageOf } from '../../shared/kernel'
-import { retryWithBackoff } from '../../shared/kernel'
+import { type RetryPolicy, retryWithBackoff } from '../../shared/kernel'
 import { telemetry } from '../../shared/telemetry'
 
 /**
@@ -51,6 +54,9 @@ const TRANSIENT_PATTERNS = [
   'reset because its code was updated',
   'please try again',
 ]
+
+/** What D1 says while it takes no query at all. It ran none of what it refuses, so a write is safe to repeat. */
+const OVERLOADED_PATTERNS = ['overloaded', 'requests queued for too long']
 
 /** Substrings that mark a permanent failure — retrying can never help. */
 const PERMANENT_PATTERNS = [
@@ -93,15 +99,34 @@ export function isTransientD1Error(error: unknown): boolean {
   return messages.some((message) => TRANSIENT_PATTERNS.some((pattern) => message.includes(pattern)))
 }
 
+/** True when D1 takes no query at the moment, whatever it asks. */
+function isOverloadedD1Error(error: unknown): boolean {
+  return (
+    isTransientD1Error(error) &&
+    collectErrorMessages(error).some((message) =>
+      OVERLOADED_PATTERNS.some((pattern) => message.toLowerCase().includes(pattern)),
+    )
+  )
+}
+
+/** A blip is gone at the next try. */
+const BLIP: RetryPolicy = {
+  attempts: 3,
+  backoff: { baseMs: 25, maxMs: 250, jitter: 'full' },
+  retryable: (error) => isTransientD1Error(error) && !isOverloadedD1Error(error),
+}
+
+/**
+ * An overload lasts: spells of 4 and 6 seconds were seen. The waits add up to between 5.75 and 11.5 s. Much more would
+ * outlast whoever waits for the answer: a machine gives its connection up after 20 s without a frame.
+ */
+const OVERLOAD: RetryPolicy = {
+  attempts: 8,
+  backoff: { baseMs: 500, maxMs: 2000, jitter: 'half' },
+  retryable: isOverloadedD1Error,
+}
+
 type D1RetryOptions = {
-  /** Total attempts including the first. Defaults to 3 (1 try + 2 retries). */
-  maxAttempts?: number
-  /** Base backoff before the first retry, in ms. Defaults to 25. */
-  baseDelayMs?: number
-  /** Upper bound on a single backoff, in ms. Defaults to 250. */
-  maxDelayMs?: number
-  /** Predicate deciding whether an error is retryable. Defaults to D1 rules. */
-  isTransient?: (error: unknown) => boolean
   /** Observability hook fired before each retry (attempt is 1-based). */
   onRetry?: (error: unknown, attempt: number) => void
   /** Injectable sleep, primarily for deterministic tests. */
@@ -128,17 +153,14 @@ export function runWithD1Retry<T>(
   operation: () => Promise<T>,
   options: D1RetryOptions = {},
 ): Promise<T> {
-  const onRetry = options.onRetry ?? defaultOnRetry
-  return retryWithBackoff(operation, {
-    attempts: options.maxAttempts ?? 3,
-    backoff: {
-      baseMs: options.baseDelayMs ?? 25,
-      maxMs: options.maxDelayMs ?? 250,
-      jitter: 'full',
-    },
-    retryable: options.isTransient ?? isTransientD1Error,
-    onRetry: ({ error, attempt }) => onRetry(error, attempt),
+  const tell = options.onRetry ?? defaultOnRetry
+  const own: Pick<RetryPolicy, 'onRetry' | 'sleep'> = {
+    onRetry: ({ error, attempt }) => tell(error, attempt),
     sleep: options.sleep,
+  }
+  return retryWithBackoff(() => retryWithBackoff(operation, { ...BLIP, ...own }), {
+    ...OVERLOAD,
+    ...own,
   })
 }
 
@@ -181,6 +203,9 @@ function unwrapStatement(statement: D1PreparedStatement): D1PreparedStatement {
   return (statement as MaybeWrapped)[RAW_STATEMENT] ?? statement
 }
 
+/** The bindings that retry already: a second wrap would multiply the tries of the first. */
+const retrying = new WeakSet<D1Database>()
+
 /**
  * Wrap a `D1Database` binding so every query — `prepare().bind().{all,first,
  * run,raw}()`, `batch()` and `exec()` — retries transient failures. The proxy
@@ -189,8 +214,9 @@ function unwrapStatement(statement: D1PreparedStatement): D1PreparedStatement {
  * behave identically.
  */
 export function retryableD1(database: D1Database, options: D1RetryOptions = {}): D1Database {
+  if (retrying.has(database)) return database
   const retry = <T>(operation: () => Promise<T>): Promise<T> => runWithD1Retry(operation, options)
-  return new Proxy(database, {
+  const wrapped = new Proxy(database, {
     get(target, property) {
       const value: unknown = Reflect.get(target, property)
       if (typeof value !== 'function') return value
@@ -210,4 +236,6 @@ export function retryableD1(database: D1Database, options: D1RetryOptions = {}):
       }
     },
   })
+  retrying.add(wrapped)
+  return wrapped
 }

@@ -81,8 +81,35 @@ export type BackgroundOptions = {
 /** A destination for entries: the console in a runtime, a recorder in tests. */
 export type TelemetrySink = (entry: TelemetryEntry) => void
 
-const serialisedError = (error: unknown): unknown =>
-  error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error
+/** How many causes of an error are told: Drizzle's names the query, D1's why it failed. */
+const CAUSES_TOLD = 3
+
+/** A failed query without the values it was asked with (Drizzle's `params`): they hold what people wrote. */
+const withoutValues = (message: string): string =>
+  message.startsWith('Failed query: ') ? (message.split('\nparams: ', 1)[0] ?? message) : message
+
+const causeOf = (error: Error, told = 1): unknown => {
+  const { cause } = error
+  if (!(cause instanceof Error)) return cause
+  const behind = told < CAUSES_TOLD ? causeOf(cause, told + 1) : undefined
+  return {
+    name: cause.name,
+    message: withoutValues(cause.message),
+    ...(behind === undefined ? {} : { cause: behind }),
+  }
+}
+
+const serialisedError = (error: unknown): unknown => {
+  if (!(error instanceof Error)) return error
+  const message = withoutValues(error.message)
+  const cause = causeOf(error)
+  return {
+    name: error.name,
+    message,
+    stack: error.stack?.replace(error.message, () => message),
+    ...(cause === undefined ? {} : { cause }),
+  }
+}
 
 export const consoleTelemetrySink: TelemetrySink = (entry) => {
   const line = JSON.stringify({

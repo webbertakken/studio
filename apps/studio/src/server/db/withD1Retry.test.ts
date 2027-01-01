@@ -5,6 +5,10 @@ import { installTelemetrySink } from '../../test/telemetrySink'
 
 const noSleep = async () => {}
 
+/** As production words it while D1 refuses whatever it is asked. */
+const OVERLOADED =
+  'D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.'
+
 describe('isTransientD1Error', () => {
   it('treats Cloudflare D1 internal errors as transient', () => {
     expect(
@@ -109,9 +113,7 @@ describe('runWithD1Retry', () => {
     const operation = vi.fn(async () => {
       throw new Error('D1_ERROR: internal error; reference = down')
     })
-    await expect(runWithD1Retry(operation, { sleep: noSleep, maxAttempts: 3 })).rejects.toThrow(
-      /internal error/,
-    )
+    await expect(runWithD1Retry(operation, { sleep: noSleep })).rejects.toThrow(/internal error/)
     expect(operation).toHaveBeenCalledTimes(3)
   })
 
@@ -121,6 +123,48 @@ describe('runWithD1Retry', () => {
     })
     await expect(runWithD1Retry(operation, { sleep: noSleep })).rejects.toThrow(/no such table/)
     expect(operation).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits out a database that refuses every query for some seconds', async () => {
+    let clock = 0
+    const sleep = async (ms: number) => {
+      clock += ms
+    }
+    const operation = vi.fn(async () => {
+      if (clock < 5_700) throw new Error(OVERLOADED)
+      return 'ok'
+    })
+
+    await expect(runWithD1Retry(operation, { sleep, onRetry: vi.fn() })).resolves.toBe('ok')
+  })
+
+  it('gives a database that goes on refusing up within twelve seconds', async () => {
+    const waits: number[] = []
+    const sleep = async (ms: number) => {
+      waits.push(ms)
+    }
+    const operation = vi.fn(async () => {
+      throw new Error(OVERLOADED)
+    })
+
+    await expect(runWithD1Retry(operation, { sleep, onRetry: vi.fn() })).rejects.toThrow(
+      /overloaded/,
+    )
+    expect(operation).toHaveBeenCalledTimes(8)
+    expect(waits.reduce((sum, ms) => sum + ms, 0)).toBeLessThan(12_000)
+  })
+
+  it('lets a blip pass that comes while it waits for a full database', async () => {
+    const failures = [OVERLOADED, 'Network connection lost.', 'Network connection lost.']
+    const operation = vi.fn(async () => {
+      const failure = failures.shift()
+      if (failure !== undefined) throw new Error(failure)
+      return 'ok'
+    })
+
+    await expect(runWithD1Retry(operation, { sleep: noSleep, onRetry: vi.fn() })).resolves.toBe(
+      'ok',
+    )
   })
 
   it('leaves a transient breadcrumb (Sentry Log) on each retry by default', async () => {
@@ -235,6 +279,20 @@ describe('retryableD1', () => {
     expect(calls).toBe(2)
     // The proxy must unwrap to the real underlying statement, never a Proxy.
     expect(received[0]).toBe(statement)
+  })
+
+  it('retries no more often where a database that retries is wrapped again', async () => {
+    let calls = 0
+    const { database } = fakeD1({
+      all: async () => {
+        calls += 1
+        throw new Error('D1_ERROR: internal error; reference = c')
+      },
+    })
+    const wrapped = retryableD1(retryableD1(database, { sleep: noSleep }), { sleep: noSleep })
+
+    await expect(wrapped.prepare('select 1').bind('g').all()).rejects.toThrow(/internal error/)
+    expect(calls).toBe(3)
   })
 
   it('passes non-query methods straight through', async () => {
