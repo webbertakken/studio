@@ -3,6 +3,7 @@
 import { createMiddleware } from 'hono/factory'
 import type { Role } from '../shared/roles'
 import { type Scope, sessionScopes } from '../shared/scopes'
+import { handRenewedCookies } from './auth/renewedCookies'
 import { resolveStudioAccess } from './auth/studioAccess'
 import type { StudioEnv } from './env'
 import { refuse } from './errors'
@@ -37,6 +38,7 @@ export const resolveCaller = createMiddleware<CallerContext>(async (context, nex
       : null,
   )
   await next()
+  handRenewedCookies(context, access)
 })
 
 /** The caller, or a 401; then a 403 naming the scope when the caller lacks it. */
