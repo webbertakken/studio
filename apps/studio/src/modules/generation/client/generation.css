@@ -8,16 +8,6 @@
   max-width: 1100px;
 }
 
-.jobs-pages {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 60px;
-  border-top: 1px solid var(--room-hairline);
-}
-
 /* Jobs by machine: jobs down, machines across. The machines' names stay in place while the jobs scroll by. */
 .matrix-scroll {
   overflow: visible;

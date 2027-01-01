@@ -1,12 +1,13 @@
 import { startTransition, useId, useOptimistic, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
-// Jobs (information-architecture.md, Jobs): every run of the queue, newest first, a page at a time, as a list or by
-// machine; filtered by state and project, each counted over the whole queue; each state a word with a shape; details
+// Jobs (information-architecture.md, Jobs): every run of the queue, newest first, by machine or as a list, more of them as
+// the page is scrolled; filtered by state and project, each counted over the whole queue; each state a word with a shape; details
 // disclosed per run; a failed run names its reason and offers Run again, a waiting one Cancel. Resolved failures show
 // only when asked, with who resolved them, when and why.
 import { inView } from '../../../client/inView'
 import { ago, useNow } from '../../../client/time'
 import { Pill, type RunState, StateWord } from '../../../design/controls'
+import { ShowMore } from '../../../design/ShowMore'
 import { projectName } from '../../../shared/projectNames'
 import { JobProgress } from '../../../shared/types/jobProgress'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
@@ -14,14 +15,16 @@ import type { GenerationApi } from './generationApi'
 import { JobsMatrix } from './JobsMatrix'
 import {
   countOf,
-  JOBS_PER_PAGE,
   type JobsSearch,
+  type JobsView,
   machineOf,
   nextTryWords,
   numberOf,
   runStateOf,
+  USUAL_VIEW,
 } from './jobsView'
 import { runTitleOf } from './jobTitle'
+import { type ReadOlderJobs, useOlderJobs } from './useOlderJobs'
 
 const states: ReadonlyArray<{ readonly id: RunState | undefined; readonly label: string }> = [
   { id: undefined, label: 'All' },
@@ -31,17 +34,18 @@ const states: ReadonlyArray<{ readonly id: RunState | undefined; readonly label:
   { id: 'failed', label: 'Failed' },
 ]
 
-const views: ReadonlyArray<{ readonly id: JobsSearch['view']; readonly label: string }> = [
-  { id: undefined, label: 'List' },
+const views: ReadonlyArray<{ readonly id: JobsView; readonly label: string }> = [
   { id: 'machines', label: 'By machine' },
+  { id: 'list', label: 'List' },
 ]
 
 type JobsProps = {
-  /** The page of jobs the address asks for. */
+  /** The newest jobs the address asks for. */
   readonly jobs: ReadonlyArray<GlobalJobView>
   /** The whole queue, counted. */
   readonly counts: ReadonlyArray<JobCount>
   readonly machines: ReadonlyArray<WorkerView>
+  readonly readOlder: ReadOlderJobs
   readonly api: Pick<GenerationApi, 'retry' | 'cancel'>
   readonly onChanged: () => Promise<void>
   readonly now?: Date
@@ -208,55 +212,53 @@ const Segmented = <Id extends string | undefined>({
   </div>
 )
 
-/** One page on. At the end it does nothing; turned off, it would drop the focus of whoever walked there by keyboard. */
-const Step = ({
-  to,
-  onPage,
-  children,
-}: {
-  to: number | null
-  onPage: (page: number) => void
-  children: string
-}) => (
-  <Pill
-    aria-disabled={to === null || undefined}
-    onClick={to === null ? undefined : () => onPage(to)}
-  >
-    {children}
-  </Pill>
-)
-
-/** Where this page stands in all the jobs the filter counts, and the way to newer and older ones. */
-const Pages = ({
-  page,
-  shown,
-  total,
-  onPage,
-}: {
-  page: number
-  shown: number
-  total: number
-  onPage: (page: number) => void
+/** The jobs in the view that is asked for, which grow as the page is scrolled. */
+const JobsShown = ({
+  view,
+  jobs: newest,
+  counts,
+  machines,
+  state,
+  project,
+  readOlder,
+  api,
+  onChanged,
+  now,
+}: Pick<JobsProps, 'jobs' | 'counts' | 'machines' | 'readOlder' | 'api' | 'onChanged'> & {
+  view: JobsView
+  state: JobsSearch['state']
+  project: string | undefined
+  now: Date
 }) => {
-  const before = (page - 1) * JOBS_PER_PAGE
+  const { jobs: held, ended, reading, unread, showMore, forget } = useOlderJobs(newest, readOlder)
+  // The oldest that wait are taken first, so what the count no longer holds left from the end.
+  const jobs = held.slice(0, Math.max(newest.length, countOf(counts, { state, project })))
+  const names = new Map(machines.map((machine) => [machine.id, machine.machineName]))
   return (
-    <nav className="jobs-pages" aria-label="Pages of jobs">
-      <span className="quiet tabular">
-        {shown === 0
-          ? `${numberOf(total)} jobs`
-          : `${numberOf(before + 1)} to ${numberOf(before + shown)} of ${numberOf(total)} jobs`}
-      </span>
-      {total > JOBS_PER_PAGE || page > 1 ? (
-        <span className="row-actions">
-          <Step to={page > 1 ? page - 1 : null} onPage={onPage}>
-            Newer
-          </Step>
-          <Step to={before + shown < total ? page + 1 : null} onPage={onPage}>
-            Older
-          </Step>
-        </span>
-      ) : null}
-    </nav>
+    <>
+      {view === 'machines' ? (
+        <JobsMatrix jobs={jobs} machines={machines} counts={counts} project={project} now={now} />
+      ) : (
+        <ul className="rows" aria-label="Runs">
+          {jobs.map((job) => (
+            <JobRow
+              key={job.id}
+              job={job}
+              machineName={names.get(machineOf(job) ?? '')}
+              api={api}
+              onChanged={async () => {
+                forget(job.id)
+                await onChanged()
+              }}
+              now={now}
+            />
+          ))}
+        </ul>
+      )}
+      {ended ? null : (
+        <ShowMore reading={reading} unread={unread} whenNear onMore={() => void showMore()} />
+      )}
+    </>
   )
 }
 
@@ -264,6 +266,7 @@ export const Jobs = ({
   jobs,
   counts,
   machines,
+  readOlder,
   api,
   onChanged,
   now: givenNow,
@@ -280,16 +283,13 @@ export const Jobs = ({
       setAsked(next)
       await onSearch(next)
     })
-  const { state, project, page = 1 } = search
-  const { view } = asked
+  const { state, project, resolved } = search
+  const view = asked.view ?? USUAL_VIEW
   const showResolved = asked.resolved === true
   const projects = [...new Set(counts.map((each) => each.gameId))].toSorted()
-  const names = new Map(machines.map((machine) => [machine.id, machine.machineName]))
-  /** Another filter starts from its newest jobs. */
-  const refilter = (change: JobsSearch) => ask({ ...asked, page: undefined, ...change })
-  const total = countOf(counts, { state, project })
+  const refilter = (change: JobsSearch) => ask({ ...asked, ...change })
   return (
-    <div className="jobs" data-view={view ?? 'list'}>
+    <div className="jobs" data-view={view}>
       <div className="toolbar">
         <Segmented
           label="State"
@@ -306,7 +306,7 @@ export const Jobs = ({
           name="job-view"
           options={views}
           chosen={view}
-          onChoose={(id) => ask({ ...asked, view: id })}
+          onChoose={(id) => ask({ ...asked, view: id === USUAL_VIEW ? undefined : id })}
         />
         {projects.length > 1 || project !== undefined ? (
           <>
@@ -352,33 +352,21 @@ export const Jobs = ({
         <p className="empty-line">No runs yet. Everything the team makes runs here.</p>
       ) : jobs.length === 0 ? (
         <p className="empty-line">No runs match. Show all of them to see the rest.</p>
-      ) : view === 'machines' ? (
-        <JobsMatrix jobs={jobs} machines={machines} counts={counts} project={project} now={now} />
       ) : (
-        <ul className="rows" aria-label="Runs">
-          {jobs.map((job) => (
-            <JobRow
-              key={job.id}
-              job={job}
-              machineName={names.get(machineOf(job) ?? '')}
-              api={api}
-              onChanged={onChanged}
-              now={now}
-            />
-          ))}
-        </ul>
-      )}
-      {total > 0 ? (
-        <Pages
-          page={page}
-          shown={jobs.length}
-          total={total}
-          onPage={(next) => {
-            ask({ ...asked, page: next > 1 ? next : undefined })
-            window.scrollTo({ top: 0 })
-          }}
+        <JobsShown
+          key={JSON.stringify([state, project, resolved])}
+          view={view}
+          jobs={jobs}
+          counts={counts}
+          machines={machines}
+          state={state}
+          project={project}
+          readOlder={readOlder}
+          api={api}
+          onChanged={onChanged}
+          now={now}
         />
-      ) : null}
+      )}
     </div>
   )
 }

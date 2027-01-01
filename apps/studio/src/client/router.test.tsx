@@ -92,14 +92,14 @@ describe('a page of the studio', () => {
     const there = studio()
     await openAt('/jobs')
     await heading('Jobs')
-    await userEvent.click(await screen.findByRole('radio', { name: 'By machine' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'List' }))
 
     there.goAway()
     await beat()
 
     expect(await screen.findByText(BEHIND)).toBeDefined()
     expect(await heading('Jobs')).not.toHaveLength(0)
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'By machine' }).checked).toBe(true)
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'List' }).checked).toBe(true)
 
     there.comeBack()
     await act(async () => window.dispatchEvent(new Event('online')))

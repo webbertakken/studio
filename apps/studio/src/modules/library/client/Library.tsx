@@ -6,6 +6,7 @@ import { useCallback, useId, useRef } from 'react'
 // it. Everyone's work is in Explore.
 import { inView } from '../../../client/inView'
 import { ago } from '../../../client/time'
+import { ShowMore } from '../../../design/ShowMore'
 import { useRoom } from '../../../design/useRoom'
 import type { LibraryItem, LibraryPage } from '../../../shared/library'
 import type { WorkerView } from '../../../shared/types/worker'
@@ -15,7 +16,6 @@ import { Face, KindMark, titleOf } from './assets'
 import { FindAssets } from './FindAssets'
 import { type DrawModel, keepPosterOf } from './keepPoster'
 import { type LibraryApi, type LibraryFilter, libraryApi } from './libraryApi'
-import { ShowMore } from './ShowMore'
 import { usePages } from './usePages'
 import { useRenewed } from './useRenewed'
 import { useSelected } from './useSelected'
@@ -125,7 +125,7 @@ export const Library = ({
           </ul>
         )}
         {next ? (
-          <ShowMore reading={reading} unread={unread} onMore={() => void showMore()} />
+          <ShowMore reading={reading} unread={unread} whenNear onMore={() => void showMore()} />
         ) : null}
       </div>
       {chosen ? (

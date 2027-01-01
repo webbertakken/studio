@@ -418,6 +418,16 @@
   color: var(--room-text-quiet);
 }
 
+/* The end of a list that grows as it is scrolled. */
+.show-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-xl);
+}
+
 /* A page that reads as one column of rows. */
 .column {
   max-width: 920px;

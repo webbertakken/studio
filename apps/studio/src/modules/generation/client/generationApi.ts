@@ -25,7 +25,11 @@ const loadJobsWhere = async (query: string) => {
 /** Every project's jobs that run or wait now, newest first. */
 export const loadJobsNow = () => loadJobsWhere('?status=claimed,queued,pending')
 
-/** The page of jobs Jobs' address asks for, and the whole queue counted. */
+/** The jobs after the first `offset` of what Jobs' address asks for. */
+export const readOlderJobs = (search: JobsSearch, offset: number) =>
+  callDecoded(`${BASE}/jobs/all${jobsQuery(search, offset)}`, decodeGlobalJobs)
+
+/** The newest jobs Jobs' address asks for, and the whole queue counted. */
 export const loadJobs = async (search: JobsSearch) => {
   const [jobs, counts] = await Promise.all([
     loadJobsWhere(jobsQuery(search)),

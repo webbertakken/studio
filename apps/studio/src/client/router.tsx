@@ -26,6 +26,7 @@ import {
   loadMachines,
   loadMachinesPage,
   loadModelRoles,
+  readOlderJobs,
   setRoleDefault,
 } from '../modules/generation/client/generationApi'
 import { Jobs } from '../modules/generation/client/Jobs'
@@ -376,13 +377,8 @@ const jobsRoute = createRoute({
   path: '/jobs',
   staticData: { title: 'Jobs' },
   validateSearch: jobsSearch,
-  // Not the view: either one draws the same page of jobs.
-  loaderDeps: ({ search: { state, project, resolved, page } }) => ({
-    state,
-    project,
-    resolved,
-    page,
-  }),
+  // Not the view: either one draws the same jobs.
+  loaderDeps: ({ search: { state, project, resolved } }) => ({ state, project, resolved }),
   loader: async ({ deps }) => {
     const [{ jobs, counts }, machines] = await Promise.all([loadJobs(deps), loadMachines(false)])
     return { jobs, counts, machines: machines.workers }
@@ -392,6 +388,7 @@ const jobsRoute = createRoute({
     const navigate = useNavigate()
     useRefresh()
     const { jobs, counts, machines } = jobsRoute.useLoaderData()
+    const search = jobsRoute.useSearch()
     return (
       <Jobs
         jobs={jobs}
@@ -399,8 +396,9 @@ const jobsRoute = createRoute({
         machines={machines}
         api={generationApi}
         onChanged={() => router.invalidate()}
-        search={jobsRoute.useSearch()}
-        onSearch={(search) => navigate({ to: '/jobs', search })}
+        readOlder={(offset) => readOlderJobs(search, offset)}
+        search={search}
+        onSearch={(next) => navigate({ to: '/jobs', search: next })}
       />
     )
   },

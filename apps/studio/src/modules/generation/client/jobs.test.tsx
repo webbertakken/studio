@@ -16,6 +16,7 @@ import {
   tookWords,
 } from './jobsView'
 import { runTitleOf } from './jobTitle'
+import type { ReadOlderJobs } from './useOlderJobs'
 
 const now = new Date('2026-12-12T12:00:00Z')
 const ok = { ok: true as const, value: null }
@@ -97,12 +98,14 @@ const renderJobs = ({
   jobs = [],
   counts = [],
   machines = [machine()],
-  search = {},
+  search = { view: 'list' },
+  readOlder = async () => ({ ok: true, value: { jobs: [] } }),
 }: {
   jobs?: ReadonlyArray<GlobalJobView>
   counts?: ReadonlyArray<JobCount>
   machines?: ReadonlyArray<WorkerView>
   search?: JobsSearch
+  readOlder?: ReadOlderJobs
 }) => {
   const api = { retry: vi.fn(async () => ok), cancel: vi.fn(async () => ok) }
   const onChanged = vi.fn(async () => undefined)
@@ -112,6 +115,7 @@ const renderJobs = ({
       jobs={jobs}
       counts={counts}
       machines={machines}
+      readOlder={readOlder}
       api={api}
       onChanged={onChanged}
       now={now}
@@ -161,17 +165,19 @@ describe('the machine of a job', () => {
 })
 
 describe('the address of Jobs', () => {
-  it('asks for a page of a state and a project', () => {
+  it('asks for the jobs of a state and a project, from where the page ends', () => {
     expect(jobsQuery({})).toBe('?limit=100')
-    expect(jobsQuery({ state: 'waiting', project: 'poker', page: 3, resolved: true })).toBe(
+    expect(jobsQuery({ state: 'waiting', project: 'poker', resolved: true }, 200)).toBe(
       '?limit=100&offset=200&status=pending%2Cqueued&project=poker&resolved=include',
     )
   })
 
-  it('refuses a state or a page that is none', () => {
+  it('refuses a state that is none, and passes over the page an older link names', () => {
     expect(jobsSearch.safeParse({ state: 'lost' }).success).toBe(false)
-    expect(jobsSearch.safeParse({ page: 0 }).success).toBe(false)
-    expect(jobsSearch.safeParse({ state: 'done', view: 'machines', page: 2 }).success).toBe(true)
+    expect(jobsSearch.parse({ state: 'done', view: 'machines', page: 2 })).toEqual({
+      state: 'done',
+      view: 'machines',
+    })
   })
 })
 
@@ -182,7 +188,6 @@ describe('Jobs', () => {
     expect(screen.getByRole('radio', { name: 'All 20,015' })).toBeDefined()
     expect(screen.getByRole('radio', { name: 'Done 20,008' })).toBeDefined()
     expect(screen.getByRole('radio', { name: 'Waiting 1' })).toBeDefined()
-    expect(screen.getByText('1 to 1 of 20,015 jobs')).toBeDefined()
   })
 
   it('counts the states of the project it is filtered by', () => {
@@ -193,17 +198,33 @@ describe('Jobs', () => {
     expect(screen.getByRole('radio', { name: 'Failed 6' })).toBeDefined()
   })
 
-  it('starts another state or project from its newest jobs, keeping the view', async () => {
+  it('keeps the view as another state or project is asked', async () => {
     const { onSearch } = renderJobs({
       jobs: [job({})],
       counts: longQueue,
-      search: { view: 'machines', page: 4 },
+      search: { view: 'list' },
     })
 
     await userEvent.click(screen.getByRole('radio', { name: /Failed/u }))
-    expect(onSearch).toHaveBeenLastCalledWith({ view: 'machines', state: 'failed' })
+    expect(onSearch).toHaveBeenLastCalledWith({ view: 'list', state: 'failed' })
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Project' }), 'poker')
-    expect(onSearch).toHaveBeenLastCalledWith({ view: 'machines', project: 'poker' })
+    expect(onSearch).toHaveBeenLastCalledWith({ view: 'list', project: 'poker' })
+  })
+
+  it('shows by machine unless its address asks for the list', async () => {
+    const { onSearch } = renderJobs({ jobs: [job({})], counts: longQueue, search: {} })
+    expect(screen.getByRole('radio', { name: 'By machine' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('table')).toBeDefined()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'List' }))
+    expect(onSearch).toHaveBeenLastCalledWith({ view: 'list' })
+  })
+
+  it('leaves the usual view out of the address, and still opens a link that names it', async () => {
+    const { onSearch } = renderJobs({ jobs: [job({})], counts: longQueue })
+    await userEvent.click(screen.getByRole('radio', { name: 'By machine' }))
+    expect(onSearch).toHaveBeenLastCalledWith({ view: undefined })
+    expect(jobsSearch.parse({ view: 'machines' })).toEqual({ view: 'machines' })
   })
 
   it('shows a pressed choice at once, while its jobs are still being read', async () => {
@@ -218,32 +239,29 @@ describe('Jobs', () => {
     reading.resolve(undefined)
   })
 
-  it('walks to older and newer jobs', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    const page = Array.from({ length: 100 }, (_, index) => job({ id: `job-${index}` }))
-    const { onSearch } = renderJobs({ jobs: page, counts: longQueue, search: { page: 2 } })
+  it('grows by older jobs, and says when they could not be read', async () => {
+    const newest = Array.from({ length: 100 }, (_, index) => job({ id: `job-${index}` }))
+    const readOlder = vi
+      .fn<ReadOlderJobs>()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        error: { error: 'Try again shortly', code: 'unavailable' },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        value: { jobs: [job({ id: 'old', prompt: 'The oldest', updatedAt: '2026-12-01' })] },
+      })
+    renderJobs({ jobs: newest, counts: longQueue, readOlder })
 
-    expect(screen.getByText('101 to 200 of 20,015 jobs')).toBeDefined()
-    await userEvent.click(screen.getByRole('button', { name: 'Older' }))
-    expect(onSearch).toHaveBeenLastCalledWith({ page: 3 })
-    await userEvent.click(screen.getByRole('button', { name: 'Newer' }))
-    expect(onSearch).toHaveBeenLastCalledWith({})
-    expect(scrollTo).toHaveBeenCalled()
-  })
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(screen.getByText('The next page could not be read.')).toBeDefined()
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
 
-  it('keeps the focus on Older at the oldest jobs, where it asks for nothing', async () => {
-    const { onSearch } = renderJobs({
-      jobs: [job({})],
-      counts: [count({ jobs: 101 })],
-      search: { page: 2 },
-    })
-    const older = screen.getByRole('button', { name: 'Older' })
-
-    await userEvent.click(older)
-
-    expect(older.getAttribute('aria-disabled')).toBe('true')
-    expect(document.activeElement).toBe(older)
-    expect(onSearch).not.toHaveBeenCalled()
+    expect(readOlder).toHaveBeenLastCalledWith(100)
+    expect(screen.getAllByRole('listitem')).toHaveLength(101)
+    expect(screen.getByText('The oldest')).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 
   it('names a failed run’s reason and machine, and runs it again', async () => {
@@ -301,7 +319,7 @@ describe('Jobs', () => {
     const toggle = screen.getByRole('switch', { name: 'Show resolved failures' })
     expect(toggle).toHaveProperty('checked', false)
     await userEvent.click(toggle)
-    expect(onSearch).toHaveBeenLastCalledWith({ resolved: true, state: 'failed' })
+    expect(onSearch).toHaveBeenLastCalledWith({ view: 'list', resolved: true, state: 'failed' })
   })
 
   it('says who resolved a shown failure, when and why', () => {
@@ -314,7 +332,7 @@ describe('Jobs', () => {
         }),
       ],
       counts: longQueue,
-      search: { resolved: true, state: 'failed' },
+      search: { view: 'list', resolved: true, state: 'failed' },
     })
     expect(screen.getByRole('switch', { name: 'Show resolved failures' })).toHaveProperty(
       'checked',
@@ -359,7 +377,7 @@ describe('Jobs by machine', () => {
       ],
       counts: longQueue,
       machines: [pc, laptop, gone],
-      search: { view: 'machines' },
+      search: {},
     })
     const table = screen.getByRole('table')
     const headers = within(table).getAllByRole('columnheader')
