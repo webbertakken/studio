@@ -17,8 +17,9 @@ import { PictureChip } from './PictureChip'
 import { PictureChoice } from './PictureChoice'
 import { NO_PICTURE_PARAMETERS, type PictureParameters, usePictureOptions } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
-import { titleOf, versionInFocus, versionNumberOf, type Work, workInFocus, worksOf } from './thread'
+import { versionInFocus, versionNumberOf, type Work, workInFocus, worksOf } from './thread'
 import { priceWords, Versions } from './Work'
+import { WorkTitle } from './WorkTitle'
 
 type Box = {
   readonly x: number
@@ -311,14 +312,12 @@ const EditWork = ({
             </div>
           </div>
           <div className="stage-bar">
-            <div className="stage-title">
-              <h2 className="type-title" id="edit-title">
-                {titleOf(work)}
-              </h2>
-              <p className="quiet type-label">
-                Editing version {versionNumberOf(work, base.id)} of {work.versions.length}
-              </p>
-            </div>
+            <WorkTitle
+              id="edit-title"
+              work={work}
+              version={base}
+              facts={`Editing version ${versionNumberOf(work, base.id)} of ${work.versions.length}`}
+            />
           </div>
         </section>
       </div>

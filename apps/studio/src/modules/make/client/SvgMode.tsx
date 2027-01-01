@@ -12,6 +12,7 @@ import { Faces } from './faces'
 import { PictureChip } from './PictureChip'
 import { PictureChoice } from './PictureChoice'
 import type { PlaygroundApi } from './playgroundApi'
+import { RunFailed } from './RunFailed'
 import { faceOf, titleOf, versionInFocus, workInFocus, worksOf } from './thread'
 
 type SvgModeProps = {
@@ -37,12 +38,7 @@ const drawingWords = (drawing: PlaygroundSvg) =>
 
 const DrawingStage = ({ drawing, now }: { drawing: PlaygroundSvg; now: Date }) => {
   if (drawing.status === 'failed') {
-    return (
-      <output className="stage-art stage-empty">
-        <StateWord state="failed">This drawing failed</StateWord>
-        <p className="quiet">{drawing.error ?? 'The run stopped without saying why.'}</p>
-      </output>
-    )
+    return <RunFailed error={drawing.error} />
   }
   if (drawing.status !== 'done' || !drawing.drawingPath) {
     return (

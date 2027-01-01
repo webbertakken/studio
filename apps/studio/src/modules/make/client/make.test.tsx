@@ -3,9 +3,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { needsOf } from '../../../client/screens/MakeStart'
+import { failuresOf, Needs, needsOf } from '../../../client/screens/MakeStart'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { pictureParameters } from '../../../test/pictureParameters'
+import { renderInRouter } from '../../../test/renderInRouter'
 import { Make } from './Make'
 import type { PlaygroundApi } from './playgroundApi'
 import { isRunning, titleOf, versionInFocus, workInFocus, worksOf } from './thread'
@@ -73,10 +74,56 @@ describe('thread', () => {
 })
 
 describe('Needs you', () => {
-  it('lists my failed runs first, then reviews, approvals, then providers near their cap', () => {
+  const INK =
+    'A loose ink drawing with grey watercolour wash on a cream sketchbook page: seven small groups of game objects, one per game family, sketched in seven small vignettes. No people, no hands.'
+  const DOWN =
+    'Replicate failed: Prediction failed: Async prediction failed: ModelError: Service is temporarily unavailable. Please try again later. (E004) (1cah9wlWR9)'
+  const failed = (id: string, overrides: Partial<PlaygroundImage> = {}) =>
+    image(id, { status: 'failed', error: DOWN, prompt: INK, picturePath: null, ...overrides })
+  const show = (images: ReadonlyArray<PlaygroundImage>) =>
+    renderInRouter(<Needs failures={failuresOf(images, now)} needs={[]} />)
+
+  it('says a failure in a short name and a few words, never the prompt or the error', async () => {
+    await show([failed('f')])
+    const row = screen.getByRole('listitem')
+    expect(row.textContent).toMatch(/^A loose ink drawing.*…Failed: the service was downOpen$/)
+    expect(row.textContent?.length).toBeLessThan(110)
+    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('/?v=f')
+  })
+
+  it('holds more failures behind one row, which opens them', async () => {
+    await show([failed('f'), failed('g')])
+    expect(screen.getByRole('listitem').textContent).toBe(
+      '2 pictures failedFailed: the service was downSee them',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'See them' }))
+    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Hide them' }))
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('gives no reason for all when they differ', async () => {
+    await show([failed('f'), failed('g', { error: 'out of memory' })])
+    expect(screen.getByRole('listitem').textContent).toBe('2 pictures failedSee them')
+  })
+
+  it('leaves out what was cancelled, tried again since, or failed days ago', () => {
+    expect(
+      failuresOf(
+        [
+          failed('cancelled', { error: 'Cancelled by user' }),
+          failed('replaced', { createdAt: '2026-12-12T09:00:00Z' }),
+          image('later', { parentId: 'replaced', createdAt: '2026-12-12T09:05:00Z' }),
+          failed('old', { createdAt: '2026-12-08T09:00:00Z' }),
+        ],
+        now,
+      ),
+    ).toEqual([])
+  })
+
+  it('lists reviews first, then approvals, then providers near their cap', () => {
     const needs = needsOf(
       {
-        images: [image('f', { status: 'failed', error: 'Out of memory', prompt: 'A cat' })],
         joins: [{ id: 'j' } as never],
         logins: [{ userCode: 'AAAA' } as never],
         providers: [
@@ -92,21 +139,13 @@ describe('Needs you', () => {
       },
       true,
     )
-    expect(needs.map((need) => need.id)).toEqual([
-      'failed-f',
-      'review',
-      'joins',
-      'logins',
-      'cap-bfl',
-    ])
-    expect(needs[0]).toMatchObject({ to: '/', search: { v: 'f' } })
-    expect(needs[1]?.words).toBe('6 pieces wait for review')
-    expect(needs[0]?.words).toBe('Your picture “A cat” failed: Out of memory')
+    expect(needs.map((need) => need.id)).toEqual(['review', 'joins', 'logins', 'cap-bfl'])
+    expect(needs[0]?.title).toBe('6 pieces wait for review')
   })
 
   it('keeps machine approvals for the owner', () => {
     const needs = needsOf(
-      { images: [], joins: [{ id: 'j' } as never], logins: [], providers: [], toReview: 0 },
+      { joins: [{ id: 'j' } as never], logins: [], providers: [], toReview: 0 },
       false,
     )
     expect(needs).toEqual([])
@@ -198,6 +237,24 @@ describe('Make', () => {
     expect(calls.generate).toHaveBeenCalledWith('A lighthouse', {})
   })
 
+  it('is called by the first clause of its words, with the whole prompt folded', () => {
+    const prompt = 'A harbour: boats, nets and gulls, in a thin morning fog'
+    render(
+      <Make
+        images={[image('a', { prompt })]}
+        chosenId="a"
+        defaults={defaults}
+        api={api()}
+        onPick={vi.fn()}
+        onNew={vi.fn()}
+        onStarted={vi.fn()}
+        now={now}
+      />,
+    )
+    expect(screen.getByRole('heading', { name: 'A harbour' })).toBeDefined()
+    expect(screen.getByText(prompt).closest('details')?.open).toBe(false)
+  })
+
   it('says a refusal in the composer and keeps the words', async () => {
     const calls = {
       ...api(),
@@ -225,7 +282,7 @@ describe('Make', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt').value).toBe('A lighthouse')
   })
 
-  it('names a failed version’s reason on the stage', () => {
+  it('names a failed version’s reason on the stage, and keeps the machine’s own words folded', () => {
     render(
       <Make
         images={[image('f', { status: 'failed', error: 'Out of memory', picturePath: null })]}
@@ -238,7 +295,8 @@ describe('Make', () => {
         now={now}
       />,
     )
-    expect(screen.getByText('Out of memory')).toBeDefined()
+    expect(screen.getByText('Failed: the machine ran out of memory')).toBeDefined()
+    expect(screen.getByText('Out of memory').closest('details')?.open).toBe(false)
   })
 })
 

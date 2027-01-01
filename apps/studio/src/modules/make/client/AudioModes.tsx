@@ -14,6 +14,7 @@ import {
 } from '../../../design/controls'
 import type { AudioJobStatus } from '../../../shared/audioJobStatus'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
+import { failureWords } from '../../generation/client/failureWords'
 import { type AudioApi, soundPathOf } from './audioApi'
 
 /** A sound's length in seconds: 0.5 to 30, 2 unless the maker says otherwise. */
@@ -64,7 +65,7 @@ const Takes = ({
               </StateWord>
               {' · '}
               {ago(take.createdAt, now)}
-              {take.status === 'failed' && take.error ? ` · ${take.error}` : null}
+              {take.status === 'failed' ? ` · ${failureWords(take.error)}` : null}
             </p>
           </div>
           {take.path ? <AudioPlayer src={take.path} title={take.prompt} compact /> : null}

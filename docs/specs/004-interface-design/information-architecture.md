@@ -43,8 +43,11 @@ what landed while the maker was away, and a wall of the team's work.
 - Pick up again holds the maker's four newest works of every kind (default): a picture with its versions once, a run of the
   same song once; what is still being made says so. A card opens its work, a song or a sound its mode. Library leads to
   the rest, where a picture, a drawing and a 3D model offer Open in Make.
-- Needs you holds hairline rows, each with one action, in this order: my failed pictures, pieces waiting for review in one
-  row, machines asking to join (owner), agents waiting to sign in, providers at 90 % of their cap or more (default).
+- Needs you holds hairline rows, each a name and a state on one line with one action, in this order: my failed pictures,
+  pieces waiting for review in one row, machines asking to join (owner), agents waiting to sign in, providers at 90 % of their cap or more (default).
+- A failure says its picture's first clause and why in a few words ("Failed: the service was down"). Two or more stand
+  behind one row ("2 pictures failed"), which See them opens. Chosen by Webber (2027-01-01).
+- A failure leaves when its maker cancelled it, when a later version took its place, or after three days (default).
 - New from the team holds the six newest works of the others, a burst once, each leading to Explore (default).
 - A part that cannot be read stays empty; someone new sees no Pick up again.
 - Edit, SVG and 3D start from a picture: the maker's works stand under the composer to choose from, twelve at most
@@ -53,6 +56,8 @@ what landed while the maker was away, and a wall of the team's work.
 
 ### A work open
 
+- A work is called by the first clause of its words; Prompt opens the whole of it (default).
+- A run that failed says why in a few words; What the machine said opens the error itself (default).
 - A work is a picture and every picture made from it; the composer continues from the last version that landed.
 - New picture leaves the work for an empty page: the typed words and the focus stay in the composer. Edit offers Other
   picture, SVG New drawing and 3D New model (default).
