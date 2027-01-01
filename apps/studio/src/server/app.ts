@@ -19,7 +19,7 @@ import { teamRoutes } from '../modules/team/server/routes'
 import { wordsRoutes } from '../modules/words/server/routes'
 import { JWKS_PATH, moduleApi } from '../shared/apiPaths'
 import type { SignInMethods } from '../shared/team'
-import { telemetry } from '../shared/telemetry'
+import { telemetry, type TelemetryScope } from '../shared/telemetry'
 import { publicJwks } from './auth/appTokens'
 import { authDoor } from './auth/authDoor'
 import { AUTH_BASE_PATH, AuthNotConfigured, authSecret } from './auth/authServer'
@@ -27,6 +27,16 @@ import { type CallerContext, resolveCaller } from './caller'
 import { isTransientD1Error } from './db/withD1Retry'
 import type { StudioEnv } from './env'
 import { ApiRefusal, answerRefusal } from './errors'
+import { isTransientR2Error } from './storage/isTransientR2Error'
+
+type SilentStore = { readonly scope: TelemetryScope; readonly says: string }
+
+/** Which store went on refusing, however often it was asked. R2 comes first: its words hold those of D1. */
+const silentStoreOf = (error: unknown): SilentStore | null => {
+  if (isTransientR2Error(error)) return { scope: 'r2', says: 'the file store did not answer' }
+  if (isTransientD1Error(error)) return { scope: 'd1', says: 'the database did not answer' }
+  return null
+}
 
 const publicApi = () => {
   const api = new Hono<CallerContext>()
@@ -90,8 +100,9 @@ export const createApp = () => {
         new ApiRefusal(503, 'not_configured', 'Sign-in is not configured on this studio'),
       )
     }
-    if (isTransientD1Error(error)) {
-      telemetry.incident('d1', 'the database did not answer', {
+    const silent = silentStoreOf(error)
+    if (silent) {
+      telemetry.incident(silent.scope, silent.says, {
         error,
         method: context.req.method,
         path: context.req.path,
