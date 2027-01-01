@@ -50,8 +50,13 @@ const verdicts = async () =>
 
 const playable = (id: string) => {
   const at = '2020-01-02T10:00:00.000Z'
-  const play = { files: [file, file], ratio: 1.333, rings: [[50, 50, 5]], at }
-  return viewOf(file, { id, at, results: [{ stop: 'photo', play }] })
+  return viewOf(file, {
+    id,
+    at,
+    results: [
+      { stop: 'photo', play: { files: [file, file], ratio: 1.333, rings: [[50, 50, 5]], at } },
+    ],
+  })
 }
 
 beforeAll(async () => {
