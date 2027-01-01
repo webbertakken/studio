@@ -1,6 +1,6 @@
 import { Pill } from '../../../design/controls'
 import type { Word } from '../../../shared/games/gamesApi'
-import { became, mayTakeBack, wordsOf } from './boardWords'
+import { mayTakeBack, reachedAndBecame, wordsOf } from './boardWords'
 
 /** What was said of an item, and what became of each word. */
 export const SaidWords = ({
@@ -23,8 +23,7 @@ export const SaidWords = ({
           </p>
           <output className="quiet type-label">
             {word.byAgent ? 'Said by an agent. ' : ''}
-            {word.reach === 'line' ? 'For all from now on. ' : ''}
-            {became(word, now)}
+            {reachedAndBecame(word, now)}
           </output>
           {mayTake && mayTakeBack(word) ? (
             <Pill variant="quiet" onClick={() => onTakeBack(word.id)}>

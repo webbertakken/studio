@@ -10,7 +10,7 @@ import type {
   Result,
   Take,
 } from '../../../shared/games/gamesApi'
-import { aboutTime, since } from './boardWords'
+import { aboutTime, REACH_WORDS, since } from './boardWords'
 import type { GamesClient } from './gamesClient'
 import { SaidWords } from './SaidWords'
 import { StopPicture } from './StopPicture'
@@ -70,11 +70,6 @@ const Large = ({
     </div>
   ) : null
 
-const REACH_WORDS = {
-  item: 'For this one',
-  line: 'For all from now on',
-} as const satisfies Record<Reach, string>
-
 /** What was typed at each stop and not said yet. */
 export type Drafts = Map<string, string>
 
@@ -100,6 +95,7 @@ const Wish = ({
   const [reach, setReach] = useState<Reach>('item')
   const id = useId()
   const hasWords = words.trim() !== ''
+  const follows = reach === 'line' ? (line.wishForAll ?? line.wish) : line.wish
   // What is typed on while it was on its way was not said, and stays.
   const say = () =>
     onSay(words.trim(), reach, () => {
@@ -146,10 +142,10 @@ const Wish = ({
           </div>
         ) : null}
       </div>
-      {hasWords && line.wish ? (
-        <p className="gm-follows">
-          {line.wish.says} <b>{aboutTime(line.wish.seconds)}</b>
-        </p>
+      {hasWords && follows ? (
+        <output className="gm-follows">
+          <span>{follows.says}</span> <b>{aboutTime(follows.seconds)}</b>
+        </output>
       ) : null}
     </form>
   )

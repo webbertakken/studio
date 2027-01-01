@@ -469,6 +469,7 @@
 }
 
 .gm-follows {
+  display: block;
   color: var(--room-text-quiet);
   text-wrap: pretty;
 }

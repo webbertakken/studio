@@ -139,6 +139,8 @@ const line = z.strictObject({
   funnel: z.array(part).max(12).optional(),
   choice: follows.optional(),
   wish: follows.optional(),
+  /** What follows from a wish for all: how those that are made already are held against it. */
+  wishForAll: follows.optional(),
 })
 export type Line = z.infer<typeof line>
 
@@ -171,7 +173,7 @@ export type Grant = (typeof GRANTS)[number]
 export type Standing = Grant | 'owns'
 export const standing = z.enum([...GRANTS, 'owns'])
 
-/** How far a wish reaches: this one, or every one of its line from now on. */
+/** How far a wish reaches: this one, or every one of its line, made already or still to come. */
 export const REACHES = ['item', 'line'] as const
 export type Reach = (typeof REACHES)[number]
 
