@@ -7,7 +7,7 @@ import { defer } from '../../../../server/shared/defer'
 import { parseBody } from '../../../../server/shared/parseBody'
 import { askedCastings, castingSubject } from '../../../../shared/casting/castingApi'
 import { Hearings } from '../../../generation/server/hearings/hearings'
-import { opened } from '../openedGame'
+import { opened, openedSheet } from '../openedGame'
 import { beginCastings } from './beginCastings'
 import { Castings } from './castings'
 import { type Casting, CastingStore } from './castingStore'
@@ -19,7 +19,7 @@ const found = async (db: Parameters<typeof CastingStore.read>[0], game: string, 
 
 export const castingRoutes = new Hono<CallerContext>()
   .post('/games/:game/castings', async (context) => {
-    const { caller, row } = await opened(context, 'chooses')
+    const { caller, row } = await openedSheet(context, 'chooses')
     const asked = await parseBody(context.req.raw, askedCastings)
     const begun = await beginCastings(castingWorldOf(context.env), row, caller.userId, asked)
     const [first] = begun.begun

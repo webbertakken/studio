@@ -1,6 +1,6 @@
 // Rules: docs/specs/010-audition/audition.md, Who may open a game: a member without access learns nothing of it, wherever
 // they look.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AUDITION_FOLDER, type GameLine, type OpenGame } from '../../../shared/audition/auditionApi'
 import { installTelemetrySink, type TelemetrySinkHandle } from '../../../test/telemetrySink'
 import {
@@ -215,6 +215,20 @@ describe('a sound being made', () => {
 })
 
 describe('access', () => {
+  it('is checked without the sheet, which is large', async () => {
+    const prepared = vi.spyOn(studio.env.STUDIO_DB, 'prepare')
+    await audition.answerOf(await audition.call('/games', owner), 200)
+    const heard = await audition.call(`/games/${game}/files/${file}`, owner)
+    const asked = prepared.mock.calls
+      .map(([sql]) => sql)
+      .filter((sql) => /"auditionGame"/.test(sql))
+    prepared.mockRestore()
+
+    expect(heard.status).toBe(200)
+    expect(asked).toHaveLength(2)
+    for (const sql of asked) expect(sql).not.toMatch(/"(?:sheet|files)"/)
+  })
+
   it('lets a person listen, then choose, and ends at once', async () => {
     await audition.answerOf(await give('listens'), 200)
     expect(await games(friend)).toEqual([{ id: game, may: 'listens' }])
