@@ -1,13 +1,14 @@
 // The games' calls from the app (docs/specs/011-games/games.md, The routes).
 import { callApi, commandApi, jsonBody } from '../../../client/api'
 import {
+  type Answered,
   board,
   feedback,
   type Grant,
   houseKey,
   houses,
   type NewWord,
-  nextPlay,
+  nextItem,
   saidWord,
 } from '../../../shared/games/gamesApi'
 
@@ -41,10 +42,19 @@ export const gamesClient = {
       method: 'POST',
       ...jsonBody(word),
     }),
-  /** What there is to play after an item, or first of all. */
-  next: ({ game, line, item }: Omit<ItemPlace, 'item'> & { readonly item?: string }) => {
-    const query = item === undefined ? '' : `?${new URLSearchParams({ after: item }).toString()}`
-    return callApi(`${GAMES}/${game}/lines/${line}/next${query}`, nextPlay)
+  /** What there is to play after an item, or first of all; with `answered`, what was answered so or not at all. */
+  next: (
+    { game, line, item }: Omit<ItemPlace, 'item'> & { readonly item?: string },
+    answered?: Answered,
+  ) => {
+    const query = new URLSearchParams({
+      ...(item !== undefined && { after: item }),
+      ...(answered !== undefined && { answered }),
+    }).toString()
+    return callApi(
+      `${GAMES}/${game}/lines/${line}/next${query === '' ? '' : `?${query}`}`,
+      nextItem,
+    )
   },
   /** What nobody has answered yet. */
   feedback: () => callApi(`${GAMES}/feedback`, feedback),

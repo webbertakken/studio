@@ -39,6 +39,7 @@ const LINE: ShownLine = {
   items: [],
   more: false,
   plays: null,
+  asks: null,
   audition: null,
 }
 
@@ -50,6 +51,7 @@ const word: Word = {
   take: null,
   words: '',
   rating: 'good',
+  yes: null,
   reach: 'item',
   by: 'Ada',
   mine: true,

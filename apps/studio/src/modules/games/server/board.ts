@@ -4,10 +4,12 @@ import type { Database } from '../../../server/db/database'
 import type { Board, GameCard, Standing } from '../../../shared/games/gamesApi'
 import { DoneLately } from '../../audition/server/doneLately'
 import { Games as Audition } from '../../audition/server/games'
+import { Answers } from './answers'
 import { Doors, noSuchGame, type OpenedGame } from './doors'
 import { heardLines } from './heardLines'
+import { linesOf } from './lines'
 import { Plays } from './plays'
-import { linesOf, type Shown, Tells } from './tells'
+import { type Shown, Tells } from './tells'
 
 type Sheet = Awaited<ReturnType<typeof Audition.openable>>[number]
 
@@ -52,6 +54,7 @@ const toldLines = (
         ...line,
         items: [...(found?.items ?? [])],
         more: found?.more ?? false,
+        asks: await Answers.count(db, { gameId: row.id, line: line.id }),
         plays: isPlayed ? await Plays.count(db, reader, { gameId: row.id, line: line.id }) : null,
         audition: null,
       }

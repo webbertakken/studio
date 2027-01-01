@@ -8,7 +8,6 @@ import {
   type Item,
   type Line,
   type SentItem,
-  toldGame,
   type toldGames,
   type ToldItem,
   toldItem,
@@ -19,12 +18,10 @@ import { parseStored } from '../../../shared/storedJson'
 import { telemetry } from '../../../shared/telemetry'
 import type { GameRow, HouseRow } from './doors'
 import { ItemFiles } from './files'
+import { linesOf } from './lines'
 import { Parcels } from './parcels'
 import { gameHouse, gameItem, gameParcel, houseGame } from './schema'
 import { Words } from './words'
-
-export const linesOf = ({ lines }: Pick<GameRow, 'lines'>): readonly Line[] =>
-  toldGame.shape.lines.parse(parseStored(lines))
 
 /** Keeps the games of a house as they are told; one that is not named stays as it is. */
 const games = async (
@@ -74,6 +71,7 @@ const keepItem = (db: Database, gameId: string, line: string, sent: SentItem) =>
     told: JSON.stringify(told),
     at: new Date(told.at),
     standsSince: standsSince(told),
+    asks: told.results.find(({ asks }) => asks !== undefined)?.stop ?? null,
   }
   return db
     .insert(gameItem)
@@ -82,15 +80,19 @@ const keepItem = (db: Database, gameId: string, line: string, sent: SentItem) =>
 }
 
 /** What of an item does not hold together, in words. */
-const faultsOf = (line: Line, { id, results }: SentItem): readonly string[] =>
-  results.flatMap(({ stop, places = [] }) => [
+const faultsOf = (line: Line, { id, results }: SentItem): readonly string[] => [
+  ...(results.filter(({ asks }) => asks !== undefined).length > 1
+    ? [`${id}: asks at more than one stop`]
+    : []),
+  ...results.flatMap(({ stop, places = [] }) => [
     ...(line.stops.some((one) => one.id === stop) ? [] : [`${id}: the line has no stop ${stop}`]),
     ...places.flatMap(({ id: place, takes, stands }) =>
       stands === null || takes.some((take) => take.id === stands)
         ? []
         : [`${id}: ${place} has no take ${stands}`],
     ),
-  ])
+  ]),
+]
 
 /** Keeps items of a line, all or nothing; refuses one whose pictures are not there yet. */
 const items = async (

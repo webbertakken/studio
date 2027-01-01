@@ -5,22 +5,29 @@ import type { Database } from '../../../server/db/database'
 import { refuse } from '../../../server/errors'
 import type { Stock } from '../../../shared/games/gamesApi'
 import { sha256Hex } from '../../../shared/kernel'
+import { Answers } from './answers'
 import type { GameRow } from './doors'
+import { linesOf } from './lines'
 import { OwnerVerdicts } from './ownerVerdicts'
 import type { LineOf } from './parcels'
 import { gameParcel } from './schema'
-import { linesOf } from './tells'
 
 const standing = async (db: Database, of: LineOf): Promise<Stock['items']> => {
-  const [rows, words] = await Promise.all([
+  const [rows, words, answers] = await Promise.all([
     db
       .select({ item: gameParcel.item, mark: gameParcel.mark })
       .from(gameParcel)
       .where(and(eq(gameParcel.gameId, of.gameId), eq(gameParcel.line, of.line)))
       .orderBy(asc(gameParcel.item)),
     OwnerVerdicts.ofLine(db, of),
+    Answers.ofLine(db, of),
   ])
-  return rows.map(({ item, mark }) => ({ item, mark, word: words.get(item) ?? null }))
+  return rows.map(({ item, mark }) => ({
+    item,
+    mark,
+    word: words.get(item) ?? null,
+    answer: answers.get(item) ?? null,
+  }))
 }
 
 /** A line that the game told, or the refusal: a line that nobody knows is no empty stock. */

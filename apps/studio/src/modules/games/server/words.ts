@@ -20,6 +20,12 @@ const speaker = { name: user.name, email: user.email }
 /** Written out and never bound: only then does SQLite read the index that holds the open words alone. */
 const isOpen = sql`${gameWord.state} IN ('said', 'taken')`
 
+/** An answer stands from the moment it is said, and no keeper is handed it: until then nothing else stands so. */
+const isStandingAnswer = sql`(${gameWord.kind} = 'answer' AND ${gameWord.state} = 'plays')`
+
+/** What may still be taken back, or have another word in its stead. */
+const isToEnd = or(isOpen, isStandingAnswer)
+
 /** Whether a text column is one of `values`: as one JSON value, for D1 binds a hundred at most. */
 const isOneOf = (column: SQLiteColumn, values: Iterable<string>) =>
   sql`${column} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(values)])}))`
@@ -37,6 +43,7 @@ const wordOf = (row: WordRow, name: string, reader: string, now: Date): Word => 
     take: row.take,
     words: row.words,
     rating: row.rating,
+    yes: row.yes,
     reach: row.reach,
     by: name,
     mine: row.saidBy === reader,
@@ -106,9 +113,23 @@ const requirePlayed = (
     refuse(409, 'conflict', 'It was made anew while you played; close it and play it again')
 }
 
+/** What the button says that answers what is asked there. */
+const answeredBy = (told: ToldItem, { stop, yes }: Extract<NewWord, { kind: 'answer' }>) => {
+  const asks = told.results.find((one) => one.stop === stop)?.asks
+  return asks?.[yes ? 'yes' : 'no'] ?? refuse(404, 'not_found', 'Nothing is asked there any more')
+}
+
 /** What a word says beside where it was said; refuses one that does not fit what lies there. */
 const saidOf = (told: ToldItem, asked: NewWord) => {
-  const none = { place: null, take: null, rating: null, played: null, reach: 'item' as const }
+  const none = {
+    place: null,
+    take: null,
+    rating: null,
+    yes: null,
+    played: null,
+    reach: 'item' as const,
+  }
+  if (asked.kind === 'answer') return { ...none, ...asked, words: answeredBy(told, asked) }
   if (asked.kind === 'choice') return { ...none, ...asked, words: chosenTake(told, asked).name }
   if (asked.kind === 'wish')
     return { ...none, ...asked, stop: asked.stop ?? null, place: asked.place ?? null }
@@ -117,9 +138,11 @@ const saidOf = (told: ToldItem, asked: NewWord) => {
   return { ...none, kind, stop, played, rating, words }
 }
 
-/** The open words that a new one stands in the stead of: a choice at its place, a verdict by the same person. */
+/** What a new word stands in the stead of: an answer, whoever gave it; the open choice at its place, and the open verdict
+ *  of the same person. */
 const replacedBy = (asked: NewWord, userId: string): SQL | undefined => {
   if (asked.kind === 'wish') return undefined
+  if (asked.kind === 'answer') return isStandingAnswer
   return and(
     eq(gameWord.kind, asked.kind),
     eq(gameWord.stop, asked.stop),
@@ -142,7 +165,7 @@ const withdrawReplaced = (
         eq(gameWord.line, line),
         eq(gameWord.item, item),
         replaced,
-        isOpen,
+        isToEnd,
       ),
     )
 
@@ -164,12 +187,12 @@ const say = async (
     saidBy: caller.userId,
     byAgent: caller.kind !== 'member',
     saidAt: now,
-    state: 'said',
+    state: asked.kind === 'answer' ? 'plays' : 'said',
     heldBy: null,
     heldUntil: null,
     lease: null,
     says: null,
-    endedAt: null,
+    endedAt: asked.kind === 'answer' ? now : null,
   }
   const insert = db.insert(gameWord).values(row)
   const replaced = replacedBy(asked, caller.userId)
@@ -191,7 +214,7 @@ const withdraw = async (db: Database, gameId: string, id: string, now: Date): Pr
   const [row] = await db
     .update(gameWord)
     .set({ state: 'withdrawn', endedAt: now })
-    .where(and(eq(gameWord.id, id), eq(gameWord.gameId, gameId), isOpen))
+    .where(and(eq(gameWord.id, id), eq(gameWord.gameId, gameId), isToEnd))
     .returning({ id: gameWord.id })
   if (!row) refuse(409, 'conflict', 'It was answered already')
   telemetry.trace('games', 'a word was taken back', { game: gameId, word: id })

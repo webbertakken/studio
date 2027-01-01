@@ -97,8 +97,8 @@ describe('the stock of a line', () => {
     const mark = items[0]?.mark
     expect(mark).toMatch(/^[0-9a-f]{64}$/)
     expect(items).toEqual([
-      { item: 'ferry', mark, word: null },
-      { item: 'quay', mark, word: null },
+      { item: 'ferry', mark, word: null, answer: null },
+      { item: 'quay', mark, word: null, answer: null },
     ])
     expect(revision).toMatch(/^[0-9a-f]{64}$/)
   })
