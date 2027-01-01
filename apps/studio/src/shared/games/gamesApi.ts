@@ -157,9 +157,28 @@ export type ToldGame = z.infer<typeof toldGame>
 
 export const toldGames = z.strictObject({ games: z.array(toldGame).min(1).max(100) })
 
+/** The most that a parcel holds beside its files, as JSON. */
+const PARCEL_BYTES = 16 * 1024
+
+/** What an item hands to its game: the studio keeps it, hands it on and never reads it. */
+const parcel = z.strictObject({
+  files: z.array(file).max(8),
+  data: z
+    .record(z.string(), z.json())
+    .refine(
+      (data) => new TextEncoder().encode(JSON.stringify(data)).byteLength <= PARCEL_BYTES,
+      `holds at most ${PARCEL_BYTES} bytes`,
+    ),
+})
+export type Parcel = z.infer<typeof parcel>
+
+/** An item as its game sends it: one without a parcel is not ready for the game. */
+const sentItem = toldItem.extend({ parcel: parcel.optional() })
+export type SentItem = z.infer<typeof sentItem>
+
 export const toldItems = z.strictObject({
   line: slug,
-  items: z.array(toldItem).max(ITEMS_A_TELL),
+  items: z.array(sentItem).max(ITEMS_A_TELL),
   /** Items that are no more. */
   gone: z.array(slug).max(200).optional(),
 })
@@ -337,6 +356,37 @@ const ownerVerdicts = z.object({
   verdicts: z.array(z.object({ item: z.string(), rating, at: z.string() })),
 })
 export type OwnerVerdicts = z.infer<typeof ownerVerdicts>
+
+/** What of a line is ready for its game, and what the owner made of it: all of it in one answer. */
+const stock = z.object({
+  /** Another one as soon as anything in `items` is. */
+  revision: z.string(),
+  items: z.array(
+    z.object({
+      item: z.string(),
+      /** Another one as soon as the parcel is. */
+      mark: z.string(),
+      /** How the studio's owner last rated the item as it stands. */
+      word: z.object({ rating, at: z.string() }).nullable(),
+    }),
+  ),
+})
+export type Stock = z.infer<typeof stock>
+
+export const parcelsAsked = z.strictObject({ items: z.array(slug).max(ITEMS_A_TELL) })
+export const parcels = z.object({
+  parcels: z.array(z.object({ item: z.string(), mark: z.string(), parcel })),
+})
+export type Parcels = z.infer<typeof parcels>
+
+/** Where a house hears that the stock of a game became another; null takes the bell off. */
+export const bellHung = z.strictObject({
+  url: z
+    .url({ protocol: /^https$/ })
+    .max(500)
+    .refine((url) => !/^https:\/\/[^/?#]*@/.test(url), 'holds a name or a password')
+    .nullable(),
+})
 
 /** A word as the game's own keeper takes it. */
 export const takenWord = z.object({

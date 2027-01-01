@@ -24,7 +24,9 @@ it('lists every picture that an item names, and no other words', () => {
     ],
   }
   sqlite.exec('PRAGMA foreign_keys = OFF')
-  const keep = sqlite.prepare(`INSERT INTO gameItem VALUES (?, 'views', ?, ?, 0)`)
+  const keep = sqlite.prepare(
+    `INSERT INTO gameItem (gameId, line, item, told, at) VALUES (?, 'views', ?, ?, 0)`,
+  )
   keep.run('harbour', 'ferry', JSON.stringify(item))
   keep.run('harbour', 'ferry-again', JSON.stringify(item))
   keep.run('tram', 'torn', '{"id":"torn"')

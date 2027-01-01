@@ -1,12 +1,13 @@
 // What the studio's owner last made of each item of a game (docs/specs/011-games/games.md, Who may see and steer): read
-// by the app whose tool is of that game, and by nobody else.
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+// by the app whose tool is of that game and, in the stock, by the game itself.
+import { and, eq, isNotNull, type SQL, sql } from 'drizzle-orm'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import type { Database } from '../../../server/db/database'
-import type { OwnerVerdicts as Answered } from '../../../shared/games/gamesApi'
+import type { OwnerVerdicts as Answered, Rating } from '../../../shared/games/gamesApi'
 import { telemetry } from '../../../shared/telemetry'
 import { noSuchGame } from './doors'
+import type { LineOf } from './parcels'
 import { gameItem, gameWord, houseGame } from './schema'
 
 /** Whether `appId` has a tool of the game that its house calls `slug`. */
@@ -34,16 +35,17 @@ const gameOf = async (db: Database, caller: Caller, slug: string): Promise<strin
   return noSuchGame()
 }
 
-/** Whether what the word was said of was made anew since: what lies there now is the owner's to judge again. */
+/** Whether what the word was said of was made anew since: what lies there now is the owner's to judge again. The index is
+ *  named, as SQLite else takes the key of the table and reads each item whole. */
 const isMadeAnew = sql`EXISTS (
-  SELECT 1 FROM ${gameItem}, json_each(${gameItem.told}, '$.results') AS one
+  SELECT 1 FROM ${gameItem} INDEXED BY gameItem_since_idx
   WHERE ${gameItem.gameId} = ${gameWord.gameId} AND ${gameItem.line} = ${gameWord.line}
-    AND ${gameItem.item} = ${gameWord.item}
-    AND unixepoch(json_extract(one.value, '$.play.at')) * 1000 > ${gameWord.saidAt})`
+    AND ${gameItem.item} = ${gameWord.item} AND ${gameItem.standsSince} > ${gameWord.saidAt})`
+
+type Verdict = { readonly item: string; readonly rating: Rating; readonly at: string }
 
 /** The newest rating that the owner gave each item in person: not one their agent gave, nor one taken back. */
-const read = async (db: Database, caller: Caller, slug: string): Promise<Answered> => {
-  const gameId = await gameOf(db, caller, slug)
+const among = async (db: Database, where: SQL): Promise<readonly Verdict[]> => {
   const rows = await db
     .select({
       item: gameWord.item,
@@ -55,7 +57,7 @@ const read = async (db: Database, caller: Caller, slug: string): Promise<Answere
     .innerJoin(user, eq(user.id, gameWord.saidBy))
     .where(
       and(
-        eq(gameWord.gameId, gameId),
+        where,
         eq(gameWord.kind, 'verdict'),
         eq(user.role, 'owner'),
         eq(gameWord.byAgent, false),
@@ -65,11 +67,22 @@ const read = async (db: Database, caller: Caller, slug: string): Promise<Answere
       ),
     )
     .groupBy(gameWord.item)
-  return {
-    verdicts: rows.flatMap(({ item, rating, at }) =>
-      rating === null ? [] : [{ item, rating, at: new Date(at).toISOString() }],
-    ),
-  }
+  return rows.flatMap(({ item, rating, at }) =>
+    rating === null ? [] : [{ item, rating, at: new Date(at).toISOString() }],
+  )
 }
 
-export const OwnerVerdicts = { read } as const
+/** Those of one line, by item. */
+const ofLine = async (
+  db: Database,
+  { gameId, line }: LineOf,
+): Promise<ReadonlyMap<string, Omit<Verdict, 'item'>>> => {
+  const where = sql`${gameWord.gameId} = ${gameId} AND ${gameWord.line} = ${line}`
+  return new Map((await among(db, where)).map(({ item, ...word }) => [item, word]))
+}
+
+const read = async (db: Database, caller: Caller, slug: string): Promise<Answered> => ({
+  verdicts: [...(await among(db, eq(gameWord.gameId, await gameOf(db, caller, slug))))],
+})
+
+export const OwnerVerdicts = { read, ofLine } as const

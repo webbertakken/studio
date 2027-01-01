@@ -7,6 +7,7 @@ import { refuse } from '../../../server/errors'
 import {
   type Item,
   type Line,
+  type SentItem,
   toldGame,
   type toldGames,
   type ToldItem,
@@ -18,7 +19,8 @@ import { parseStored } from '../../../shared/storedJson'
 import { telemetry } from '../../../shared/telemetry'
 import type { GameRow, HouseRow } from './doors'
 import { ItemFiles } from './files'
-import { gameHouse, gameItem, houseGame } from './schema'
+import { Parcels } from './parcels'
+import { gameHouse, gameItem, gameParcel, houseGame } from './schema'
 import { Words } from './words'
 
 export const linesOf = ({ lines }: Pick<GameRow, 'lines'>): readonly Line[] =>
@@ -51,15 +53,36 @@ const games = async (
   telemetry.trace('games', 'games were told', { house: house.id, games: told.length })
 }
 
-const filesIn = ({ results }: ToldItem): readonly string[] =>
-  results.flatMap(({ pictures = [], places = [], play }) => [
+const filesIn = ({ results, parcel }: SentItem): readonly string[] => [
+  ...results.flatMap(({ pictures = [], places = [], play }) => [
     ...pictures.map((one) => one.file),
     ...(play?.files ?? []),
     ...places.flatMap((place) => place.takes.map((one) => one.file)),
-  ])
+  ]),
+  ...(parcel?.files ?? []),
+]
+
+/** Since when what can be played there is as it is: what was said before it was said of something else. */
+const standsSince = ({ results }: ToldItem): Date | null => {
+  const since = results.flatMap(({ play }) => (play ? [Date.parse(play.at)] : []))
+  return since.length === 0 ? null : new Date(Math.max(...since))
+}
+
+const keepItem = (db: Database, gameId: string, line: string, sent: SentItem) => {
+  const { parcel: _, ...told } = sent
+  const kept = {
+    told: JSON.stringify(told),
+    at: new Date(told.at),
+    standsSince: standsSince(told),
+  }
+  return db
+    .insert(gameItem)
+    .values({ gameId, line, item: told.id, ...kept })
+    .onConflictDoUpdate({ target: [gameItem.gameId, gameItem.line, gameItem.item], set: kept })
+}
 
 /** What of an item does not hold together, in words. */
-const faultsOf = (line: Line, { id, results }: ToldItem): readonly string[] =>
+const faultsOf = (line: Line, { id, results }: SentItem): readonly string[] =>
   results.flatMap(({ stop, places = [] }) => [
     ...(line.stops.some((one) => one.id === stop) ? [] : [`${id}: the line has no stop ${stop}`]),
     ...places.flatMap(({ id: place, takes, stands }) =>
@@ -84,27 +107,25 @@ const items = async (
   const missing = await ItemFiles.missing(db, game.id, told.items.flatMap(filesIn))
   if (missing.length > 0)
     refuse(409, 'files_missing', `Send these files first:\n${missing.join('\n')}`)
+  const gone = told.gone ?? []
+  const parcels = await Parcels.writes(
+    db,
+    { gameId: game.id, line: line.id },
+    { items: told.items, gone },
+  )
   const at = (item: string) =>
     and(eq(gameItem.gameId, game.id), eq(gameItem.line, line.id), eq(gameItem.item, item))
   await db.batch([
     db.update(houseGame).set({ toldAt: now }).where(eq(houseGame.id, game.id)),
-    ...told.items.map((one) => {
-      const kept = { told: JSON.stringify(one), at: new Date(one.at) }
-      return db
-        .insert(gameItem)
-        .values({ gameId: game.id, line: line.id, item: one.id, ...kept })
-        .onConflictDoUpdate({
-          target: [gameItem.gameId, gameItem.line, gameItem.item],
-          set: kept,
-        })
-    }),
-    ...(told.gone ?? []).map((id) => db.delete(gameItem).where(at(id))),
+    ...told.items.map((one) => keepItem(db, game.id, line.id, one)),
+    ...parcels,
+    ...gone.map((id) => db.delete(gameItem).where(at(id))),
   ])
   telemetry.trace('games', 'items were told', {
     game: game.id,
     line: line.id,
     items: told.items.length,
-    gone: told.gone?.length ?? 0,
+    gone: gone.length,
   })
 }
 
@@ -215,11 +236,11 @@ const clearFiles = async (db: Database, bucket: R2Bucket, now: Date): Promise<nu
         game: id,
         files: lost.length,
       })
-    const told = await db
-      .select({ told: gameItem.told })
-      .from(gameItem)
-      .where(eq(gameItem.gameId, id))
-    const named = new Set(told.flatMap((row) => row.told.match(NAMED_FILE) ?? []))
+    const [told, parcels] = await Promise.all([
+      db.select({ says: gameItem.told }).from(gameItem).where(eq(gameItem.gameId, id)),
+      db.select({ says: gameParcel.parcel }).from(gameParcel).where(eq(gameParcel.gameId, id)),
+    ])
+    const named = new Set([...told, ...parcels].flatMap(({ says }) => says.match(NAMED_FILE) ?? []))
     const old = [...files].flatMap(([name, came]) =>
       named.has(name) || now.getTime() - came.getTime() < DAY_MS ? [] : [name],
     )

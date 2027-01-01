@@ -1,4 +1,4 @@
-// The games' tables (docs/specs/011-games/games.md; migrations 0044 and 0052).
+// The games' tables (docs/specs/011-games/games.md; migrations 0044, 0052 and 0053).
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Grant, Played, Rating, Reach, WordState } from '../../../shared/games/gamesApi'
@@ -20,6 +20,8 @@ export const gameHouse = sqliteTable(
     createdAt: moment('createdAt').notNull(),
     /** When its key was last used to tell anything. */
     heardAt: moment('heardAt'),
+    /** The address that hears when a stock of its games became another. */
+    bell: text('bell'),
   },
   (table) => [uniqueIndex('gameHouse_key_idx').on(table.keyHash)],
 )
@@ -56,10 +58,29 @@ export const gameItem = sqliteTable(
     item: text('item').notNull(),
     told: text('told').notNull(),
     at: moment('at').notNull(),
+    /** Since when what can be played there is as it is; null where nothing can. */
+    standsSince: moment('standsSince'),
   },
   (table) => [
     primaryKey({ columns: [table.gameId, table.line, table.item] }),
     index('gameItem_newest_idx').on(table.gameId, table.line, table.at),
+    index('gameItem_since_idx').on(table.gameId, table.line, table.item, table.standsSince),
+  ],
+)
+
+/** What an item hands to its game, apart from the item: the stock is read from the index alone. */
+export const gameParcel = sqliteTable(
+  'gameParcel',
+  {
+    gameId: gameId(),
+    line: text('line').notNull(),
+    item: text('item').notNull(),
+    mark: text('mark').notNull(),
+    parcel: text('parcel').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.gameId, table.line, table.item] }),
+    index('gameParcel_stock_idx').on(table.gameId, table.line, table.item, table.mark),
   ],
 )
 
