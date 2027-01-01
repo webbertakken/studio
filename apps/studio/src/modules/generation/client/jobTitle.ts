@@ -8,8 +8,16 @@ const kindWords: Record<string, string> = {
   music: 'Music',
   mesh: 'Model',
   audio_judge: 'Hearing',
+  tests: 'Tests',
 }
 
-/** What a run is called: its prompt, else its kind; another member's private run is called that. */
-export const runTitleOf = (job: Pick<GlobalJobView, 'prompt' | 'kind' | 'isPrivate'>): string =>
-  job.isPrivate ? 'Private run' : job.prompt?.trim() || kindWords[job.kind] || job.kind
+/** What a run is called: its prompt, else its kind; one whose words are another's is called private, or lent. */
+export const runTitleOf = ({
+  prompt,
+  kind,
+  isPrivate,
+  lent,
+}: Pick<GlobalJobView, 'prompt' | 'kind' | 'isPrivate' | 'lent'>): string => {
+  if (isPrivate) return lent ? 'Lent run' : 'Private run'
+  return prompt?.trim() || kindWords[kind] || kind
+}

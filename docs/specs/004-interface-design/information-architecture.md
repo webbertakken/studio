@@ -292,6 +292,9 @@ what landed while the maker was away, and a wall of the team's work.
 - A machine's column says what it does now (Running, Ready, Paused, Not sharing, Offline) and how many jobs it finished;
   the one that finished most comes first. An offline machine has a column only while the page holds a job of it.
 - Jobs no machine took yet, and jobs of a removed machine, have a column of their own when there are any.
+- Jobs is where Webber sees how busy each machine is, so it lists what a machine
+  [lends](../009-generation/worker-pool.md#lent-runs) among the jobs, and its column says "Running a lent run". Only the
+  studio's owner reads its name and repository; to everybody else it is a "Lent run". Nobody can press anything on one.
 - Jobs has no Mine filter (default).
 - Another member's private run ([private projects](../003-system-architecture/public-api.md#private-projects)) shows
   only while a machine is busy with it or about to be, as "Private run", with nothing to press.

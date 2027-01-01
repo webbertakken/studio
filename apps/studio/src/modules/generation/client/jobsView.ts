@@ -3,6 +3,8 @@
 import { z } from 'zod'
 import { instantOf } from '../../../client/time'
 import type { RunState } from '../../../design/controls'
+import { projectName } from '../../../shared/projectNames'
+import { LENT_PROJECT } from '../../../shared/types/lentRun'
 import type {
   GlobalJobView,
   JobCount,
@@ -47,7 +49,7 @@ const statusesOf: Record<RunState, ReadonlyArray<JobQueueStatus>> = {
 
 /** The query `GET /jobs/all` takes for the jobs after the first `offset` of what the address asks. */
 export const jobsQuery = ({ state, project, resolved }: JobsSearch, offset = 0): string => {
-  const query = new URLSearchParams({ limit: String(JOBS_PER_READ) })
+  const query = new URLSearchParams({ lent: 'include', limit: String(JOBS_PER_READ) })
   if (offset > 0) query.set('offset', String(offset))
   if (state) query.set('status', statusesOf[state].join(','))
   if (project) query.set('project', project)
@@ -79,6 +81,18 @@ export const machineOf = (
 ): string | null =>
   job.claimedBy ??
   ((job.status === 'failed' || job.retryAt !== null) && job.attempts > 0 ? job.lastWorkerId : null)
+
+/** What a run is for, and with what: its project, or the machine it is lent to, and its model or repository. */
+export const whereforeWords = (
+  job: Pick<GlobalJobView, 'gameId' | 'model' | 'lent'>,
+): ReadonlyArray<string> =>
+  [job.lent ? `Lent to ${job.lent.to}` : projectName(job.gameId), job.model].filter(
+    (words) => words !== null,
+  )
+
+/** What a lent run came to, when that is not simply its end; its tests found something, as a rule. */
+export const exitWords = ({ lent }: Pick<GlobalJobView, 'lent'>): string | undefined =>
+  lent?.exitCode ? `Ended with exit code ${lent.exitCode}` : undefined
 
 const spanWords = (milliseconds: number): string => {
   const seconds = Math.max(1, Math.round(milliseconds / 1000))
@@ -125,9 +139,12 @@ const NO_MACHINE = 'none'
 
 type Machine = Pick<WorkerView, 'id' | 'machineName' | 'status' | 'paused' | 'currentJobId'>
 
-const nowOf = (machine: Machine): string => {
+const nowOf = (machine: Machine, counts: ReadonlyArray<JobCount>): string => {
   if (machine.status === 'offline') return 'Offline'
   if (machine.currentJobId) return 'Running'
+  const its = counts.filter((each) => each.lastWorkerId === machine.id)
+  const lent = countOf(its, { state: 'running', project: LENT_PROJECT })
+  if (lent > 0) return lent === 1 ? 'Running a lent run' : `Running ${lent} lent runs`
   if (machine.paused) return 'Paused'
   return machine.status === 'disabled' ? 'Not sharing' : 'Ready'
 }
@@ -160,7 +177,7 @@ export const jobsByMachine = (
     .map((machine) => ({
       key: machine.id,
       name: machine.machineName,
-      now: nowOf(machine),
+      now: nowOf(machine, counts),
       done: doneBy(machine.id),
     }))
     .toSorted((a, b) => b.done - a.done || a.name.localeCompare(b.name))

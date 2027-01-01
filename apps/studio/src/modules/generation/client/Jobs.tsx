@@ -16,12 +16,14 @@ import { JobActions, type JobsApi } from './JobActions'
 import { JobsMatrix } from './JobsMatrix'
 import {
   countOf,
+  exitWords,
   type JobsSearch,
   type JobsView,
   machineOf,
   nextTryWords,
   runStateOf,
   USUAL_VIEW,
+  whereforeWords,
 } from './jobsView'
 import { runTitleOf } from './jobTitle'
 import { type ReadOlderJobs, useOlderJobs } from './useOlderJobs'
@@ -100,11 +102,11 @@ const JobRow = ({
   const state = runStateOf(job.status)
   const when = job.updatedAt ?? job.completedAt ?? job.startedAt ?? job.claimedAt
   const meta = [
-    projectName(job.gameId),
-    job.model,
+    ...whereforeWords(job),
     machineName ? `on ${machineName}` : undefined,
     job.progress ? JobProgress.words(job.progress) : undefined,
     when ? ago(when, now) : undefined,
+    exitWords(job),
   ].filter(Boolean)
   return (
     <li className="job-row" {...inView('Job', job.id)}>
@@ -121,10 +123,14 @@ const JobRow = ({
           <RunId job={job} />
           <dt>Kind</dt>
           <dd>{job.kind}</dd>
-          <dt>Memory</dt>
-          <dd>{job.vramGbEstimate > 0 ? `${job.vramGbEstimate} GB` : 'Any machine'}</dd>
-          <dt>Attempts</dt>
-          <dd>{job.attempts}</dd>
+          {job.lent ? null : (
+            <>
+              <dt>Memory</dt>
+              <dd>{job.vramGbEstimate > 0 ? `${job.vramGbEstimate} GB` : 'Any machine'}</dd>
+              <dt>Attempts</dt>
+              <dd>{job.attempts}</dd>
+            </>
+          )}
           {machineOf(job) ? (
             <>
               <dt>Machine</dt>

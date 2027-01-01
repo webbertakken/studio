@@ -25,7 +25,8 @@ export const JobActions = ({
 }) => {
   const { refusal, busy, settle } = useSettle(onChanged)
   const waitsToTry = nextTryWords(job, now) !== undefined && !job.isPrivate
-  const mayRun = runStateOf(job.status) === 'failed' || waitsToTry
+  // What a machine lends runs again, if at all, where it was asked for.
+  const mayRun = (runStateOf(job.status) === 'failed' && job.lent === null) || waitsToTry
   if (!mayRun && !mayCancel(job) && !refusal) return null
   return (
     <span className="job-actions">

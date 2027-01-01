@@ -34,7 +34,7 @@ export const loadJobs = async (search: JobsSearch) => {
   const [jobs, counts] = await Promise.all([
     loadJobsWhere(jobsQuery(search)),
     callDecoded(
-      `${BASE}/jobs/counts${search.resolved ? '?resolved=include' : ''}`,
+      `${BASE}/jobs/counts?lent=include${search.resolved ? '&resolved=include' : ''}`,
       decodeJobCounts,
     ),
   ])
