@@ -17,7 +17,11 @@ import { modelConversionRoutes } from './routes/modelConversions'
 import { modelParameterRoutes } from './routes/modelParameters'
 import { modelRoleRoutes } from './routes/modelRoles'
 import { modelsRoutes } from './routes/models'
-import { benchInputRoutes, pictureBenchmarkRoutes } from './routes/pictureBenchmark'
+import {
+  benchInputRoutes,
+  benchModelRoutes,
+  pictureBenchmarkRoutes,
+} from './routes/pictureBenchmark'
 import { profilesRoutes } from './routes/profiles'
 import { queueRoutes } from './routes/queue'
 import { queueWorkerRoutes } from './routes/queueWorkerRoutes'
@@ -53,6 +57,7 @@ export default studioModule<GraphicsApp>({
         .route('/', modelsRoutes)
         .route('/', modelParameterRoutes)
         .route('/', modelRoleRoutes)
+        .route('/', benchModelRoutes)
         .route('/', profilesRoutes)
         .route('/', queueRoutes)
         .route('/', runRoutes)

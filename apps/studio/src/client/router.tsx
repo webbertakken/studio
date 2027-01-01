@@ -468,18 +468,23 @@ const storeRoute = createRoute({
   component: StoreScreen,
 })
 
+/** Pages that stood in an app before the studio had them under the same name: links people kept lead there. */
+const CAME_TO_THE_STUDIO: ReadonlySet<string> = new Set(['benchmarks'])
+
 // A connected app's entry, full height in the shell (connected-apps.md, In the shell).
 const appRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/apps/$appId/$entryId/$',
   staticData: { bleed: true },
-  loader: async ({ params, parentMatchPromise }) => {
+  loader: async ({ params, parentMatchPromise, location }) => {
     const { loaderData } = await parentMatchPromise
     const app = loaderData?.apps.find(
       (candidate) =>
         candidate.id === params.appId && candidate.status === 'approved' && candidate.installed,
     )
     const entry = app?.entries.find((candidate) => candidate.id === params.entryId)
+    if (entry === undefined && CAME_TO_THE_STUDIO.has(params.entryId))
+      throw redirect({ href: `/${params.entryId}${location.searchStr}`, replace: true })
     if (!app || !entry) throw notFound()
     return { app, entry, pageTitle: entry.label }
   },

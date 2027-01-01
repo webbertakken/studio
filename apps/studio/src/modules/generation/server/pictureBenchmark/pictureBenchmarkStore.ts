@@ -4,6 +4,7 @@ import { filesByBytes } from '../../../../server/storage/filesByBytes'
 import { PICTURE_BENCHMARK_FOLDER } from '../../../../server/storage/privateAssets'
 import {
   type BenchKnown,
+  type BenchModel,
   benchPush,
   type BenchPush,
   type Comparison,
@@ -28,6 +29,10 @@ type DecisionRow = {
 const caseShape = benchPush.shape.cases.unwrap().element
 const modelShape = benchPush.shape.models.unwrap().element
 const shownShape = comparison.shape.cases.unwrap().element.shape.results.valueType
+
+/** "2509" before "2511", and 9 before 10. */
+const byLabel = (left: BenchModel, right: BenchModel): number =>
+  left.label.localeCompare(right.label, 'en', { numeric: true })
 
 const readCase = ({ told }: Told) => caseShape.parse(JSON.parse(told))
 const readModel = ({ told }: Told) => modelShape.parse(JSON.parse(told))
@@ -82,7 +87,7 @@ const compare = async (
   const standing = models.results
     .map(readModel)
     .map((model) => ({ ...model, standing: standingOf(byModel.get(model.id) ?? []) }))
-    .toSorted((left, right) => left.label.localeCompare(right.label, 'en', { numeric: true }))
+    .toSorted(byLabel)
   const decision = decisions.results[0] ?? null
   const pair = pairOf(
     standing,
@@ -106,6 +111,12 @@ const compare = async (
         }))
       : null,
   }
+}
+
+/** Every model that was brought in, by name. */
+const listModels = async (database: Database): Promise<readonly BenchModel[]> => {
+  const { results } = await database.prepare('SELECT told FROM pictureBenchModel').all<Told>()
+  return results.map(readModel).toSorted(byLabel)
 }
 
 const known = async (database: Database): Promise<BenchKnown> => {
@@ -185,4 +196,4 @@ const say = async (
 
 const pictures = filesByBytes(`${PICTURE_BENCHMARK_FOLDER}/`, 'image')
 
-export const PictureBenchmarkStore = { compare, known, bring, say, pictures } as const
+export const PictureBenchmarkStore = { compare, listModels, known, bring, say, pictures } as const

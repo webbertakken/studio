@@ -62,6 +62,13 @@ export const benchInputRoutes = new Hono<GraphicsApp>().get(
   },
 )
 
+/** The models by name, with the work each takes and whether it may ship: what a connected app names a choice by. */
+export const benchModelRoutes = new Hono<GraphicsApp>().get(
+  '/picture-benchmark/models',
+  async (c) =>
+    c.json({ models: await PictureBenchmarkStore.listModels(retryableD1(c.env.STUDIO_DB)) }),
+)
+
 export const pictureBenchmarkRoutes = new Hono<GraphicsApp>()
   .get('/picture-benchmark', async (c) => {
     const read = asked.safeParse(c.req.query())
