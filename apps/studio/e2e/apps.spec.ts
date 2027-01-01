@@ -20,22 +20,36 @@ const manifest = {
   destinations: [],
 }
 
-// The app: says it is ready, shows the member it was handed, and moves and notifies on request.
+// The app: says it is ready, shows the member it was handed and the page it is on, and moves and notifies on request.
+// It keeps its own history, as every app does: a move of its own is a step, one the studio asks for is none.
 const page = (studioOrigin: string) => `<!doctype html><meta charset="utf-8"><title>Bench</title>
 <p id="who">Waiting for the studio</p>
+<p id="where"></p>
 <button id="go" type="button">Open pack 3</button>
 <button id="note" type="button">Say saved</button>
 <script>
   const studio = ${JSON.stringify(studioOrigin)}
+  const show = () => (document.getElementById('where').textContent = 'On ' + location.pathname)
+  const tell = () => parent.postMessage({ type: 'app:navigate', path: location.pathname }, studio)
+  show()
   addEventListener('message', (event) => {
     if (event.origin !== studio || event.source !== parent) return
     if (event.data.type === 'studio:session')
       document.getElementById('who').textContent = 'Signed in as ' + event.data.member.name
-    if (event.data.type === 'studio:navigate')
-      document.getElementById('who').textContent = 'Moved to ' + event.data.path
+    if (event.data.type === 'studio:navigate') {
+      history.replaceState(null, '', event.data.path)
+      show()
+    }
   })
-  document.getElementById('go').onclick = () =>
-    parent.postMessage({ type: 'app:navigate', path: '/bench/pack-3' }, studio)
+  addEventListener('popstate', () => {
+    show()
+    tell()
+  })
+  document.getElementById('go').onclick = () => {
+    history.pushState(null, '', '/bench/pack-3')
+    show()
+    tell()
+  }
   document.getElementById('note').onclick = () =>
     parent.postMessage({ type: 'app:notify', level: 'success', message: 'Saved' }, studio)
   parent.postMessage({ type: 'app:ready', version: 'e2e' }, studio)
@@ -107,16 +121,30 @@ test('a connected app installed from the store opens in the shell with the membe
     await studio.getByRole('link', { name: 'More' }).click()
     await check(studio, 'more-installed', testInfo)
   }
+  const before = studio.url()
   const menu = studio.locator(phone ? '.page' : '.rail')
   await menu.getByRole('link', { name: 'Bench' }).click()
   await expect(studio).toHaveURL(/\/apps\/e2e-app\/bench$/)
   const app = studio.frameLocator('iframe[title="Workbench: Bench"]')
   await expect(app.locator('#who')).toHaveText('Signed in as owner')
+  const where = app.locator('#where')
+  await expect(where).toHaveText('On /bench')
 
+  // A move of the app is one step of the history: each press of Back or Forward goes one page.
   await app.getByRole('button', { name: 'Open pack 3' }).click()
   await expect(studio).toHaveURL(/\/apps\/e2e-app\/bench\/pack-3$/)
   await studio.goBack()
-  await expect(app.locator('#who')).toHaveText('Moved to /bench')
+  await expect(studio).toHaveURL(/\/apps\/e2e-app\/bench$/)
+  await expect(where).toHaveText('On /bench')
+  await studio.goForward()
+  await expect(studio).toHaveURL(/\/apps\/e2e-app\/bench\/pack-3$/)
+  await expect(where).toHaveText('On /bench/pack-3')
+  await studio.goBack()
+  await expect(where).toHaveText('On /bench')
+  await studio.goBack()
+  await expect(studio).toHaveURL(before)
+  await studio.goForward()
+  await expect(app.locator('#who')).toHaveText('Signed in as owner')
 
   await app.getByRole('button', { name: 'Say saved' }).click()
   await expect(studio.getByText('Saved')).toBeVisible()
