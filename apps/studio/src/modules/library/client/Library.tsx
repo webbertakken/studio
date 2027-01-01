@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
 import { useCallback, useId, useRef } from 'react'
 // Library (information-architecture.md, Library): everything the reader made as tiles, newest first, found by words and
 // by kind, a page at a time; the open asset shows in a side panel. The room takes its light from the picture that shows
@@ -7,8 +7,9 @@ import { useCallback, useId, useRef } from 'react'
 import { inView } from '../../../client/inView'
 import { ago } from '../../../client/time'
 import { useRoom } from '../../../design/useRoom'
-import type { LibraryPage } from '../../../shared/library'
+import type { LibraryItem, LibraryPage } from '../../../shared/library'
 import type { WorkerView } from '../../../shared/types/worker'
+import { makeSearchOf } from '../../make/client/address'
 import { AssetDetails, type AssetViewer } from './AssetDetails'
 import { Face, KindMark, titleOf } from './assets'
 import { FindAssets } from './FindAssets'
@@ -32,6 +33,17 @@ type LibraryProps = {
   readonly now: Date
   /** The 3D viewer; a test hands one that needs no WebGL. */
   readonly Viewer?: AssetViewer
+}
+
+/** Goes on with a picture, a drawing or a 3D model where it was made; a sound and a song have no stage there. */
+const OpenInMake = ({ item }: { item: LibraryItem }) => {
+  const search = makeSearchOf(item)
+  return search?.v || search?.run ? (
+    <Link className="pill" data-variant="secondary" to="/" search={search}>
+      <Sparkles className="pill-icon" aria-hidden="true" />
+      <span>Open in Make</span>
+    </Link>
+  ) : null
 }
 
 export const Library = ({
@@ -134,6 +146,7 @@ export const Library = ({
             titleId={titleId}
             machineName={machines.find((machine) => machine.id === chosen.machine)?.machineName}
             now={now}
+            actions={<OpenInMake item={chosen} />}
             onDrawn={(draw) => void keepDrawn(draw)}
             Viewer={Viewer}
           />

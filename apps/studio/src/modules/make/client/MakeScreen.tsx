@@ -1,9 +1,10 @@
-// Make (information-architecture.md, Make): the mode bar over the mode shown. The loader reads the
-// thread, the role defaults and the modes that can run, and what the shown mode lists.
+// Make (information-architecture.md, Make): the mode bar over the mode shown, and a question above it while nothing is
+// open. The loader reads the thread, the role defaults and the modes that can run, and what the shown mode lists.
 import { useRouter } from '@tanstack/react-router'
-import { useCallback } from 'react'
+import { type ReactNode, useCallback } from 'react'
 import { useNow } from '../../../client/time'
 import { REFRESH_INTERVAL_MS, useRefresh } from '../../../client/useRefresh'
+import { telemetry } from '../../../shared/telemetry'
 import { type MakeMode, MakeModes, type PlaygroundImage } from '../../../shared/types/playground'
 import { loadModelRoles, setParameterDefault } from '../../generation/client/generationApi'
 import { libraryApi } from '../../library/client/libraryApi'
@@ -13,6 +14,7 @@ import { loadMeshParameters } from './create3d/meshParameters'
 import { CreateMode } from './CreateMode'
 import { useCompositeLanded } from './editing/useCompositeLanded'
 import { EditMode } from './EditMode'
+import { Faces } from './faces'
 import { Make } from './Make'
 import { ModeBar } from './ModeBar'
 import { MusicMode } from './MusicMode'
@@ -26,7 +28,7 @@ import {
   playgroundApi,
 } from './playgroundApi'
 import { SvgMode } from './SvgMode'
-import { isRunning } from './thread'
+import { isRunning, workInFocus, worksOf } from './thread'
 
 /** How often an idle Make reads again; a running take reads every REFRESH_INTERVAL_MS. */
 export const MAKE_IDLE_REFRESH_MS = 30_000
@@ -38,10 +40,24 @@ const wordsLike = async (id: string | undefined): Promise<string | undefined> =>
   return work.ok ? (work.value.prompt ?? undefined) : undefined
 }
 
+/** The small versions of the maker's newest pictures; without them a card shows the picture itself. */
+const loadFaces = async (): Promise<Faces> => {
+  const page = await libraryApi.page({ kind: 'picture' })
+  if (page.ok) return Faces.of(page.value.items)
+  telemetry.degraded(
+    'client',
+    'the small pictures could not be read; the cards show the large ones',
+    {
+      reason: page.error.error,
+    },
+  )
+  return Faces.none
+}
+
 type MakeAsked = {
   readonly mode: string | undefined
   readonly like: string | undefined
-  /** The picture in focus; the newest one without. */
+  /** The picture in focus; nothing is without. */
   readonly chosenId: string | undefined
 }
 
@@ -55,7 +71,9 @@ export const loadMake = async ({ mode: asked, like, chosenId }: MakeAsked) => {
   ])
   const mode = MakeModes.shown(asked, modes)
   const pictures = mode === 'image' || mode === 'edit'
-  const [drawings, meshes, meshModels, sounds, songs, musicModels, pictureParameters] =
+  const choosesPicture =
+    mode === 'svg' || mode === '3d' || (mode === 'edit' && chosenId === undefined)
+  const [drawings, meshes, meshModels, sounds, songs, musicModels, pictureParameters, faces] =
     await Promise.all([
       mode === 'svg' ? loadDrawings() : [],
       mode === '3d' ? loadMeshes() : [],
@@ -64,6 +82,7 @@ export const loadMake = async ({ mode: asked, like, chosenId }: MakeAsked) => {
       mode === 'music' ? loadSongs() : [],
       mode === 'music' ? loadMusicModels() : [],
       pictures ? loadPictureParameters(defaults) : {},
+      choosesPicture ? loadFaces() : Faces.none,
     ])
   return {
     images,
@@ -78,6 +97,7 @@ export const loadMake = async ({ mode: asked, like, chosenId }: MakeAsked) => {
     songs,
     musicModels,
     pictureParameters,
+    faces,
     startWith,
   }
 }
@@ -90,16 +110,40 @@ const busy = (data: MakeData): boolean =>
   data.meshes.some((mesh) => mesh.status === 'pending') ||
   data.sounds.some((sound) => sound.status === 'pending' || sound.status === 'processing')
 
+/** Whether something stands on the stage; without it the page starts something new. */
+const isOpen = (
+  { mode, images, drawings, meshes }: MakeData,
+  chosenId: string | undefined,
+  runId: string | undefined,
+): boolean => {
+  if (mode === 'svg') return drawings.some((drawing) => drawing.id === runId)
+  if (mode === '3d') return meshes.some((mesh) => mesh.id === runId)
+  if (mode === 'sound' || mode === 'music') return false
+  return workInFocus(worksOf(images), chosenId) !== undefined
+}
+
 export const MakeScreen = ({
   data,
   chosenId,
+  runId,
   onMode,
   onPick,
+  onRun,
+  onNew,
+  start,
 }: {
   data: MakeData
+  /** The picture in focus. */
   chosenId: string | undefined
+  /** The drawing or the 3D model on the stage. */
+  runId: string | undefined
   onMode: (mode: MakeMode) => void
   onPick: (imageId: string) => void
+  onRun: (runId: string) => void
+  /** Leaves what is open, for something new in the same mode. */
+  onNew: () => void
+  /** What stands under the empty composer of Image: where the maker left off, and what needs them. */
+  start: ReactNode
 }) => {
   const router = useRouter()
   const now = useNow()
@@ -120,18 +164,28 @@ export const MakeScreen = ({
     },
   }
   const shared = { images: data.images, chosenId, defaults: data.defaults, parameters, now }
+  const fromPicture = { chosenId, runId, images: data.images, faces: data.faces, onPick, onRun }
+  const open = isOpen(data, chosenId, runId)
   return (
-    <>
+    <div className="make-page" data-open={open || undefined}>
+      {open ? null : <h2 className="make-question">What shall we make?</h2>}
       <ModeBar modes={data.modes} shown={data.mode} onPick={onMode} />
       {data.mode === 'edit' ? (
-        <EditMode {...shared} api={playgroundApi} onPick={onPick} onStarted={started} />
+        <EditMode
+          {...shared}
+          faces={data.faces}
+          api={playgroundApi}
+          onPick={onPick}
+          onStarted={started}
+          onNew={onNew}
+        />
       ) : data.mode === 'svg' ? (
         <SvgMode
+          {...fromPicture}
           drawings={data.drawings}
-          images={data.images}
-          chosenId={chosenId}
           api={playgroundApi}
           onStarted={reload}
+          onNew={onNew}
           now={now}
         />
       ) : data.mode === '3d' ? (
@@ -139,10 +193,10 @@ export const MakeScreen = ({
           runs={data.meshes}
           models={data.meshModels}
           parameters={{ byModel: data.meshParameters, setDefault: parameters.setDefault }}
-          images={data.images}
-          chosenId={chosenId}
+          {...fromPicture}
           api={playgroundApi}
           onStarted={reload}
+          onNew={onNew}
           now={now}
         />
       ) : data.mode === 'sound' ? (
@@ -163,8 +217,10 @@ export const MakeScreen = ({
           api={playgroundApi}
           onPick={onPick}
           onStarted={started}
+          onNew={onNew}
         />
       )}
-    </>
+      {data.mode === 'image' && !open ? start : null}
+    </div>
   )
 }

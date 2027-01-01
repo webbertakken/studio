@@ -22,7 +22,7 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     /** The page's name, in the page bar and the phone bar. */
     title?: string
-    /** Home has no visible title: the work in focus is the title (information-architecture.md). */
+    /** Make shows no title: its question or the work in focus is the title (information-architecture.md). */
     titleHidden?: boolean
     /** The page fills the room edge to edge: a connected app's frame. */
     bleed?: boolean
@@ -57,7 +57,7 @@ const NavLink = ({ entry, compact }: { entry: NavEntry; compact?: boolean }) => 
     <Link
       to={entry.to}
       className={compact ? 'nav-link nav-link-compact' : 'nav-link'}
-      activeOptions={{ exact: entry.to === '/' || entry.exact === true }}
+      activeOptions={{ exact: entry.to === '/' || entry.exact === true, includeSearch: false }}
     >
       <Icon className="nav-icon" aria-hidden="true" />
       <span className="nav-label">{entry.label}</span>

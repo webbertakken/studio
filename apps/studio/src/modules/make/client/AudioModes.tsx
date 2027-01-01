@@ -1,11 +1,17 @@
-// Make's Sound mode (information-architecture.md, Make: Sound): the takes run as rows, newest first, each
-// with its words, state and a Play pill; the composer describes the next. Music lives in MusicMode.tsx.
+// Make's Sound mode (information-architecture.md, Make: Sound): the composer describes the next sound; under it the
+// takes run as rows, newest first, each with its words, state and a Play pill. Music lives in MusicMode.tsx.
 import { Download } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
 import { ago } from '../../../client/time'
 import { AudioPlayer } from '../../../design/audio/AudioPlayer'
-import { Composer, type ComposerRefusal, type RunState, StateWord } from '../../../design/controls'
+import {
+  Composer,
+  type ComposerRefusal,
+  type RunState,
+  SectionHeading,
+  StateWord,
+} from '../../../design/controls'
 import type { AudioJobStatus } from '../../../shared/audioJobStatus'
 import type { SfxJobRecord } from '../../../shared/sfx/jobs'
 import { type AudioApi, soundPathOf } from './audioApi'
@@ -45,7 +51,7 @@ const Takes = ({
   now: Date
 }) =>
   takes.length === 0 ? (
-    <div className="stage-art stage-empty">{empty}</div>
+    <p className="empty-line">{empty}</p>
   ) : (
     <ol className="takes" aria-label={label}>
       {takes.map((take) => (
@@ -107,24 +113,6 @@ export const SoundMode = ({
   }))
   return (
     <div className="make">
-      <section className="stage" aria-labelledby="sound-title">
-        <h2 className="visually-hidden" id="sound-title">
-          Sounds
-        </h2>
-        <Takes
-          takes={takes}
-          label="Sounds"
-          now={now}
-          empty={
-            <>
-              <p className="type-title">Make your first sound.</p>
-              <p className="quiet">
-                Describe it below: a door creaking, a coin landing, rain on a tent.
-              </p>
-            </>
-          }
-        />
-      </section>
       <div className="make-composer">
         <Composer
           placeholder="Describe a sound"
@@ -161,6 +149,15 @@ export const SoundMode = ({
           }
         />
       </div>
+      <section className="stage" aria-labelledby="sound-title">
+        <SectionHeading id="sound-title">Your sounds</SectionHeading>
+        <Takes
+          takes={takes}
+          label="Sounds"
+          now={now}
+          empty="Nothing yet. Describe one above: a door creaking, a coin landing, rain on a tent."
+        />
+      </section>
     </div>
   )
 }

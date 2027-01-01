@@ -40,7 +40,7 @@ test('every ready mode', async ({ page }, testInfo) => {
     ready: string[]
   }
   for (const mode of modes.ready) {
-    await page.goto(`/make?mode=${mode}`)
+    await page.goto(`/?mode=${mode}`)
     await expect(page.getByRole('main')).toBeVisible()
     if (modes.ready.length > 1)
       await expect(page.getByRole('radio', { name: new RegExp(`^${mode}$`, 'i') })).toBeChecked()
@@ -50,7 +50,7 @@ test('every ready mode', async ({ page }, testInfo) => {
 
 test('an edit by shape becomes the next version', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one viewport is enough for the flow')
-  await page.goto('/make')
+  await page.goto('/')
   const bytes = await picturePng(page)
   await page.getByLabel('Start from a picture').setInputFiles({
     name: 'grey.png',

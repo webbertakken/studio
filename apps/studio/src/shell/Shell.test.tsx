@@ -32,7 +32,7 @@ const routeTree = root.addChildren([
     createRoute({
       getParentRoute: () => studio,
       path: '/',
-      staticData: { title: 'Home', titleHidden: true },
+      staticData: { title: 'Make', titleHidden: true },
     }),
     createRoute({
       getParentRoute: () => studio,
@@ -67,7 +67,7 @@ const openAt = async (path: string) => {
 
 describe('Shell', () => {
   it.each([
-    ['/', 'Home · Studio'],
+    ['/', 'Make · Studio'],
     ['/library', 'Library · Studio'],
     ['/apps/minis/puzzles', 'Puzzles · Studio'],
     ['/untitled', 'Studio'],
@@ -85,7 +85,7 @@ describe('Shell', () => {
     expect(document.title).toBe('Nothing here · Studio')
 
     await go('/')
-    expect(document.title).toBe('Home · Studio')
+    expect(document.title).toBe('Make · Studio')
   })
 
   it('heads a page on a phone, whose bar stands in the place of the page bar', async () => {

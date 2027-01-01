@@ -1,4 +1,4 @@
-// The Playground's calls from the app (Make and Home): the member's thread of pictures, the modes
+// The Playground's calls from the app (Make): the member's thread of pictures, the modes
 // that can run, edits by shape, drawings and 3D models.
 import { callDecoded, jsonBody } from '../../../client/api'
 import type { EditOperation, EditShape } from '../../../shared/types/editShape'
@@ -7,7 +7,7 @@ import { MakeModes, PlaygroundAnswer } from '../../../shared/types/playground'
 
 const BASE = '/playground'
 
-/** How many of the newest pictures Home and Make read: room for a dozen works, a thread holds thousands. */
+/** How many of the newest pictures Make reads: room for a dozen works, a thread holds thousands. */
 const NEWEST_READ = 60
 
 /** The newest works of the member's thread, with whatever is not done and the work of the picture `chosenId` names. */

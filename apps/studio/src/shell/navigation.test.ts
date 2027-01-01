@@ -39,8 +39,8 @@ const app = (
 const store = app('minis', 'approved', false)
 
 describe('navigation', () => {
-  it('puts Home first among the primary entries', () => {
-    expect(railEntries('primary')[0]?.label).toBe('Home')
+  it('puts Make, the first page, first among the primary entries', () => {
+    expect(railEntries('primary')[0]).toMatchObject({ label: 'Make', to: '/' })
   })
 
   it('keeps Settings in the rail foot', () => {

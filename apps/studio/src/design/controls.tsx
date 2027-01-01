@@ -6,6 +6,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
   useId,
   useState,
 } from 'react'
@@ -133,6 +134,8 @@ type ComposerProps = {
   readonly refusal?: ComposerRefusal | undefined
   /** The words already in the field when it opens. */
   readonly startWith?: string | undefined
+  /** The field, for a press that hands it the focus. */
+  readonly promptRef?: Ref<HTMLTextAreaElement>
   /** The prompt as it is typed, for a composer whose options follow its words. */
   readonly onPrompt?: (prompt: string) => void
   /** Answers whether the prompt was taken; a taken prompt clears the field. */
@@ -147,6 +150,7 @@ export const Composer = ({
   panel,
   refusal,
   startWith = '',
+  promptRef,
   onPrompt,
   onSubmit,
 }: ComposerProps) => {
@@ -173,6 +177,7 @@ export const Composer = ({
       </label>
       <textarea
         id={promptId}
+        ref={promptRef}
         className="composer-prompt"
         rows={1}
         placeholder={placeholder}

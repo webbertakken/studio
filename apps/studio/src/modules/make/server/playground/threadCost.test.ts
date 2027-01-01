@@ -1,4 +1,4 @@
-// Rules: playground.md (Image, Reading): what Home and Make read costs what they show, however long the thread is.
+// Rules: playground.md (Image, Reading): what Make reads costs what it shows, however long the thread is.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { aPlayerUid } from '../../../../shared/kernel/testing'
 import { countedDatabase } from '../../../../test/worker/countedDatabase'

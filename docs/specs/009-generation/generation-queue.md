@@ -211,7 +211,7 @@ left in the lists are the ones still to look at.
   `unchanged`: not failed, resolved already, or unknown.
 - Resolving is not a state: `status` still says `failed`. Every way a job is queued again (retry,
   `POST /jobs/create` or a run with the same id) clears the three fields, so its next failure shows.
-- Nothing is deleted. `GET /jobs/all` leaves resolved failures out unless asked: Home never shows them;
+- Nothing is deleted. `GET /jobs/all` leaves resolved failures out unless asked: Make never shows them;
   the Jobs page shows them behind its "Show resolved failures" switch, which opens Failed (`/jobs?state=failed&resolved=true`),
   read with `resolved=include`, each with who resolved it, when and why; `yarn studio jobs list --resolved include|only` lists them, `yarn studio jobs show` finds
   them, and `yarn studio jobs resolve <id>... --reason <why>` marks them.

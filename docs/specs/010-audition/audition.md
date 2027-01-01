@@ -90,7 +90,7 @@ it, neither a sheet, a line, a prompt nor a picture.
 | Jobs and the queue                         | "A private sound", without name or prompt; it counts in the wait |
 | A machine's page                           | the count alone                                                  |
 | A machine itself                           | the words of the job it makes, as any machine makes any job      |
-| Library, Explore, Home, search, projects   | nothing: a take is no library asset until somebody files it      |
+| Library, Explore, Make, search, projects   | nothing: a take is no library asset until somebody files it      |
 | The audit log                              | nothing, not even a gap                                          |
 | Spend                                      | the sum, without the game                                        |
 | Errors, page titles, addresses and notices | the `404`; a log names a game by a random key                    |

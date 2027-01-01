@@ -7,16 +7,16 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 
 ## Navigation
 
-- Desktop has a slim rail with labels always visible: Home, Games, Make, Brainstorm, Audition, Library, Explore, Review (with
+- Desktop has a slim rail with labels always visible: Make, Games, Brainstorm, Audition, Library, Explore, Review (with
   its count), Jobs.
 - Below a hairline, each connected app is a group of its entries (Minis: Differences, Pictures, Drawings, Puzzles,
   Game settings).
 - The rail's foot holds Machines (with "n of m ready"), Settings, My reports, "Report a bug" and the profile.
 - Every page can be reported with one press ([reports](../012-reports/reports.md#where-it-opens)).
-- Phones have a top bar (page title, queue pill, "Report a bug") and a bottom bar: Home, Games, Make, Library, More.
+- Phones have a top bar (page title, queue pill, "Report a bug") and a bottom bar: Make, Games, Library, More.
 - Every page has one level-one heading at every width: its title, or on a page with its own head what stands open.
 - The browser tab is named after the page (`Library · Studio`), the pages before sign-in as well.
-- Brainstorm sits after Make in the rail and in More on phones (default).
+- Brainstorm sits after Games in the rail and in More on phones (default).
 - Audition sits after Brainstorm, in More on phones too; its pages follow
   [audition.md](../010-audition/audition.md) (The face).
 - Library holds what the reader made, Explore what everyone made; Explore is in More on phones (default).
@@ -24,23 +24,38 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - The top of every page holds search (`/`) and the queue pill ("3 running · 5 waiting"); there is no activity strip.
 - There is no project picker; a project is a filter and a destination, never the first question.
 
-## Home
-
-- Home has no page title; the work in focus is the title (default).
-- The work in focus is the maker's latest thread: the picture at 3:2, its title, a meta line, versions and a composer.
-- The composer continues the thread in place; its primary pill names the next version, the price and the wait.
-- Needs you sits beside the work as hairline rows, each with one action, in this order: my failed runs, my landed
-  runs, everything waiting for review in one row, approvals (machines and agents), providers near their cap.
-- Team now (running and waiting runs, and the wait for a new run) and Machines (one sentence each) follow below.
-- New from the team closes the page: the newest works of everyone, a burst once, each leading to Explore.
-- With no thread yet, the work area holds the composer alone with "Make your first picture" (default).
-- A work is a picture and every picture made from it; the composer continues from the last version that landed, and
-  "New picture" starts a new work from words; the Picture chip starts one from an upload.
-- Needs you reads, in order: my failed runs, machines asking to join (owner), agents waiting to sign in, providers at
-  90 % of their cap or more (default); review rows join when Review ships.
-
 ## Make
 
+Make is the first page (`/`). Chosen by Webber (2026-12-31, "Create first") over a page led by the latest work, one led by
+what landed while the maker was away, and a wall of the team's work.
+
+- What is open lives in the address: `v` names the picture, `run` the drawing or the 3D model. Without them nothing is
+  selected, whatever the maker made before. The Make entry, the wordmark and `/` always lead there.
+- `/make` leads to `/` with the mode and the work its link names (default).
+- An open work is its own title: the page shows none (default).
+
+### Nothing open
+
+- The page asks "What shall we make?" above the modes and an empty composer, in every mode, so switching modes moves
+  neither the question nor the modes.
+- Under Image's composer, in this order: Pick up again, then Needs you beside New from the team, then one line with what
+  runs, what waits and which machines take work.
+- Pick up again holds the maker's four newest works of every kind (default): a picture with its versions once, a run of the
+  same song once; what is still being made says so. A card opens its work, a song or a sound its mode. Library leads to
+  the rest, where a picture, a drawing and a 3D model offer Open in Make.
+- Needs you holds hairline rows, each with one action, in this order: my failed pictures, pieces waiting for review in one
+  row, machines asking to join (owner), agents waiting to sign in, providers at 90 % of their cap or more (default).
+- New from the team holds the six newest works of the others, a burst once, each leading to Explore (default).
+- A part that cannot be read stays empty; someone new sees no Pick up again.
+- Edit, SVG and 3D start from a picture: the maker's works stand under the composer to choose from, twelve at most
+  (default), with the Picture chip for one of their own. SVG and 3D list what they made before under that.
+- Sound and Music hold the composer above their rows, newest first.
+
+### A work open
+
+- A work is a picture and every picture made from it; the composer continues from the last version that landed.
+- New picture leaves the work for an empty page: the typed words and the focus stay in the composer. Edit offers Other
+  picture, SVG New drawing and 3D New model (default).
 - Mode is a segmented control: Image, Edit, SVG, 3D, Sound, Music; a mode shows only when a model can run it.
 - Modes that need setup are named in one link beside the control ("Music and 3D need setup").
 - The picture sits on a lit stage; versions run as a vertical strip beside it (a row on phones).
@@ -53,7 +68,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - The studio answers which modes can run (`GET /playground/modes`): Image with a `generate` model, Edit with a
   `change` model, SVG with an enabled SVG model, Sound with a sound model or the ElevenLabs key, Music with a music
   model or the Apiframe key, 3D with an enabled mesh model; the others are listed as needing setup (default).
-- The mode lives in the address (`/make?mode=edit`); an unknown or unready mode shows Image (default).
+- The mode lives in the address (`/?mode=edit`); an unknown or unready mode shows Image (default).
 - Edit: the stage shows the version in focus; dragging over it draws an ellipse, the shape; the prompt says what
   happens inside it, and a prompt that starts with "remove" or "delete" takes the thing away (default).
 - An edit becomes the next version of the work; when its run lands, the page clips the frame to the shape, blends it
@@ -63,8 +78,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   their groups, each saying its default, with Make default, Reset and Back to the defaults as in Music
   (models-and-profiles.md, "Parameters"). Edit's options follow its words: a removal shows the Remove model's, any
   other edit the Change model's. A hosted model offers none (default).
-- SVG: the composer turns the version in focus, or a picture of the maker's own, into a drawing; the drawings run as
-  the versions strip and the one in focus sits on the stage, with Download (default).
+- SVG: the composer turns the chosen picture, or a picture of the maker's own, into a drawing; the drawings run as
+  the versions strip and the open one sits on the stage, with Download (default).
 - Sound: the composer describes a sound and its length in seconds (0.5 to 30, default 2); the takes run as rows with
   the audio player, newest first, in the Playground project (default).
 - Music: with an enabled music model (ACE Music V1 Flash, models-and-profiles.md, "Music model") the songs run as
@@ -112,8 +127,8 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
   with a Play pill and their state, a running song is asked for news every 5 s until it lands, and a landed song is
   kept in the studio at once (default).
 - 3D is the Create workflow: a picture becomes a 3D model in stages, each one visible and adjustable (default).
-  - The composer names the picture it starts from: the version in focus, or a picture of the maker's own (the
-    Picture chip); its primary pill reads Create, with the price and the wait ("free · about 8 min").
+  - The composer names the picture it starts from: the chosen one, a picture of the maker's own (the Picture chip), or
+    the open model's own picture when no other is chosen; its primary pill reads Create, with the price and the wait ("free · about 8 min").
   - The stages are a numbered strip in the composer: Shape, Refine, Texture, each a chip that says its main setting
     ("Shape · 512", "Refine · 50 steps", "Texture · 40 000 triangles").
   - A stage chip discloses its settings, drawn from the model's parameters of that group: the basic ones up front and
@@ -231,7 +246,7 @@ The prototype in `prototypes/directions` (option `f`) is the reference build.
 - A song or a sound plays from its tile in the player at the bottom, the wall's others of its kind following.
 - An open work is a dialog at the wall's edge: the work, the strip of its burst, its actions and facts. The wall stays
   where it is. Newer and Older walk the wall; Escape, Close or a press on the wall closes it, and focus returns.
-- Make one like this opens Make with a picture's words in the composer as a new picture (`/make?like=<id>`), nothing
+- Make one like this opens Make with a picture's words in the composer as a new picture (`/?like=<id>`), nothing
   run until the maker presses (default: pictures only).
 
 ## Review

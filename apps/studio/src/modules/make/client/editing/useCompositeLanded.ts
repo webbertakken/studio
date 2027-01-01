@@ -1,5 +1,5 @@
 // An edit whose run landed is clipped to its shape and blended onto the picture it edits, once, and
-// stored as the edit's picture (information-architecture.md, Make: Edit). Make and Home both run it,
+// stored as the edit's picture (information-architecture.md, Make: Edit). Make runs it in every mode,
 // so a landed edit settles wherever the maker is.
 import { useEffect, useRef } from 'react'
 import { telemetry } from '../../../../shared/telemetry'

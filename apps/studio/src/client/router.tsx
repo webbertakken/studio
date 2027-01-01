@@ -8,7 +8,7 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
-import { useCallback } from 'react'
+import { useState } from 'react'
 import { z } from 'zod'
 import { Apps } from '../modules/apps/client/Apps'
 import { appsApi } from '../modules/apps/client/appsApi'
@@ -39,10 +39,8 @@ import {
   libraryReads,
   LibraryScreen,
 } from '../modules/library/client/screens'
-import { useCompositeLanded } from '../modules/make/client/editing/useCompositeLanded'
+import { type MakeSearch, makeSearch } from '../modules/make/client/address'
 import { loadMake, MakeScreen } from '../modules/make/client/MakeScreen'
-import { playgroundApi } from '../modules/make/client/playgroundApi'
-import { isRunning } from '../modules/make/client/thread'
 import { reportsRoute } from '../modules/reports/client/route'
 import { Review } from '../modules/review/client/Review'
 import { loadQueues, reviewApi } from '../modules/review/client/reviewApi'
@@ -51,19 +49,16 @@ import { Team } from '../modules/team/client/Team'
 import { loadTeam, teamApi } from '../modules/team/client/teamApi'
 import { inviteGreetingSchema } from '../shared/team'
 import { callApi } from './api'
-import { Home } from './screens/Home'
-import { loadHome } from './screens/homeData'
 import { Invite } from './screens/Invite'
+import { MakeStart } from './screens/MakeStart'
+import { loadMakeStart } from './screens/makeStartData'
 import { More } from './screens/More'
 import { SettingsNav } from './screens/SettingsNav'
 import { SignIn } from './screens/SignIn'
 import { loadSignInMethods, pageReads, signedIn } from './session'
 import { rootRoute, studioRoute } from './studioRoute'
 import { useNow } from './time'
-import { REFRESH_INTERVAL_MS, useRefresh } from './useRefresh'
-
-/** Home and Make read again this often when nothing of the maker's is running. */
-const HOME_REFRESH_MS = 30_000
+import { useRefresh } from './useRefresh'
 
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -96,65 +91,71 @@ const inviteRoute = createRoute({
   },
 })
 
-const homeRoute = createRoute({
+/** What the start page reads, unless something is open or another mode is asked. */
+const startsNew = ({ v, mode }: MakeSearch): boolean =>
+  v === undefined && (mode === undefined || mode === 'image')
+
+const makeRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/',
-  staticData: { title: 'Home', titleHidden: true },
-  loader: ({ context }) => loadHome(context.me.role === 'owner'),
-  component: function HomeRoute() {
-    const router = useRouter()
-    const data = homeRoute.useLoaderData()
-    useRefresh(isRunning(data.images) ? REFRESH_INTERVAL_MS : HOME_REFRESH_MS)
-    const reload = useCallback(() => router.invalidate(), [router])
-    useCompositeLanded(data.images, playgroundApi, reload)
+  staticData: { title: 'Make', titleHidden: true },
+  validateSearch: makeSearch,
+  loaderDeps: ({ search }) => ({ mode: search.mode, like: search.like }),
+  // What is open is no dependency: a step to a work already read shows at once, and is read again behind it.
+  loader: async ({ deps, location, context }) => {
+    const asked = makeSearch.parse(location.search)
+    const early = startsNew(asked) ? loadMakeStart(context.me) : undefined
+    const make = await loadMake({ ...deps, chosenId: asked.v })
+    // A mode that is not ready shows Image, and its start page with it.
+    const showsStart = make.mode === 'image' && asked.v === undefined
+    return { make, start: showsStart ? await (early ?? loadMakeStart(context.me)) : undefined }
+  },
+  component: function MakeRoute() {
+    const navigate = useNavigate()
+    const search = makeRoute.useSearch()
+    const { me } = makeRoute.useRouteContext()
+    const { make, start } = makeRoute.useLoaderData()
+    // The way back from a work shows what the start page held, while it is read again.
+    const [kept, setKept] = useState(start)
+    if (start && start !== kept) setKept(start)
+    const now = useNow()
     return (
-      <Home
-        me={homeRoute.useRouteContext().me}
-        {...data}
-        api={playgroundApi}
-        onStarted={reload}
-        now={useNow()}
+      <MakeScreen
+        data={make}
+        chosenId={search.v}
+        runId={search.run}
+        onMode={(mode) =>
+          void navigate({
+            to: '/',
+            search: ({ run: _left, ...previous }) => ({
+              ...previous,
+              mode: mode === 'image' ? undefined : mode,
+            }),
+          })
+        }
+        onPick={(imageId) =>
+          void navigate({
+            to: '/',
+            search: ({ like: _started, ...previous }) => ({ ...previous, v: imageId }),
+          })
+        }
+        onRun={(runId) =>
+          void navigate({ to: '/', search: (previous) => ({ ...previous, run: runId }) })
+        }
+        onNew={() => void navigate({ to: '/', search: ({ mode }) => ({ mode }) })}
+        start={<MakeStart me={me} images={make.images} data={start ?? kept} now={now} />}
       />
     )
   },
 })
 
-const makeSearch = z.object({
-  v: z.string().max(64).optional(),
-  mode: z.string().max(16).optional(),
-  like: z.string().max(120).optional(),
-})
-
-const makeRoute = createRoute({
+/** Links to Make from before it was the first page. */
+const makeLinkRoute = createRoute({
   getParentRoute: () => studioRoute,
   path: '/make',
-  staticData: { title: 'Make' },
   validateSearch: makeSearch,
-  loaderDeps: ({ search }) => ({ mode: search.mode, like: search.like }),
-  // The chosen version is no dependency: a step to one already read shows at once, and is read again behind it.
-  loader: ({ deps, location }) =>
-    loadMake({ ...deps, chosenId: makeSearch.parse(location.search).v }),
-  component: function MakeRoute() {
-    const navigate = useNavigate()
-    const search = makeRoute.useSearch()
-    return (
-      <MakeScreen
-        data={makeRoute.useLoaderData()}
-        chosenId={search.v}
-        onMode={(mode) =>
-          void navigate({
-            to: '/make',
-            search: (previous) => ({ ...previous, mode: mode === 'image' ? undefined : mode }),
-          })
-        }
-        onPick={(imageId) =>
-          void navigate({
-            to: '/make',
-            search: ({ like: _started, ...previous }) => ({ ...previous, v: imageId }),
-          })
-        }
-      />
-    )
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/', search, replace: true })
   },
 })
 
@@ -472,8 +473,8 @@ const appRoute = createRoute({
 })
 
 const studioPages = studioRoute.addChildren([
-  homeRoute,
   makeRoute,
+  makeLinkRoute,
   brainstormsRoute,
   brainstormRoute,
   ...auditionRoutes,

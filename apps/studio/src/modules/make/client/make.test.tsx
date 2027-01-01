@@ -1,8 +1,9 @@
-// Rules: information-architecture.md (Home, Make; States).
+// Rules: information-architecture.md (Make; States).
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { needsOf } from '../../../client/screens/Home'
+import { needsOf } from '../../../client/screens/MakeStart'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { pictureParameters } from '../../../test/pictureParameters'
 import { Make } from './Make'
@@ -56,9 +57,11 @@ describe('thread', () => {
     expect(titleOf(works[0]!)).toBe('A harbour')
   })
 
-  it('focuses the chosen version, else the newest', () => {
+  it('focuses the chosen version, and nothing while none is chosen', () => {
     const works = worksOf(thread)
     expect(workInFocus(works, 'c')?.rootId).toBe('c')
+    expect(workInFocus(works, undefined)).toBeUndefined()
+    expect(workInFocus(works, 'gone')).toBeUndefined()
     expect(versionInFocus(works[0]!)?.id).toBe('d')
     expect(versionInFocus(works[0]!, 'b')?.id).toBe('b')
   })
@@ -69,8 +72,8 @@ describe('thread', () => {
   })
 })
 
-describe('Home needs', () => {
-  it('lists my failed runs first, then approvals, then providers near their cap', () => {
+describe('Needs you', () => {
+  it('lists my failed runs first, then reviews, approvals, then providers near their cap', () => {
     const needs = needsOf(
       {
         images: [image('f', { status: 'failed', error: 'Out of memory', prompt: 'A cat' })],
@@ -85,16 +88,25 @@ describe('Home needs', () => {
             spentMicroUsd: 10_500_000,
           } as never,
         ],
+        toReview: 6,
       },
       true,
     )
-    expect(needs.map((need) => need.id)).toEqual(['failed-f', 'joins', 'logins', 'cap-bfl'])
+    expect(needs.map((need) => need.id)).toEqual([
+      'failed-f',
+      'review',
+      'joins',
+      'logins',
+      'cap-bfl',
+    ])
+    expect(needs[0]).toMatchObject({ to: '/', search: { v: 'f' } })
+    expect(needs[1]?.words).toBe('6 pieces wait for review')
     expect(needs[0]?.words).toBe('Your picture “A cat” failed: Out of memory')
   })
 
   it('keeps machine approvals for the owner', () => {
     const needs = needsOf(
-      { images: [], joins: [{ id: 'j' } as never], logins: [], providers: [] },
+      { images: [], joins: [{ id: 'j' } as never], logins: [], providers: [], toReview: 0 },
       false,
     )
     expect(needs).toEqual([])
@@ -119,10 +131,11 @@ describe('Make', () => {
     render(
       <Make
         images={thread}
-        chosenId={undefined}
+        chosenId="d"
         defaults={defaults}
         api={calls}
         onPick={vi.fn()}
+        onNew={vi.fn()}
         onStarted={onStarted}
         now={now}
       />,
@@ -134,6 +147,55 @@ describe('Make', () => {
     expect(calls.iterate).toHaveBeenCalledWith('d', 'more fog', {})
     expect(onStarted).toHaveBeenCalled()
     expect(screen.getByLabelText<HTMLTextAreaElement>('Prompt').value).toBe('')
+  })
+
+  it('starts a new picture while nothing is chosen, whatever the thread holds', async () => {
+    const calls = api()
+    render(
+      <Make
+        images={thread}
+        chosenId={undefined}
+        defaults={defaults}
+        api={calls}
+        onPick={vi.fn()}
+        onNew={vi.fn()}
+        onStarted={vi.fn(async () => undefined)}
+        now={now}
+      />,
+    )
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Versions' })).toBeNull()
+    await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
+    await userEvent.click(screen.getByRole('button', { name: /Make a picture/ }))
+    expect(calls.generate).toHaveBeenCalledWith('A lighthouse', {})
+    expect(calls.iterate).not.toHaveBeenCalled()
+  })
+
+  it('leaves the open work for a new picture with the words and the focus kept', async () => {
+    const calls = api()
+    const Opened = () => {
+      const [chosenId, setChosenId] = useState<string | undefined>('d')
+      return (
+        <Make
+          images={thread}
+          chosenId={chosenId}
+          defaults={defaults}
+          api={calls}
+          onPick={setChosenId}
+          onNew={() => setChosenId(undefined)}
+          onStarted={vi.fn(async () => undefined)}
+          now={now}
+        />
+      )
+    }
+    render(<Opened />)
+    await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
+    await userEvent.click(screen.getByRole('button', { name: 'New picture' }))
+    const prompt = screen.getByLabelText<HTMLTextAreaElement>('Prompt')
+    expect(prompt.value).toBe('A lighthouse')
+    expect(document.activeElement).toBe(prompt)
+    await userEvent.click(screen.getByRole('button', { name: /Make a picture/ }))
+    expect(calls.generate).toHaveBeenCalledWith('A lighthouse', {})
   })
 
   it('says a refusal in the composer and keeps the words', async () => {
@@ -152,11 +214,11 @@ describe('Make', () => {
         defaults={defaults}
         api={calls}
         onPick={vi.fn()}
+        onNew={vi.fn()}
         onStarted={vi.fn()}
         now={now}
       />,
     )
-    expect(screen.getByText('Make your first picture.')).toBeDefined()
     await userEvent.type(screen.getByLabelText('Prompt'), 'A lighthouse')
     await userEvent.click(screen.getByRole('button', { name: /Make a picture/ }))
     expect(screen.getByText('No machine can run this now')).toBeDefined()
@@ -167,10 +229,11 @@ describe('Make', () => {
     render(
       <Make
         images={[image('f', { status: 'failed', error: 'Out of memory', picturePath: null })]}
-        chosenId={undefined}
+        chosenId="f"
         defaults={defaults}
         api={api()}
         onPick={vi.fn()}
+        onNew={vi.fn()}
         onStarted={vi.fn()}
         now={now}
       />,
@@ -196,18 +259,23 @@ describe('Make: picture options', () => {
   })
 
   const renderMake = (
-    over: { images?: PlaygroundImage[]; parameters?: ReturnType<typeof parametersWith> } = {},
+    over: {
+      images?: PlaygroundImage[]
+      chosenId?: string
+      parameters?: ReturnType<typeof parametersWith>
+    } = {},
   ) => {
     const calls = api()
     const parameters = over.parameters ?? parametersWith()
     render(
       <Make
         images={over.images ?? []}
-        chosenId={undefined}
+        chosenId={over.chosenId}
         defaults={defaults}
         api={calls}
         parameters={parameters}
         onPick={vi.fn()}
+        onNew={vi.fn()}
         onStarted={vi.fn(async () => undefined)}
         now={now}
       />,
@@ -266,7 +334,7 @@ describe('Make: picture options', () => {
   })
 
   it('offers no Options for a model that takes no parameters, such as a hosted one', () => {
-    renderMake({ images: thread })
+    renderMake({ images: thread, chosenId: 'd' })
     expect(screen.queryByRole('button', { name: /^Options/ })).toBeNull()
   })
 })

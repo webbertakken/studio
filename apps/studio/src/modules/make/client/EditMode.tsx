@@ -1,19 +1,23 @@
 // Make's Edit mode (information-architecture.md, Make: Edit): the version in focus on the stage, a
 // shape drawn over it, and the composer saying what happens inside the shape. The edit becomes the
-// work's next version; the page composites it once its run lands (useCompositeLanded).
-import { Eraser } from 'lucide-react'
+// work's next version; the page composites it once its run lands (useCompositeLanded). With nothing in
+// focus the maker chooses the picture first.
+import { Eraser, Images } from 'lucide-react'
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react'
 import type { ApiResult } from '../../../client/api'
-import { Chip, Composer, type ComposerRefusal } from '../../../design/controls'
+import { Chip, Composer, type ComposerRefusal, Pill } from '../../../design/controls'
 import { useRoom } from '../../../design/useRoom'
 import { clamp } from '../../../shared/kernel'
 import type { EditOperation, EditShape } from '../../../shared/types/editShape'
 import type { ModelRole } from '../../../shared/types/modelRoles'
 import type { PlaygroundImage } from '../../../shared/types/playground'
 import { renderEditMask } from './editing/browser'
+import { Faces } from './faces'
+import { PictureChip } from './PictureChip'
+import { PictureChoice } from './PictureChoice'
 import { NO_PICTURE_PARAMETERS, type PictureParameters, usePictureOptions } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
-import { titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
+import { titleOf, versionInFocus, versionNumberOf, type Work, workInFocus, worksOf } from './thread'
 import { priceWords, Versions } from './Work'
 
 type Box = {
@@ -162,6 +166,10 @@ type EditModeProps = {
   readonly parameters?: PictureParameters
   readonly onPick: (imageId: string) => void
   readonly onStarted: (image: PlaygroundImage) => Promise<void>
+  /** Leaves the picture in focus, to choose another. */
+  readonly onNew: () => void
+  /** The small versions of the maker's pictures. */
+  readonly faces?: Faces
   readonly now: Date
   /** Renders a shape's mask; the browser's canvas unless a test hands its own. */
   readonly renderMask?: typeof renderEditMask
@@ -170,38 +178,88 @@ type EditModeProps = {
 const refusalOf = (result: ApiResult<unknown>): ComposerRefusal | undefined =>
   result.ok ? undefined : { message: result.error.error }
 
-export const EditMode = ({
+/** Which picture is edited: one of the maker's own works, or a file. */
+const ChoosePicture = ({
   images,
+  faces,
+  api,
+  onPick,
+  onStarted,
+  now,
+}: Pick<EditModeProps, 'images' | 'api' | 'onPick' | 'onStarted' | 'now'> & { faces: Faces }) => {
+  const [refusal, setRefusal] = useState<string | undefined>()
+  const upload = async (picked: File) => {
+    const result = await api.upload(picked)
+    setRefusal(result.ok ? undefined : result.error.error)
+    if (result.ok) await onStarted(result.value.image)
+  }
+  return (
+    <div className="make">
+      <div className="make-composer">
+        <div className="composer">
+          {refusal ? <output className="composer-refusal">{refusal}</output> : null}
+          <div className="composer-bar">
+            <PictureChip
+              label="Edit a picture of your own"
+              onPicked={(picked) => void upload(picked)}
+            />
+            <span className="quiet">
+              {images.some((each) => each.status === 'done')
+                ? 'Choose a picture below, or start from your own.'
+                : 'Start from a picture of your own, or make one in Image first.'}
+            </span>
+          </div>
+        </div>
+      </div>
+      <PictureChoice
+        title="Your pictures"
+        images={images}
+        faces={faces}
+        onPick={onPick}
+        now={now}
+      />
+    </div>
+  )
+}
+
+export const EditMode = ({ faces = Faces.none, ...props }: EditModeProps) => {
+  const work = workInFocus(worksOf(props.images), props.chosenId)
+  return work ? <EditWork {...props} work={work} /> : <ChoosePicture {...props} faces={faces} />
+}
+
+const EditWork = ({
+  work,
   chosenId,
   defaults,
   api,
   parameters = NO_PICTURE_PARAMETERS,
   onPick,
   onStarted,
+  onNew,
   now,
   renderMask = renderEditMask,
-}: EditModeProps) => {
-  const work = workInFocus(worksOf(images), chosenId)
-  const focus = work ? versionInFocus(work, chosenId) : undefined
+}: Omit<EditModeProps, 'images' | 'faces'> & { work: Work }) => {
+  const focus = versionInFocus(work, chosenId)
   // A running or failed version is not edited: the edit starts from the last version that landed.
   const base =
-    focus?.status === 'done' ? focus : work?.versions.findLast((each) => each.status === 'done')
+    focus?.status === 'done' ? focus : work.versions.findLast((each) => each.status === 'done')
   const [box, setBox] = useState<Box | null>(null)
   const [refusal, setRefusal] = useState<ComposerRefusal | undefined>()
   // The options follow the words: a removal runs the Remove model, any other edit the Change one.
   const [role, setRole] = useState<EditOperation>('change')
   const options = usePictureOptions(defaults[role], parameters)
   useRoom(base?.picturePath ?? null)
-  if (!work || !base?.picturePath || base.width === null || base.height === null) {
+  if (!base?.picturePath || base.width === null || base.height === null) {
     return (
       <section className="stage" aria-labelledby="edit-title">
         <div className="stage-art stage-empty">
           <h2 className="type-title" id="edit-title">
             Nothing to edit yet.
           </h2>
-          <p className="quiet">
-            Make a picture in Image first, or start from a picture of your own.
-          </p>
+          <p className="quiet">This picture has not landed.</p>
+          <Pill icon={Images} onClick={onNew}>
+            Choose another picture
+          </Pill>
         </div>
       </section>
     )
@@ -284,6 +342,9 @@ export const EditMode = ({
                   Clear shape
                 </Chip>
               ) : null}
+              <Chip icon={Images} onClick={onNew}>
+                Other picture
+              </Chip>
               {options.chip}
             </>
           }

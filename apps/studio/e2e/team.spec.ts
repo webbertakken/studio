@@ -1,10 +1,10 @@
 // The invite path end to end (team.md, Members): the owner invites, the link greets, the invited
-// person signs in and lands on Home as a member.
+// person signs in and lands on Make as a member.
 import { expect, test } from '@playwright/test'
 
 const OWNER_EMAIL = process.env['STUDIO_E2E_OWNER'] ?? 'owner@studio.test'
 
-test('an invite takes a new member from the link to Home', async ({ page, browser }) => {
+test('an invite takes a new member from the link to Make', async ({ page, browser }) => {
   await page.request.post('/api/v1/development/sign-in', { data: { email: OWNER_EMAIL } })
   await page.goto('/settings')
   const email = `e2e-${Date.now()}@studio.test`
@@ -20,7 +20,7 @@ test('an invite takes a new member from the link to Home', async ({ page, browse
   await expect(guestPage.getByRole('heading', { level: 1 })).toHaveText(`owner invited ${email}`)
   await guestPage.getByRole('button', { name: 'Sign in' }).click()
   await expect(guestPage).toHaveURL(/\/$/)
-  await expect(guestPage.getByRole('heading', { name: 'Make your first picture' })).toBeVisible()
+  await expect(guestPage.getByRole('heading', { name: 'What shall we make?' })).toBeVisible()
   await expect(guestPage.getByRole('link', { name: 'Invite your team' })).toHaveCount(0)
   await guest.close()
 })

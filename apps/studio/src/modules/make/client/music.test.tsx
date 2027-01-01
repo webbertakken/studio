@@ -70,7 +70,7 @@ const renderMusic = (songs: Song[], calls = api(), withModels = models) => {
 describe('Music with a music model', () => {
   it('makes a song from a description, lyrics with section tags, a length and two takes', async () => {
     const { calls, onStarted } = renderMusic([])
-    expect(screen.getByText('Make your first song.')).toBeTruthy()
+    expect(screen.getByText(/^Nothing yet\. Describe its/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'ACE Music' }).getAttribute('href')).toBe(
       'https://acemusic.ai',
     )

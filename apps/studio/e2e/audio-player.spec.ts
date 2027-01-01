@@ -77,7 +77,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('songs play in order in the player at the bottom', async ({ page }, testInfo) => {
-  await page.goto('/make?mode=music', { waitUntil: 'networkidle' })
+  await page.goto('/?mode=music', { waitUntil: 'networkidle' })
   const bar = page.getByRole('region', { name: 'Now playing' })
   await expect(bar).toHaveCount(0)
   await expect(page.locator('li:has(.song-title) audio')).toHaveCount(0)
@@ -105,14 +105,14 @@ test('songs play in order in the player at the bottom', async ({ page }, testInf
 
   // It keeps playing on another page.
   await bar.getByRole('button', { name: `Play ${songs[1]?.title}` }).click()
-  await page.getByRole('link', { name: 'Home' }).first().click()
-  await expect(page).toHaveURL(/\/$|\/home/)
+  await page.getByRole('link', { name: 'Make', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/$/)
   await expect(bar).toBeVisible()
-  await check(page, 'bar-home', testInfo)
+  await check(page, 'bar-make', testInfo)
 
   // Autoplay is kept for the next visit.
   await page.reload({ waitUntil: 'networkidle' })
-  await page.goto('/make?mode=music', { waitUntil: 'networkidle' })
+  await page.goto('/?mode=music', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: `Play ${songs[0]?.title}` }).click()
   await expect(bar.getByRole('button', { name: 'Autoplay' })).toHaveAttribute(
     'aria-pressed',
@@ -148,7 +148,7 @@ test('a sound effect plays where it is listed', async ({ page }) => {
     ready: string[]
   }
   test.skip(!modes.ready.includes('sound'), 'Sound cannot run here')
-  await page.goto('/make?mode=sound', { waitUntil: 'networkidle' })
+  await page.goto('/?mode=sound', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: `Play ${sound.prompt}` }).click()
   await expect(page.getByRole('slider', { name: `Position in ${sound.prompt}` })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Now playing' })).toHaveCount(0)
