@@ -157,7 +157,8 @@ describe('a tell', () => {
     const db = studio.env.STUDIO_DB
     await db
       .prepare(
-        `INSERT INTO gameItem SELECT id, 'views', 'torn', '{"id":"torn"}', 9999999999999 FROM houseGame`,
+        `INSERT INTO gameItem (gameId, line, item, told, at)
+         SELECT id, 'views', 'torn', '{"id":"torn"}', 9999999999999 FROM houseGame`,
       )
       .run()
     expect((await games.board(owner)).games[0]!.lines[0]!.items.map((one) => one.id)).toEqual([

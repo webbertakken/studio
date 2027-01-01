@@ -135,6 +135,23 @@ What a game's keeper holds itself to:
 - A press leads to that moment in Audition: a sound is chosen by ear, among its takes.
 - A sheet that is not tied to a house whose game names it is a game by itself.
 
+## The stock and the bell
+
+- An item may carry a **parcel**: files and data for its game. The studio keeps it, hands it on and never reads it. An item
+  without one is not ready for its game.
+- The **stock** of a line is every item that has a parcel, in one answer: its mark, which is another one as soon as the parcel
+  is, and how the owner in person last rated it as it stands. An item that goes, or is told without a parcel, leaves it.
+- A game keeps its own copy of what it plays: it reads the whole stock every few minutes and mends each difference. State is
+  compared and no event is replayed, so a copy cannot drift.
+- The stock is read from an index, however large items and parcels are, and `304` answers whoever has it as it stands.
+- A house may hang a **bell**: an https address that hears the names of the games whose stock became another. It is rung once
+  for a tell or a word, after the answer went out, and only when the stock truly changed.
+- A ring says "look", and never what changed. It is signed as a delivery is
+  ([connected apps](../006-connected-apps/connected-apps.md), Deliveries), under the hex SHA-256 of the house's key, which is
+  what the studio keeps of it. It waits five seconds at most (default) and is never rung again: a lost ring costs its game the
+  time until it next reads the stock.
+- Files that a parcel names are kept as those of an item are.
+
 ## The game's half
 
 - A **house** has one key and holds games: one house has many, another just one. The owner adds it, and sees the key once.
@@ -159,6 +176,10 @@ All under `/api/v1/games`.
 | `PUT /tell/games`                                                        | a house's key                  | its games and lines                                                        |
 | `POST /tell/:game/files`, `PUT /tell/:game/files/:file`                  | a house's key                  | which pictures are missing; one picture                                    |
 | `PUT /tell/:game/items`                                                  | a house's key                  | up to 50 items of a line, and which are gone                               |
+| `PUT /tell/bell`                                                         | a house's key                  | the address that hears of a stock that changed, or `null`                  |
+| `GET /stock/:game/:line`                                                 | a house's key                  | every item that has a parcel: its mark and the owner's word                |
+| `POST /stock/:game/:line/parcels`                                        | a house's key                  | up to 50 parcels                                                           |
+| `GET /stock/:game/files/:file`                                           | a house's key                  | a file of the game                                                         |
 | `POST /words/take`, `PUT /words/:word`, `POST /words/:word/end`          | a house's key                  | take, hold and end a word                                                  |
 | `GET /`                                                                  | who may look                   | every game that is open to them, two items a line (default)                |
 | `GET /:game?pages=`                                                      | who may look                   | one game, twelve items of a line for each page, 20 pages at most (default) |

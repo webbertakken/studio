@@ -7,14 +7,17 @@ import { type CallerContext, requireCaller, resolveCaller } from '../../../serve
 import { type Database, database } from '../../../server/db/database'
 import type { StudioEnv } from '../../../server/env'
 import { refuse } from '../../../server/errors'
+import { defer } from '../../../server/shared/defer'
 import { parseBody } from '../../../server/shared/parseBody'
 import { FILE_NAME } from '../../../shared/audition/soundChoice'
 import {
+  bellHung,
   filesAsked,
   type Grant,
   grantAsked,
   newHouse,
   newWord,
+  parcelsAsked,
   takeAsked,
   toldGames,
   toldItems,
@@ -22,11 +25,14 @@ import {
   wordHeld,
 } from '../../../shared/games/gamesApi'
 import { Games as Audition } from '../../audition/server/games'
+import { Bell } from './bell'
 import { boardFor } from './board'
-import { Doors, noSuchGame } from './doors'
+import { Doors, type GameRow, noSuchGame } from './doors'
 import { ItemFiles } from './files'
 import { OwnerVerdicts } from './ownerVerdicts'
+import { Parcels } from './parcels'
 import { Plays } from './plays'
+import { Stocks } from './stock'
 import { Tells } from './tells'
 import { Words } from './words'
 
@@ -37,10 +43,37 @@ const PAGES_MOST = 20
 
 const databaseOf = (env: Pick<StudioEnv, 'STUDIO_DB'>): Database => database(env.STUDIO_DB)
 
+/** A file that a game sent, or the one 404. */
+const fileOf = async (
+  { env, req }: { readonly env: StudioEnv; readonly req: { readonly raw: Request } },
+  gameId: string,
+  file: string,
+): Promise<Response> =>
+  (await ItemFiles.answer(env.STUDIO_ASSETS, gameId, file, req.raw)) ?? noSuchGame()
+
 const houseOf = async (context: Context<{ Bindings: StudioEnv }>) => {
   const db = databaseOf(context.env)
   return { db, house: await Doors.ofKey(db, context.req.header('authorization')) }
 }
+
+/** Does what may change the stock of a game, and lets its house hear when it did. */
+const heard = <Env extends { Bindings: StudioEnv }, Done>(
+  context: Context<Env>,
+  game: GameRow,
+  work: (db: Database) => Promise<Done>,
+): Promise<Done> => {
+  const db = databaseOf(context.env)
+  return Bell.around({ db, later: (rest) => defer(context, rest) }, game, () => work(db))
+}
+
+const gameOfHouse = async (context: Context<{ Bindings: StudioEnv }>) => {
+  const { db, house } = await houseOf(context)
+  return { db, game: await Doors.gameNamed(db, house.id, context.req.param('game') ?? '') }
+}
+
+/** Whether the asker has the answer under this tag already; Cloudflare marks the tag of one it packed as weak. */
+const isKnown = (context: Context, tag: string): boolean =>
+  context.req.header('if-none-match')?.replace(/^W\//, '') === tag
 
 /** What a house does with its key, and all it can do. */
 const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
@@ -57,14 +90,12 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     return context.body(null, 204)
   })
   .post('/tell/:game/files', async (context) => {
-    const { db, house } = await houseOf(context)
-    const game = await Doors.gameNamed(db, house.id, context.req.param('game'))
+    const { db, game } = await gameOfHouse(context)
     const { files } = await parseBody(context.req.raw, filesAsked)
     return context.json({ missing: await ItemFiles.missing(db, game.id, files) })
   })
   .put('/tell/:game/files/:file', async (context) => {
-    const { db, house } = await houseOf(context)
-    const game = await Doors.gameNamed(db, house.id, context.req.param('game'))
+    const { db, game } = await gameOfHouse(context)
     const file = context.req.param('file')
     if (!FILE_NAME.test(file)) return refuse(400, 'bad_asset', 'A file is named <sha256>.<ext>')
     const kept = await ItemFiles.keep({ db, bucket: context.env.STUDIO_ASSETS }, game.id, {
@@ -75,11 +106,34 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     return context.body(null, 204)
   })
   .put('/tell/:game/items', async (context) => {
-    const { db, house } = await houseOf(context)
-    const game = await Doors.gameNamed(db, house.id, context.req.param('game'))
+    const { game } = await gameOfHouse(context)
     const told = await parseBody(context.req.raw, toldItems)
-    await Tells.items(db, game, told, new Date())
+    await heard(context, game, (db) => Tells.items(db, game, told, new Date()))
     return context.body(null, 204)
+  })
+  .put('/tell/bell', async (context) => {
+    const { db, house } = await houseOf(context)
+    const { url } = await parseBody(context.req.raw, bellHung)
+    await Bell.hang(db, house.id, url)
+    return context.body(null, 204)
+  })
+  .get('/stock/:game/files/:file', async (context) => {
+    const { game } = await gameOfHouse(context)
+    return fileOf(context, game.id, context.req.param('file'))
+  })
+  .get('/stock/:game/:line', async (context) => {
+    const { db, game } = await gameOfHouse(context)
+    const stock = await Stocks.read(db, game, context.req.param('line'))
+    const tag = `"${stock.revision}"`
+    context.header('ETag', tag)
+    context.header('Cache-Control', 'private, no-cache')
+    return isKnown(context, tag) ? context.body(null, 304) : context.json(stock)
+  })
+  .post('/stock/:game/:line/parcels', async (context) => {
+    const { db, game } = await gameOfHouse(context)
+    const { items } = await parseBody(context.req.raw, parcelsAsked)
+    const line = Stocks.lineOf(game, context.req.param('line'))
+    return context.json(await Parcels.handOut(db, line, items))
   })
   .post('/words/take', async (context) => {
     const { db, house } = await houseOf(context)
@@ -190,14 +244,7 @@ const personRoutes = new Hono<CallerContext>()
   })
   .get('/:game/files/:file', async (context) => {
     const { row } = await opened(context, 'looks')
-    const { STUDIO_ASSETS } = context.env
-    const answer = await ItemFiles.answer(
-      STUDIO_ASSETS,
-      row.id,
-      context.req.param('file'),
-      context.req.raw,
-    )
-    return answer ?? noSuchGame()
+    return fileOf(context, row.id, context.req.param('file'))
   })
   .get('/:game/lines/:line/next', async (context) => {
     const { db, caller, row } = await opened(context, 'looks')
@@ -212,11 +259,13 @@ const personRoutes = new Hono<CallerContext>()
     const told = await Tells.one(db, row.id, line, item)
     if (told === null) return refuse(404, 'not_found', 'That one is no more')
     const at = { gameId: row.id, line, item, told }
-    return context.json({ word: await Words.say(db, caller, at, asked, new Date()) }, 201)
+    const word = await heard(context, row, () => Words.say(db, caller, at, asked, new Date()))
+    return context.json({ word }, 201)
   })
   .delete('/:game/words/:word', async (context) => {
     const { db, row } = await opened(context, 'steers')
-    await Words.withdraw(db, row.id, context.req.param('word'), new Date())
+    const word = context.req.param('word')
+    await heard(context, row, () => Words.withdraw(db, row.id, word, new Date()))
     return context.body(null, 204)
   })
 
