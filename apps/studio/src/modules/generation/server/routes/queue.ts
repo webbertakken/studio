@@ -51,6 +51,9 @@ import { notifyJobCreated } from '../WorkerConnections/doClient'
 import { extractPromptFromTask } from './taskPrompt'
 import { nowIso } from './timestamps'
 
+/** Why a job failed that somebody cancelled as it waited: no machine ran it then. */
+export const CANCELLED = 'Cancelled by user'
+
 /** The states a job may be cancelled or retried from; one that waits for a later try may be retried too. */
 const CANCELLABLE = ['pending', 'queued'] as const
 const RETRYABLE = ['failed', 'completed', 'pending'] as const
@@ -539,7 +542,7 @@ export const queueRoutes = new Hono<GraphicsApp>()
       .update(graphicsJobs)
       .set({
         status: 'failed',
-        lastError: 'Cancelled by user',
+        lastError: CANCELLED,
         retryAt: null,
         updatedAt: nowIso(),
       })

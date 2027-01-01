@@ -1,8 +1,8 @@
 import { startTransition, useId, useOptimistic } from 'react'
-// Jobs (information-architecture.md, Jobs): every run of the queue, newest first, by machine or as a list, more of them as
-// the page is scrolled; filtered by state and project, each counted over the whole queue; each state a word with a shape; details
-// disclosed per run; a failed run names its reason and offers Run again, a waiting one Cancel. Resolved failures show
-// only when asked, with who resolved them, when and why.
+// Jobs (information-architecture.md, Jobs): the last hour by machine (JobsBoard), or every run as a list, newest first, more
+// of them as the page is scrolled; filtered by state and project, each counted over the whole queue; each state a word with a
+// shape; details disclosed per run; a failed run names its reason and offers Run again, a waiting one Cancel. Resolved
+// failures show only when asked, with who resolved them, when and why.
 import { inView } from '../../../client/inView'
 import { ago, useNow } from '../../../client/time'
 import { type RunState, StateWord } from '../../../design/controls'
@@ -10,10 +10,11 @@ import { Segmented } from '../../../design/Segmented'
 import { ShowMore } from '../../../design/ShowMore'
 import { projectName } from '../../../shared/projectNames'
 import { JobProgress } from '../../../shared/types/jobProgress'
+import type { JobsBoardView } from '../../../shared/types/jobsBoard'
 import type { GlobalJobView, JobCount, WorkerView } from '../../../shared/types/worker'
 import { failureLine } from './failureWords'
 import { JobActions, type JobsApi } from './JobActions'
-import { JobsMatrix } from './JobsMatrix'
+import { BoardSummary, JobsBoard } from './JobsBoard'
 import {
   countOf,
   exitWords,
@@ -22,7 +23,7 @@ import {
   machineOf,
   nextTryWords,
   runStateOf,
-  USUAL_VIEW,
+  viewOf,
   whereforeWords,
 } from './jobsView'
 import { runTitleOf } from './jobTitle'
@@ -42,6 +43,8 @@ const views: ReadonlyArray<{ readonly id: JobsView; readonly label: string }> = 
 ]
 
 type JobsProps = {
+  /** What the machines ran in the last hour; null for the list. */
+  readonly board: JobsBoardView | null
   /** The newest jobs the address asks for. */
   readonly jobs: ReadonlyArray<GlobalJobView>
   /** The whole queue, counted. */
@@ -149,9 +152,8 @@ const JobRow = ({
   )
 }
 
-/** The jobs in the view that is asked for, which grow as the page is scrolled. */
+/** The list, which grows as the page is scrolled. */
 const JobsShown = ({
-  view,
   jobs: newest,
   counts,
   machines,
@@ -162,7 +164,6 @@ const JobsShown = ({
   onChanged,
   now,
 }: Pick<JobsProps, 'jobs' | 'counts' | 'machines' | 'readOlder' | 'api' | 'onChanged'> & {
-  view: JobsView
   state: JobsSearch['state']
   project: string | undefined
   now: Date
@@ -177,30 +178,18 @@ const JobsShown = ({
   }
   return (
     <>
-      {view === 'machines' ? (
-        <JobsMatrix
-          jobs={jobs}
-          machines={machines}
-          counts={counts}
-          project={project}
-          api={api}
-          onChanged={settled}
-          now={now}
-        />
-      ) : (
-        <ul className="rows" aria-label="Runs">
-          {jobs.map((job) => (
-            <JobRow
-              key={job.id}
-              job={job}
-              machineName={names.get(machineOf(job) ?? '')}
-              api={api}
-              onChanged={() => settled(job.id)}
-              now={now}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className="rows" aria-label="Runs">
+        {jobs.map((job) => (
+          <JobRow
+            key={job.id}
+            job={job}
+            machineName={names.get(machineOf(job) ?? '')}
+            api={api}
+            onChanged={() => settled(job.id)}
+            now={now}
+          />
+        ))}
+      </ul>
       {ended ? null : (
         <ShowMore reading={reading} unread={unread} whenNear onMore={() => void showMore()} />
       )}
@@ -209,6 +198,7 @@ const JobsShown = ({
 }
 
 export const Jobs = ({
+  board,
   jobs,
   counts,
   machines,
@@ -230,78 +220,88 @@ export const Jobs = ({
       await onSearch(next)
     })
   const { state, project, resolved } = search
-  const view = asked.view ?? USUAL_VIEW
   const showResolved = asked.resolved === true
   const projects = [...new Set(counts.map((each) => each.gameId))].toSorted()
-  const refilter = (change: JobsSearch) => ask({ ...asked, ...change })
+  const refilter = (change: JobsSearch) => ask({ ...asked, ...change, view: 'list' })
   return (
-    <div className="jobs" data-view={view}>
+    <div className="jobs" data-view={board ? 'machines' : 'list'}>
       <div className="toolbar">
-        <Segmented
-          label="State"
-          name="job-state"
-          options={states.map((each) => ({
-            ...each,
-            count: countOf(counts, { state: each.id, project }),
-          }))}
-          chosen={asked.state}
-          onChoose={(id) => refilter({ state: id })}
-        />
-        <Segmented
-          label="View"
-          name="job-view"
-          options={views}
-          chosen={view}
-          onChoose={(id) => ask({ ...asked, view: id === USUAL_VIEW ? undefined : id })}
-        />
-        {projects.length > 1 || project !== undefined ? (
+        {board ? (
+          <BoardSummary board={board} machines={machines} />
+        ) : (
           <>
-            <label className="visually-hidden" htmlFor={projectId}>
-              Project
-            </label>
-            <select
-              id={projectId}
-              className="field"
-              value={asked.project ?? ''}
-              onChange={(event) => refilter({ project: event.target.value || undefined })}
-            >
-              <option value="">Every project</option>
-              {projects.map((each) => (
-                <option key={each} value={each}>
-                  {projectName(each)}
-                </option>
-              ))}
-            </select>
+            <Segmented
+              label="State"
+              name="job-state"
+              options={states.map((each) => ({
+                ...each,
+                count: countOf(counts, { state: each.id, project }),
+              }))}
+              chosen={asked.state}
+              onChoose={(id) => refilter({ state: id })}
+            />
+            {projects.length > 1 || project !== undefined ? (
+              <>
+                <label className="visually-hidden" htmlFor={projectId}>
+                  Project
+                </label>
+                <select
+                  id={projectId}
+                  className="field"
+                  value={asked.project ?? ''}
+                  onChange={(event) => refilter({ project: event.target.value || undefined })}
+                >
+                  <option value="">Every project</option>
+                  {projects.map((each) => (
+                    <option key={each} value={each}>
+                      {projectName(each)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : null}
+            <span className="jobs-resolved">
+              <input
+                id={resolvedId}
+                className="switch"
+                type="checkbox"
+                role="switch"
+                aria-checked={showResolved}
+                checked={showResolved}
+                onChange={(event) =>
+                  // Resolved failures are older than the newest runs as a rule: Failed is where they show.
+                  refilter(
+                    event.target.checked
+                      ? { resolved: true, state: 'failed' }
+                      : { resolved: undefined },
+                  )
+                }
+              />
+              <label htmlFor={resolvedId}>Show resolved failures</label>
+            </span>
           </>
-        ) : null}
-        <span className="jobs-resolved">
-          <input
-            id={resolvedId}
-            className="switch"
-            type="checkbox"
-            role="switch"
-            aria-checked={showResolved}
-            checked={showResolved}
-            onChange={(event) =>
-              // Resolved failures are older than the newest runs as a rule: Failed is where they show.
-              refilter(
-                event.target.checked
-                  ? { resolved: true, state: 'failed' }
-                  : { resolved: undefined },
-              )
-            }
+        )}
+        {/* One place for both views, so that a press keeps the focus as the page changes under it. */}
+        <div className="jobs-view">
+          <Segmented
+            label="View"
+            name="job-view"
+            options={views}
+            chosen={viewOf(asked)}
+            // The board shows every run, so the filters stay behind.
+            onChoose={(id) => ask(id === 'list' ? { view: 'list' } : {})}
           />
-          <label htmlFor={resolvedId}>Show resolved failures</label>
-        </span>
+        </div>
       </div>
-      {countOf(counts, {}) === 0 ? (
+      {board ? (
+        <JobsBoard board={board} machines={machines} />
+      ) : countOf(counts, {}) === 0 ? (
         <p className="empty-line">No runs yet. Everything the team makes runs here.</p>
       ) : jobs.length === 0 ? (
         <p className="empty-line">No runs match. Show all of them to see the rest.</p>
       ) : (
         <JobsShown
           key={JSON.stringify([state, project, resolved])}
-          view={view}
           jobs={jobs}
           counts={counts}
           machines={machines}

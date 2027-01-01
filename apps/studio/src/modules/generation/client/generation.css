@@ -5,95 +5,278 @@
 }
 
 .jobs[data-view='machines'] {
-  max-width: 1100px;
+  max-width: 1280px;
 }
 
-/* Jobs by machine: jobs down, machines across. The machines' names stay in place while the jobs scroll by. */
-.matrix-scroll {
-  overflow: visible;
+.jobs-view {
+  margin-left: auto;
 }
 
-.matrix-scroll:focus-visible {
+/* The board: a column for each machine, the last hour down, now at the top. */
+.board {
+  --axis: 52px;
+  --gap: 10px;
+  --run: oklch(0.36 0.035 250);
+  --run-lent: oklch(0.38 0.07 300);
+  --run-lent-now: oklch(0.8 0.1 300);
+  --run-failed: oklch(0.45 0.13 28);
+  --run-ink: oklch(0.2 0.02 250);
+  --hour: max(420px, calc(100dvh - 400px));
+}
+
+.board-summary {
+  margin: 0;
+}
+
+.board-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As tall as five lines, however many wait, so that the board under it never moves. */
+.board-next {
+  display: grid;
+  grid-template-columns: var(--axis) minmax(0, 1fr);
+  column-gap: var(--gap);
+  align-items: end;
+  height: 92px;
+}
+
+.board-next ol {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-hair);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-next li {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  font-size: 0.75rem;
+  line-height: 15px;
+  color: var(--room-text-quiet);
+}
+
+.board-next li::after {
+  flex: 1 0 24px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--state-waiting);
+  content: '';
+  opacity: 0.6;
+}
+
+.board-none {
+  margin: 0;
+}
+
+.board-scroll {
+  overflow-x: auto;
+}
+
+.board-scroll:focus-visible {
   outline: 2px solid var(--work-light);
   outline-offset: 2px;
 }
 
-.matrix {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
+.board-columns {
+  display: grid;
+  grid-template-columns: var(--axis) repeat(var(--machines), minmax(74px, 1fr));
+  column-gap: var(--gap);
 }
 
-.matrix th,
-.matrix td {
-  padding: var(--space-xs);
-  border-top: 1px solid var(--room-hairline);
-  text-align: left;
-  vertical-align: top;
-  font-weight: inherit;
-}
-
-.matrix thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  border-top: 0;
-  background: var(--room-ground);
-  vertical-align: bottom;
-}
-
-.matrix thead .matrix-job {
-  z-index: 2;
-}
-
-.matrix-where {
-  display: none;
-}
-
-.matrix .matrix-job {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  width: 38%;
-  min-width: 0;
-  padding-left: 0;
-  background: var(--room-ground);
-}
-
-.matrix thead .matrix-job,
-.matrix-name {
-  font-weight: 600;
-}
-
-.matrix-name,
-.matrix-note,
-.matrix-meta,
-.matrix-reason,
-.matrix-took {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.matrix-reason {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.matrix-took {
-  padding-left: 14px;
+.board-head {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 84px;
+  padding-bottom: var(--space-xs);
   font-size: var(--text-label);
+  line-height: 19px;
+}
+
+.board-head h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 620;
+}
+
+.board-head .state-word {
+  display: flex;
+  min-width: 0;
+}
+
+.board-head .state-mark {
+  flex: none;
+}
+
+.board-axis,
+.board-hour {
+  position: relative;
+  height: var(--hour);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-axis {
+  margin-top: 84px;
+  font-size: 0.75rem;
+  line-height: 14px;
+}
+
+.board-axis li {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.board-axis li:first-child {
+  color: var(--work-light);
+  font-weight: 620;
+  transform: translateY(3px);
+}
+
+.board-axis li:last-child {
+  transform: translateY(-100%);
+}
+
+/* The line of now, and one each quarter of an hour. */
+.board-hour {
+  border-top: 2px solid var(--work-light);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(25% - 1px),
+    var(--room-hairline) calc(25% - 1px) 25%
+  );
+  overflow: hidden;
+}
+
+.board-run {
+  position: absolute;
+  container-type: size;
+  min-height: 3px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--room-ground);
+  border-radius: 5px;
+  background: var(--run);
+  background-clip: padding-box;
+  font-size: 0.75rem;
+  line-height: 14px;
+}
+
+.board-run[data-lent] {
+  background-color: var(--run-lent);
+}
+
+.board-run[data-state='failed'] {
+  background-color: var(--run-failed);
+}
+
+.board-run[data-state='running'] {
+  background-color: var(--state-running);
+  color: var(--run-ink);
+}
+
+.board-run[data-state='running'][data-lent] {
+  background-color: var(--run-lent-now);
+}
+
+/* A run says its name once it is tall enough for it, and the rest once there is a line more. */
+.board-run-title,
+.board-run-details {
+  display: block;
+  padding: 0 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A machine's column is seen running down the page. */
-.matrix td {
-  border-left: 1px solid var(--room-hairline);
+@container (max-height: 13px) {
+  .board-run-title {
+    visibility: hidden;
+  }
 }
 
-.matrix td[data-taken] {
-  background: var(--fill-quiet);
+@container (min-height: 20px) {
+  .board-run-title {
+    padding-top: 2px;
+  }
+}
+
+@container (max-height: 31px) {
+  .board-run-details {
+    visibility: hidden;
+  }
+}
+
+.board-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  margin: var(--space-md) 0 0;
+  padding: 0 0 0 calc(var(--axis) + var(--gap));
+  list-style: none;
+}
+
+.board-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.board-legend li::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--run);
+  content: '';
+}
+
+.board-legend [data-state='running']::before {
+  background: var(--state-running);
+}
+
+.board-legend [data-lent]::before {
+  background: var(--run-lent);
+}
+
+.board-legend [data-state='failed']::before {
+  background: var(--run-failed);
+}
+
+@media (max-width: 760px) {
+  .board {
+    --axis: 42px;
+    --gap: 5px;
+  }
+  .board-columns {
+    grid-template-columns: var(--axis) repeat(var(--machines), minmax(70px, 1fr));
+  }
+  .board-run-title,
+  .board-run-details {
+    padding-inline: 5px;
+  }
+  .board-legend {
+    padding-left: 0;
+  }
+}
+
+/* In a contrast theme, backgrounds are gone: an edge draws each run. */
+@media (forced-colors: active) {
+  .board-run,
+  .board-legend li::before {
+    border: 1px solid CanvasText;
+  }
+  .board-run[data-state='running'] {
+    border: 3px solid Highlight;
+  }
 }
 
 .job-row > .state-word {
@@ -132,15 +315,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
-}
-
-.matrix .job-actions {
-  margin-top: var(--space-xs);
-}
-
-/* A quiet pill shows no edge: its word stands under the words above it. */
-.matrix .job-actions > .pill[data-variant='quiet']:first-child {
-  margin-left: calc(-1 * var(--space-md));
 }
 
 .job-details {
@@ -224,37 +398,8 @@
 }
 
 @media (max-width: 760px) {
-  /* The machines scroll sideways past the job; each cell then names its machine itself. */
-  .matrix-scroll {
-    overflow-x: auto;
-  }
-  .matrix-took {
-    padding-left: 0;
-  }
-  .matrix-where {
-    display: block;
-    font-size: var(--text-label);
-    overflow-wrap: anywhere;
-  }
   .jobs .segment input:checked + span .segment-count {
     display: inline;
-  }
-  .matrix {
-    width: max-content;
-    min-width: 100%;
-  }
-  .matrix .matrix-job {
-    width: 132px;
-    padding-right: var(--space-xs);
-  }
-  .matrix .matrix-machine {
-    width: 92px;
-  }
-  .matrix-meta {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
   .job-row > .state-word {
     flex-basis: auto;

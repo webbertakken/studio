@@ -201,6 +201,19 @@ composed `task` and its `modelSource` are stored on the row, so an offer never r
 
 - `lent=include` adds the [lent runs](worker-pool.md#lent-runs) of the machines to both, in their place by time.
 
+### The board
+
+- `GET /jobs/board` answers what Jobs draws by machine: `{ now, runs, next, waiting }`. Each open page asks every 5 seconds.
+- `runs` holds each run that ran at any moment of the last hour, lent ones too, with its machine, its state and its times, up
+  to 600 of the queue's own. `now` is the studio's clock, which all of it is drawn by.
+- `next` names the first five that wait, in the order they wait. A machine may take another one first, as it stays with a
+  model it holds. `waiting` counts them all, those that wait for a later try too.
+- It reads that hour and the head of the queue by their indexes (`graphicsJobsWaiting`, migration 0056), never the whole queue,
+  and sends at most 140 characters of a run's words.
+- A failed attempt keeps when it failed and not when it began, and an attempt that is tried again leaves no run behind.
+- Another's [private job](../003-system-architecture/public-api.md#private-projects) is a private run there, also once it
+  ended, for that hour.
+
 ## Resolved failures
 
 A failed job stays in the queue as the record of what went wrong. Once its cause is fixed, or it was

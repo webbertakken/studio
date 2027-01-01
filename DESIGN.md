@@ -241,6 +241,12 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 - **States:** in a row a Play pill until played; the mute icon in room text while pressed; "Cannot play" as a failed
   state word.
 
+### The board of Jobs
+- **Runs:** blocks of 5 px corners in a neutral room tone, drawn to time; the running one takes the running colour with dark ink.
+  A lent run is violet (hue 300) at the same lightness, a failed one the failed hue. A legend names the four.
+- **Now:** a 2 px line in the work light; hairlines at each quarter of an hour.
+- **Waiting:** a name and a 2 px line in the waiting colour. Five lines' room is kept, so the board never moves.
+
 ### Navigation
 - **Style:** a 220 px rail in room chrome; 18 px line icons at 1.75 stroke, labels always visible.
 - **States:** current is raised surface and 620 weight; counts are work-light pills.

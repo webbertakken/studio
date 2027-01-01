@@ -1,16 +1,10 @@
-// What Jobs shows (information-architecture.md, Jobs): the filter its address holds, the whole queue's counts, and the
-// matrix of jobs by machine.
+// What Jobs shows (information-architecture.md, Jobs): the view and the filter its address holds, the whole queue's counts,
+// and a run in words.
 import { z } from 'zod'
 import { instantOf } from '../../../client/time'
 import type { RunState } from '../../../design/controls'
 import { projectName } from '../../../shared/projectNames'
-import { LENT_PROJECT } from '../../../shared/types/lentRun'
-import type {
-  GlobalJobView,
-  JobCount,
-  JobQueueStatus,
-  WorkerView,
-} from '../../../shared/types/worker'
+import type { GlobalJobView, JobCount, JobQueueStatus } from '../../../shared/types/worker'
 import { JOBS_PER_READ } from './jobsHeld'
 
 const RUN_STATES = ['running', 'waiting', 'done', 'failed'] as const satisfies readonly RunState[]
@@ -18,10 +12,7 @@ const RUN_STATES = ['running', 'waiting', 'done', 'failed'] as const satisfies r
 const JOBS_VIEWS = ['machines', 'list'] as const
 export type JobsView = (typeof JOBS_VIEWS)[number]
 
-/** The view of an address that names none. */
-export const USUAL_VIEW: JobsView = 'machines'
-
-/** What the address says of Jobs; anything absent is its default: every job, by machine, from the newest. */
+/** What the address says of Jobs; anything absent is its default: every run, by machine. */
 export const jobsSearch = z.object({
   state: z.enum(RUN_STATES).optional(),
   project: z.string().max(200).optional(),
@@ -30,6 +21,10 @@ export const jobsSearch = z.object({
 })
 
 export type JobsSearch = z.infer<typeof jobsSearch>
+
+/** The view an address opens: the one it names, else the list for a filter, as the board shows every run. */
+export const viewOf = ({ view, state, project, resolved }: JobsSearch): JobsView =>
+  view ?? (state || project || resolved ? 'list' : 'machines')
 
 /** A queue status as the run state people read (information-architecture.md, States). */
 export const runStateOf = (status: JobQueueStatus): RunState => {
@@ -123,65 +118,4 @@ export const nextTryWords = (
   if (wait <= 0) return 'Tries again as soon as a machine is free'
   const minutes = Math.ceil(wait / 60_000)
   return `Tries again in ${minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`}`
-}
-
-export type MachineColumn = {
-  readonly key: string
-  readonly name: string
-  /** What the machine does now; none for the columns that are no machine. */
-  readonly now?: string
-  /** Jobs it finished, of every job the filter counts. */
-  readonly done?: number
-}
-
-const REMOVED = 'removed'
-const NO_MACHINE = 'none'
-
-type Machine = Pick<WorkerView, 'id' | 'machineName' | 'status' | 'paused' | 'currentJobId'>
-
-const nowOf = (machine: Machine, counts: ReadonlyArray<JobCount>): string => {
-  if (machine.status === 'offline') return 'Offline'
-  if (machine.currentJobId) return 'Running'
-  const its = counts.filter((each) => each.lastWorkerId === machine.id)
-  const lent = countOf(its, { state: 'running', project: LENT_PROJECT })
-  if (lent > 0) return lent === 1 ? 'Running a lent run' : `Running ${lent} lent runs`
-  if (machine.paused) return 'Paused'
-  return machine.status === 'disabled' ? 'Not sharing' : 'Ready'
-}
-
-/**
- * Jobs down, machines across: a column for each machine that is there or has a job on the page, the one that finished
- * most first, and the column each job stands in. Jobs of a removed machine, and jobs no machine took, get a column of
- * their own when the page has any.
- */
-export const jobsByMachine = (
-  jobs: ReadonlyArray<GlobalJobView>,
-  machines: ReadonlyArray<Machine>,
-  counts: ReadonlyArray<JobCount>,
-  project: string | undefined,
-): { columns: ReadonlyArray<MachineColumn>; columnOf: (job: GlobalJobView) => string } => {
-  const known = new Set(machines.map((machine) => machine.id))
-  const columnOf = (job: GlobalJobView): string => {
-    const machine = machineOf(job)
-    if (machine === null) return NO_MACHINE
-    return known.has(machine) ? machine : REMOVED
-  }
-  const used = new Set(jobs.map(columnOf))
-  const doneBy = (id: string): number =>
-    countOf(
-      counts.filter((each) => each.lastWorkerId === id),
-      { state: 'done', ...(project === undefined ? {} : { project }) },
-    )
-  const columns: MachineColumn[] = machines
-    .filter((machine) => machine.status !== 'offline' || used.has(machine.id))
-    .map((machine) => ({
-      key: machine.id,
-      name: machine.machineName,
-      now: nowOf(machine, counts),
-      done: doneBy(machine.id),
-    }))
-    .toSorted((a, b) => b.done - a.done || a.name.localeCompare(b.name))
-  if (used.has(REMOVED)) columns.push({ key: REMOVED, name: 'Removed machine' })
-  if (used.has(NO_MACHINE)) columns.push({ key: NO_MACHINE, name: 'No machine' })
-  return { columns, columnOf }
 }

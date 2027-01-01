@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('resolved failures show only behind the switch', async ({ page }, testInfo) => {
-  await page.goto('/jobs')
+  await page.goto('/jobs?view=list')
   const toggle = page.getByRole('switch', { name: 'Show resolved failures' })
   await expect(toggle).not.toBeChecked()
   await check(page, 'jobs-hidden', testInfo)
@@ -39,22 +39,98 @@ test('resolved failures show only behind the switch', async ({ page }, testInfo)
   await expect(page).not.toHaveURL(/resolved=/)
 })
 
-test('the queue shows by machine, and a list stays one on a reload', async ({ page }, testInfo) => {
+test('the queue shows as lines over the machines, and a list stays one on a reload', async ({
+  page,
+}, testInfo) => {
+  const words = `a red chip ${Date.now()}`
   const created = await page.request.post('/api/v1/generation/jobs/create', {
-    data: { model: 'z-image-turbo-q4_k_m.gguf', task: { kind: 'image', prompt: 'a red chip' } },
+    data: { model: 'z-image-turbo-q4_k_m.gguf', task: { kind: 'image', prompt: words } },
   })
   expect(created.ok()).toBe(true)
   await page.goto('/jobs')
-  const matrix = page.getByRole('region', { name: 'Jobs by machine' })
-  await expect(matrix.getByRole('row', { name: /a red chip/u }).first()).toContainText('Waiting')
+  const view = (name: string) => page.getByRole('radio', { name })
+  await expect(view('By machine')).toBeChecked()
+  await expect(page.getByText(/runs? waits?$/u)).toBeVisible()
   await check(page, 'jobs-by-machine', testInfo)
 
-  await page.getByRole('radio', { name: 'List' }).check()
+  await view('List').check()
   await expect(page).toHaveURL(/[?&]view=list/)
+  await expect(view('List')).toBeFocused()
   await page.reload()
-  await expect(page.getByRole('radio', { name: 'List' })).toBeChecked()
-  await expect(matrix).toHaveCount(0)
+  await expect(view('List')).toBeChecked()
+  await expect(page.getByRole('list', { name: 'Runs' }).getByText(words)).toBeVisible()
   await check(page, 'jobs-list', testInfo)
+
+  await view('By machine').check()
+  await expect(page).toHaveURL(/\/jobs$/)
+})
+
+test('the board fills a column with what its machine ran, and fits every width', async ({
+  page,
+}, testInfo) => {
+  const now = Date.UTC(2027, 0, 2, 12)
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString()
+  const names = ['Attic', 'Desk', 'Guest', 'Laptop']
+  const run = (index: number, machine: number) => ({
+    id: `r-${machine}-${index}`,
+    isPrivate: false,
+    gameId: 'adhoc',
+    kind: 'image',
+    model: 'z-image-turbo',
+    prompt: `Lantern ${index}`,
+    lent: null,
+    machineId: `w${machine}`,
+    state: index === 0 ? 'running' : 'done',
+    startedAt: ago(index * 10 + 9),
+    endedAt: index === 0 ? null : ago(index * 10),
+    progress: null,
+    lastError: null,
+  })
+  await page.route('**/api/v1/generation/jobs/board', (route) =>
+    route.fulfill({
+      json: {
+        now: ago(0),
+        runs: names.flatMap((_, machine) => [0, 1, 2, 3, 4].map((index) => run(index, machine))),
+        next: [{ ...run(9, 0), prompt: 'The next lantern' }],
+        waiting: 1,
+      },
+    }),
+  )
+  await page.route('**/api/v1/generation/workers', (route) =>
+    route.fulfill({
+      json: {
+        workers: names.map((machineName, index) => ({
+          id: `w${index}`,
+          machineName,
+          username: 'x',
+          agentVersion: '0.0.0',
+          engine: 'fake',
+          vramTotalGb: 24,
+          vramThresholdGb: 20,
+          autoEnabled: true,
+          autoStart: true,
+          supportedModels: [],
+          status: 'online',
+          lastHeartbeatAt: ago(0),
+          registeredAt: ago(99),
+          currentJobId: null,
+          freshnessSeconds: 1,
+        })),
+      },
+    }),
+  )
+  await page.goto('/jobs')
+
+  await expect(page.getByText('4 of 4 machines are busy')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Next' })).toHaveText('The next lantern')
+  const desk = page.getByRole('region', { name: 'Desk' })
+  await expect(desk.getByRole('listitem')).toHaveCount(5)
+  const [first, second] = await Promise.all(
+    [0, 1].map((index) => desk.getByRole('listitem').nth(index).boundingBox()),
+  )
+  expect(second?.y).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0))
+  await expect(page.getByRole('region', { name: 'Laptop' })).toBeInViewport({ ratio: 0.1 })
+  await check(page, 'jobs-board', testInfo)
 })
 
 test('older jobs join as the page is scrolled, once each', async ({ page }, testInfo) => {
@@ -82,6 +158,7 @@ test('older jobs join as the page is scrolled, once each', async ({ page }, test
     resolvedAt: null,
     resolvedBy: null,
     resolution: null,
+    lent: null,
   }))
   const offsets: number[] = []
   await page.route('**/api/v1/generation/jobs/all?*', (route) => {
@@ -94,10 +171,10 @@ test('older jobs join as the page is scrolled, once each', async ({ page }, test
       json: { counts: [{ gameId: 'adhoc', status: 'done', lastWorkerId: null, jobs: 250 }] },
     }),
   )
-  await page.goto('/jobs')
-  const rows = page.getByRole('region', { name: 'Jobs by machine' }).getByRole('row')
-  await expect(rows).toHaveCount(101)
-  for (const count of [201, 251]) {
+  await page.goto('/jobs?view=list')
+  const rows = page.getByRole('list', { name: 'Runs' }).locator(':scope > li')
+  await expect(rows).toHaveCount(100)
+  for (const count of [200, 250]) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     await expect(rows).toHaveCount(count)
   }

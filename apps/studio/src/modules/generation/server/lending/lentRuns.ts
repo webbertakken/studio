@@ -3,7 +3,7 @@
  * tells all that it runs at every change and each minute meanwhile, so what it names no more has ended, and one that
  * says nothing for long has gone.
  */
-import { and, count, eq, inArray, lt, notInArray, type SQL, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, lt, notInArray, type SQL, sql } from 'drizzle-orm'
 import type { GraphicsDatabase } from '../../../../server/db/graphicsClient'
 import { lentRuns } from '../../../../server/db/graphicsSchema'
 import { sha256Hex } from '../../../../shared/kernel'
@@ -156,6 +156,45 @@ export const selectLentRuns = (database: GraphicsDatabase, asked: LentAsked, now
     })
     .from(lentRuns)
     .where(chosen.where)
+}
+
+/** A run that began longer ago than this is looked for no more, as the index goes by when it began or ended. */
+const LONGEST_MS = 24 * 60 * 60_000
+
+/** The runs that ran at any moment since `since`, the newest first. */
+export async function lentRunsSince(database: GraphicsDatabase, since: number, now: number) {
+  const rows = await database
+    .select()
+    .from(lentRuns)
+    .where(
+      and(
+        gte(lentRuns.updatedAt, iso(since - LONGEST_MS)),
+        sql`coalesce(${lentRuns.endedAt}, ${lentRuns.heardAt}) >= ${iso(since)}`,
+      ),
+    )
+    .orderBy(desc(lentRuns.updatedAt))
+    .all()
+  return rows.map((row) => {
+    const isSilent = row.status === 'claimed' && row.heardAt < iso(now - SILENT_AFTER_MS)
+    const hasFailed = isSilent || row.status === 'failed'
+    return {
+      id: `lent-${row.workerId}-${row.id}`,
+      gameId: LENT_PROJECT,
+      machineId: row.workerId,
+      lentTo: row.lentTo,
+      name: row.name,
+      repository: row.repository,
+      state: hasFailed
+        ? ('failed' as const)
+        : row.status === 'done'
+          ? ('done' as const)
+          : ('running' as const),
+      startedAt: row.startedAt,
+      endedAt: isSilent ? row.heardAt : row.endedAt,
+      exitCode: row.exitCode,
+      lastError: hasFailed ? (row.why ?? SILENT) : null,
+    }
+  })
 }
 
 /** How many there are, for each state and machine. */
