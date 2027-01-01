@@ -38,7 +38,13 @@ Its runner stands outside this repository, as its cases are private matter; the 
 - An older run never takes the place of a newer one. What the owner said belongs to the run it was said of, and goes when
   a newer one comes.
 - A model whose licence is for research only is never recommended.
-- Only the owner's agents bring anything in.
+- Only the owner's agents bring anything in, and none of it is the owner's word.
+
+## The owner's word
+
+- Good or not good, and a note of at most 500 characters, on one result. Only the owner says it, in person: an agent of
+  the owner is refused.
+- It is said of the run that was looked at. When it ran again meanwhile, it is refused and the new picture is shown.
 
 ## Who reads it
 
@@ -59,8 +65,11 @@ Its runner stands outside this repository, as its cases are private matter; the 
   - Raw, Composite and Colour-matched choose the picture; a cell without that one shows the nearest and names it.
   - Boxes shows and hides the boxes. Flicker lays the original over the results twice a second; with reduced motion it
     lies there until it is pressed again.
-  - Under a picture stand whose word counts and why. Its checks open at the first one that failed, each with the pictures
+  - Under a picture stand what the agent thought of it and why, or else the checks. Its checks open at the first one that failed, each with the pictures
     zoomed to its box and a picture of what differs; the arrow keys walk them.
+  - Good and Not good are one press each, and a second press takes the word back. What is pressed
+    is all that is said of the owner's own word. A note opens with a press. What could
+    not be kept says why, and what was typed stays.
 - The address names the mode, the two models and a case (`?bench=edit&ref=…&other=…&case=…`).
 - Cases are added as the page is scrolled, and the page reads itself again every half minute while it is looked at.
 - On a phone the pictures of a case stand under each other, and the two models stay in sight.

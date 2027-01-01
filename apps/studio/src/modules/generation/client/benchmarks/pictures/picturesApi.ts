@@ -1,9 +1,13 @@
 // The benchmark of picture models as the app reads it (picture-benchmark.md).
+import { z } from 'zod'
 import { type ApiResult, callApi } from '../../../../../client/api'
 import { API_V1 } from '../../../../../shared/apiPaths'
 import {
   type Comparison,
   comparison,
+  type OwnerSaid,
+  type OwnerSays,
+  type ShownResult,
 } from '../../../../../shared/pictureBenchmark/pictureBenchmark'
 import type { BenchMode } from '../../../../../shared/types/bench'
 import { roleOfBenchMode } from '../../../../../shared/types/modelRoles'
@@ -37,5 +41,16 @@ export const loadComparison = async ({
 
 export type PutToWork = (mode: BenchMode, model: string) => Promise<ApiResult<unknown>>
 export const putToWork: PutToWork = (mode, model) => setRoleDefault(roleOfBenchMode(mode), model)
+
+/** What the owner says of a run, kept with it. */
+export type Say = (
+  result: Pick<ShownResult, 'caseId' | 'modelId' | 'runAt'>,
+  said: OwnerSaid,
+) => Promise<ApiResult<unknown>>
+export const say: Say = ({ caseId, modelId, runAt }, { verdict, note }) =>
+  callApi(`${BASE}/results/${caseId}/${modelId}/said`, z.unknown(), {
+    method: 'PUT',
+    body: JSON.stringify({ runAt, verdict, note } satisfies OwnerSays),
+  })
 
 export const pictureAddress = (file: string): string => `${API_V1}${BASE}/pictures/${file}`

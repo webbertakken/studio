@@ -8,7 +8,7 @@ import type {
 } from '../../../../../shared/pictureBenchmark/pictureBenchmark'
 import { CasePicture, WHOLE, type Zoom } from './CasePicture'
 import { type Variant, VARIANTS } from './pictureWords'
-import { type Look, ResultCell } from './ResultCell'
+import { type Judging, type Look, ResultCell } from './ResultCell'
 
 /** Twice a second the original and the result change places: what differs moves, and the eye catches it. */
 const BEAT_MS = 500
@@ -105,9 +105,10 @@ type CaseRowProps = {
   /** A link that opens the page at this case. */
   readonly link: string
   readonly isLinked: boolean
+  readonly judging: Judging
 }
 
-export const CaseRow = ({ one, models, link, isLinked }: CaseRowProps) => {
+export const CaseRow = ({ one, models, link, isLinked, judging }: CaseRowProps) => {
   const made = Object.values(one.results)
   const hasComposite = made.some(({ pictures }) => pictures.composite !== null)
   const hasMatched = made.some(({ pictures }) => pictures.matched !== null)
@@ -160,7 +161,14 @@ export const CaseRow = ({ one, models, link, isLinked }: CaseRowProps) => {
       <div className="pb-columns">
         {isMade ? <Words one={one} /> : <Original one={one} look={look} onZoom={setZoom} />}
         {models.map((model) => (
-          <ResultCell key={model.id} one={one} model={model} look={look} onZoom={setZoom} />
+          <ResultCell
+            key={model.id}
+            one={one}
+            model={model}
+            look={look}
+            onZoom={setZoom}
+            judging={judging}
+          />
         ))}
       </div>
     </li>

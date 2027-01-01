@@ -1,7 +1,7 @@
 // Rules: picture-benchmark.md, "The page".
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   BenchPush,
@@ -13,7 +13,7 @@ import { pairOf, standingOf } from '../../../../../shared/pictureBenchmark/stand
 import { allowModalDialogs } from '../../../../../test/modalDialogs'
 import { nextZoom, spotUnder, WHOLE } from './CasePicture'
 import { Pictures } from './Pictures'
-import type { PicturesPlace, PutToWork } from './picturesApi'
+import type { PicturesPlace, PutToWork, Say } from './picturesApi'
 
 const file = (letter: string) => `${letter.repeat(64)}.webp`
 const files = { original: file('a'), raw: file('b'), composite: file('c'), matched: file('d') }
@@ -25,18 +25,19 @@ const shownAt = (
   {
     push = harbourPictures(files),
     chosen = 'gannet',
-    say = {},
+    each = {},
   }: {
     readonly push?: BenchPush
     readonly chosen?: string | null
-    readonly say?: Partial<ShownResult>
+    /** Said of every result. */
+    readonly each?: Partial<ShownResult>
   } = {},
 ): Comparison => {
   const cases = push.cases.filter((one) => one.mode === mode)
   const results = push.results.map((one) => ({
     ...one,
     owner: { verdict: null, note: null },
-    ...say,
+    ...each,
   }))
   const models = push.models.map((model) => ({
     ...model,
@@ -78,6 +79,7 @@ const Page = ({
   putToWork = async () => ({ ok: true, value: undefined }),
   onGiven = async () => undefined,
   onPlace = () => undefined,
+  say = async () => ({ ok: true, value: undefined }),
   change = (shown) => shown,
   ...told
 }: {
@@ -85,12 +87,16 @@ const Page = ({
   putToWork?: PutToWork
   onGiven?: () => Promise<void>
   onPlace?: (place: PicturesPlace) => void
+  say?: Say
   change?: (shown: Comparison) => Comparison
 } & NonNullable<Parameters<typeof shownAt>[1]>) => {
   const [place, setPlace] = useState(start)
+  /** What the studio answers once it is read again. */
+  const [kept, setKept] = useState<Partial<ShownResult>>({})
+  const last = useRef<Partial<ShownResult>>({})
   return (
     <Pictures
-      shown={change(shownAt(place, told))}
+      shown={change(shownAt(place, { ...told, each: { ...told.each, ...kept } }))}
       place={place}
       onMove={async (next) => {
         onPlace(next)
@@ -98,6 +104,13 @@ const Page = ({
       }}
       linkTo={({ caseId }) => `https://studio.test/benchmarks?case=${caseId}`}
       work={{ putToWork, onGiven }}
+      judging={{
+        say: (result, owner) => {
+          last.current = { owner }
+          return say(result, owner)
+        },
+        onSaid: async () => setKept(last.current),
+      }}
     />
   )
 }
@@ -365,23 +378,24 @@ describe('a case', () => {
     expect(sources('The quay at low tide')[1]).toBe(`${files.composite}?try=1`)
   })
 
-  it('says whose word counts, and what the agent said against the owner', () => {
+  it('says what the agent thought, and the word of the owner only in what he pressed', () => {
     render(
       <Page
-        say={{
+        each={{
           owner: { verdict: 'pass', note: 'fine by me' },
           agent: { verdict: 'fail', reason: 'A smear' },
         }}
       />,
     )
 
-    expect(quay().getAllByText('You: good')).toHaveLength(2)
+    expect(quay().getAllByText('The agent: not good')).toHaveLength(2)
+    expect(quay().getAllByText('A smear')).toHaveLength(2)
+    expect(quay().getAllByRole('button', { name: 'Good', pressed: true })).toHaveLength(2)
     expect(quay().getAllByText('fine by me')).toHaveLength(2)
-    expect(quay().getAllByText(/^The agent: not good\. A smear$/)).toHaveLength(2)
   })
 
   it('goes by the checks where nobody looked', () => {
-    render(<Page say={{ agent: null }} />)
+    render(<Page each={{ agent: null }} />)
 
     expect(quay().getAllByText('The checks: not good')).toHaveLength(2)
   })
@@ -405,6 +419,63 @@ describe('a case', () => {
       'https://prompts.test/harbour',
     )
     expect(quay().queryByRole('button', { name: 'Boxes' })).toBeNull()
+  })
+})
+
+describe('the owner’s word', () => {
+  const petrel = () =>
+    within(quay().getByRole('group', { name: 'Your word on Petrel on The quay at low tide' }))
+  const run = { caseId: 'v1-r01', modelId: 'petrel', runAt: '2026-12-01T10:00:00.000Z' }
+
+  it('is one press, counts at once, and is taken back by another', async () => {
+    const say = vi.fn<Say>(async () => ({ ok: true, value: undefined }))
+    render(<Page say={say} />)
+
+    await userEvent.click(petrel().getByRole('button', { name: 'Good' }))
+    expect(say).toHaveBeenLastCalledWith(expect.objectContaining(run), {
+      verdict: 'pass',
+      note: null,
+    })
+    await userEvent.click(petrel().getByRole('button', { name: 'Good', pressed: true }))
+    expect(say).toHaveBeenLastCalledWith(expect.objectContaining(run), {
+      verdict: null,
+      note: null,
+    })
+    expect(petrel().queryByRole('button', { pressed: true })).toBeNull()
+  })
+
+  it('takes a note, which can be changed and taken away', async () => {
+    const say = vi.fn<Say>(async () => ({ ok: true, value: undefined }))
+    render(<Page say={say} />)
+
+    await userEvent.click(petrel().getByRole('button', { name: 'Add a note' }))
+    await userEvent.type(petrel().getByRole('textbox'), '  a smear {Enter}')
+    expect(say).toHaveBeenLastCalledWith(expect.anything(), { verdict: null, note: 'a smear' })
+
+    await userEvent.click(petrel().getByRole('button', { name: 'Change the note' }))
+    await userEvent.clear(petrel().getByRole('textbox'))
+    await userEvent.click(petrel().getByRole('button', { name: 'Keep' }))
+    expect(say).toHaveBeenLastCalledWith(expect.anything(), { verdict: null, note: null })
+  })
+
+  it('says why it was not kept, goes back to what was, and keeps what was typed', async () => {
+    render(
+      <Page
+        say={async () => ({
+          ok: false,
+          status: 409,
+          error: { error: 'It ran again meanwhile', code: 'conflict' },
+        })}
+      />,
+    )
+
+    await userEvent.click(petrel().getByRole('button', { name: 'Not good' }))
+    expect(quay().getByRole('alert').textContent).toBe('Not kept: It ran again meanwhile')
+    expect(petrel().queryByRole('button', { pressed: true })).toBeNull()
+
+    await userEvent.click(petrel().getByRole('button', { name: 'Add a note' }))
+    await userEvent.type(petrel().getByRole('textbox'), 'a smear{Enter}')
+    expect(petrel().getByRole<HTMLInputElement>('textbox').value).toBe('a smear')
   })
 })
 

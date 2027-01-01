@@ -8,6 +8,7 @@ import {
   type BenchPush,
   type Comparison,
   comparison,
+  type OwnerSays,
   type ShownResult,
 } from '../../../../shared/pictureBenchmark/pictureBenchmark'
 import { pairOf, standingOf } from '../../../../shared/pictureBenchmark/standing'
@@ -166,6 +167,22 @@ const bring = async (
   ])
 }
 
+/** Keeps the owner's word on one run; false when there is no such run, or not any more. */
+const say = async (
+  database: Database,
+  { caseId, modelId }: Pick<ShownResult, 'caseId' | 'modelId'>,
+  { runAt, verdict, note }: OwnerSays,
+): Promise<boolean> => {
+  const { meta } = await database
+    .prepare(
+      `UPDATE pictureBenchResult SET ownerVerdict = ?4, ownerNote = ?5
+       WHERE caseId = ?1 AND modelId = ?2 AND runAt = ?3`,
+    )
+    .bind(caseId, modelId, runAt, verdict, note)
+    .run()
+  return meta.changes > 0
+}
+
 const pictures = filesByBytes(`${PICTURE_BENCHMARK_FOLDER}/`, 'image')
 
-export const PictureBenchmarkStore = { compare, known, bring, pictures } as const
+export const PictureBenchmarkStore = { compare, known, bring, say, pictures } as const

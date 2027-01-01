@@ -7,7 +7,7 @@ import { BENCH_ID_PATTERN, BENCH_MODES } from '../../../../shared/types/bench'
 import { Benchmarks, type BenchmarksPlace } from './Benchmarks'
 import { chooseJudge, loadBenchmark, readCases } from './benchmarksApi'
 import { Pictures } from './pictures/Pictures'
-import { loadComparison, type PicturesPlace, putToWork } from './pictures/picturesApi'
+import { loadComparison, type PicturesPlace, putToWork, say } from './pictures/picturesApi'
 import './benchmarks.css'
 
 /**
@@ -74,7 +74,8 @@ const PicturesPage = ({ shown }: { shown: Awaited<ReturnType<typeof loadComparis
           location.origin,
         ).href
       }
-      work={{ putToWork, onGiven: () => router.invalidate() }}
+      work={{ putToWork, onGiven: () => router.invalidate({ sync: true }) }}
+      judging={{ say, onSaid: () => router.invalidate({ sync: true }) }}
     />
   )
 }

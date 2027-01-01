@@ -11,6 +11,7 @@ import { BENCH_MODES } from '../../../../../shared/types/bench'
 import { CaseRow } from './CaseRow'
 import type { PicturesPlace } from './picturesApi'
 import { MODE_WORDS, optionWords } from './pictureWords'
+import type { Judging } from './ResultCell'
 import { RichText } from './richText'
 import { AllNumbers, StandingOf, type Work } from './Standings'
 import './pictures.css'
@@ -80,6 +81,7 @@ type PicturesProps = {
   /** The address of a place, for a link. */
   readonly linkTo: (place: PicturesPlace) => string
   readonly work: Work
+  readonly judging: Judging
 }
 
 /** The models that do the work or should, where neither side shows them: a press compares them. */
@@ -122,7 +124,7 @@ const Elsewhere = ({
   )
 }
 
-export const Pictures = ({ shown, place, onMove, linkTo, work }: PicturesProps) => {
+export const Pictures = ({ shown, place, onMove, linkTo, work, judging }: PicturesProps) => {
   const { mode, models, pair, cases, caseCount, recommended } = shown
   /** What was pressed, on the controls at once; the cases follow when they are read. */
   const [asked, setAsked] = useOptimistic({ mode, ...pair })
@@ -229,6 +231,7 @@ export const Pictures = ({ shown, place, onMove, linkTo, work }: PicturesProps) 
                 models={compared}
                 link={linkTo({ ...place, mode, ...pair, caseId: one.id })}
                 isLinked={one.id === place.caseId}
+                judging={judging}
               />
             ))}
           </ul>

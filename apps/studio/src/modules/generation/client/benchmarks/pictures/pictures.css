@@ -318,6 +318,34 @@
   gap: var(--space-xs) var(--space-sm);
 }
 
+.pb-say {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-xs);
+}
+
+.pb-say > p {
+  flex-basis: 100%;
+}
+
+.pb-note {
+  display: flex;
+  flex: 1 1 200px;
+  min-width: 0;
+  gap: var(--space-xs);
+}
+
+.pb-note > .field {
+  flex: 1;
+  min-width: 0;
+}
+
 .pb-prompt > summary {
   display: flex;
   flex-direction: column;
