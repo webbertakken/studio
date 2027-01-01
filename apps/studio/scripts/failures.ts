@@ -1,7 +1,13 @@
 /**
  * Prints production's open failures by cause: `yarn workspace @studio/app failures`.
  */
-import { type FailedJob, groupFailures, reportLines } from './failureReport.ts'
+import {
+  type DoneSince,
+  type FailedJob,
+  type FailureGroup,
+  groupFailures,
+  reportLines,
+} from './failureReport.ts'
 import { openProduction } from './productionDatabase.ts'
 
 const LOG_LINES = 12
@@ -26,8 +32,15 @@ const failures = await read<FailedJob>(
 )
 const groups = groupFailures(failures)
 const logs = new Map<string, string[]>()
-for (const { jobs } of groups) {
-  const [newest] = jobs
+const done = new Map<FailureGroup, DoneSince>()
+for (const group of groups) {
+  const [since] = await read<DoneSince>(
+    `SELECT count(*) count, max(completedAt) latest FROM graphicsJobs
+     WHERE model = ? AND status = 'done' AND completedAt > ?`,
+    [group.model, group.latest],
+  )
+  if (since) done.set(group, since)
+  const [newest] = group.jobs
   if (!newest) continue
   const lines = await read<{ ts: string; level: string; message: string }>(
     'SELECT ts, level, substr(message, 1, 600) message FROM workerLogs WHERE jobId = ? ORDER BY id DESC LIMIT ?',
@@ -38,4 +51,8 @@ for (const { jobs } of groups) {
     lines.toReversed().map(({ ts, level, message }) => `${ts} ${level} ${message}`),
   )
 }
-process.stdout.write(`${reportLines(groups, (id) => logs.get(id) ?? []).join('\n')}\n`)
+const report = reportLines(groups, {
+  logOf: (id) => logs.get(id) ?? [],
+  doneSince: (group) => done.get(group) ?? { count: 0, latest: null },
+})
+process.stdout.write(`${report.join('\n')}\n`)

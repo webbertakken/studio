@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { causeOf, type FailedJob, groupFailures, machineOf, reportLines } from './failureReport'
+import {
+  type Beside,
+  causeOf,
+  type FailedJob,
+  type FailureGroup,
+  groupFailures,
+  machineOf,
+  reportLines,
+} from './failureReport'
 
 const job = (overrides: Partial<FailedJob> = {}): FailedJob => ({
   id: 'song-1',
@@ -78,15 +86,33 @@ describe('groupFailures', () => {
 })
 
 describe('reportLines', () => {
+  const beside: Beside = {
+    logOf: (id) => [`log of ${id}`],
+    doneSince: () => ({ count: 0, latest: null }),
+  }
+
   it('says there is nothing to mend', () => {
-    expect(reportLines([], () => [])).toEqual(['No open failures.'])
+    expect(reportLines([], beside)).toEqual(['No open failures.'])
   })
 
   it('names the cause, the machines, a job and what its machine logged', () => {
-    const report = reportLines(groupFailures([job()]), (id) => [`log of ${id}`]).join('\n')
+    const report = reportLines(groupFailures([job()]), beside).join('\n')
     expect(report).toContain('1. ace-music-v1-flash (music): 1 job, 1 tried again by the studio')
     expect(report).toContain('desk (0.4.59)')
     expect(report).toContain('acemusic exited exit 1')
     expect(report).toContain('log of song-1')
+  })
+
+  it('tells whether the model did a job since it last failed', () => {
+    const groups = groupFailures([job()])
+    const doneSince = ({ model, latest }: FailureGroup) =>
+      model === 'ace-music-v1-flash' && latest === '2026-12-25T01:42:00.000Z'
+        ? { count: 155, latest: '2026-12-28T21:49:36.023Z' }
+        : { count: 0, latest: null }
+
+    expect(reportLines(groups, { ...beside, doneSince })).toContain(
+      '   since     155 jobs of this model done, the latest 2026-12-28T21:49:36.023Z',
+    )
+    expect(reportLines(groups, beside)).toContain('   since     no job of this model done')
   })
 })

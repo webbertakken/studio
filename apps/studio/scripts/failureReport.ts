@@ -30,6 +30,15 @@ export type FailureGroup = {
   readonly latest: string
 }
 
+/** The jobs of a model that were done after it last failed: with many of them, its cause is most likely mended. */
+export type DoneSince = { readonly count: number; readonly latest: string | null }
+
+/** What the database tells beside the failures themselves. */
+export type Beside = {
+  readonly logOf: (jobId: string) => readonly string[]
+  readonly doneSince: (group: FailureGroup) => DoneSince
+}
+
 /** A cause without what differs from one run to the next, so the same fault reads the same. */
 export const causeOf = (error: string | null): string =>
   (error ?? 'no reason given')
@@ -75,9 +84,14 @@ export const groupFailures = (jobs: readonly FailedJob[]): FailureGroup[] =>
 
 const jobs = (count: number): string => `${count} job${count === 1 ? '' : 's'}`
 
+const sinceLine = ({ count, latest }: DoneSince): string =>
+  latest === null
+    ? 'no job of this model done'
+    : `${jobs(count)} of this model done, the latest ${latest}`
+
 export const reportLines = (
   groups: readonly FailureGroup[],
-  logOf: (jobId: string) => readonly string[],
+  { logOf, doneSince }: Beside,
 ): string[] =>
   groups.length === 0
     ? ['No open failures.']
@@ -87,6 +101,7 @@ export const reportLines = (
           `${index + 1}. ${group.model} (${group.kind}): ${jobs(group.jobs.length)}, ${group.waiting} tried again by the studio, latest ${group.latest}`,
           `   machines  ${group.machines.join(', ')}`,
           `   job       ${newest?.id ?? '-'} of ${newest?.gameId ?? '-'}, ${newest?.attempts ?? 0} attempts`,
+          `   since     ${sinceLine(doneSince(group))}`,
           `   cause     ${group.cause.replaceAll('\n', '\n             ')}`,
           ...(newest ? logOf(newest.id).map((line) => `   log       ${line}`) : []),
         ]
