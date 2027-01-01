@@ -167,8 +167,8 @@ export const MakeScreen = ({
   const fromPicture = { chosenId, runId, images: data.images, faces: data.faces, onPick, onRun }
   const open = isOpen(data, chosenId, runId)
   return (
-    <div className="maker" data-open={open || undefined}>
-      {open ? null : <h2 className="maker-question">What shall we make?</h2>}
+    <div className="make-page" data-open={open || undefined}>
+      {open ? null : <h2 className="make-question">What shall we make?</h2>}
       <ModeBar modes={data.modes} shown={data.mode} onPick={onMode} />
       {data.mode === 'edit' ? (
         <EditMode

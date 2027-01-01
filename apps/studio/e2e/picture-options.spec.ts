@@ -37,11 +37,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test("a picture is asked with the model's options typed", async ({ page }, testInfo) => {
-  await page.goto('/make')
-  // The dev thread keeps earlier pictures: a new one starts from words, whatever the thread holds.
+  await page.goto('/')
   await expect(page.getByLabel('Prompt')).toBeVisible()
-  const fresh = page.getByRole('button', { name: 'New picture' })
-  if ((await fresh.count()) > 0) await fresh.click()
   const options = page.getByRole('button', { name: 'Options' })
   await expect(options).toHaveAttribute('aria-expanded', 'false')
   await check(page, 'picture-composer', testInfo)
@@ -68,7 +65,7 @@ test("a picture is asked with the model's options typed", async ({ page }, testI
 })
 
 test('Edit offers the options of the model its words run', async ({ page }, testInfo) => {
-  await page.goto('/make')
+  await page.goto('/')
   const bytes = await picturePng(page)
   await page.getByLabel('Start from a picture').setInputFiles({
     name: 'grey.png',
@@ -89,10 +86,8 @@ test('Edit offers the options of the model its words run', async ({ page }, test
 test("a typed value becomes your default over the team's, and each resets", async ({
   page,
 }, testInfo) => {
-  await page.goto('/make')
+  await page.goto('/')
   await expect(page.getByLabel('Prompt')).toBeVisible()
-  const fresh = page.getByRole('button', { name: 'New picture' })
-  if ((await fresh.count()) > 0) await fresh.click()
   await page.getByRole('button', { name: 'Options' }).click()
   const steps = page.getByLabel('Steps', { exact: true })
   const field = page.locator('.parameter-field').filter({ has: steps })

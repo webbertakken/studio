@@ -31,7 +31,7 @@ const PICK_UPS_MAX = 4
 export type MakeStartData = {
   /** The maker's own newest work, a run of the same thing once. */
   readonly own: ReadonlyArray<LibraryBurst>
-  /** The newest work of everyone on the team, a run of the same thing once. */
+  /** The newest work of the others on the team, a run of the same thing once. */
   readonly team: ReadonlyArray<LibraryItem>
   readonly jobs: ReadonlyArray<GlobalJobView>
   readonly machines: ReadonlyArray<WorkerView>
@@ -178,7 +178,7 @@ const NewFromTeam = ({ team, me }: { team: ReadonlyArray<LibraryItem>; me: Me })
     >
       New from the team
     </SectionHeading>
-    <ul className="tiles start-tiles">
+    <ul className="tiles">
       {team.map((made) => (
         <li key={made.id}>
           <Link className="tile" to="/explore" search={{ item: made.id }} preload={false}>

@@ -2,7 +2,7 @@
    the maker's works as cards; an open work on a radial-lit stage, its versions as 56 px thumbnails; tiles show only the
    picture, their words on hover, focus or touch. */
 
-.maker-question {
+.make-question {
   margin-bottom: var(--space-md);
   font-size: 3rem;
   font-stretch: 116%;
@@ -13,12 +13,12 @@
 }
 
 /* With nothing open the page reads from the left: the question, the modes, the composer, then what was made. */
-.maker:not([data-open]) .make,
+.make-page:not([data-open]) .make,
 .start {
   gap: var(--space-section);
 }
 
-.maker:not([data-open]) .make-composer {
+.make-page:not([data-open]) .make-composer {
   margin-inline: 0;
 }
 
@@ -36,8 +36,8 @@
   align-items: start;
 }
 
-.start-tiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.start-pair .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
 }
 
 .start-now {
@@ -204,6 +204,12 @@
   background: radial-gradient(80% 90% at 50% 45%, var(--room-surface-raised), var(--room-ground));
 }
 
+/* A picture stands as tall as it is; its size is known before it loads, so nothing moves. */
+img.stage-art {
+  height: auto;
+  aspect-ratio: auto;
+}
+
 .stage-empty {
   display: flex;
   flex-direction: column;
@@ -314,10 +320,10 @@
 }
 
 @media (max-width: 760px) {
-  .maker-question {
+  .make-question {
     font-size: 2.125rem;
   }
-  .maker:not([data-open]) .make,
+  .make-page:not([data-open]) .make,
   .start {
     gap: 40px;
   }

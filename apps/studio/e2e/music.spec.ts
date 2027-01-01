@@ -27,7 +27,7 @@ test('a song is composed with lyrics and options and queued for a machine', asyn
     models: unknown[]
   }
   test.skip(models.models.length === 0, 'no music model is enabled')
-  await page.goto('/make?mode=music')
+  await page.goto('/?mode=music')
   await expect(page.getByRole('link', { name: 'ACE Music' })).toHaveAttribute(
     'href',
     'https://acemusic.ai',
@@ -60,7 +60,7 @@ test('a loop is asked with a length it can loop', async ({ page }, testInfo) => 
     models: unknown[]
   }
   test.skip(models.models.length === 0, 'no music model is enabled')
-  await page.goto('/make?mode=music')
+  await page.goto('/?mode=music')
   await page.getByRole('button', { name: 'Lo-fi study beat' }).click()
   const loopable = page.getByRole('button', { name: 'Loopable' })
   await loopable.click()
@@ -107,7 +107,7 @@ test("a model's parameters show their defaults, and the team's override beside t
   const url = `/api/v1/generation/models/${model}/parameters/${chosen.key}`
   await page.request.put(url, { data: { value: null, for: 'team' } })
 
-  await page.goto('/make?mode=music')
+  await page.goto('/?mode=music')
   await page.getByRole('button', { name: 'Options' }).click()
   await page.getByText('Model settings', { exact: true }).click()
   const group = page.getByRole('group', { name: chosen.group })

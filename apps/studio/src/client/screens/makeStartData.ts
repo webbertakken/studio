@@ -9,8 +9,8 @@ import type { Me } from '../../shared/team'
 import { telemetry } from '../../shared/telemetry'
 import { type MakeStartData, NEW_FROM_TEAM_MAX } from './MakeStart'
 
-/** Enough runs of the maker's to hold the newest songs and models among many pictures. */
-const OWN_BURSTS_READ = 24
+/** Enough runs to hold the maker's songs and models among many pictures, and the others' work among the maker's. */
+const BURSTS_READ = 12
 
 const orEmpty = async <Value>(part: string, load: () => Promise<Value>, empty: Value) => {
   try {
@@ -28,8 +28,8 @@ const NO_BURSTS = { bursts: [], next: null }
 
 export const loadMakeStart = async (me: Me): Promise<MakeStartData> => {
   const [own, team, jobs, machines, agents, hosted, queues] = await Promise.all([
-    orEmpty('own works', () => loadWall({ maker: me.id }, OWN_BURSTS_READ), NO_BURSTS),
-    orEmpty('team', () => loadWall({}, NEW_FROM_TEAM_MAX), NO_BURSTS),
+    orEmpty('own works', () => loadWall({ maker: me.id }, BURSTS_READ), NO_BURSTS),
+    orEmpty('team', () => loadWall({}, BURSTS_READ), NO_BURSTS),
     orEmpty('jobs', loadJobsNow, []),
     orEmpty('machines', () => loadMachines(me.role === 'owner'), { workers: [], joins: [] }),
     orEmpty('agents', () => loadAgents(), { logins: [], tokens: [], linked: undefined }),
@@ -38,7 +38,10 @@ export const loadMakeStart = async (me: Me): Promise<MakeStartData> => {
   ])
   return {
     own: own.bursts,
-    team: team.bursts.map((burst) => burst.lead),
+    team: team.bursts
+      .map((burst) => burst.lead)
+      .filter((made) => made.maker?.id !== me.id)
+      .slice(0, NEW_FROM_TEAM_MAX),
     jobs,
     machines: machines.workers,
     joins: machines.joins,

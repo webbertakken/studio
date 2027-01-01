@@ -114,6 +114,15 @@ describe('Library', () => {
     )
   })
 
+  it.each([
+    [harbour, '/?v=a'],
+    [model, '/?mode=3d&run=m'],
+    [song, undefined],
+  ])('goes on in Make with $title', async (made, address) => {
+    await show({ items: [made], next: null }, { selected: made.id })
+    expect(screen.queryByRole('link', { name: 'Open in Make' })?.getAttribute('href')).toBe(address)
+  })
+
   it('gives the focus back to the tile of the asset it closes', async () => {
     await show({ items: [harbour, model], next: null }, { selected: 'model.m' })
 

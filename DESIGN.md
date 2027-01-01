@@ -167,7 +167,7 @@ The tokens above are the neutral room (hue 250, chroma 0.03); in the build each 
 into the work.
 
 ### Hierarchy
-- **Display** (650, 3rem, 1, width 116 %): the title of the work in focus on Home; 2.125rem on phones.
+- **Display** (650, 3rem, 1, width 116 %): Make's question while nothing is open; 2.125rem on phones.
 - **Headline** (640, 1.875rem, 1.2, width 112 %): page titles where the page has no work as its title.
 - **Title** (620, 1rem, width 112 %): section headings such as Needs you, and work titles on stages.
 - **Body** (400, 0.875rem, 1.45): rows, panels and descriptions.
@@ -180,11 +180,11 @@ into the work.
 ## Layout
 
 Pages sit 48 px from the rail and keep 56 to 64 px between major blocks.
-Home is a two-column composition: the work in focus at about 60 % with its title, versions and composer beneath, and
-Needs you beside it as hairline rows; team and machines follow below a hairline, then new work from the team.
-Make is a lit stage with a vertical version strip and a floating composer centred under it (at most 820 px).
+Make opens as one column from the left: the question, the modes, the composer (at most 820 px), four works as cards, then
+Needs you beside the team's newest work.
+With a work open, it is a lit stage with a vertical version strip and a floating composer centred under it (at most 820 px).
 Review is one item, centred, at most 1040 px wide, with three verdict pills.
-Below 1180 px the columns stack; below 760 px the rail becomes a top bar and a five-item bottom bar, and pages keep
+Below 1180 px the columns stack; below 760 px the rail becomes a top bar and a four-item bottom bar, and pages keep
 16 px gutters with 104 px clearance above the bottom bar.
 
 ## Elevation & Depth
@@ -199,7 +199,7 @@ The only coloured light is the blurred wash of the work itself at the top of the
 
 ## Shapes
 
-Gently rounded throughout: pills for every control, 18 px for surfaces, 22 px for the stage and the work on Home,
+Gently rounded throughout: pills for every control, 18 px for surfaces, 22 px for the stage,
 14 px for picture tiles, 12 px for thumbnails and navigation items.
 Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 
@@ -236,10 +236,10 @@ Edges are 1 px hairlines in white at 6 to 14 % over the tinted ground.
 - **Style:** a 220 px rail in room chrome; 18 px line icons at 1.75 stroke, labels always visible.
 - **States:** current is raised surface and 620 weight; counts are work-light pills.
 - **Brand:** the wordmark set wide, its mark a 16 px circle of the work in focus.
-- **Mobile:** top bar with the page title and queue pill, bottom bar of Home, Games, Make, Library, More.
+- **Mobile:** top bar with the page title and queue pill, bottom bar of Make, Games, Library, More.
 
 ### The work in focus (signature)
-The picture leads at 3:2 on Home and on a radial-lit stage elsewhere; its versions sit as 56 px thumbnails (the
+The picture leads on a radial-lit stage; as a card it stands at 3:2 above its title; its versions sit as 56 px thumbnails (the
 current one outlined in work light, the rest at 72 % opacity); changing the work re-lights the room over 600 ms.
 
 ## Do's and Don'ts

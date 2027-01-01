@@ -59,7 +59,7 @@ test.describe('signed in', () => {
   })
 
   for (const [path, name] of [
-    ['/', 'home'],
+    ['/', 'make'],
     ['/settings', 'settings'],
     ['/more', 'more'],
   ] as const) {

@@ -268,6 +268,43 @@ describe('Make, the first page', () => {
     expect(await screen.findByRole('heading', { name: 'A fox' })).toBeDefined()
   })
 
+  it('shows what the others on the team made, each in its place on the wall, and not the reader’s own', async () => {
+    const there = makeStudio()
+    const me = newOwner()
+    there.answer('/me', json(me))
+    const made = (id: string, maker: string) => {
+      const lead = {
+        id: `picture.${id}`,
+        kind: 'picture',
+        title: `A ${id}`,
+        prompt: `A ${id}`,
+        maker: { id: maker, name: maker },
+        project: '__prototype__',
+        model: null,
+        machine: null,
+        madeAt: '2026-12-12T09:00:00Z',
+        asset: id,
+        file: `/${id}.png`,
+        face: `/${id}.png`,
+        width: 100,
+        height: 80,
+        wantsPoster: false,
+      }
+      return { lead, members: [lead], until: lead.madeAt }
+    }
+    there.answer(
+      '/library/bursts',
+      json({ bursts: [made('lion', 'ada'), made('fox', me.id)], next: null }),
+    )
+    await openAt('/')
+
+    const team = await screen.findByRole('region', { name: 'New from the team' })
+    const links = within(team)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'))
+    expect(links).toEqual(['/explore', '/explore?item=picture.lion'])
+  })
+
   it('reads what the start page shows only while nothing is open', async () => {
     const there = makeStudio()
     await openAt('/?v=fox')

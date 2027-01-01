@@ -61,7 +61,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('the stages and their settings', async ({ page }, testInfo) => {
-  await page.goto('/make?mode=3d')
+  await page.goto('/?mode=3d')
   await pickOwnPicture(page)
   await check(page, 'create-composer', testInfo)
 
@@ -88,7 +88,7 @@ test('a picture becomes a 3D model, stage by stage', async ({ page }, testInfo) 
   }
   try {
     expect(socket.accepts, 'the studio takes progress frames').toContain('progress')
-    await page.goto('/make?mode=3d')
+    await page.goto('/?mode=3d')
     await pickOwnPicture(page)
     await page.getByRole('switch', { name: 'Refine stage' }).uncheck()
     await stageChip(page, /Texture/u).click()

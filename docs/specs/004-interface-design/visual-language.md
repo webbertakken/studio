@@ -7,7 +7,7 @@ that decide behaviour.
 ## The room
 
 - The work in focus decides the room's hue and chroma; lightness is fixed per token, so contrast never moves.
-- The work in focus is: Home's current thread, Make's current version, Library's selected item, Review's current item.
+- The work in focus is: Make's open version, else its maker's newest picture, Library's selected item, Review's current item.
 - Screens with no work in focus (Jobs, Machines, Models, Settings) stand in the neutral room (hue 250, chroma 0.03).
 - The hue comes from the picture's most chromatic hue band; very dark, very light and grey pixels do not vote.
 - Chroma is clamped (0.035 to 0.12), so a grey picture gives a quiet room and a vivid one never floods it.
@@ -18,7 +18,7 @@ that decide behaviour.
 ## Type, shape, depth
 
 - One family, Mona Sans: titles wide (112 to 116 %) and tight, everything else at normal width.
-- Controls are pills; surfaces are 18 px; the work is 22 px on Home and on stages.
+- Controls are pills; surfaces are 18 px; the work is 22 px on stages.
 - Depth is tonal (ground, surface, raised) with neutral offset shadows; nothing glows.
 - Rows are separated by hairlines, not boxes.
 

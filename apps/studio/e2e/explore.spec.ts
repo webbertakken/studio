@@ -80,14 +80,15 @@ test('a run of alike pictures is one stack, opened without moving the wall', asy
   await expect(page.getByLabel('Prompt', { exact: true })).toHaveValue(prompt)
   await expect(page.getByRole('button', { name: /^Make a picture/u })).toBeEnabled()
 
-  // Home shows the newest works of the team, each leading to its place on the wall.
+  // The first page leads back to the maker's own newest works, each opening in Make.
   await page.goto('/')
   await page
-    .getByRole('region', { name: 'New from the team' })
+    .getByRole('region', { name: 'Pick up again' })
     .getByRole('link', { name: new RegExp(subject, 'u') })
+    .first()
     .click()
-  await expect(page).toHaveURL(/\/explore\?item=/u)
-  await expect(panel).toBeVisible()
+  await expect(page).toHaveURL(/\/\?v=/u)
+  await expect(page.getByRole('heading', { name: new RegExp(subject, 'u') })).toBeVisible()
 })
 
 test('explore passes the probes', async ({ page }, testInfo) => {

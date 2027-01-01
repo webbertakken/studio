@@ -63,7 +63,7 @@ it is free. A refused call (no key, cap reached, an impossible request) says why
   part a page shows: the `n` newest pictures, every picture that is not done and the one `with` names, each with its
   whole work (the picture it began with and every change made of it).
   `GET /playground/api/images/:id` answers one picture; whoever waits for a picture reads that one.
-  Home and Make read the newest 60, so a refresh costs what they show, however long the thread is.
+  Make reads the newest 60, so a refresh costs what they show, however long the thread is.
 
 ## Edit image
 
