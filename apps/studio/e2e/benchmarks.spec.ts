@@ -56,6 +56,15 @@ test('six judges stand side by side, and a case behind a number is heard', async
 
   await page.goto('/models')
   await page.getByRole('link', { name: 'How well the judges hear' }).click()
+  await expect(page).toHaveURL(/\/benchmarks$/u)
+  await page.goto('/models/benchmarks')
+  await expect(page).toHaveURL(/\/benchmarks$/u)
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  if ((page.viewportSize()?.width ?? 0) > 760)
+    await expect(menu.getByRole('link', { name: 'Benchmarks' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   await expect(page.getByText('6 to 8 right of 10.')).toBeVisible()
   await expect(page.getByText('Keeper').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^Let .+ listen to sounds$/ })).toBeVisible()

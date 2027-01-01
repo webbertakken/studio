@@ -62,7 +62,7 @@ describe('yarn studio benchmark push', () => {
     expect(sent.slice(3)).toEqual(['PUT '])
     expect(lines).toEqual([
       '+ 5 judges on 278 cases; 2 of 3 takes were new',
-      '  https://studio.test/models/benchmarks',
+      '  https://studio.test/benchmarks',
     ])
   })
 

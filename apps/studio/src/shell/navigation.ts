@@ -15,6 +15,7 @@ import {
   Settings,
   SlidersHorizontal,
   Sparkles,
+  Trophy,
 } from 'lucide-react'
 import type { AppView } from '../shared/apps'
 
@@ -93,6 +94,14 @@ export const navigation: ReadonlyArray<NavEntry> = [
     onPhoneBar: false,
   },
   { id: 'jobs', label: 'Jobs', to: '/jobs', icon: ListChecks, place: 'primary', onPhoneBar: false },
+  {
+    id: 'benchmarks',
+    label: 'Benchmarks',
+    to: '/benchmarks',
+    icon: Trophy,
+    place: 'primary',
+    onPhoneBar: false,
+  },
   {
     id: 'machines',
     label: 'Machines',
