@@ -13,6 +13,13 @@
 - Hosted providers (BFL, Replicate, apiframe, ElevenLabs) are called by the Worker through one gateway.
 - Connected apps are separate deployments; they embed in the shell and call the public API with a handed-off token.
 
+### What a browser keeps
+
+- A browser keeps every file of the app for a year and never asks for it again, as a file's name changes with its
+  content. It asks for the page itself on each visit.
+- The build names each file it made (`keptFilesPlugin.ts`), never `/assets/*`. Cloudflare answers a file that is not
+  there with the page, and a browser that kept the page under a script's name could not open the studio again.
+
 ## Modules
 
 | Module     | Owns                                                                 |
