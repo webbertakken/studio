@@ -57,6 +57,8 @@ Its runner stands outside this repository, as its cases are private matter; the 
 
 - A member reads how each model stands, and which is recommended.
 - The cases, their pictures and the reasoning of a recommendation, which names cases, are the owner's and their agents'.
+- A connected app that runs the studio's models reads their names, the work each takes and whether it may ship
+  (`GET /generation/picture-benchmark/models`, scope `jobs:read`), and nothing of how they stand.
 - `yarn studio benchmark standings --mode <removal|edit|generate>` tells an agent how the models stand.
 - The rows are in D1 (`pictureBench*`), the pictures under `_picture-benchmark/`, which no public route reads.
 

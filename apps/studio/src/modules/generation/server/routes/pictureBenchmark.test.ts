@@ -10,6 +10,7 @@ import {
   harbourPictures,
   harbourResult,
 } from '../../../../shared/pictureBenchmark/pictureBenchmark.fixture'
+import { connectedApp } from '../../../../test/worker/connectedApp'
 import { countedDatabase } from '../../../../test/worker/countedDatabase'
 import {
   OWNER_EMAIL,
@@ -202,6 +203,32 @@ describe('who reads it', () => {
     expect((await worker.request(`${API}/pictures/${files.raw}`)).status).toBe(401)
     const key = `_picture-benchmark/${files.raw}`
     expect((await worker.request(`/api/v1/generation/assets/${key}`)).status).toBe(404)
+  })
+
+  it('tells a connected app the models, and neither how they stand nor a case', async () => {
+    await bringAll()
+    const row = await worker.env.STUDIO_DB.prepare('SELECT id FROM user WHERE email = ?')
+      .bind(OWNER_EMAIL)
+      .first<{ id: string }>()
+    const app = await connectedApp(worker, {
+      id: 'workbench',
+      memberId: row?.id ?? '',
+      scopes: ['jobs:read'],
+    })
+
+    const answer = await (await worker.request(`${API}/models`, app)).text()
+
+    expect(JSON.parse(answer)).toMatchObject({
+      models: [
+        { id: 'cormorant-of-the-outer-skerries', usage: 'research-only' },
+        { id: 'gannet', label: 'Gannet', modes: ['removal', 'edit', 'generate'] },
+        { id: 'petrel' },
+        { id: 'puffin' },
+      ],
+    })
+    expect(answer).not.toContain('standing')
+    expect((await worker.request(`${API}?mode=removal`, app)).status).toBe(403)
+    expect((await worker.request(`${API}/pictures/${files.raw}`, app)).status).toBe(403)
   })
 
   it('takes nothing from a member', async () => {

@@ -55,6 +55,8 @@ Minis is the first: its FTD editor, Glimpse pictures, doodle drawings, logic puz
 - Only the tools of approved apps that the person installed show.
 - The menu marks Games while a game's tool is open, and Apps while another is.
 - An entry opens at `/apps/<appId>/<entryId>/<rest>` and renders the app in a full-height iframe.
+- A page that came to the studio under the same name (Benchmarks) opens there once its app no longer has the entry, with
+  the query it was asked for.
 - The iframe is sandboxed: `allow-scripts allow-same-origin allow-forms allow-downloads allow-popups`.
 - The app must answer with `Content-Security-Policy: frame-ancestors <studio origin>`.
 - The page bar names the entry; the frame fills the rest of the page edge to edge.

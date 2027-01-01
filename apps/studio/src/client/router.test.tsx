@@ -373,6 +373,35 @@ describe('a connected app', () => {
     return { router, frame, says }
   }
 
+  it('leads to the studio for a page that it no longer has and the studio does, as it was asked for', async () => {
+    const there = studio()
+    there.answer('/apps', json({ items: [WORKBENCH], nextCursor: null }))
+    there.answer('/generation/picture-benchmark', json({}, 503))
+
+    const router = await openAt(
+      '/apps/workbench/benchmarks?compare=1&bench=edit&ref=petrel&case=v1-e01',
+    )
+
+    expect(router.state.location.pathname).toBe('/benchmarks')
+    expect(router.state.location.search).toMatchObject({
+      bench: 'edit',
+      ref: 'petrel',
+      case: 'v1-e01',
+    })
+  })
+
+  it('keeps its own page of that name for as long as it has one, and has no page it never had', async () => {
+    const there = studio()
+    const entries = [{ id: 'benchmarks', label: 'Benchmarks', path: '/benchmarks' }]
+    there.answer('/apps', json({ items: [{ ...WORKBENCH, entries }], nextCursor: null }))
+
+    const router = await openAt('/apps/workbench/benchmarks')
+    expect(await screen.findByTitle('Workbench: Benchmarks')).toBeDefined()
+
+    await act(() => router.navigate({ href: '/apps/workbench/sails' }))
+    expect(router.state.location.pathname).toBe('/apps/workbench/sails')
+  })
+
   it('is told the page Back leads to, not the one it leaves', async () => {
     const { router, frame } = await openBench()
     await act(() => router.navigate({ href: '/apps/workbench/bench/pack-3' }))
