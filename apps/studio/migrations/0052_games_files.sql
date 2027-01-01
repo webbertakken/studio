@@ -4,7 +4,7 @@ CREATE TABLE gameFile (
   gameId TEXT NOT NULL REFERENCES houseGame(id),
   name TEXT NOT NULL,
   PRIMARY KEY (gameId, name)
-) WITHOUT ROWID;
+);
 --> statement-breakpoint
 -- An item is kept only once its files are there, so all that items name are. Any other file is asked for anew.
 INSERT INTO gameFile (gameId, name)
