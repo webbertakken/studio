@@ -17,7 +17,7 @@ import { modelConversionRoutes } from './routes/modelConversions'
 import { modelParameterRoutes } from './routes/modelParameters'
 import { modelRoleRoutes } from './routes/modelRoles'
 import { modelsRoutes } from './routes/models'
-import { pictureBenchmarkRoutes } from './routes/pictureBenchmark'
+import { benchInputRoutes, pictureBenchmarkRoutes } from './routes/pictureBenchmark'
 import { profilesRoutes } from './routes/profiles'
 import { queueRoutes } from './routes/queue'
 import { queueWorkerRoutes } from './routes/queueWorkerRoutes'
@@ -35,9 +35,13 @@ export default studioModule<GraphicsApp>({
   },
   // Asset downloads; the worker pipeline (bootstrap or worker token, no operator session); the
   // studio UI's realtime channel, which authenticates through the WS subprotocol because a browser
-  // cannot send a Bearer header on a WebSocket; a judge's takes, opened by the key in their address.
+  // cannot send a Bearer header on a WebSocket; a judge's takes and a benchmark's originals, opened by the key in their address.
   publicRoutes: (api) =>
-    api.route('/', assetDownloadRoutes).route('/', realtimeRoutes).route('/', hearingInputRoutes),
+    api
+      .route('/', assetDownloadRoutes)
+      .route('/', realtimeRoutes)
+      .route('/', hearingInputRoutes)
+      .route('/', benchInputRoutes),
   wireRoutes: (wire) =>
     wire.route('/', workerAgentRoutes).route('/', queueWorkerRoutes).route('/', lendingRoadRoutes),
   appRoutes: {

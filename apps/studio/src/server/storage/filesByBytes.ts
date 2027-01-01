@@ -47,6 +47,13 @@ export const filesByBytes = (folder: string, type: 'sound' | 'image') => ({
     return Result.ok(null)
   },
 
-  serve: (bucket: R2Bucket, file: string, range: string | null = null) =>
-    serveObject(bucket, folder + file, { range, cacheHeaders: () => ({ 'Cache-Control': KEPT }) }),
+  serve: (
+    bucket: R2Bucket,
+    file: string,
+    {
+      range = null,
+      cache = KEPT,
+    }: { readonly range?: string | null; readonly cache?: string } = {},
+  ) =>
+    serveObject(bucket, folder + file, { range, cacheHeaders: () => ({ 'Cache-Control': cache }) }),
 })

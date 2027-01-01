@@ -47,7 +47,7 @@ export const judgeBenchmarkRoutes = new Hono<GraphicsApp>()
     const take = await BenchmarkStore.takes.serve(
       c.env.STUDIO_ASSETS,
       fileOf(c.req.param('file')),
-      c.req.header('range') ?? null,
+      { range: c.req.header('range') ?? null },
     )
     return take ?? refuse(404, 'not_found', 'No such take')
   })

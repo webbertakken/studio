@@ -12,6 +12,7 @@ import { Codec } from '../../src/shared/kernel'
 import { StudioError } from '../client/index'
 import { type Command, type CommandContext, usage } from '../registry'
 import { counted, type Held, type Matter, MATTERS } from './benchmarkMatter'
+import { standingsCommand } from './benchmarkStandings'
 
 const FIX =
   'yarn studio benchmark push <folder with results.json and audio/, or pictures.json and pictures/>'
@@ -173,4 +174,4 @@ const push: Command = {
   },
 }
 
-export const benchmarkCommands: ReadonlyArray<Command> = [push]
+export const benchmarkCommands: ReadonlyArray<Command> = [push, standingsCommand]
