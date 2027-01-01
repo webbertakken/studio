@@ -207,7 +207,7 @@ what landed while the maker was away, and a wall of the team's work.
 - A waiting item carries a "Waiting" label on its tile in every state.
 - Selecting a tile opens a side panel: the picture, maker, model and machine, versions, where it was sent, the prompt,
   and Use as start, Send again, Download.
-- Library lists everything the reader made, newest first, 60 at a time with Show more: Make's pictures (local and
+- Library lists everything the reader made, newest first, 60 more near the end: Make's pictures (local and
   hosted), drawings and 3D models, songs and sounds. Everyone's work, and what apps and agents queued, is in Explore.
 - A page costs what it shows: each kind is read newest first from its own index, however much the team has made.
 - A run filed under the Playground shows by its maker's record, never as a run by itself (default).
@@ -272,9 +272,13 @@ what landed while the maker was away, and a wall of the team's work.
 
 - Jobs lists runs newest first, filtered by state (a segmented control with counts) and by project; details (ids,
   memory, attempts) expand.
-- Every count is of the whole queue, never of the page: All, each state, and "1 to 100 of 20,015 jobs" beneath, where
-  Newer and Older walk a hundred jobs at a time. The filter, the page and the view are in the address.
-- "By machine" shows the same page as a matrix: jobs down, machines across, and each job's state and how long it took in
+- Every count is of the whole queue, never of what is shown: All, and each state. The filter and the view are in the
+  address.
+- Older jobs join by themselves near the end, a hundred at a time; Show more is there for the keyboard and after a read
+  that failed. Asked for by Webber in the place of pages (2027-01-01). The newest hundred are read again on every beat; a
+  job that something happened to moves to the front, and none shows twice.
+- Jobs opens by machine; List is the other view. Asked for by Webber (2027-01-01).
+- "By machine" shows the page as a matrix: jobs down, machines across, and each job's state and how long it took in
   the column of the machine that took it. A failed job stands under the machine its last attempt failed on.
 - A machine's column says what it does now (Running, Ready, Paused, Not sharing, Offline) and how many jobs it finished;
   the one that finished most comes first. An offline machine has a column only while the page holds a job of it.

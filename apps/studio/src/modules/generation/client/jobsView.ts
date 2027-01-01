@@ -9,19 +9,22 @@ import type {
   JobQueueStatus,
   WorkerView,
 } from '../../../shared/types/worker'
-
-/** Jobs on one page of either view. */
-export const JOBS_PER_PAGE = 100
+import { JOBS_PER_READ } from './jobsHeld'
 
 const RUN_STATES = ['running', 'waiting', 'done', 'failed'] as const satisfies readonly RunState[]
 
-/** What the address says of Jobs; anything absent is its default: every job, as a list, from the newest. */
+const JOBS_VIEWS = ['machines', 'list'] as const
+export type JobsView = (typeof JOBS_VIEWS)[number]
+
+/** The view of an address that names none. */
+export const USUAL_VIEW: JobsView = 'machines'
+
+/** What the address says of Jobs; anything absent is its default: every job, by machine, from the newest. */
 export const jobsSearch = z.object({
   state: z.enum(RUN_STATES).optional(),
   project: z.string().max(200).optional(),
   resolved: z.boolean().optional(),
-  view: z.literal('machines').optional(),
-  page: z.number().int().min(2).max(100_000).optional(),
+  view: z.enum(JOBS_VIEWS).optional(),
 })
 
 export type JobsSearch = z.infer<typeof jobsSearch>
@@ -42,10 +45,10 @@ const statusesOf: Record<RunState, ReadonlyArray<JobQueueStatus>> = {
   failed: ['failed'],
 }
 
-/** The query `GET /jobs/all` takes for one page of what the address asks. */
-export const jobsQuery = ({ state, project, resolved, page = 1 }: JobsSearch): string => {
-  const query = new URLSearchParams({ limit: String(JOBS_PER_PAGE) })
-  if (page > 1) query.set('offset', String((page - 1) * JOBS_PER_PAGE))
+/** The query `GET /jobs/all` takes for the jobs after the first `offset` of what the address asks. */
+export const jobsQuery = ({ state, project, resolved }: JobsSearch, offset = 0): string => {
+  const query = new URLSearchParams({ limit: String(JOBS_PER_READ) })
+  if (offset > 0) query.set('offset', String(offset))
   if (state) query.set('status', statusesOf[state].join(','))
   if (project) query.set('project', project)
   if (resolved) query.set('resolved', 'include')

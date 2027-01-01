@@ -36,15 +36,6 @@
   color: var(--room-text);
 }
 
-.library-more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  align-items: center;
-  justify-content: center;
-  margin-top: var(--space-xl);
-}
-
 .library-panel {
   position: sticky;
   top: var(--space-lg);

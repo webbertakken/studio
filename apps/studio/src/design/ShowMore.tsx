@@ -1,7 +1,7 @@
 // The end of a grown list: Show more, and why the next page is not there. With `whenNear`, scrolling close to it asks
 // by itself; after a failed read only the button does.
 import { useEffect, useRef } from 'react'
-import { Pill } from '../../../design/controls'
+import { Pill } from './controls'
 
 const NEAR = '900px'
 
@@ -34,7 +34,7 @@ export const ShowMore = ({
     return () => observer.disconnect()
   }, [asks])
   return (
-    <div className="library-more" ref={end}>
+    <div className="show-more" ref={end}>
       <Pill variant="secondary" disabled={reading} onClick={onMore}>
         Show more
       </Pill>
