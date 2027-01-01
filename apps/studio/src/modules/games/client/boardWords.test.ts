@@ -24,6 +24,7 @@ const word = (change: Partial<Word> = {}): Word => ({
   take: null,
   words: 'Warmer light',
   rating: null,
+  yes: null,
   reach: 'item',
   by: 'Ada',
   mine: true,
@@ -48,7 +49,15 @@ describe('what the page says of agents', () => {
   it('says of a game that went quiet when it was last heard, never that agents are at it', () => {
     const quiet = game({ heardAt: minutesAgo(30) })
     expect(lead([quiet], NOW)).toBe('Nobody is at work now.')
-    const view = { id: 'views', stops: [], items: [], more: false, plays: null, audition: null }
+    const view = {
+      id: 'views',
+      stops: [],
+      items: [],
+      more: false,
+      plays: null,
+      asks: null,
+      audition: null,
+    }
     const says = (change: Partial<GameCard>) => atWork(game({ lines: [view], ...change }), NOW)
     expect(says({ heardAt: minutesAgo(30) })).toEqual({ isBusy: false, says: 'Last heard 11:30' })
     expect(says({ heardAt: null }).says).toBe('Nothing heard yet')
@@ -62,6 +71,7 @@ describe('what the page says of agents', () => {
       stops: [],
       more: false,
       plays: null,
+      asks: null,
       audition: 'a1',
       items: [
         {

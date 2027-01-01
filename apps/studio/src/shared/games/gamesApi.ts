@@ -81,6 +81,8 @@ const result = z.strictObject({
   /** What an agent does here at this moment. */
   now: z.strictObject({ says: words(80), since: instant }).optional(),
   places: z.array(place).max(12).optional(),
+  /** What is asked of a person here: the question, and the two buttons that answer it. */
+  asks: z.strictObject({ words: words(120), yes: words(24), no: words(24) }).optional(),
   /** What a person can play here, and then judge. */
   play: play.optional(),
   /** What the person said here before the studio heard it. */
@@ -121,7 +123,8 @@ const part = z.strictObject({
 })
 export type Part = z.infer<typeof part>
 
-const line = z.strictObject({
+/** One way of working, as a game tells it: with its other lines, or by itself. */
+export const toldLine = z.strictObject({
   id: slug.refine((id) => !HEARD_LINES.some((one) => one === id), 'is the studio’s own'),
   /** Left out where a game has one line. */
   name: words(60).optional(),
@@ -142,12 +145,15 @@ const line = z.strictObject({
   /** What follows from a wish for all: how those that are made already are held against it. */
   wishForAll: follows.optional(),
 })
-export type Line = z.infer<typeof line>
+export type Line = z.infer<typeof toldLine>
+
+/** As many lines as a game tells together, and as many as it tells by themselves. */
+export const LINES_MOST = 6
 
 export const toldGame = z.strictObject({
   id: slug,
   name: words(90),
-  lines: z.array(line).max(6),
+  lines: z.array(toldLine).max(LINES_MOST),
   /** How many agents are at it now. */
   agents: z.number().int().min(0).max(99),
   /** What its cue sheet calls the game, where Audition has one: who may see the game may then hear it as well. */
@@ -232,6 +238,7 @@ const verdict = z
 export const newWord = z.discriminatedUnion('kind', [
   verdict,
   z.strictObject({ kind: z.literal('choice'), stop: slug, place: slug, take: slug }),
+  z.strictObject({ kind: z.literal('answer'), stop: slug, yes: z.boolean() }),
   z.strictObject({
     kind: z.literal('wish'),
     stop: slug.optional(),
@@ -245,7 +252,7 @@ export type NewWord = z.infer<typeof newWord>
 export const WORD_STATES = ['said', 'taken', 'plays', 'refused', 'withdrawn'] as const
 export type WordState = (typeof WORD_STATES)[number]
 
-const WORD_KINDS = ['choice', 'wish', 'verdict'] as const
+export const WORD_KINDS = ['choice', 'wish', 'verdict', 'answer'] as const
 
 const word = z.object({
   id: z.string(),
@@ -253,10 +260,13 @@ const word = z.object({
   stop: z.string().nullable(),
   place: z.string().nullable(),
   take: z.string().nullable(),
-  /** The wish as it was said, the name of the take that was chosen, or what was said beside a rating, if anything. */
+  /** The wish as it was said, the name of the take that was chosen, the button that answered, or what was said beside a
+   *  rating, if anything. */
   words: z.string(),
   /** Set for a verdict that rated. */
   rating: rating.nullable(),
+  /** Set for an answer. */
+  yes: z.boolean().nullable(),
   reach: z.enum(REACHES),
   /** Who said it, by name; `mine` for the one who reads it. */
   by: z.string(),
@@ -288,14 +298,24 @@ const plays = z.object({
 })
 export type Plays = z.infer<typeof plays>
 
+/** What of a line waits for a yes or a no, and what was answered. */
+const asks = z.object({ waits: z.number(), yes: z.number(), no: z.number() })
+export type Asks = z.infer<typeof asks>
+
+/** Which of the items that ask something are looked through: those that wait, or those that were answered so. */
+export const answered = z.enum(['not', 'yes', 'no'])
+export type Answered = z.infer<typeof answered>
+
 const shownLine = z.object({
-  ...line.shape,
+  ...toldLine.shape,
   id: z.string(),
   items: z.array(item),
   /** Whether older ones lie behind these. */
   more: z.boolean(),
   /** Set where the funnel has a part that can be played. */
   plays: plays.nullable(),
+  /** Set where an item asks something. */
+  asks: asks.nullable(),
   /** Set for sounds and music: the game in Audition where they are heard and chosen. */
   audition: z.string().nullable(),
 })
@@ -326,8 +346,8 @@ export type Board = z.infer<typeof board>
 
 export const saidWord = z.object({ word })
 
-/** What is there to play after another; null when the reader has judged every one. */
-export const nextPlay = z.object({ item: item.nullable() })
+/** What is there to play or to answer after another; null when there is no other one. */
+export const nextItem = z.object({ item: item.nullable() })
 
 /** What people said and no agent has answered yet, house by house and oldest first. */
 export const feedback = z.object({
@@ -368,6 +388,8 @@ const stock = z.object({
       mark: z.string(),
       /** How the studio's owner last rated the item as it stands. */
       word: z.object({ rating, at: z.string() }).nullable(),
+      /** What was answered to what the item asks. */
+      answer: z.object({ yes: z.boolean(), at: z.string() }).nullable(),
     }),
   ),
 })

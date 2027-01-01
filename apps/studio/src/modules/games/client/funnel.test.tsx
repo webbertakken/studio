@@ -12,12 +12,13 @@ const line = (ready: number) => ({
     { id: 'game', name: 'In the game', count: 0 },
   ],
   plays: { ready, judged: 33, rated: { good: 20, 'so-so': 5, bad: 0 } },
+  asks: null,
 })
 const read = () => screen.getAllByRole('listitem').map((one) => one.textContent)
 
 describe('the funnel of a line', () => {
   it('counts every part in its order, with the reader’s own behind what can be played', () => {
-    render(<Funnel line={line(222)} isBusy={false} onPlay={() => {}} />)
+    render(<Funnel line={line(222)} isBusy={false} onOpen={() => {}} />)
     expect(read()).toEqual([
       '18,072Looked at',
       '28Being made22 set aside',
@@ -29,16 +30,16 @@ describe('the funnel of a line', () => {
   })
 
   it('plays from what is ready, and offers nothing when none is', async () => {
-    const onPlay = vi.fn()
-    const { rerender } = render(<Funnel line={line(1)} isBusy={false} onPlay={onPlay} />)
+    const onOpen = vi.fn()
+    const { rerender } = render(<Funnel line={line(1)} isBusy={false} onOpen={onOpen} />)
     await userEvent.click(screen.getByRole('button', { name: 'Play' }))
-    expect(onPlay).toHaveBeenCalledOnce()
-    rerender(<Funnel line={line(0)} isBusy={false} onPlay={onPlay} />)
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith('plays')
+    rerender(<Funnel line={line(0)} isBusy={false} onOpen={onOpen} />)
     expect(screen.queryByRole('button')).toBe(null)
   })
 
   it('is not there for a line that counts nothing', () => {
-    render(<Funnel line={{ plays: null }} isBusy={false} onPlay={() => {}} />)
+    render(<Funnel line={{ plays: null, asks: null }} isBusy={false} onOpen={() => {}} />)
     expect(screen.queryByRole('list')).toBe(null)
   })
 })

@@ -9,6 +9,7 @@ import type { GamesClient } from './gamesClient'
 import { PhotoToPlay } from './PhotoToPlay'
 import { isOfNow, Playing, playOf, type Side, type Spot } from './playing'
 import { SaidWords } from './SaidWords'
+import { useNext } from './useNext'
 
 /** Two pictures to play (docs/specs/011-games/games.md, What a person can play): find what differs, judge it, go on. It
  *  covers the page, as the rows behind it show what is to be found. */
@@ -63,30 +64,6 @@ type Props = {
   readonly tries: Tries
   readonly onChanged: () => Promise<void>
   readonly onClose: () => void
-}
-
-/** The one after this, asked for while this one is played, with its pictures on their way. */
-const useNext = ({ game, line, client }: Pick<Props, 'game' | 'line' | 'client'>, item: string) => {
-  const asked = useRef<{ item: string; answer: ReturnType<GamesClient['next']> } | null>(null)
-  const fetchPictures = (found: Awaited<ReturnType<GamesClient['next']>>): void => {
-    const next = found.ok && found.value.item ? atPlay(found.value.item) : null
-    for (const file of next?.play.files ?? []) new Image().src = client.fileUrl(game, file)
-  }
-  const ask = () => {
-    if (asked.current?.item !== item) {
-      const answer = client.next({ game, line: line.id, item })
-      asked.current = { item, answer }
-      void answer.then(fetchPictures)
-    }
-    return asked.current.answer
-  }
-  useEffect(() => void ask())
-  return async () => {
-    const answer = await ask()
-    // One that failed is asked for anew at the next press.
-    if (!answer.ok) asked.current = null
-    return answer
-  }
 }
 
 const Tally = ({ playing }: { readonly playing: Playing }) => {
@@ -186,7 +163,14 @@ export const PlayPairs = ({
   const [missed, setMissed] = useState<{ side: Side; spot: Spot } | null>(null)
   // The page behind reads itself again by itself: going on does not wait for it.
   const { refusal, busy, settle } = useSettle(async () => void onChanged())
-  const askNext = useNext({ game, line, client }, item.id)
+  const askNext = useNext(
+    {
+      ask: (after) => client.next({ game, line: line.id, item: after }),
+      picturesOf: (next) =>
+        (atPlay(next)?.play.files ?? []).map((file) => client.fileUrl(game, file)),
+    },
+    item.id,
+  )
   const dialog = useRef<HTMLDialogElement>(null)
   const began = useRef(0)
   const isLeaving = useRef(false)

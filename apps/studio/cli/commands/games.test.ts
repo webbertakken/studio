@@ -15,6 +15,7 @@ const WORD: Feedback['houses'][number]['words'][number] = {
   take: null,
   words: 'The lamp looks pasted on',
   rating: 'so-so',
+  yes: null,
   reach: 'item',
   by: 'Ada',
   mine: false,

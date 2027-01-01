@@ -23,6 +23,7 @@ const word = (change: Partial<Word> = {}): Word => ({
   take: null,
   words: 'Warmer light',
   rating: null,
+  yes: null,
   reach: 'item',
   by: 'Ada',
   mine: true,
@@ -91,6 +92,7 @@ const views = (change: Partial<ShownLine> = {}): ShownLine => ({
   items: [ferry()],
   more: false,
   plays: null,
+  asks: null,
   audition: null,
   ...change,
 })
@@ -260,6 +262,7 @@ describe('sounds', () => {
     views({
       id: 'sound',
       plays: null,
+      asks: null,
       audition: 'a1',
       more,
       items: [

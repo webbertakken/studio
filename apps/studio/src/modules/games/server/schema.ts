@@ -1,7 +1,14 @@
-// The games' tables (docs/specs/011-games/games.md; migrations 0044, 0052 and 0053).
+// The games' tables (docs/specs/011-games/games.md; migrations 0044 and 0052 to 0054).
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
-import type { Grant, Played, Rating, Reach, WordState } from '../../../shared/games/gamesApi'
+import {
+  type Grant,
+  type Played,
+  type Rating,
+  type Reach,
+  WORD_KINDS,
+  type WordState,
+} from '../../../shared/games/gamesApi'
 
 const moment = (name: string) => integer(name, { mode: 'timestamp_ms' })
 const person = (name: string) =>
@@ -37,6 +44,8 @@ export const houseGame = sqliteTable(
     slug: text('slug').notNull(),
     name: text('name').notNull(),
     lines: text('lines').notNull(),
+    /** The lines that were told by themselves, by their ids. */
+    apart: text('apart').notNull().default('{}'),
     agents: integer('agents').notNull(),
     /** What Audition's cue sheet calls the game. */
     sheet: text('sheet'),
@@ -60,6 +69,8 @@ export const gameItem = sqliteTable(
     at: moment('at').notNull(),
     /** Since when what can be played there is as it is; null where nothing can. */
     standsSince: moment('standsSince'),
+    /** The stop at which it asks something of a person. */
+    asks: text('asks'),
   },
   (table) => [
     primaryKey({ columns: [table.gameId, table.line, table.item] }),
@@ -98,12 +109,13 @@ export const gameWord = sqliteTable(
     gameId: gameId(),
     line: text('line').notNull(),
     item: text('item').notNull(),
-    kind: text('kind', { enum: ['choice', 'wish', 'verdict'] }).notNull(),
+    kind: text('kind', { enum: WORD_KINDS }).notNull(),
     stop: text('stop'),
     place: text('place'),
     take: text('take'),
     words: text('words').notNull(),
     rating: text('rating').$type<Rating>(),
+    yes: integer('yes', { mode: 'boolean' }),
     played: text('played', { mode: 'json' }).$type<Played>(),
     reach: text('reach').$type<Reach>().notNull(),
     saidBy: person('saidBy'),

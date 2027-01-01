@@ -11,6 +11,7 @@ import { defer } from '../../../server/shared/defer'
 import { parseBody } from '../../../server/shared/parseBody'
 import { FILE_NAME } from '../../../shared/audition/soundChoice'
 import {
+  answered,
   bellHung,
   filesAsked,
   type Grant,
@@ -21,14 +22,17 @@ import {
   takeAsked,
   toldGames,
   toldItems,
+  toldLine,
   wordEnded,
   wordHeld,
 } from '../../../shared/games/gamesApi'
 import { Games as Audition } from '../../audition/server/games'
+import { Answers } from './answers'
 import { Bell } from './bell'
 import { boardFor } from './board'
 import { Doors, type GameRow, noSuchGame } from './doors'
 import { ItemFiles } from './files'
+import { Lines } from './lines'
 import { OwnerVerdicts } from './ownerVerdicts'
 import { Parcels } from './parcels'
 import { Plays } from './plays'
@@ -109,6 +113,19 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     const { game } = await gameOfHouse(context)
     const told = await parseBody(context.req.raw, toldItems)
     await heard(context, game, (db) => Tells.items(db, game, told, new Date()))
+    return context.body(null, 204)
+  })
+  .put('/tell/:game/lines/:line', async (context) => {
+    const { game } = await gameOfHouse(context)
+    const line = await parseBody(context.req.raw, toldLine)
+    if (line.id !== context.req.param('line'))
+      return refuse(400, 'bad_request', 'The address names another line')
+    await heard(context, game, (db) => Lines.tell(db, game, line))
+    return context.body(null, 204)
+  })
+  .delete('/tell/:game/lines/:line', async (context) => {
+    const { game } = await gameOfHouse(context)
+    await heard(context, game, (db) => Lines.remove(db, game, context.req.param('line')))
     return context.body(null, 204)
   })
   .put('/tell/bell', async (context) => {
@@ -249,7 +266,12 @@ const personRoutes = new Hono<CallerContext>()
   .get('/:game/lines/:line/next', async (context) => {
     const { db, caller, row } = await opened(context, 'looks')
     const at = { gameId: row.id, line: context.req.param('line') }
-    const item = await Plays.next(db, caller.userId, at, context.req.query('after') ?? null)
+    const after = context.req.query('after') ?? null
+    const how = answered.safeParse(context.req.query('answered')).data
+    const item =
+      how === undefined
+        ? await Plays.next(db, caller.userId, at, after)
+        : await Answers.next(db, at, after, how)
     return context.json({ item: item && (await Tells.shown(db, caller.userId, { ...at, item })) })
   })
   .post('/:game/lines/:line/items/:item/words', async (context) => {

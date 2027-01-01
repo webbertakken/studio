@@ -3,6 +3,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from '../../../server/db/database'
 import { type Plays as Counted, type Rating, RATINGS } from '../../../shared/games/gamesApi'
+import { onwardFrom } from './onward'
 import { gameWord } from './schema'
 
 type Playable = {
@@ -22,9 +23,7 @@ export const playAfter = (all: readonly Playable[], after: string | null): strin
   const newestFirst = all.toSorted(
     (one, other) => Date.parse(other.at) - Date.parse(one.at) || one.item.localeCompare(other.item),
   )
-  const here = newestFirst.findIndex(({ item }) => item === after)
-  const round = [...newestFirst.slice(here + 1), ...newestFirst.slice(0, Math.max(here, 0))]
-  return round.find((one) => !isJudged(one))?.item ?? null
+  return onwardFrom(newestFirst, after, (one) => !isJudged(one))?.item ?? null
 }
 
 /** How many are ready for the reader, and how those were rated that they judged as they stand. */
