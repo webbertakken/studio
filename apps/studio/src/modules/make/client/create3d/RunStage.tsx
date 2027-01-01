@@ -7,6 +7,7 @@ import { Pill, StateWord } from '../../../../design/controls'
 import type { ParameterDefault } from '../../../../shared/types/modelParameters'
 import type { PlaygroundMesh } from '../../../../shared/types/playground'
 import { keepPosterIfWanted } from '../../../library/client/keepPoster'
+import { RunFailed } from '../RunFailed'
 import type { MeshViewerProps } from '../viewer/MeshViewer'
 import { type Stage, Stages } from './stages'
 
@@ -95,12 +96,7 @@ export const RunStage = ({
   Viewer: ComponentType<MeshViewerProps>
 }) => {
   if (run.status === 'failed') {
-    return (
-      <output className="stage-art create-frame stage-empty">
-        <StateWord state="failed">This model failed</StateWord>
-        <p className="quiet">{run.error ?? 'The run stopped without saying why.'}</p>
-      </output>
-    )
+    return <RunFailed className="stage-art create-frame stage-empty" error={run.error} />
   }
   if (run.status !== 'done' || !run.modelPath) {
     return <RunningStage run={run} stages={stages} now={now} />

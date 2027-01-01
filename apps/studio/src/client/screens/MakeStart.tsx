@@ -1,14 +1,17 @@
 // What stands under Make's empty composer (information-architecture.md, Make: nothing open): Pick up again, the maker's
 // newest works; Needs you, one action per row, beside New from the team; and one line on what runs now.
 import { Link } from '@tanstack/react-router'
-import { SectionHeading } from '../../design/controls'
+import { useState } from 'react'
+import { Pill, SectionHeading } from '../../design/controls'
+import { failureWords } from '../../modules/generation/client/failureWords'
 import { runStateOf } from '../../modules/generation/client/jobsView'
 import { machinesSentence } from '../../modules/generation/client/Machines'
 import { spentShare } from '../../modules/hosted/client/KeysAndCaps'
-import { Face, KindMark, madeByOf, titleOf } from '../../modules/library/client/assets'
+import { clauseOf, Face, KindMark, madeByOf, titleOf } from '../../modules/library/client/assets'
 import type { MakeSearch } from '../../modules/make/client/address'
 import { Faces } from '../../modules/make/client/faces'
 import { type PickUp, pickUpsOf } from '../../modules/make/client/pickUps'
+import { worksOf } from '../../modules/make/client/thread'
 import { PictureFace, WorkCard } from '../../modules/make/client/WorkCard'
 import type { AgentLoginView } from '../../shared/agentAccess/wire'
 import type { HostedProviderView } from '../../shared/hosted/views'
@@ -17,7 +20,7 @@ import type { LibraryBurst } from '../../shared/libraryBursts'
 import type { Me } from '../../shared/team'
 import type { PlaygroundImage } from '../../shared/types/playground'
 import type { GlobalJobView, PendingWorkerView, WorkerView } from '../../shared/types/worker'
-import { ago } from '../time'
+import { ago, instantOf } from '../time'
 
 /** A provider this close to its cap is named in Needs you. */
 export const NEAR_CAP_SHARE = 0.9
@@ -44,81 +47,137 @@ export type MakeStartData = {
 
 type Need = {
   readonly id: string
-  readonly words: string
+  /** One line, cut short when it runs over. */
+  readonly title: string
+  readonly detail?: string
   readonly action: string
   readonly to: string
   readonly search?: MakeSearch
 }
 
-/** Needs you, in order (information-architecture.md, Make: nothing open): failed, reviews, approvals, caps. */
-export const needsOf = (
-  data: Pick<MakeStartData, 'joins' | 'logins' | 'providers' | 'toReview'> & {
-    readonly images: ReadonlyArray<PlaygroundImage>
-  },
-  owner: boolean,
-): ReadonlyArray<Need> => {
-  const failed = data.images.filter((image) => image.status === 'failed').slice(-3)
-  return [
-    ...failed.map((image) => ({
+/** A failure asks for its maker this long. */
+const FAILURE_ASKS_MS = 3 * 24 * 60 * 60 * 1000
+
+/** What a run says when its maker stopped it: nothing they need to hear. */
+const CANCELLED = /cancelled by user/i
+
+/** The maker's pictures that failed, newest first: not one they cancelled, nor one a later version took the place of. */
+export const failuresOf = (
+  images: ReadonlyArray<PlaygroundImage>,
+  now: Date,
+): ReadonlyArray<Need> =>
+  worksOf(images)
+    .flatMap(({ versions }) => versions.at(-1) ?? [])
+    .filter(
+      (image) =>
+        image.status === 'failed' &&
+        !CANCELLED.test(image.error ?? '') &&
+        now.getTime() - instantOf(image.createdAt).getTime() < FAILURE_ASKS_MS,
+    )
+    .map((image) => ({
       id: `failed-${image.id}`,
-      words: `Your picture “${image.prompt ?? 'upload'}” failed: ${image.error ?? 'no reason given'}`,
+      title: clauseOf(image.prompt ?? 'Uploaded picture'),
+      detail: `Failed: ${failureWords(image.error)}`,
       action: 'Open',
       to: '/',
       search: { v: image.id },
+    }))
+
+/** What else needs the reader, in order (information-architecture.md, Make: nothing open): reviews, approvals, caps. */
+export const needsOf = (
+  data: Pick<MakeStartData, 'joins' | 'logins' | 'providers' | 'toReview'>,
+  owner: boolean,
+): ReadonlyArray<Need> => [
+  ...(data.toReview > 0
+    ? [
+        {
+          id: 'review',
+          title: `${data.toReview} ${data.toReview === 1 ? 'piece waits' : 'pieces wait'} for review`,
+          action: 'Review',
+          to: '/review',
+        },
+      ]
+    : []),
+  ...(owner && data.joins.length > 0
+    ? [
+        {
+          id: 'joins',
+          title: `${data.joins.length} ${data.joins.length === 1 ? 'machine asks' : 'machines ask'} to join`,
+          action: 'Review',
+          to: '/machines',
+        },
+      ]
+    : []),
+  ...(data.logins.length > 0
+    ? [
+        {
+          id: 'logins',
+          title: `${data.logins.length} ${data.logins.length === 1 ? 'agent waits' : 'agents wait'} to sign in`,
+          action: 'Review',
+          to: '/agents',
+        },
+      ]
+    : []),
+  ...data.providers
+    .filter((provider) => provider.configured && spentShare(provider) >= NEAR_CAP_SHARE)
+    .map((provider) => ({
+      id: `cap-${provider.provider}`,
+      title: `${provider.label} is near its monthly cap`,
+      action: owner ? 'Raise' : 'See',
+      to: '/settings/keys',
     })),
-    ...(data.toReview > 0
-      ? [
-          {
-            id: 'review',
-            words: `${data.toReview} ${data.toReview === 1 ? 'piece waits' : 'pieces wait'} for review`,
-            action: 'Review',
-            to: '/review',
-          },
-        ]
-      : []),
-    ...(owner && data.joins.length > 0
-      ? [
-          {
-            id: 'joins',
-            words: `${data.joins.length} ${data.joins.length === 1 ? 'machine asks' : 'machines ask'} to join`,
-            action: 'Review',
-            to: '/machines',
-          },
-        ]
-      : []),
-    ...(data.logins.length > 0
-      ? [
-          {
-            id: 'logins',
-            words: `${data.logins.length} ${data.logins.length === 1 ? 'agent waits' : 'agents wait'} to sign in`,
-            action: 'Review',
-            to: '/agents',
-          },
-        ]
-      : []),
-    ...data.providers
-      .filter((provider) => provider.configured && spentShare(provider) >= NEAR_CAP_SHARE)
-      .map((provider) => ({
-        id: `cap-${provider.provider}`,
-        words: `${provider.label} is near its monthly cap`,
-        action: owner ? 'Raise' : 'See',
-        to: '/settings/keys',
-      })),
-  ]
+]
+
+const NeedRow = ({ need: { title, detail, action, to, search } }: { need: Need }) => (
+  <li className="need">
+    <span className="row-text">
+      <span className="need-title">{title}</span>
+      {detail ? <span className="quiet type-label">{detail}</span> : null}
+    </span>
+    <Link className="pill" data-variant="secondary" to={to} search={search ?? {}}>
+      {action}
+    </Link>
+  </li>
+)
+
+/** One failure is a row of its own; more stand behind one row, which opens them. */
+const Failures = ({ failures }: { failures: ReadonlyArray<Need> }) => {
+  const [open, setOpen] = useState(false)
+  const reasons = new Set(failures.map((failure) => failure.detail))
+  if (failures.length < 2)
+    return failures.map((failure) => <NeedRow key={failure.id} need={failure} />)
+  return (
+    <>
+      <li className="need">
+        <span className="row-text">
+          <span className="need-title">{failures.length} pictures failed</span>
+          {reasons.size === 1 ? (
+            <span className="quiet type-label">{failures[0]?.detail}</span>
+          ) : null}
+        </span>
+        <Pill aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide them' : 'See them'}
+        </Pill>
+      </li>
+      {open ? failures.map((failure) => <NeedRow key={failure.id} need={failure} />) : null}
+    </>
+  )
 }
 
-const Needs = ({ needs }: { needs: ReadonlyArray<Need> }) =>
-  needs.length === 0 ? (
+export const Needs = ({
+  failures,
+  needs,
+}: {
+  failures: ReadonlyArray<Need>
+  needs: ReadonlyArray<Need>
+}) =>
+  failures.length + needs.length === 0 ? (
     <p className="empty-line">Nothing needs you.</p>
   ) : (
     <ul className="rows">
+      <Failures failures={failures} />
       {needs.map((need) => (
-        <li key={need.id}>
-          <span className="row-text">{need.words}</span>
-          <Link className="pill" data-variant="secondary" to={need.to} search={need.search ?? {}}>
-            {need.action}
-          </Link>
-        </li>
+        <NeedRow key={need.id} need={need} />
       ))}
     </ul>
   )
@@ -230,7 +289,7 @@ export const MakeStart = ({
       <div className="start-pair">
         <section aria-labelledby="start-needs">
           <SectionHeading id="start-needs">Needs you</SectionHeading>
-          <Needs needs={needsOf({ images, ...data }, me.role === 'owner')} />
+          <Needs failures={failuresOf(images, now)} needs={needsOf(data, me.role === 'owner')} />
         </section>
         {data.team.length > 0 ? <NewFromTeam team={data.team} me={me} /> : null}
       </div>

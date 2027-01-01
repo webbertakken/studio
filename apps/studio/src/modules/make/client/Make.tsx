@@ -11,8 +11,10 @@ import type { PlaygroundImage } from '../../../shared/types/playground'
 import { SendToReview } from '../../review/client/SendToReview'
 import type { PictureParameters } from './pictureOptions'
 import type { PlaygroundApi } from './playgroundApi'
+import { RunFailed } from './RunFailed'
 import { faceOf, titleOf, versionInFocus, versionNumberOf, workInFocus, worksOf } from './thread'
 import { priceWords, Versions, WorkComposer } from './Work'
+import { WorkTitle } from './WorkTitle'
 
 type MakeProps = {
   readonly images: ReadonlyArray<PlaygroundImage>
@@ -32,13 +34,7 @@ type MakeProps = {
 
 const StageArt = ({ image }: { image: PlaygroundImage }) => {
   if (image.status === 'failed') {
-    return (
-      <output className="stage-art stage-empty">
-        <StateWord state="failed">This version failed</StateWord>
-        <p className="quiet">{image.error ?? 'The run stopped without saying why.'}</p>
-        <p className="quiet">Ask again below; the last picture that landed is still there.</p>
-      </output>
-    )
+    return <RunFailed error={image.error} />
   }
   if (!image.picturePath || image.status !== 'done') {
     return (
@@ -100,12 +96,7 @@ export const Make = ({
           <section className="stage" aria-labelledby="make-title">
             <StageArt image={focus} />
             <div className="stage-bar">
-              <div className="stage-title">
-                <h2 className="type-title" id="make-title">
-                  {titleOf(work)}
-                </h2>
-                <p className="quiet type-label">{facts.join(' · ')}</p>
-              </div>
+              <WorkTitle id="make-title" work={work} version={focus} facts={facts.join(' · ')} />
               {focus.status === 'done' && focus.picturePath ? (
                 <span className="row-actions">
                   {focus.asset ? (

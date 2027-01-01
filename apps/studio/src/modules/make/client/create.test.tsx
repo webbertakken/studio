@@ -308,8 +308,8 @@ describe('CreateMode', () => {
       runs: [run('m1', { status: 'failed', modelPath: null, error: 'out of device memory' })],
     })
 
-    expect(screen.getByText('This model failed')).toBeDefined()
-    expect(screen.getByText('out of device memory')).toBeDefined()
+    expect(screen.getByText('Failed: the machine ran out of memory')).toBeDefined()
+    expect(screen.getByText('out of device memory').closest('details')?.open).toBe(false)
   })
 
   it('shows a landed model in the viewer, with Download and what it was made with', () => {

@@ -16,6 +16,7 @@ import { inView } from '../../../client/inView'
 import { ago } from '../../../client/time'
 import { CopyPill, Pill, type RunState, StateWord } from '../../../design/controls'
 import type { SongMeta } from '../../../shared/types/music'
+import { failureWords } from '../../generation/client/failureWords'
 import { type Song, songPathOf } from './audioApi'
 import { lengthWords } from './songDraft'
 
@@ -250,7 +251,7 @@ export const SongRow = ({
           <StateWord state={state}>{STATE_WORDS[state]}</StateWord>
           {' · '}
           {ago(song.createdAt, now)}
-          {song.status === 'failed' && song.error ? ` · ${song.error}` : null}
+          {song.status === 'failed' ? ` · ${failureWords(song.error)}` : null}
         </p>
         {words.length > 0 || song.seed !== null ? (
           <ul className="song-plan type-label" aria-label="Plan">

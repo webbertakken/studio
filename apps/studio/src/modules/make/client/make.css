@@ -40,6 +40,22 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
 }
 
+/* A row names a thing and what became of it; its words never push its action down. */
+.rows > .need {
+  flex-wrap: nowrap;
+}
+
+.need > .row-text {
+  flex: 1;
+}
+
+.need-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .start-now {
   padding-top: var(--space-md);
   border-top: 1px solid var(--room-hairline);
@@ -229,6 +245,15 @@ img.stage-art {
 
 .stage-title {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A prompt or an error may run for a page: it opens under its summary, and scrolls in place. */
+.long-words > p {
+  max-width: 70ch;
+  max-height: 12lh;
+  margin: 0;
+  overflow: auto;
   overflow-wrap: anywhere;
 }
 
