@@ -2,6 +2,7 @@ import { cloudflare } from '@cloudflare/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { developmentSignInPlugin } from './build/developmentSignInPlugin.ts'
+import { keptFilesPlugin } from './build/keptFilesPlugin.ts'
 import { releasePlugin } from './build/releasePlugin.ts'
 import { roomTokensPlugin } from './build/roomTokensPlugin.ts'
 
@@ -25,6 +26,7 @@ export default defineConfig({
     // No remote bindings locally: a local studio reaches nothing of the account.
     cloudflare({ remoteBindings: false }),
     react(),
+    keptFilesPlugin(),
     releasePlugin(),
     roomTokensPlugin(),
   ],
