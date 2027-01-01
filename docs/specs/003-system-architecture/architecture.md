@@ -62,6 +62,7 @@
 
 - better-auth on D1 with two ways in: Google, and a sign-in link by e-mail; a session cookie on the studio origin.
 - A session is read with its person in one statement, as each statement of a request is a trip to the database.
+- A session ends a week after its last use: once a day a request renews it, in the database and in the browser's cookie.
 - Only invited e-mail addresses may sign in; any other is refused with a page that says so.
 - Roles: `owner` (team, keys, caps, apps, model defaults) and `member` (everything else).
 - Agents sign in through the CLI by a device code a member approves; agent tokens are scoped and revocable.

@@ -88,3 +88,56 @@ describe('resolveStudioAccess', () => {
     expect(access).toMatchObject({ ok: false, status: 401, code: 'agentTokenInvalid' })
   })
 })
+
+describe('a session in use', () => {
+  const DAY_MS = 86_400_000
+  const WEEK_S = 604_800
+
+  const endsIn = (days: number) =>
+    worker.env.STUDIO_DB.prepare('UPDATE session SET expiresAt = ?')
+      .bind(Date.now() + days * DAY_MS)
+      .run()
+  const daysLeft = async () => {
+    const row = await worker.env.STUDIO_DB.prepare('SELECT expiresAt FROM session').first<{
+      expiresAt: number
+    }>()
+    return Math.round(((row?.expiresAt ?? 0) - Date.now()) / DAY_MS)
+  }
+
+  it.each(['/api/v1/me', '/api/v1/generation/jobs/all', '/api/v1/games/unknown'])(
+    'is renewed in the browser too, whatever %s answers',
+    async (path) => {
+      await endsIn(3)
+
+      const answer = await worker.request(path, { cookie: ownerCookie })
+
+      expect(await daysLeft()).toBe(7)
+      const [renewed, ...others] = answer.headers.getSetCookie()
+      expect(others).toEqual([])
+      expect(decodeURIComponent(renewed?.split(';')[0] ?? '')).toBe(decodeURIComponent(ownerCookie))
+      expect(renewed).toContain(`Max-Age=${WEEK_S}`)
+      expect(renewed).toContain('HttpOnly')
+    },
+  )
+
+  it('is left alone within a day', async () => {
+    await endsIn(7)
+
+    const answer = await worker.request('/api/v1/me', { cookie: ownerCookie })
+
+    expect(answer.status).toBe(200)
+    expect(answer.headers.getSetCookie()).toEqual([])
+  })
+
+  it('is not renewed by a socket, whose answer hands no cookie over', async () => {
+    await endsIn(3)
+
+    const access = await resolveStudioAccess(
+      worker.env,
+      requestWith({ cookie: ownerCookie, upgrade: 'websocket' }),
+    )
+
+    expect(access.ok).toBe(true)
+    expect(await daysLeft()).toBe(3)
+  })
+})

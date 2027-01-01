@@ -30,6 +30,8 @@ export type StudioAccess =
       readonly actor: StudioActor
       /** The connected app and its approved scopes, when an app token called (connected-apps.md). */
       readonly app?: AppCaller
+      /** What the answer hands the browser when this request renewed the session (`handRenewedCookies`). */
+      readonly renewedCookies?: ReadonlyArray<string>
     }
   | {
       readonly ok: false
@@ -171,11 +173,17 @@ export const resolveStudioAccess = async (
   const token = bearerOf(request)
   if (token?.startsWith(AGENT_ACCESS_TOKEN_PREFIX)) return resolveAgent(env, token)
   if (token !== undefined && looksLikeAppToken(token)) return resolveApp(env, token)
-  const found = await authServer(env).api.getSession({ headers: request.headers })
+  const { response: found, headers } = await authServer(env).api.getSession({
+    headers: request.headers,
+    // A socket's answer hands no cookie over, so a renewal there would reach the database alone.
+    query: { disableRefresh: request.headers.get('upgrade') === 'websocket' },
+    returnHeaders: true,
+  })
   const role = found?.user.role
   const uid = PlayerUid.parse(found?.user.id)
   if (!found || !isRole(role) || !uid.ok) return SIGNED_OUT
   const { name, email } = found.user
   const actor = await StudioActor.person({ uid: uid.value, name, email })
-  return { ok: true, uid: uid.value, email, displayName: name, role, actor }
+  const renewedCookies = headers.getSetCookie()
+  return { ok: true, uid: uid.value, email, displayName: name, role, actor, renewedCookies }
 }

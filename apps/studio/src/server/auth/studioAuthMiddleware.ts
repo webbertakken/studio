@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory'
 import { StudioActor } from '../../shared/agentAccess'
 import { StudioAuditLog } from '../audit/studioAuditLog'
 import { createStudioDatabase } from '../db/studioClient'
+import { handRenewedCookies } from './renewedCookies'
 import { resolveStudioAccess } from './studioAccess'
 import type { StudioAuthContext, StudioAuthEnv } from './types'
 
@@ -44,6 +45,7 @@ export const studioAuthMiddleware = createMiddleware<{
   c.set('app', access.app ?? null)
 
   await next()
+  handRenewedCookies(c, access)
 
   const { actor } = access
   if (StudioActor.isPerson(actor) || READ_METHODS.has(c.req.method) || c.get('audited')) {
