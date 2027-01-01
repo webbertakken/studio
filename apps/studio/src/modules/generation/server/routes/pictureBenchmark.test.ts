@@ -45,13 +45,24 @@ const bringAll = async () => {
 }
 const read = async (query: string, cookie = owner) =>
   comparison.parse(await (await worker.request(`${API}?${query}`, { cookie })).json())
-/** As the owner's press writes it. */
-const ownerSays = (modelId: string) =>
-  worker.env.STUDIO_DB.prepare(
-    "UPDATE pictureBenchResult SET ownerVerdict = 'fail', ownerNote = 'a smear' WHERE caseId = 'v1-r01' AND modelId = ?",
-  )
-    .bind(modelId)
-    .run()
+/** The token of an agent that acts for the owner. */
+const ownersAgent = async (): Promise<string> => {
+  const row = await worker.env.STUDIO_DB.prepare('SELECT id FROM user WHERE email = ?')
+    .bind(OWNER_EMAIL)
+    .first<{ id: string }>()
+  const uid = PlayerUid.parse(row?.id)
+  if (!uid.ok) throw new Error('no owner')
+  const { grant } = await new AgentTokenStore(createStudioDatabase(worker.env.STUDIO_DB)).mint({
+    uid: uid.value,
+    label: 'agent-cli',
+  })
+  return grant.accessToken
+}
+
+const RUN_AT = '2026-12-01T10:00:00.000Z'
+const SMEAR = { runAt: RUN_AT, verdict: 'fail', note: 'a smear' } as const
+const say = (modelId: string, said: unknown = SMEAR, cookie = owner) =>
+  put(`/results/v1-r01/${modelId}/said`, cookie, JSON.stringify(said))
 
 beforeAll(async () => {
   worker = await startStudioWorker()
@@ -199,21 +210,70 @@ describe('who reads it', () => {
   })
 
   it('takes it from an agent of the owner', async () => {
-    const row = await worker.env.STUDIO_DB.prepare('SELECT id FROM user WHERE email = ?')
-      .bind(OWNER_EMAIL)
-      .first<{ id: string }>()
-    const uid = PlayerUid.parse(row?.id)
-    if (!uid.ok) throw new Error('no owner')
-    const { grant } = await new AgentTokenStore(createStudioDatabase(worker.env.STUDIO_DB)).mint({
-      uid: uid.value,
-      label: 'agent-cli',
-    })
     const push = await worker.request(API, {
       method: 'PUT',
-      headers: { authorization: `Bearer ${grant.accessToken}`, 'content-type': 'application/json' },
+      headers: {
+        authorization: `Bearer ${await ownersAgent()}`,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ models: harbourPictures(files).models }),
     })
     expect(push.status).toBe(200)
+  })
+})
+
+describe('the owner’s word', () => {
+  const petrel = async () =>
+    (await read('mode=removal&reference=petrel')).cases?.[0]?.results['petrel']?.owner
+
+  it('counts before the agent’s, and is taken back', async () => {
+    await bringAll()
+    const passed = async () =>
+      (await read('mode=removal')).models.find(({ id }) => id === 'petrel')?.standing
+    expect(await passed()).toMatchObject({ passed: 4, disagreements: 0 })
+
+    expect((await say('petrel', { ...SMEAR, verdict: 'pass' })).status).toBe(200)
+    expect(await passed()).toMatchObject({ passed: 5, disagreements: 1 })
+    expect(await petrel()).toEqual({ verdict: 'pass', note: 'a smear' })
+
+    await say('petrel', { runAt: RUN_AT, verdict: null, note: null })
+    expect(await petrel()).toEqual({ verdict: null, note: null })
+  })
+
+  it('is of the run that was looked at', async () => {
+    await bringAll()
+
+    const late = await say('petrel', { ...SMEAR, runAt: '2026-11-01T10:00:00.000Z' })
+
+    expect(late.status).toBe(409)
+    expect(await petrel()).toEqual({ verdict: null, note: null })
+    expect((await say('auk')).status).toBe(409)
+  })
+
+  it('is nobody else’s: no member’s, and not that of an agent of the owner', async () => {
+    await bringAll()
+    const byAgent = await worker.request(`${API}/results/v1-r01/petrel/said`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${await ownersAgent()}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(SMEAR),
+    })
+
+    expect(byAgent.status).toBe(403)
+    expect((await say('petrel', SMEAR, member)).status).toBe(403)
+    expect(await petrel()).toEqual({ verdict: null, note: null })
+  })
+
+  it.each([
+    ['another verdict', { ...SMEAR, verdict: 'perhaps' }],
+    ['a note without words', { ...SMEAR, note: '  ' }],
+    ['no run', { verdict: 'pass', note: null }],
+  ])('is refused with %s', async (_, said) => {
+    await bringAll()
+
+    expect((await say('petrel', said)).status).toBe(400)
   })
 })
 
@@ -253,8 +313,8 @@ describe('a push', () => {
 
   it('keeps what the owner said of a run, and lets it go with a new one', async () => {
     await bringAll()
-    await ownerSays('petrel')
-    await ownerSays('gannet')
+    await say('petrel')
+    await say('gannet')
     const quay = harbourCase('removal', files)
 
     await bring({

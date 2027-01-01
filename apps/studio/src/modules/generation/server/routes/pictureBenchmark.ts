@@ -13,6 +13,7 @@ import {
   BENCH_PICTURE,
   benchPush,
   BenchPush,
+  ownerSays,
 } from '../../../../shared/pictureBenchmark/pictureBenchmark'
 import { telemetry } from '../../../../shared/telemetry'
 import { BENCH_MODES } from '../../../../shared/types/bench'
@@ -83,6 +84,27 @@ export const pictureBenchmarkRoutes = new Hono<GraphicsApp>()
       data.slice().buffer,
     )
     return put.ok ? c.json({ file }, 201) : refuse(400, 'bad_asset', put.violation)
+  })
+
+  .put('/picture-benchmark/results/:caseId/:modelId/said', async (c) => {
+    // An agent holds a member's role whoever it acts for: this word is the owner's in person.
+    if (c.get('role') !== 'owner')
+      return refuse(403, 'forbidden', 'Only the owner says whether a result is good')
+    const { caseId, modelId } = c.req.param()
+    const said = await parseBody(c.req.raw, ownerSays)
+    const isKept = await PictureBenchmarkStore.say(
+      retryableD1(c.env.STUDIO_DB),
+      { caseId, modelId },
+      said,
+    )
+    if (!isKept)
+      return refuse(409, 'conflict', 'It ran again meanwhile. Look at the new picture first')
+    telemetry.trace('models', 'the owner judged a result of the picture benchmark', {
+      caseId,
+      modelId,
+      verdict: said.verdict,
+    })
+    return c.json({ verdict: said.verdict, note: said.note })
   })
 
   .put('/picture-benchmark', ownersOnly, async (c) => {

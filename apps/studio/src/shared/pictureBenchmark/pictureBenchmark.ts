@@ -256,6 +256,14 @@ export type Standing = z.infer<typeof standing>
 const said = z.object({ verdict: verdict.nullable(), note: z.string().nullable() })
 export type OwnerSaid = z.infer<typeof said>
 
+/** What the owner says of one run: a later one has to be looked at anew. */
+export const ownerSays = z.object({
+  runAt: z.iso.datetime(),
+  verdict: verdict.nullable(),
+  note: words(500).nullable(),
+})
+export type OwnerSays = z.infer<typeof ownerSays>
+
 const comparedModel = benchModel.extend({ standing })
 export type ComparedModel = z.infer<typeof comparedModel>
 

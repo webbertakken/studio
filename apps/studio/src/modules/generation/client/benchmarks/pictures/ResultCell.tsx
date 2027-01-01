@@ -1,9 +1,11 @@
 // What one model made of a case: the picture, who let it pass and why, its checks, its price and its time.
-import { useState } from 'react'
+import { startTransition, useOptimistic, useState } from 'react'
+import { useSettle } from '../../../../../client/useSettle'
 import { Chip, StateWord } from '../../../../../design/controls'
 import type {
   ComparedCase,
   ComparedModel,
+  OwnerSaid,
   ShownResult,
 } from '../../../../../shared/pictureBenchmark/pictureBenchmark'
 import { passes } from '../../../../../shared/pictureBenchmark/standing'
@@ -11,6 +13,8 @@ import { failureWords } from '../../failureWords'
 import { CasePicture, type Zoom } from './CasePicture'
 import { type Check, checksOf, tallyOf } from './checks'
 import { ChecksDialog } from './ChecksDialog'
+import { OwnerWord } from './OwnerWord'
+import type { Say } from './picturesApi'
 import { lackWords, shownOf, tookWords, type Variant, VARIANTS } from './pictureWords'
 
 /** How the pictures of a case are looked at, the same for all of them. */
@@ -25,28 +29,20 @@ export type Look = {
 const labelOf = (variant: Variant): string =>
   VARIANTS.find(({ id }) => id === variant)?.label ?? variant
 
-/** Whose word counts, and why. */
+/** What the agent thought of it, or else the checks, and why. The owner's own word stands in what he pressed. */
 const Word = ({ result }: { readonly result: ShownResult }) => {
-  const { owner, agent, status, error } = result
-  const isPassed = passes(result)
-  const by = owner.verdict !== null ? 'You' : agent !== null ? 'The agent' : 'The checks'
+  const { agent, status, error } = result
+  const isGood = passes({ ...result, owner: { verdict: null, note: null } })
   const verdict =
-    status === 'failed' && owner.verdict === null
+    status === 'failed'
       ? `No picture: ${failureWords(error)}`
-      : `${by}: ${isPassed ? 'good' : 'not good'}`
-  const overruled = owner.verdict !== null && agent !== null && agent.verdict !== owner.verdict
+      : `${agent === null ? 'The checks' : 'The agent'}: ${isGood ? 'good' : 'not good'}`
   return (
     <div className="pb-word">
       <p>
-        <StateWord state={isPassed ? 'done' : 'failed'}>{verdict}</StateWord>
+        <StateWord state={isGood ? 'done' : 'failed'}>{verdict}</StateWord>
       </p>
-      {owner.note === null ? null : <p>{owner.note}</p>}
-      {agent === null || (agent.reason === null && !overruled) ? null : (
-        <p className="quiet">
-          {overruled ? `The agent: ${agent.verdict === 'pass' ? 'good' : 'not good'}. ` : null}
-          {agent.reason}
-        </p>
-      )}
+      {agent === null || agent.reason === null ? null : <p className="quiet">{agent.reason}</p>}
       {error === null ? null : (
         <details>
           <summary className="text-link">What the machine said</summary>
@@ -74,15 +70,40 @@ const ChecksChip = ({
   )
 }
 
+/** How the owner judges, and what reads the page again once it is kept. */
+export type Judging = {
+  readonly say: Say
+  readonly onSaid: () => Promise<void>
+}
+
 type CellProps = {
   readonly one: ComparedCase
   readonly model: ComparedModel
   readonly look: Look
   readonly onZoom: (zoom: Zoom) => void
+  readonly judging: Judging
 }
 
-const Made = ({ one, model, look, onZoom, result }: CellProps & { result: ShownResult }) => {
+const Made = ({
+  one,
+  model,
+  look,
+  onZoom,
+  judging,
+  result,
+}: CellProps & { result: ShownResult }) => {
   const [openAt, setOpenAt] = useState<number | null>(null)
+  /** Shown as it is pressed; it goes back when it could not be kept. */
+  const [said, setSaid] = useOptimistic(result.owner)
+  const { refusal, settle } = useSettle(judging.onSaid)
+  const say = (next: OwnerSaid) =>
+    new Promise<boolean>((resolve) => {
+      startTransition(async () => {
+        setSaid(next)
+        resolve(await settle(() => judging.say(result, next)))
+      })
+    })
+  const label = `${model.label} on ${one.title}`
   const shown = shownOf(result, look.variant)
   const checks = checksOf(
     shown?.variant === 'matched' ? result.matchedMetrics : result.metrics,
@@ -97,7 +118,7 @@ const Made = ({ one, model, look, onZoom, result }: CellProps & { result: ShownR
       ) : (
         <CasePicture
           file={shown.file}
-          label={`${model.label} on ${one.title}`}
+          label={label}
           size={one}
           boxes={look.hasBoxes ? one.boxes : []}
           original={look.isOriginalShown ? one.original : null}
@@ -117,6 +138,12 @@ const Made = ({ one, model, look, onZoom, result }: CellProps & { result: ShownR
         {checks.length === 0 ? null : <ChecksChip checks={checks} onOpen={setOpenAt} />}
         <span className="quiet type-label tabular">{tookWords(result)}</span>
       </div>
+      <OwnerWord of={label} said={said} onSay={say} />
+      {refusal === undefined ? null : (
+        <p className="row-refusal" role="alert">
+          Not kept: {refusal}
+        </p>
+      )}
       {openAt === null ? null : (
         <ChecksDialog
           one={one}
