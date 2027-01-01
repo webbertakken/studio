@@ -330,6 +330,12 @@ export const feedback = z.object({
 })
 export type Feedback = z.infer<typeof feedback>
 
+/** What the studio's owner last made of each item of a game, as an app with a tool of that game reads it. */
+const ownerVerdicts = z.object({
+  verdicts: z.array(z.object({ item: z.string(), rating, at: z.string() })),
+})
+export type OwnerVerdicts = z.infer<typeof ownerVerdicts>
+
 /** A word as the game's own keeper takes it. */
 export const takenWord = z.object({
   id: z.string(),

@@ -26,6 +26,7 @@ import { Games as Audition } from '../../audition/server/games'
 import { boardFor } from './board'
 import { Doors, noSuchGame } from './doors'
 import { ItemFiles } from './files'
+import { OwnerVerdicts } from './ownerVerdicts'
 import { Plays } from './plays'
 import { Tells } from './tells'
 import { Words } from './words'
@@ -130,6 +131,10 @@ const personRoutes = new Hono<CallerContext>()
     const seen = await Doors.seen(db, caller)
     const ids = seen.map(({ row }) => row.id)
     return context.json(await Words.pending(db, caller.userId, ids))
+  })
+  .get('/verdicts', async (context) => {
+    const slug = context.req.query('game') ?? ''
+    return context.json(await OwnerVerdicts.read(databaseOf(context.env), callerOf(context), slug))
   })
   .get('/houses', async (context) => {
     const [db, caller] = [databaseOf(context.env), callerOf(context)]
