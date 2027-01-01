@@ -1,4 +1,4 @@
-// The games' tables (docs/specs/011-games/games.md; migration 0044).
+// The games' tables (docs/specs/011-games/games.md; migrations 0044 and 0052).
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Grant, Played, Rating, Reach, WordState } from '../../../shared/games/gamesApi'
@@ -61,6 +61,13 @@ export const gameItem = sqliteTable(
     primaryKey({ columns: [table.gameId, table.line, table.item] }),
     index('gameItem_newest_idx').on(table.gameId, table.line, table.at),
   ],
+)
+
+/** A file that a game sent, which lies in the bucket under this name. */
+export const gameFile = sqliteTable(
+  'gameFile',
+  { gameId: gameId(), name: text('name').notNull() },
+  (table) => [primaryKey({ columns: [table.gameId, table.name] })],
 )
 
 export const gameWord = sqliteTable(

@@ -60,14 +60,14 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     const { db, house } = await houseOf(context)
     const game = await Doors.gameNamed(db, house.id, context.req.param('game'))
     const { files } = await parseBody(context.req.raw, filesAsked)
-    return context.json({ missing: await Tells.missingOf(context.env.STUDIO_ASSETS, game, files) })
+    return context.json({ missing: await ItemFiles.missing(db, game.id, files) })
   })
   .put('/tell/:game/files/:file', async (context) => {
     const { db, house } = await houseOf(context)
     const game = await Doors.gameNamed(db, house.id, context.req.param('game'))
     const file = context.req.param('file')
     if (!FILE_NAME.test(file)) return refuse(400, 'bad_asset', 'A file is named <sha256>.<ext>')
-    const kept = await ItemFiles.keep(context.env.STUDIO_ASSETS, game.id, {
+    const kept = await ItemFiles.keep({ db, bucket: context.env.STUDIO_ASSETS }, game.id, {
       data: await context.req.arrayBuffer(),
       ext: file.slice(file.indexOf('.') + 1),
     })
@@ -78,7 +78,7 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
     const { db, house } = await houseOf(context)
     const game = await Doors.gameNamed(db, house.id, context.req.param('game'))
     const told = await parseBody(context.req.raw, toldItems)
-    await Tells.items({ db, bucket: context.env.STUDIO_ASSETS }, game, told, new Date())
+    await Tells.items(db, game, told, new Date())
     return context.body(null, 204)
   })
   .post('/words/take', async (context) => {
