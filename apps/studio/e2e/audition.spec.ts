@@ -296,7 +296,7 @@ test('a line is said again, and the one before it can be taken back', async ({
   await expect(said.first().getByLabel('The line is said like this')).toBeVisible()
   await check(page, 'said', testInfo)
 
-  await page.getByRole('button', { name: 'Take earlier: Home, and dry. Mostly dry.' }).click()
+  await page.getByRole('button', { name: 'Take this: earlier, Home, and dry. Mostly dry.' }).click()
   await expect(field).toHaveValue('Home, and dry. Mostly dry.')
   await page.reload()
   await expect(field).toHaveValue('Home, and dry. Mostly dry.')
@@ -364,7 +364,7 @@ test('a song is heard, put in and settled, and stays', async ({ page }, testInfo
 
   await page.getByRole('button', { name: 'Keep The Last Ferry' }).click()
   await page.getByRole('button', { name: 'Keep Low Tide' }).click()
-  await expect(page.getByRole('button', { name: 'Keep Low Tide' })).toHaveText(/2nd/)
+  await expect(page.getByRole('button', { name: 'Kept 2nd: Low Tide' })).toHaveText(/2nd/)
   await page.getByRole('button', { name: /^Next/ }).click()
   await expect(page.getByRole('tab', { name: /^Music/ })).toHaveText('Music 1 / 2')
   await check(page, 'settled', testInfo)

@@ -35,7 +35,7 @@ export default defineConfig({
           name: 'screens',
           environment: 'jsdom',
           include: ['src/**/*.test.tsx'],
-          setupFiles: ['./src/test/quietTelemetry.ts', './src/test/setup.ts'],
+          setupFiles: ['./src/test/quietTelemetry.ts', './src/test/setup.tsx'],
         },
       },
     ],

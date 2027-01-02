@@ -70,12 +70,15 @@ const closeBy = ({ picture }: Moment, urlOf: UrlOf): Shown =>
         where: picture.where,
       }
 
+/** What is on it, for who does not see it; a picture that is not here yet is not described. */
+const nameOf = ({ name, when, picture }: Moment, { film, still }: Shown): string =>
+  film === null && still === null ? `${name}, no picture yet: ${when}` : (picture?.alt ?? name)
+
 const percent = (part: number) => `${part * 100}%`
 
 export const MomentPicture = (props: Props) => {
   const { moment, round, view, onView, urlOf, sounding, onPress } = props
   const film = useRef<HTMLVideoElement>(null)
-  const { picture } = moment
   const place = view === 'round' ? round[(sounding?.turn ?? 0) % Math.max(1, round.length)] : null
   const isInRound = Boolean(place)
   const shown = place ? inRound(place, urlOf) : closeBy(moment, urlOf)
@@ -106,12 +109,7 @@ export const MomentPicture = (props: Props) => {
 
   return (
     <figure className="moment-picture" data-far={isInRound || undefined}>
-      <button
-        type="button"
-        aria-label={picture?.alt ?? `${moment.name}, no picture yet`}
-        {...handsFree}
-        onClick={onPress}
-      >
+      <button type="button" aria-label={nameOf(moment, shown)} {...handsFree} onClick={onPress}>
         {shown.film !== null ? (
           <video
             key={shown.film}

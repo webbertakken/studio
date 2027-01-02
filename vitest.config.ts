@@ -10,7 +10,7 @@ export default defineConfig({
       '**/yarn.lock',
       '**/migrations/*.sql',
       '**/build/*Plugin.ts',
-      '**/src/test/{setup,quietTelemetry}.ts',
+      '**/src/test/{setup.tsx,spokenNames.tsx,quietTelemetry.ts}',
     ],
   },
 })

@@ -100,6 +100,35 @@ const Wave = ({ song, loops, slider, onGoTo }: WaveProps) => {
   )
 }
 
+type KeepProps = {
+  readonly song: Song
+  /** The songs that are kept, in the order they play. */
+  readonly pool: readonly string[]
+  readonly onPress: () => void
+}
+
+const Keep = ({ song, pool, onPress }: KeepProps) => {
+  const turn = pool.indexOf(song.file) + 1
+  const isIn = turn > 0
+  const order = isIn && pool.length > 1 ? ` ${MusicWords.turnOf(turn)}` : ''
+  return (
+    <button
+      type="button"
+      className="song-in"
+      aria-pressed={isIn}
+      aria-label={isIn ? `Kept${order}: ${song.title}` : `Keep ${song.title}`}
+      {...handsFree}
+      onClick={onPress}
+    >
+      {isIn ? <Check aria-hidden /> : <Plus aria-hidden />}
+      <span>
+        {isIn ? 'Kept' : 'Keep'}
+        {order === '' ? null : <small>{order}</small>}
+      </span>
+    </button>
+  )
+}
+
 type RowProps = {
   readonly face: SongFace
   readonly song: Song
@@ -128,8 +157,6 @@ const SongRow = ({ face, song, index, loops }: RowProps) => {
   useInSight(row, isInHand)
   const { pool } = desk.choiceAt(state.place)
   const isPlayed = state.playing?.file === song.file
-  const turn = pool.indexOf(song.file) + 1
-  const isIn = turn > 0
   const fit = face.heardOf(song.file)?.fit ?? null
   const refusal = face.casting.refusalOf(state.place, song.file)
   const key = index < KEYS ? Keys.labelOf(index) : null
@@ -193,22 +220,7 @@ const SongRow = ({ face, song, index, loops }: RowProps) => {
           <Ban aria-hidden />
         </button>
       ) : null}
-      {mayChoose ? (
-        <button
-          type="button"
-          className="song-in"
-          aria-pressed={isIn}
-          aria-label={`Keep ${song.title}`}
-          {...handsFree}
-          onClick={() => face.keep(song.file)}
-        >
-          {isIn ? <Check aria-hidden /> : <Plus aria-hidden />}
-          <span>
-            {isIn ? 'Kept' : 'Keep'}
-            {isIn && pool.length > 1 ? <small> {MusicWords.turnOf(turn)}</small> : null}
-          </span>
-        </button>
-      ) : null}
+      {mayChoose ? <Keep song={song} pool={pool} onPress={() => face.keep(song.file)} /> : null}
     </li>
   )
 }

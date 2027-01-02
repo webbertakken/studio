@@ -286,14 +286,14 @@ describe('saying what is wanted', () => {
     )
     await user.keyboard('v')
     expect(calls.forgive).toHaveBeenCalledWith('harbour', cast[0]?.file)
-    expect(row('Rope').getByRole('button', { name: 'Keep Rope' }).textContent).toBe('Kept')
+    expect(row('Rope').getByRole('button', { name: 'Kept: Rope' }).textContent).toBe('Kept')
   })
 
   it('takes a refusal and what it took out back in one step', async () => {
     const { user, calls } = open()
     await user.keyboard('1va{Backspace}')
     expect(calls.forgive).toHaveBeenCalled()
-    expect(row('Rope').getByRole('button', { name: 'Keep Rope' }).textContent).toBe('Kept')
+    expect(row('Rope').getByRole('button', { name: 'Kept: Rope' }).textContent).toBe('Kept')
   })
 })
 

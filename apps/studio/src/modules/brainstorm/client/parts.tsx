@@ -62,7 +62,7 @@ export const PictureTile = ({
       <button
         type="button"
         className="idea-picture idea-picture-empty"
-        aria-label={`${pictureWords(picture)}; make it again`}
+        aria-label={`Make picture, ${pictureWords(picture)}`}
         onClick={() => onMake(picture.id)}
       >
         <RotateCw className="pill-icon" aria-hidden="true" />

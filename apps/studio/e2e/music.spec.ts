@@ -125,7 +125,9 @@ test("a model's parameters show their defaults, and the team's override beside t
   await expect(field.getByText('default', { exact: true })).toHaveCount(0)
   const kept = page.waitForResponse((response) => response.url().endsWith(chosen.key))
   await field
-    .getByRole('button', { name: `Make ${chosen.value} the team's default for ${chosen.label}` })
+    .getByRole('button', {
+      name: `For the team, make default: ${chosen.value} for ${chosen.label}`,
+    })
     .click()
   expect((await kept).status()).toBe(200)
   await expect(
