@@ -185,6 +185,18 @@ describe('what a game asks', () => {
     expect(await stock()).toMatchObject([{ answer: { yes: true, byOwner: true } }, {}, {}])
   })
 
+  it('is asked anew when its item went and comes back: the answer went along', async () => {
+    await answer('a', true)
+    await answer('b', true)
+    await games.done(await tell([], ['a']))
+    await games.done(await tell([card('a', 3)]))
+    expect(await standing()).toEqual(['a: none', 'b: true', 'c: none'])
+    await games.done(await byKey('DELETE', '/tell/harbour-lights/lines/postcards'))
+    await games.done(await tellLine())
+    await games.done(await tell([card('b', 2)]))
+    expect(await standing()).toEqual(['b: none'])
+  })
+
   it('is asked at one stop of an item at most', async () => {
     const stops = [...LINE.stops, { id: 'wall', name: 'The wall' }]
     await games.done(await tellLine({ ...LINE, stops }))

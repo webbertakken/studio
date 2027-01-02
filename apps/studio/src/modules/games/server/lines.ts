@@ -7,6 +7,7 @@ import { refuse } from '../../../server/errors'
 import { type Line, LINES_MOST, toldGame, toldLine } from '../../../shared/games/gamesApi'
 import { parseStored } from '../../../shared/storedJson'
 import { telemetry } from '../../../shared/telemetry'
+import { Answers } from './answers'
 import type { GameRow } from './doors'
 import { gameItem, gameParcel, houseGame } from './schema'
 
@@ -36,8 +37,8 @@ const tell = async (db: Database, game: GameRow, line: Line): Promise<void> => {
   telemetry.trace('games', 'a line was told by itself', { game: game.id, line: line.id })
 }
 
-/** Takes off a line that was told by itself, with its items and their parcels. */
-const remove = async (db: Database, game: GameRow, line: string): Promise<void> => {
+/** Takes off a line that was told by itself, with its items, their parcels and what was answered there. */
+const remove = async (db: Database, game: GameRow, line: string, now: Date): Promise<void> => {
   if (!(line in apartOf(game))) refuse(404, 'not_found', `No line ${line} was told by itself`)
   await db.batch([
     db
@@ -46,6 +47,7 @@ const remove = async (db: Database, game: GameRow, line: string): Promise<void> 
       .where(eq(houseGame.id, game.id)),
     db.delete(gameItem).where(and(eq(gameItem.gameId, game.id), eq(gameItem.line, line))),
     db.delete(gameParcel).where(and(eq(gameParcel.gameId, game.id), eq(gameParcel.line, line))),
+    Answers.endedWith(db, { gameId: game.id, line }, 'all', now),
   ])
   telemetry.trace('games', 'a line was taken off', { game: game.id, line })
 }

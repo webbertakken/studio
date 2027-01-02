@@ -125,7 +125,9 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
   })
   .delete('/tell/:game/lines/:line', async (context) => {
     const { game } = await gameOfHouse(context)
-    await heard(context, game, (db) => Lines.remove(db, game, context.req.param('line')))
+    await heard(context, game, (db) =>
+      Lines.remove(db, game, context.req.param('line'), new Date()),
+    )
     return context.body(null, 204)
   })
   .put('/tell/bell', async (context) => {

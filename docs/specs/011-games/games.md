@@ -55,6 +55,7 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
   refused (`409`).
 - An answer stands the moment it is given. It is no errand: no keeper is handed it, it is never pending feedback, and the game
   reads it in the [stock](#the-stock-and-the-bell). Taken back, the question waits again.
+- An item that goes takes its answer along: when it comes back, it is asked anew.
 - The questions of a line are gone through one after the other: what it is about, large, the question and its two answers.
   An answer goes on by itself to the next one that waits, and is heard meanwhile; one that was refused comes back with the
   reason. The left arrow says no and the right arrow yes, as the buttons lie.
