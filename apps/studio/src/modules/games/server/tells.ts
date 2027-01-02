@@ -16,6 +16,7 @@ import {
 import { DAY_MS } from '../../../shared/kernel'
 import { parseStored } from '../../../shared/storedJson'
 import { telemetry } from '../../../shared/telemetry'
+import { Answers } from './answers'
 import type { GameRow, HouseRow } from './doors'
 import { ItemFiles } from './files'
 import { linesOf } from './lines'
@@ -122,6 +123,7 @@ const items = async (
     ...told.items.map((one) => keepItem(db, game.id, line.id, one)),
     ...parcels,
     ...gone.map((id) => db.delete(gameItem).where(at(id))),
+    Answers.endedWith(db, { gameId: game.id, line: line.id }, gone, now),
   ])
   telemetry.trace('games', 'items were told', {
     game: game.id,

@@ -49,10 +49,13 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 
 ## Questions
 
-- A game may **ask** something at one stop of an item: a question, and the two buttons that say yes and no to it. Whoever may
-  steer answers, and a new answer stands in the stead of the last, whoever gave it.
+- A game may **ask** something at one stop of an item: a question, and the two buttons that say yes and no to it. A person who
+  may steer answers it, signed in to the studio. An agent and an app are refused (`403`), also when they take an answer back.
+- A new answer stands in the stead of the last. What the owner answered only the owner changes or takes back; anybody else is
+  refused (`409`).
 - An answer stands the moment it is given. It is no errand: no keeper is handed it, it is never pending feedback, and the game
   reads it in the [stock](#the-stock-and-the-bell). Taken back, the question waits again.
+- An item that goes takes its answer along: when it comes back, it is asked anew.
 - The questions of a line are gone through one after the other: what it is about, large, the question and its two answers.
   An answer goes on by itself to the next one that waits, and is heard meanwhile; one that was refused comes back with the
   reason. The left arrow says no and the right arrow yes, as the buttons lie.
@@ -134,7 +137,8 @@ What a game's keeper holds itself to:
 - A game may tell what its cue sheet is called, and the owner in person ties the sheet to the game's house. From then on who
   may look at the game may listen to it in [Audition](../010-audition/audition.md), and who may steer it may choose there:
   access is given in one place. A key alone opens no sheet.
-- An agent may do what its person may, and never gives access. The studio keeps whether the person or their agent spoke.
+- An agent may do what its person may, but never gives access and never answers a [question](#questions). The
+  studio keeps whether the person or their agent spoke.
 - Taking access back holds at once, for the person's agents too.
 - A connected app sees no game. One whose tool names a game ([connected apps](../006-connected-apps/connected-apps.md))
   reads one thing of it: the newest rating that the owner in person gave each item, and when. Words, what an agent of the
@@ -156,7 +160,8 @@ What a game's keeper holds itself to:
 - An item may carry a **parcel**: files and data for its game. The studio keeps it, hands it on and never reads it. An item
   without one is not ready for its game.
 - The **stock** of a line is every item that has a parcel, in one answer: its mark, which is another one as soon as the parcel
-  is, how the owner in person last rated it as it stands, and what was answered there. An item that goes, or is told without a parcel, leaves it.
+  is, how the owner in person last rated it as it stands, and what was answered there, with a mark whether
+  the owner answered. An item that goes, or is told without a parcel, leaves it.
 - A game keeps its own copy of what it plays: it reads the whole stock every few minutes and mends each difference. State is
   compared and no event is replayed, so a copy cannot drift.
 - The stock is read from an index, however large items and parcels are, and `304` answers whoever has it as it stands.

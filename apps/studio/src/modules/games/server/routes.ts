@@ -125,7 +125,9 @@ const keyRoutes = new Hono<{ Bindings: StudioEnv }>()
   })
   .delete('/tell/:game/lines/:line', async (context) => {
     const { game } = await gameOfHouse(context)
-    await heard(context, game, (db) => Lines.remove(db, game, context.req.param('line')))
+    await heard(context, game, (db) =>
+      Lines.remove(db, game, context.req.param('line'), new Date()),
+    )
     return context.body(null, 204)
   })
   .put('/tell/bell', async (context) => {
@@ -285,9 +287,9 @@ const personRoutes = new Hono<CallerContext>()
     return context.json({ word }, 201)
   })
   .delete('/:game/words/:word', async (context) => {
-    const { db, row } = await opened(context, 'steers')
-    const word = context.req.param('word')
-    await heard(context, row, () => Words.withdraw(db, row.id, word, new Date()))
+    const { db, caller, row } = await opened(context, 'steers')
+    const word = { gameId: row.id, id: context.req.param('word') }
+    await heard(context, row, () => Words.withdraw(db, caller, word, new Date()))
     return context.body(null, 204)
   })
 

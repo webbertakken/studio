@@ -7,7 +7,7 @@ import {
   type StudioWorker,
   startStudioWorker,
 } from '../../../test/worker/studioWorker'
-import { joinTeam } from '../../audition/server/auditionGame.fixture'
+import { agentOf, joinTeam } from '../../audition/server/auditionGame.fixture'
 import { gamesOf, harbourLights, pictureName } from './houseGames.fixture'
 
 let studio: StudioWorker
@@ -15,6 +15,7 @@ let games: ReturnType<typeof gamesOf>
 let telemetry: TelemetrySinkHandle
 let owner: { cookie: string }
 let mate: { cookie: string }
+let mateId: string
 let house: { id: string; key: string }
 let game: string
 let file: string
@@ -36,6 +37,13 @@ const tellLine = (line: object = LINE) => byKey('PUT', '/tell/harbour-lights/lin
 const tell = (items: readonly object[], gone: readonly string[] = []) =>
   byKey('PUT', '/tell/harbour-lights/items', { line: 'postcards', items, gone })
 
+const sql = (text: string) => studio.env.STUDIO_DB.prepare(text).run()
+
+const mateMay = async (may: 'looks' | 'steers') =>
+  games.done(
+    await games.send(owner, 'PUT', `/houses/${house.id}/people/${mateId}`, { may, game: null }),
+  )
+
 beforeAll(async () => {
   telemetry = installTelemetrySink()
   studio = await startStudioWorker()
@@ -48,9 +56,8 @@ beforeAll(async () => {
   game = (await games.board(owner)).games[0]!.id
   const joined = await joinTeam(studio, owner.cookie, 'mate@studio.test')
   mate = { cookie: joined.cookie }
-  const given = { may: 'looks', game: null }
-  const path = `/houses/${house.id}/people/${joined.id}`
-  await games.done(await games.send(owner, 'PUT', path, given))
+  mateId = joined.id
+  await mateMay('looks')
 })
 
 beforeEach(async () => {
@@ -77,11 +84,15 @@ const answer = async (item: string, yes: boolean) => {
   return (await said.json<{ word: { id: string; words: string; state: string } }>()).word
 }
 
-const standing = async () => {
+const stock = async () => {
   const asked = await games.done(await byKey('GET', '/stock/harbour-lights/postcards'), 200)
-  const { items } = await asked.json<Stock>()
-  return items.map((one) => `${one.item}: ${one.answer === null ? 'none' : String(one.answer.yes)}`)
+  return (await asked.json<Stock>()).items
 }
+
+const standing = async () =>
+  (await stock()).map(
+    (one) => `${one.item}: ${one.answer === null ? 'none' : String(one.answer.yes)}`,
+  )
 
 const next = async (query: string) => {
   const found = await games.call(`/${game}/lines/postcards/next?${query}`, owner)
@@ -140,6 +151,50 @@ describe('what a game asks', () => {
     expect((await sayOf('a', true, mate)).status).toBe(403)
     await games.done(await tell([card('a', 3, [{ stop: 'card', pictures: [{ file }] }])]))
     expect((await sayOf('a', true)).status).toBe(404)
+  })
+
+  it('is answered in person: an agent neither answers nor takes an answer back', async () => {
+    const agent = await agentOf(studio, owner.cookie)
+    expect((await sayOf('b', true, agent)).status).toBe(403)
+    const { id } = await answer('a', true)
+    expect((await sayOf('a', false, agent)).status).toBe(403)
+    expect((await games.send(agent, 'DELETE', `/${game}/words/${id}`)).status).toBe(403)
+    expect(await standing()).toEqual(['a: true', 'b: none', 'c: none'])
+  })
+
+  it('tells the game whether the owner answered, and nobody else changes what the owner answered', async () => {
+    await mateMay('steers')
+    await games.done(await sayOf('a', false, mate), 201)
+    await games.done(await sayOf('b', false, mate), 201)
+    expect((await stock()).map((one) => one.answer?.byOwner)).toEqual([false, false, undefined])
+    const { id } = await answer('a', true)
+    expect((await sayOf('a', false, mate)).status).toBe(409)
+    expect((await games.send(mate, 'DELETE', `/${game}/words/${id}`)).status).toBe(409)
+    expect(await standing()).toEqual(['a: true', 'b: false', 'c: none'])
+    expect((await stock()).map((one) => one.answer?.byOwner)).toEqual([true, false, undefined])
+    await mateMay('looks')
+  })
+
+  it("keeps the owner's answer when another person's came in at the same moment", async () => {
+    await mateMay('steers')
+    await games.done(await sayOf('a', false, mate), 201)
+    await mateMay('looks')
+    await sql("UPDATE gameWord SET state = 'withdrawn'")
+    await answer('a', true)
+    await sql("UPDATE gameWord SET state = 'plays', saidAt = saidAt + 60000 WHERE yes = 0")
+    expect(await stock()).toMatchObject([{ answer: { yes: true, byOwner: true } }, {}, {}])
+  })
+
+  it('is asked anew when its item went and comes back: the answer went along', async () => {
+    await answer('a', true)
+    await answer('b', true)
+    await games.done(await tell([], ['a']))
+    await games.done(await tell([card('a', 3)]))
+    expect(await standing()).toEqual(['a: none', 'b: true', 'c: none'])
+    await games.done(await byKey('DELETE', '/tell/harbour-lights/lines/postcards'))
+    await games.done(await tellLine())
+    await games.done(await tell([card('b', 2)]))
+    expect(await standing()).toEqual(['b: none'])
   })
 
   it('is asked at one stop of an item at most', async () => {
