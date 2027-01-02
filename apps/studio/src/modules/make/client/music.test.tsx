@@ -130,7 +130,7 @@ describe('Music with a music model', () => {
     await userEvent.click(screen.getByText('Model settings'))
     await userEvent.selectOptions(screen.getByLabelText('Sampler'), 'euler50')
     await userEvent.click(
-      screen.getByRole('button', { name: "Make euler50 the team's default for Sampler" }),
+      screen.getByRole('button', { name: 'For the team, make default: euler50 for Sampler' }),
     )
     expect(calls.setParameterDefault).toHaveBeenCalledWith(
       'ace-music-v1-flash',

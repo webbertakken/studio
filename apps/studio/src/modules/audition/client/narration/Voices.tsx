@@ -78,7 +78,7 @@ export const Voices = (props: Props) => {
             <button
               type="button"
               className="voice-take"
-              aria-label={`Take ${label.toLowerCase()}: ${words}`}
+              aria-label={`Take this: ${label.toLowerCase()}, ${words}`}
               {...handsFree}
               onClick={({ currentTarget }) => {
                 // The button is gone once its recording is in; a keyboard goes on from the recording itself.

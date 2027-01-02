@@ -224,7 +224,7 @@ describe('saying a line again', () => {
       'OldHome, and dry. Mostly dry.Take this',
     ])
     expect(screen.getByText('new voice')).toBeTruthy()
-    await user.click(said.getByRole('button', { name: /^Take old/ }))
+    await user.click(said.getByRole('button', { name: /^Take this: old, / }))
     expect(field(1).value).toBe('Home, and dry. Mostly dry.')
   })
 
@@ -238,7 +238,7 @@ describe('saying a line again', () => {
     expect(document.activeElement).toBe(again)
     expect(say).toHaveBeenCalledTimes(1)
 
-    const old = await button(/^Take old/)
+    const old = await button(/^Take this: old, /)
     old.focus()
     await user.keyboard('{Enter}')
     expect(document.activeElement).toBe(await button(/^Hear old/))

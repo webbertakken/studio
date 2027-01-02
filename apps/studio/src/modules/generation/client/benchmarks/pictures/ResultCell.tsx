@@ -163,7 +163,7 @@ export const ResultCell = (props: CellProps) => {
   const { one, model } = props
   const result = one.results[model.id]
   return (
-    <section className="pb-cell" aria-label={model.label}>
+    <article className="pb-cell" aria-label={model.label}>
       <p className="pb-cell-name" aria-hidden="true">
         {model.label}
       </p>
@@ -174,6 +174,6 @@ export const ResultCell = (props: CellProps) => {
       ) : (
         <Made {...props} result={result} />
       )}
-    </section>
+    </article>
   )
 }

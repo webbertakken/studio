@@ -63,7 +63,9 @@ describe('ParameterControls', () => {
     await userEvent.type(screen.getByLabelText('Guidance'), '5')
     expect(seen.at(-1)).toEqual({ cfg_scale: '5' })
     expect(within(fieldOf('Guidance')).queryByText('default')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Make 5 your default for Guidance' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Make default for you: 5 for Guidance' }),
+    )
     expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', 5, 'mine')
   })
 
@@ -71,7 +73,7 @@ describe('ParameterControls', () => {
     const { onSetDefault } = renderControls('advanced')
     await userEvent.type(screen.getByLabelText('Guidance'), '5')
     await userEvent.click(
-      screen.getByRole('button', { name: "Make 5 the team's default for Guidance" }),
+      screen.getByRole('button', { name: 'For the team, make default: 5 for Guidance' }),
     )
     expect(onSetDefault).toHaveBeenCalledWith('cfg_scale', 5, 'team')
   })
@@ -128,7 +130,9 @@ describe('ParameterControls', () => {
         onSetDefault={onSetDefault}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Make 5 your default for Guidance' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Make default for you: 5 for Guidance' }),
+    )
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'only a member may')
   })
 })

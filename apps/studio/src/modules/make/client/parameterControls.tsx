@@ -146,7 +146,7 @@ const ParameterField = ({
               type="button"
               className="text-link"
               disabled={busy}
-              aria-label={`Make ${said(typed.value)} your default for ${parameter.label}`}
+              aria-label={`Make default for you: ${said(typed.value)} for ${parameter.label}`}
               onClick={() => void keep(typed.value, 'mine')}
             >
               Make default
@@ -155,7 +155,7 @@ const ParameterField = ({
               type="button"
               className="text-link"
               disabled={busy}
-              aria-label={`Make ${said(typed.value)} the team's default for ${parameter.label}`}
+              aria-label={`For the team, make default: ${said(typed.value)} for ${parameter.label}`}
               onClick={() => void keep(typed.value, 'team')}
             >
               For the team

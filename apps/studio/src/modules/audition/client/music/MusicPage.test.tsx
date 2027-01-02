@@ -160,7 +160,7 @@ describe('the choice', () => {
     await user.click(row('The Last Ferry').getByRole('button', { name: 'Keep The Last Ferry' }))
     await user.keyboard('1v')
     const pool = [ferry.file, tide.file]
-    expect(row('Low Tide').getByRole('button', { name: 'Keep Low Tide' }).textContent).toBe(
+    expect(row('Low Tide').getByRole('button', { name: 'Kept 2nd: Low Tide' }).textContent).toBe(
       'Kept 2nd',
     )
     expect(chooseMusic).toHaveBeenLastCalledWith('g', 'harbour', { pool, settled: false }, 1)

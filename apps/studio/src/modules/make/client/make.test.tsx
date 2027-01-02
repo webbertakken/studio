@@ -512,7 +512,9 @@ describe('Make: picture options', () => {
     const { parameters } = renderMake()
     await userEvent.click(screen.getByRole('button', { name: 'Options' }))
     await userEvent.type(screen.getByLabelText('Steps'), '20')
-    await userEvent.click(screen.getByRole('button', { name: 'Make 20 your default for Steps' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Make default for you: 20 for Steps' }),
+    )
     expect(parameters.setDefault).toHaveBeenCalledWith(
       'z-image-turbo-q4_k_m.gguf',
       'steps',

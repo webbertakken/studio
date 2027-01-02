@@ -27,6 +27,8 @@ that decide behaviour.
 - Every page meets WCAG 2.2 AA in every room: text contrast 4.5:1 (3:1 for large), focus ring 2 px, 3:1.
 - Targets are at least 44 px on touch devices (`pointer: coarse`) and 24 px with a pointer.
 - Nothing scrolls sideways from 320 px; state is never told by colour alone.
+- The name of a control holds the words that are seen on it, so that who works by voice presses it by what it reads.
+  Each component test ends with that look at its page (`apps/studio/src/test/spokenNames.tsx`).
 - The prototype's probes (`scripts/capture.mts`) measure these on every screen at 320, 390, 820, 1280 and 1440 px.
 
 ## Open

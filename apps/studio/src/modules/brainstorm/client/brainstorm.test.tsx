@@ -165,7 +165,7 @@ describe('BrainstormCanvas, when the studio is away', () => {
     const api = fakeApi(aView({ pictures: [failed, ...others] }))
     api.retryPicture.mockImplementation(away)
     canvas(api)
-    await userEvent.click(await screen.findByRole('button', { name: /make it again/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Make picture, / }))
     expect(await problem()).toBeTruthy()
   })
 

@@ -69,7 +69,7 @@ export const RoundFilm = ({ player, film, nameOf, narrator, press }: Props) => {
           </span>
         )}
         {saying === null ? null : (
-          <span className="round-caption">
+          <span className="round-caption" aria-hidden>
             <b>{narrator ?? 'Narrator'}</b> {player.wordsOf(saying)}
           </span>
         )}
