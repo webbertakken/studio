@@ -139,10 +139,10 @@ describe('the two models', () => {
   it('are the one at work and the recommended one, each with how it stands', () => {
     render(<Page />)
 
-    const [atWork] = screen.getAllByRole('region', { name: 'Gannet' })
+    const atWork = screen.getByRole('region', { name: 'Gannet' })
     expect(screen.getByLabelText<HTMLSelectElement>('One model').value).toBe('gannet')
     expect(screen.getByLabelText<HTMLSelectElement>('The other model').value).toBe('petrel')
-    expect(atWork?.textContent).toContain('At work since 13 Dec 2026')
+    expect(atWork.textContent).toContain('At work since 13 Dec 2026')
     expect(screen.getByText('Recommended')).toBeDefined()
   })
 
