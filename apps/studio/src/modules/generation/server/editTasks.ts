@@ -7,39 +7,14 @@
  */
 
 import type { WorkerTaskPayload } from '../../../shared'
-import { JobSeed } from '../../../shared/types/jobSeed'
-import { RemovalModel } from '../../../shared/types/removalModel'
 
-/**
- * Recommended local models. Each id MUST be a seeded `studioModels` row (see the graphics
- * migrations + docs/STUDIO_MODELS.md) or the orchestrator refuses the offer.
- */
-// Qwen-Image-Edit-2509 (Apache-2.0), seeded in 0023_seed_qwen_image_edit.sql. An instruction editor
-// run via stable-diffusion.cpp reference/EDIT mode: it conditions on the pristine original
-// (`refImageUrl`) + a plain edit instruction and far out-adheres the old SDXL-base mask-blend.
-export const EDIT_MODEL = 'qwen-image-edit'
-// LaMa (Apache-2.0), seeded in 0024_seed_lama_removal.sql. The object-removal engine for the
-// 2-variant illusion: mask-constrained background reconstruction via the ONNX engine. Unlike the
-// Qwen instruction editor it never regenerates the whole frame and never hallucinates a replacement,
-// so it produces clean, drift-free difference pairs. Used for `remove` difference instructions.
-export const REMOVAL_MODEL = RemovalModel.lama
-// FLUX.2 klein 4B (Apache-2.0), seeded in 0041_seed_flux2_klein_removal.sql. A
-// mask-free instruction edit: the worker regenerates the frame from the original with "remove the
-// <object>", the studio re-aligns and clips it to the drawn (shadow- and halo-extended) region. One
-// generate queues several seeded candidates (`RemovalModel.candidatesFor`); the author keeps one.
-export const GENERATIVE_REMOVAL_MODEL = RemovalModel.flux2Klein
-// Originals are normally author-uploaded; when the studio generates one it uses Z-Image-Turbo
-// (Apache-2.0, seeded in 0017_seed_registry.sql), the same fast text-to-image model the rest of
-// the studio ships with. `flux1-schnell` was never seeded, so it resolved to nothing.
-export const ORIGINAL_MODEL = 'z-image-turbo-q4_k_m.gguf'
-
-/**
- * Default negative prompt for the edit. Steers the model away from spurious frames / text /
- * watermarks that would read as extra "differences", and away from cartoonish output.
- */
-export const EDIT_NEGATIVE_PROMPT =
-  'blurry, low quality, low detail, deformed, distorted, artifacts, jpeg artifacts, watermark, ' +
-  'signature, text, label, frame, border, cartoon, painting, illustration'
+/** They edit by an instruction and get the original without a mask, so the shape must name its object. */
+const MASK_FREE_REMOVERS: readonly string[] = [
+  'flux2-klein-4b-removal',
+  'qwen-image-edit',
+  'qwen-image-edit-2511',
+  'ideogram-4.6-dev',
+]
 
 /** Realism cues appended to the author's instruction so the edit blends naturally with the scene. */
 const EDIT_PROMPT_CUES = 'photorealistic, natural lighting, seamlessly integrated into the scene'
@@ -131,16 +106,6 @@ type GenerativeRemovalTaskInput = {
   readonly seed: number
 }
 
-/** `count` distinct fresh seeds, one per removal candidate, so no two candidates repeat an image. */
-export const distinctRemovalSeeds = (
-  count: number,
-  nextSeed: () => number = JobSeed.fresh,
-): number[] => {
-  const seeds = new Set<number>()
-  while (seeds.size < count) seeds.add(nextSeed())
-  return [...seeds]
-}
-
 /**
  * Build the `image` task payload for a generative (FLUX.2 klein) removal: the original as the
  * reference, the removal instruction as the prompt, no mask (sd.cpp `-r --mask` edits decode
@@ -177,7 +142,7 @@ export const buildRemovalTaskFor = (
   model: string,
   input: RemovalTaskInput & { readonly object: string; readonly seed: number },
 ): WorkerTaskPayload =>
-  RemovalModel.requiresObjectName(model)
+  MASK_FREE_REMOVERS.includes(model)
     ? buildGenerativeRemovalTask({
         baseImageUrl: input.baseImageUrl,
         object: input.object,

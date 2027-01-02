@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { FLUX_3_PRICE_CHANGE, listedPriceMicroUsd, listedPriceUsd } from './prices'
-import {
-  hostedRouteOf,
-  localModelOf,
-  needsMask,
-  PRODUCTION_ROUTES,
-  productionRouteOf,
-} from './routes'
+import { hostedRouteOf, localModelOf, PRODUCTION_ROUTES, productionRouteOf } from './routes'
 
 describe('production routes', () => {
   it('runs both local Qwen-Image-Edit-2511 editors on the worker queue under their registry ids', () => {
-    // 2511 removes by name too (RemovalModel.requiresObjectName), so it can fill the Remove role.
+    // 2511 removes by name too, so it can fill the Remove role.
     expect(productionRouteOf('qwen-image-edit-2511')).toEqual({
       kind: 'local',
       registryModelId: 'qwen-image-edit-2511',
@@ -24,7 +18,7 @@ describe('production routes', () => {
   })
 
   it('changes and removes locally with Ideogram 4.6 dev, by name for a removal', () => {
-    // It removes by name (RemovalModel.requiresObjectName), so it can fill the Remove role too.
+    // It removes by name, so it can fill the Remove role too.
     expect(productionRouteOf('ideogram-4.6-dev')).toEqual({
       kind: 'local',
       registryModelId: 'ideogram-4.6-dev',
@@ -106,12 +100,6 @@ describe('production routes', () => {
     expect(hostedRouteOf('flux-erase', 'removal')?.endpoint).toBe('flux-tools/erase-v1')
     expect(hostedRouteOf('flux-erase', 'edit')).toBeNull()
     expect(hostedRouteOf('lama', 'removal')).toBeNull()
-  })
-
-  it('asks for the mask only on masked routes', () => {
-    expect(needsMask(hostedRouteOf('flux-fill-pro', 'edit')!)).toBe(true)
-    expect(needsMask(hostedRouteOf('flux-erase', 'removal')!)).toBe(true)
-    expect(needsMask(hostedRouteOf('flux-3', 'edit')!)).toBe(false)
   })
 })
 

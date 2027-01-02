@@ -1,12 +1,9 @@
-export { countQueueStats } from './queueStats'
-export type { QueueStats } from './queueStats'
 export { CAPABILITY_REGISTRY, capabilitiesForKind, isSubset, missingFrom } from './capabilities'
 
 export type {
   JobQueueStatus,
   WorkerCapabilities,
   WorkerView,
-  QueueJobView,
   GlobalJobView,
   JobCount,
   AutoRegisterRequestResponse,

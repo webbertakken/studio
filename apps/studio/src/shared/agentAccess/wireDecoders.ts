@@ -1,56 +1,22 @@
 /**
  * The agent access wire contract read at its boundaries: the dashboard and the CLI decode what the
- * studio answers, and the studio decodes the status notes it stored. An actor kind or audit action
- * newer than the reader knows drops its entry rather than failing the read.
+ * studio answers.
  */
 
-import { Codec, Tolerant, type Decoder, PlayerUid } from '../kernel'
-import { CONTENT_SET_STATUSES } from '../kernel'
+import { Codec, type Decoder, PlayerUid } from '../kernel'
 import { roles } from '../roles'
 import { STUDIO_ACTOR_KINDS } from './StudioActor'
 import {
   AGENT_LOGIN_STATUSES,
-  STUDIO_AUDIT_ACTIONS,
   type AccessMe,
   type AgentLoginStart,
   type AgentLoginView,
   type AgentTokenGrant,
   type AgentTokenView,
-  type StudioAuditEntry,
-  type StudioStatusNote,
 } from './wire'
 
-const status = Codec.oneOf(CONTENT_SET_STATUSES)
 const actorKind = Codec.growable(STUDIO_ACTOR_KINDS)
 const nullableString = Codec.nullable(Codec.string)
-
-/** A content set's latest status change, as stored on the set and as the studio answers it. */
-export const decodeStudioStatusNote: Decoder<StudioStatusNote> = Codec.object({
-  from: status,
-  to: status,
-  reason: nullableString,
-  actorKind: Codec.oneOf(STUDIO_ACTOR_KINDS),
-  actorLabel: Codec.string,
-  at: Codec.string,
-})
-
-const auditEntry: Decoder<StudioAuditEntry> = Codec.object({
-  id: Codec.number,
-  at: Codec.string,
-  actorKind,
-  actorLabel: Codec.string,
-  tokenId: nullableString,
-  action: Codec.growable(STUDIO_AUDIT_ACTIONS),
-  target: Codec.string,
-  detail: Codec.nullable(
-    Codec.record(Codec.union(Codec.string, Codec.number, Codec.boolean, Codec.literal(null))),
-  ),
-})
-
-/** `{ entries }`: a page of audit entries; one this build cannot name is dropped. */
-export const decodeStudioAuditEntries: Decoder<{ entries: StudioAuditEntry[] }> = Codec.object({
-  entries: Tolerant.list(auditEntry, 'studio audit entry'),
-})
 
 /** The answer to starting a sign-in request. */
 export const decodeAgentLoginStart: Decoder<AgentLoginStart> = Codec.object({

@@ -23,7 +23,3 @@ export const buildLatestKey = (
 /** Builds the metadata key, e.g. "game-of-elements/creatures/golem-stone/_meta.json" */
 export const buildMetaKey = (game: string, type: string, name: string): string =>
   `${game}/${type}/${name}/_meta.json`
-
-/** Extracts the asset directory prefix from any key (strips the filename) */
-export const getAssetPrefix = (game: string, type: string, name: string): string =>
-  `${game}/${type}/${name}/`

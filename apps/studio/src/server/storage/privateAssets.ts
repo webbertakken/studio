@@ -5,14 +5,11 @@ import { GAMES_FOLDER } from '../../shared/games/gamesApi'
  * Asset keys the public download routes never serve (docs/specs/015-studio/content-sets.md#private-and-public-assets).
  * Each project declares its content types' private-asset policies; a content set's sources would
  * give its answer away (a puzzle's master shows its solution), so only the types a policy names
- * public are served. The model benchmark's job pictures are edits of private sources: private as well. Editors read private sources through their game's authenticated route.
+ * public are served. The model benchmark's job pictures are edits of private sources: private as well.
  */
 import { PrivateAssetPolicy } from '../../shared/kernel'
 import { BENCH_PRIVATE_ASSETS } from '../../shared/types/bench'
 import { OwnersProjects } from './ownersProjects'
-
-/** The policies whose keys an editor reads through its game's `/source/*` route. */
-const SOURCE_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [BENCH_PRIVATE_ASSETS]
 
 /**
  * Brainstorming's pictures are private to the operator who made them: served by its own route to
@@ -54,7 +51,7 @@ const PICTURE_BENCHMARK_PRIVATE_ASSETS: PrivateAssetPolicy = {
 
 /** Every private-asset policy the studio enforces. */
 export const PRIVATE_ASSET_POLICIES: ReadonlyArray<PrivateAssetPolicy> = [
-  ...SOURCE_POLICIES,
+  BENCH_PRIVATE_ASSETS,
   BRAINSTORM_PRIVATE_ASSETS,
   AUDITION_PRIVATE_ASSETS,
   GAMES_PRIVATE_ASSETS,
@@ -72,10 +69,3 @@ export const isPrivateProject = (project: string): boolean => PRIVATE_PROJECTS.i
 export const isPrivateAssetKey = (key: string): boolean =>
   PrivateAssetPolicy.isPrivateIn(PRIVATE_ASSET_POLICIES, key) ||
   OwnersProjects.has(key.slice(0, key.indexOf('/')))
-
-/**
- * The keys a game's authenticated `/source/*` route reads: every key a policy governs, private or
- * public (the editor and the bench runner, with the caller's credentials).
- */
-export const isStudioSourceKey = (key: string): boolean =>
-  PrivateAssetPolicy.governedByAny(SOURCE_POLICIES, key)

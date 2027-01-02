@@ -39,14 +39,6 @@ export const PICTURE_STYLES: Record<PictureStyle, string> = {
   render3d: 'Clean 3D render, soft studio light, rounded forms, matte materials, plain backdrop',
 }
 
-/** How each style is named in the top bar. */
-export const PICTURE_STYLE_LABELS: Record<PictureStyle, string> = {
-  illustration: 'Illustration',
-  photo: 'Photo',
-  sketch: 'Sketch',
-  render3d: '3D render',
-}
-
 /**
  * Quoted words in a picture prompt, with the verb that introduces them ("a sign reading 'Open'"): an
  * image model letters them, so they are dropped (spec, Pictures: Prompts). An apostrophe inside a word

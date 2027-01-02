@@ -22,12 +22,6 @@ export const EUR_PER_USD = 0.92
 /** Micro-dollars in a dollar: call money is stored as whole micro-dollars ($0.024 = 24 000). */
 const MICRO_USD_PER_USD = 1_000_000
 
-/** Webber's starting monthly caps, in euro cents: €10 for BFL, €5 for Replicate. */
-export const HOSTED_DEFAULT_CAP_CENTS: Readonly<Record<HostedProvider, number>> = {
-  bfl: 1000,
-  replicate: 500,
-}
-
 /** The highest cap an admin may set: €1,000 a month. */
 const HOSTED_CAP_MAX_CENTS = 100_000
 
@@ -40,13 +34,6 @@ export const usdOfMicro = (microUsd: number): number => microUsd / MICRO_USD_PER
 /** Euros of whole micro-dollars, at the director's rate. */
 export const eurOfMicroUsd = (microUsd: number): number =>
   (microUsd / MICRO_USD_PER_USD) * EUR_PER_USD
-
-/** Whether a spend plus a new estimate stays within a cap (the rule the reserve statement keeps). */
-export const fitsCap = (
-  spentMicroUsd: number,
-  estimateMicroUsd: number,
-  capCents: number,
-): boolean => (spentMicroUsd + estimateMicroUsd) * EUR_PER_USD <= capCents * 10_000
 
 export type CapParse =
   | { readonly ok: true; readonly capCents: number }

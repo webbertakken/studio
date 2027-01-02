@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   eurOfMicroUsd,
-  fitsCap,
-  HOSTED_DEFAULT_CAP_CENTS,
   isHostedProvider,
   microUsdOf,
   monthOf,
@@ -17,10 +15,6 @@ describe('hosted providers', () => {
     expect(isHostedProvider('fal')).toBe(false)
     expect(isHostedProvider(undefined)).toBe(false)
   })
-
-  it('starts BFL at €10 and Replicate at €5 a month', () => {
-    expect(HOSTED_DEFAULT_CAP_CENTS).toEqual({ bfl: 1000, replicate: 500 })
-  })
 })
 
 describe('call money', () => {
@@ -32,18 +26,6 @@ describe('call money', () => {
 
   it('converts to euros at 0.92', () => {
     expect(eurOfMicroUsd(1_000_000)).toBeCloseTo(0.92, 10)
-  })
-
-  it('admits a call that lands exactly on the cap and refuses one cent over', () => {
-    // €5 = 5 / 0.92 dollars.
-    const capMicroUsd = Math.floor((5 / 0.92) * 1_000_000)
-    expect(fitsCap(capMicroUsd - 24_000, 24_000, 500)).toBe(true)
-    expect(fitsCap(capMicroUsd, 24_000, 500)).toBe(false)
-  })
-
-  it('refuses everything under a zero cap', () => {
-    expect(fitsCap(0, 1, 0)).toBe(false)
-    expect(fitsCap(0, 0, 0)).toBe(true)
   })
 })
 

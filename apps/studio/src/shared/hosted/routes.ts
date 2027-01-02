@@ -102,10 +102,6 @@ export const hostedRouteOf = (modelId: string, mode: BenchMode): HostedRoute | n
   return route?.kind === 'hosted' && route.modes.includes(mode) ? route : null
 }
 
-/** Whether a route needs the selection's mask (white where the picture may change). */
-export const needsMask = (route: HostedRoute): boolean =>
-  route.shape === 'maskedFill' || route.shape === 'maskedErase'
-
 /** The registry model a bench model runs on the team's machines, or null when it runs hosted or not at all. */
 export const localModelOf = (modelId: string | null): string | null => {
   const route = modelId === null ? null : productionRouteOf(modelId)

@@ -134,27 +134,6 @@ export type WorkerView = WorkerCapabilities & {
   readonly pausedAt?: string | null
 }
 
-/** Per-job descriptor for the queue and UI. */
-export type QueueJobView = {
-  readonly id: string
-  readonly gameId: string
-  readonly assetName: string
-  readonly ext: string
-  readonly name: string
-  readonly categories: Record<string, string>
-  readonly model: string
-  readonly vramGbEstimate: number
-  readonly status: JobQueueStatus
-  readonly attempts: number
-  readonly claimedBy: string | null
-  readonly claimedAt: string | null
-  readonly startedAt: string | null
-  readonly completedAt: string | null
-  readonly lastError: string | null
-  readonly prompt: string | null
-  readonly generatedAt: string | null
-}
-
 /** What a machine is called that another one runs for, and what that run ended with. */
 export type LentTo = { readonly to: string; readonly exitCode: number | null }
 

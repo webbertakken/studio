@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildVersionedKey, buildLatestKey, buildMetaKey, getAssetPrefix } from './assetPath'
+import { buildVersionedKey, buildLatestKey, buildMetaKey } from './assetPath'
 
 describe('assetPath', () => {
   describe('buildVersionedKey', () => {
@@ -40,14 +40,6 @@ describe('assetPath', () => {
     it('builds a meta key for an asset directory', () => {
       expect(buildMetaKey('game-of-elements', 'creatures', 'golem-stone')).toBe(
         'game-of-elements/creatures/golem-stone/_meta.json',
-      )
-    })
-  })
-
-  describe('getAssetPrefix', () => {
-    it('builds the prefix for listing objects in an asset directory', () => {
-      expect(getAssetPrefix('game-of-elements', 'creatures', 'golem-stone')).toBe(
-        'game-of-elements/creatures/golem-stone/',
       )
     })
   })

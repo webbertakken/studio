@@ -190,7 +190,6 @@ export const toldItems = z.strictObject({
 })
 
 export const filesAsked = z.strictObject({ files: z.array(file).max(2000) })
-export const filesMissing = z.object({ missing: z.array(z.string()) })
 
 /** What a person was given: to look, or to steer as well. */
 export const GRANTS = ['looks', 'steers'] as const

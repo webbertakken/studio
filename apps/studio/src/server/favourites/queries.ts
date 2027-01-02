@@ -47,20 +47,6 @@ export const getUserFavourites = async (
   return rows.map((r) => r.assetPath)
 }
 
-/** Returns the total number of users who have favourited an asset. */
-export const getFavouriteCount = async (
-  database: StudioDatabase,
-  assetPath: string,
-): Promise<number> => {
-  const result = await database
-    .select({ count: count() })
-    .from(studioFavourites)
-    .where(eq(studioFavourites.assetPath, assetPath))
-    .get()
-
-  return result?.count ?? 0
-}
-
 /**
  * Returns the favourite state and count for multiple asset paths.
  * Uses two queries: one for counts across all provided paths, one for the user's own state.

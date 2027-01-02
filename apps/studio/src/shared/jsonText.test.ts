@@ -1,27 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { jsonOrNull, requireJson } from './jsonText'
+import { jsonOrNull } from './jsonText'
 import { Codec } from './kernel'
 
 const point = Codec.object({ x: Codec.number })
-
-describe('requireJson', () => {
-  it('reads JSON text its decoder accepts', () => {
-    expect(requireJson('{"x":1}', point, 'the point')).toEqual({ x: 1 })
-  })
-
-  it('names what is not JSON', () => {
-    expect(() => requireJson('{', point, 'the point')).toThrow('the point is not JSON')
-  })
-
-  it('names the field a misshapen value fails on', () => {
-    expect(() => requireJson('{"x":"1"}', point, 'the point')).toThrow(
-      'the point does not read: x: Expected number, got string',
-    )
-    expect(() => requireJson('1', point, 'the point')).toThrow(
-      'the point does not read: Expected object, got number',
-    )
-  })
-})
 
 describe('jsonOrNull', () => {
   it('reads JSON text its decoder accepts', () => {
