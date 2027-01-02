@@ -35,12 +35,12 @@ const Shown = ({
 const KEYS = { no: 'ArrowLeft', yes: 'ArrowRight' } as const
 
 type Props = Walk & {
-  readonly maySteer: boolean
+  readonly mayAnswer: boolean
   readonly onChanged: () => Promise<void>
   readonly onClose: () => void
 }
 
-export const AnswerQuestions = ({ maySteer, onChanged, onClose, ...walk }: Props) => {
+export const AnswerQuestions = ({ mayAnswer, onChanged, onClose, ...walk }: Props) => {
   const { game, among, client } = walk
   const { item, stands, says, refusal, left, answer, undo, back, goOn, isHeard } =
     useAnswering(walk)
@@ -64,7 +64,7 @@ export const AnswerQuestions = ({ maySteer, onChanged, onClose, ...walk }: Props
     // A report is written in a dialog of its own, which lies in this one.
     const isHere =
       event.target instanceof Element && event.target.closest('dialog') === dialog.current
-    if (!isHere || !maySteer || event.repeat || event.altKey || event.shiftKey) return
+    if (!isHere || !mayAnswer || event.repeat || event.altKey || event.shiftKey) return
     const isHeld = event.ctrlKey || event.metaKey
     if (isHeld && event.key.toLowerCase() === 'z') undo?.()
     else if (!isHeld && event.key === KEYS.no) answer(false)
@@ -111,7 +111,7 @@ export const AnswerQuestions = ({ maySteer, onChanged, onClose, ...walk }: Props
                 <button
                   key={one}
                   type="button"
-                  disabled={!maySteer}
+                  disabled={!mayAnswer}
                   aria-pressed={stands === (one === 'yes')}
                   aria-keyshortcuts={KEYS[one]}
                   onClick={() => answer(one === 'yes')}

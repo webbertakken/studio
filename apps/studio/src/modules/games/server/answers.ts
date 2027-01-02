@@ -11,7 +11,7 @@ import { gameItem, gameWord } from './schema'
 
 type Answer = NonNullable<Stock['items'][number]['answer']>
 
-/** The answers that stand on a line, by item: the owner's own before one that came in at the same moment. */
+/** The answers that stand on a line, by item. */
 const ofLine = async (
   db: Database,
   { gameId, line }: LineOf,
@@ -32,7 +32,7 @@ const ofLine = async (
         sql`${gameWord.state} <> 'withdrawn'`,
       ),
     )
-    .orderBy(asc(isOwnersOwn), asc(gameWord.saidAt))
+    .orderBy(asc(gameWord.saidAt))
   return new Map(
     rows.map(({ item, yes, at, byOwner }) => [
       item,

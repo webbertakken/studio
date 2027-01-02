@@ -1,6 +1,6 @@
 // A person's word on an item (docs/specs/011-games/games.md, What follows from a word): kept as it was said, taken by the
 // game's own keeper for a while at a time, and ended when the game says that it plays.
-import { and, asc, eq, gte, inArray, not, notExists, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, notExists, or, type SQL, sql } from 'drizzle-orm'
 import { alias, type SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
@@ -9,7 +9,7 @@ import { refuse } from '../../../server/errors'
 import type { Feedback, NewWord, TakenWord, ToldItem, Word } from '../../../shared/games/gamesApi'
 import { personName } from '../../../shared/team'
 import { telemetry } from '../../../shared/telemetry'
-import { isOwnersOwn } from './ownersOwn'
+import { Doors } from './doors'
 import { gameHouse, gameItem, gameWord, houseGame } from './schema'
 
 type WordRow = typeof gameWord.$inferSelect
@@ -139,31 +139,11 @@ const saidOf = (told: ToldItem, asked: NewWord) => {
   return { ...none, kind, stop, played, rating, words }
 }
 
-/** The answers that a caller may not change: another person, those that the owner gave. */
-const closedTo = (caller: Caller): SQL =>
-  caller.role === 'owner' ? sql`FALSE` : sql`(${isStandingAnswer} AND ${isOwnersOwn})`
-
-/** Refuses whoever may not change these answers: an agent and an app always, as a game asks a person. */
-const requireAnswerer = async (db: Database, caller: Caller, answers: SQL | undefined) => {
-  if (caller.kind !== 'member') {
-    telemetry.trace('games', 'an answer was refused, as no person gave it', {
-      callerKind: caller.kind,
-    })
-    refuse(403, 'forbidden', 'A person answers this, signed in to the studio')
-  }
-  const owners = await db
-    .select({ id: gameWord.id })
-    .from(gameWord)
-    .where(and(answers, closedTo(caller)))
-    .get()
-  if (owners) refuse(409, 'conflict', 'The owner answered this, and only the owner changes it')
-}
-
-/** What a new word stands in the stead of: the answer, unless it is closed to who speaks; the open choice at its place, and
- *  the open verdict of the same person. */
+/** What a new word stands in the stead of: the last answer; the open choice at its place, and the open verdict of the same
+ *  person. */
 const replacedBy = (asked: NewWord, caller: Caller): SQL | undefined => {
   if (asked.kind === 'wish') return undefined
-  if (asked.kind === 'answer') return and(isStandingAnswer, not(closedTo(caller)))
+  if (asked.kind === 'answer') return isStandingAnswer
   return and(
     eq(gameWord.kind, asked.kind),
     eq(gameWord.stop, asked.stop),
@@ -189,7 +169,7 @@ const say = async (
   now: Date,
 ): Promise<Word> => {
   const { gameId, line, item, told } = at
-  if (asked.kind === 'answer') await requireAnswerer(db, caller, isAt(at))
+  if (asked.kind === 'answer') Doors.requireOwner(caller)
   const row: WordRow = {
     id: crypto.randomUUID(),
     gameId,
@@ -230,7 +210,7 @@ const withdraw = async (
 ): Promise<void> => {
   const isIt = and(eq(gameWord.id, id), eq(gameWord.gameId, gameId))
   const said = await db.select({ kind: gameWord.kind }).from(gameWord).where(isIt).get()
-  if (said?.kind === 'answer') await requireAnswerer(db, caller, isIt)
+  if (said?.kind === 'answer') Doors.requireOwner(caller)
   const [row] = await db
     .update(gameWord)
     .set({ state: 'withdrawn', endedAt: now })

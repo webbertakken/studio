@@ -85,7 +85,8 @@ const Items = ({
     const stop = isHere ? opened.stop : null
     const heard = placeOf(line, item.id)
     const atHand = atPlay(item)
-    const shared = { line, maySteer: game.may !== 'looks', now, client, onChanged }
+    const shared = { line, client, onChanged }
+    const maySteer = game.may !== 'looks'
     return (
       <li key={item.id}>
         <ItemRow
@@ -106,6 +107,7 @@ const Items = ({
         {stop === null ? null : atHand?.stop === stop ? (
           <PlayPairs
             {...shared}
+            maySteer={maySteer}
             game={game.id}
             first={atHand}
             tries={tries}
@@ -117,10 +119,20 @@ const Items = ({
             game={game.id}
             first={item}
             among={amongOf(item)}
+            mayAnswer={game.may === 'owns'}
             onClose={() => onOpen(null)}
           />
         ) : (
-          <OpenStop key={stop} {...shared} game={game.id} item={item} stop={stop} drafts={drafts} />
+          <OpenStop
+            key={stop}
+            {...shared}
+            maySteer={maySteer}
+            now={now}
+            game={game.id}
+            item={item}
+            stop={stop}
+            drafts={drafts}
+          />
         )}
       </li>
     )
@@ -170,7 +182,7 @@ const Counts = ({ game, line, now, client, tries, onChanged }: Omit<Props, 'onMo
           line={line}
           first={asked.item}
           among={asked.among}
-          maySteer={game.may !== 'looks'}
+          mayAnswer={game.may === 'owns'}
           client={client}
           onChanged={onChanged}
           onClose={() => setAsked(undefined)}

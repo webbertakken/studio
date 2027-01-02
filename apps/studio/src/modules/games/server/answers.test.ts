@@ -147,42 +147,29 @@ describe('what a game asks', () => {
     expect(await next('answered=no')).toBeNull()
   })
 
-  it('is answered by whoever steers, where something is asked', async () => {
+  it('is answered where something is asked, and not by who may only look', async () => {
     expect((await sayOf('a', true, mate)).status).toBe(403)
     await games.done(await tell([card('a', 3, [{ stop: 'card', pictures: [{ file }] }])]))
     expect((await sayOf('a', true)).status).toBe(404)
   })
 
-  it('is answered in person: an agent neither answers nor takes an answer back', async () => {
-    const agent = await agentOf(studio, owner.cookie)
-    expect((await sayOf('b', true, agent)).status).toBe(403)
+  it('is answered by the owner in person: nobody else answers, nor takes an answer back', async () => {
+    await mateMay('steers')
     const { id } = await answer('a', true)
-    expect((await sayOf('a', false, agent)).status).toBe(403)
-    expect((await games.send(agent, 'DELETE', `/${game}/words/${id}`)).status).toBe(403)
+    for (const other of [mate, await agentOf(studio, owner.cookie)]) {
+      expect((await sayOf('a', false, other)).status).toBe(403)
+      expect((await sayOf('b', true, other)).status).toBe(403)
+      expect((await games.send(other, 'DELETE', `/${game}/words/${id}`)).status).toBe(403)
+    }
+    await mateMay('looks')
     expect(await standing()).toEqual(['a: true', 'b: none', 'c: none'])
   })
 
-  it('tells the game whether the owner answered, and nobody else changes what the owner answered', async () => {
-    await mateMay('steers')
-    await games.done(await sayOf('a', false, mate), 201)
-    await games.done(await sayOf('b', false, mate), 201)
-    expect((await stock()).map((one) => one.answer?.byOwner)).toEqual([false, false, undefined])
-    const { id } = await answer('a', true)
-    expect((await sayOf('a', false, mate)).status).toBe(409)
-    expect((await games.send(mate, 'DELETE', `/${game}/words/${id}`)).status).toBe(409)
-    expect(await standing()).toEqual(['a: true', 'b: false', 'c: none'])
-    expect((await stock()).map((one) => one.answer?.byOwner)).toEqual([true, false, undefined])
-    await mateMay('looks')
-  })
-
-  it("keeps the owner's answer when another person's came in at the same moment", async () => {
-    await mateMay('steers')
-    await games.done(await sayOf('a', false, mate), 201)
-    await mateMay('looks')
-    await sql("UPDATE gameWord SET state = 'withdrawn'")
+  it('tells the game whether who answered is the owner', async () => {
     await answer('a', true)
-    await sql("UPDATE gameWord SET state = 'plays', saidAt = saidAt + 60000 WHERE yes = 0")
-    expect(await stock()).toMatchObject([{ answer: { yes: true, byOwner: true } }, {}, {}])
+    await answer('b', true)
+    await sql(`UPDATE gameWord SET saidBy = '${mateId}' WHERE item = 'b'`)
+    expect((await stock()).map((one) => one.answer?.byOwner)).toEqual([true, false, undefined])
   })
 
   it('is asked anew when its item went and comes back: the answer went along', async () => {
