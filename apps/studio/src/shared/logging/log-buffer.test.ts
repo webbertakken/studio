@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { LogBuffer } from './log-buffer'
-import { redactHeaders } from './redact-headers'
 import type { LogEntry } from './types'
 
 function createEntry(overrides: Partial<LogEntry> = {}): LogEntry {
@@ -90,47 +89,5 @@ describe('LogBuffer', () => {
 
     expect(snapshot).toHaveLength(1)
     expect(buffer.getAll()).toHaveLength(2)
-  })
-})
-
-describe('redactHeaders', () => {
-  it('redacts authorization header', () => {
-    const result = redactHeaders({ Authorization: 'Bearer secret-token' })
-
-    expect(result.Authorization).toBe('[REDACTED]')
-  })
-
-  it('redacts x-studio-proxy-key header', () => {
-    const result = redactHeaders({ 'x-studio-proxy-key': 'my-key' })
-
-    expect(result['x-studio-proxy-key']).toBe('[REDACTED]')
-  })
-
-  it('redacts cookie and set-cookie headers', () => {
-    const result = redactHeaders({ Cookie: 'session=abc', 'Set-Cookie': 'token=xyz' })
-
-    expect(result.Cookie).toBe('[REDACTED]')
-    expect(result['Set-Cookie']).toBe('[REDACTED]')
-  })
-
-  it('preserves non-sensitive headers', () => {
-    const result = redactHeaders({
-      'content-type': 'application/json',
-      'x-request-id': '123',
-    })
-
-    expect(result['content-type']).toBe('application/json')
-    expect(result['x-request-id']).toBe('123')
-  })
-
-  it('handles Headers object', () => {
-    const headers = new Headers()
-    headers.set('authorization', 'Bearer token')
-    headers.set('content-type', 'text/plain')
-
-    const result = redactHeaders(headers)
-
-    expect(result.authorization).toBe('[REDACTED]')
-    expect(result['content-type']).toBe('text/plain')
   })
 })

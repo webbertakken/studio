@@ -69,11 +69,6 @@ export const REASON_MAX_LENGTH = 500
 export const STUDIO_AUDIT_PAGE_MAX = 50
 
 /**
- * Most photo sets an id-prefix lookup answers.
- * Safe range 5 to 20 (default).
- */
-export const RESOLVE_MATCHES_MAX = 10
-/**
  * Shortest id prefix the studio resolves.
  * Safe range 4 to 8 (spec).
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FLUX_3_PRICE_CHANGE } from '../hosted/prices'
 import { anyNumber } from '../kernel/testing'
-import { planRun, roleOfPrompt } from './planRun'
+import { planRun } from './planRun'
 
 const defaults = {
   remove: 'gpt-image-2-5-flare',
@@ -85,16 +85,5 @@ describe('planRun', () => {
       ok: false,
       reason: 'no-model',
     })
-  })
-})
-
-describe('roleOfPrompt', () => {
-  it('reads the role from the first word: change, or remove and delete', () => {
-    expect(roleOfPrompt('Change the mug to blue')).toBe('change')
-    expect(roleOfPrompt('  remove the bicycle')).toBe('remove')
-    expect(roleOfPrompt('DELETE the sign')).toBe('remove')
-    expect(roleOfPrompt('make it blue')).toBeNull()
-    expect(roleOfPrompt('changed my mind')).toBeNull()
-    expect(roleOfPrompt('')).toBeNull()
   })
 })

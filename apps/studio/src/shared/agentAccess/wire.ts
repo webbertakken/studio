@@ -3,12 +3,8 @@
  * shared by the studio Worker, the dashboard and the CLI. Times are ISO strings.
  */
 
-import type { ContentStatusNote } from '../kernel'
 import type { Role } from '../roles'
 import type { StudioActor, StudioActorKind } from './StudioActor'
-
-/** A content set's latest status change, kept on the set, with the studio's actor kinds. */
-export type StudioStatusNote = ContentStatusNote<StudioActorKind>
 
 export const STUDIO_AUDIT_ACTIONS = [
   'agentLoginApproved',
@@ -101,10 +97,4 @@ export type AccessMe = {
 export const PERSON_ONLY_REFUSAL = {
   error: 'Only a person signed in to the studio can do this',
   code: 'personOnly',
-} as const
-
-/** A set taken out of rotation (testing or live) by an agent: refused, whatever its operator's role. */
-export const ROTATION_EXIT_REFUSAL = {
-  error: 'Only a person or the rating pipeline can take a set out of rotation; an agent cannot',
-  code: 'rotationExitPersonOnly',
 } as const

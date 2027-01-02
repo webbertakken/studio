@@ -88,22 +88,3 @@ export const planRun = (
     },
   }
 }
-
-const CHANGE = /^change\b/
-const REMOVE = /^(remove|delete)\b/
-
-/**
- * The role an edit prompt asks for, from its first word (Edit image): "change…" changes the shape,
- * "remove…" or "delete…" removes it; anything else names no role. Case and leading spaces are
- * ignored; "changed" is not "change".
- */
-export const roleOfPrompt = (prompt: string): Extract<ModelRole, 'change' | 'remove'> | null => {
-  const text = prompt.trimStart().toLowerCase()
-  if (CHANGE.test(text)) return 'change'
-  if (REMOVE.test(text)) return 'remove'
-  return null
-}
-
-/** A run's price as the studio shows it: "$0.024", or "free" for a local run. */
-export const priceText = (usd: number): string =>
-  usd === 0 ? 'free' : `$${usd.toFixed(usd < 0.01 ? 4 : 3)}`

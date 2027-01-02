@@ -6,9 +6,6 @@
  */
 import { Codec, fail, ok, type Decoder, type Result } from '../kernel'
 
-/** The registry model SVG runs take when none is named (seeded by migration 0089). */
-export const SVG_MODEL_ID = 'unlimited-svg'
-
 /** The extension a drawing uploads with; stored as `application/octet-stream`, never rendered from R2. */
 export const SVG_EXTENSION = 'svg'
 

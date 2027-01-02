@@ -183,19 +183,3 @@ export async function enqueueGraphicsJobs(
     }),
   )
 }
-
-type GraphicsJobState = { readonly status: string; readonly lastError: string | null }
-
-/** Read the current queue state of a graphics job (used by reconcile). */
-export async function readGraphicsJob(
-  env: { STUDIO_DB: D1Database },
-  jobId: string,
-): Promise<GraphicsJobState | null> {
-  const database = createGraphicsDatabase(env.STUDIO_DB)
-  const row = await database
-    .select({ status: graphicsJobs.status, lastError: graphicsJobs.lastError })
-    .from(graphicsJobs)
-    .where(eq(graphicsJobs.id, jobId))
-    .get()
-  return row ? { status: row.status, lastError: row.lastError ?? null } : null
-}

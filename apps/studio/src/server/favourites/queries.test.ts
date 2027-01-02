@@ -1,13 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { aPlayerUid } from '../../shared/kernel/testing'
 import type { StudioDatabase } from '../db/studioClient'
-import {
-  addFavourite,
-  removeFavourite,
-  getUserFavourites,
-  getFavouriteCount,
-  getBulkFavouriteState,
-} from './queries'
+import { addFavourite, removeFavourite, getUserFavourites, getBulkFavouriteState } from './queries'
 
 /**
  * Creates a Proxy-based chainable mock that returns itself for any unknown
@@ -77,40 +71,6 @@ describe('favourites queries', () => {
 
       const result = await getUserFavourites(database, aPlayerUid('user1'))
       expect(result).toEqual(['path-a', 'path-b'])
-    })
-  })
-
-  describe('getFavouriteCount', () => {
-    it('returns the count from select result', async () => {
-      const database = {
-        select: vi.fn().mockReturnValue(
-          makeChain({
-            from: () =>
-              makeChain({
-                where: () => makeChain({ get: async () => ({ count: 5 }) }),
-              }),
-          }),
-        ),
-      } as unknown as StudioDatabase
-
-      const result = await getFavouriteCount(database, 'path-a')
-      expect(result).toBe(5)
-    })
-
-    it('returns 0 when result is undefined', async () => {
-      const database = {
-        select: vi.fn().mockReturnValue(
-          makeChain({
-            from: () =>
-              makeChain({
-                where: () => makeChain({ get: async () => undefined }),
-              }),
-          }),
-        ),
-      } as unknown as StudioDatabase
-
-      const result = await getFavouriteCount(database, 'nonexistent')
-      expect(result).toBe(0)
     })
   })
 
