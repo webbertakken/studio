@@ -108,6 +108,7 @@ const Items = ({
           <PlayPairs
             {...shared}
             maySteer={maySteer}
+            now={now}
             game={game.id}
             first={atHand}
             tries={tries}
