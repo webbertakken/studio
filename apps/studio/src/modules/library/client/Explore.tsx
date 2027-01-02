@@ -131,7 +131,12 @@ export const Explore = ({
         />
       )}
       {next ? (
-        <ShowMore reading={reading} unread={unread} whenNear onMore={() => void showMore()} />
+        <ShowMore
+          reading={reading}
+          unread={unread}
+          growsFrom={pages.length}
+          onMore={() => void showMore()}
+        />
       ) : null}
       {chosen ? (
         <OpenWork

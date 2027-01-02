@@ -239,7 +239,7 @@ export const Pictures = ({ shown, place, onMove, linkTo, work, judging }: Pictur
             <ShowMore
               reading={false}
               unread={false}
-              whenNear
+              growsFrom={count}
               onMore={() => setMost(count + AT_ONCE)}
             />
           ) : null}

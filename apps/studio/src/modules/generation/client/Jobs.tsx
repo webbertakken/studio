@@ -191,7 +191,12 @@ const JobsShown = ({
         ))}
       </ul>
       {ended ? null : (
-        <ShowMore reading={reading} unread={unread} whenNear onMore={() => void showMore()} />
+        <ShowMore
+          reading={reading}
+          unread={unread}
+          growsFrom={held.length}
+          onMore={() => void showMore()}
+        />
       )}
     </>
   )

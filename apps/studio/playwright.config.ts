@@ -10,7 +10,15 @@ const viewport = (width: number, height: number, touch: boolean) => ({
   deviceScaleFactor: 1,
 })
 
-// The five widths the design is held to (visual-language.md, Accessibility); dark, reduced motion.
+// An iPhone with the bars of Safari, whose engine knows no `--mute-audio`: the specs that play a sound leave it out.
+const iphone = {
+  ...devices['iPhone 15'],
+  viewport: { width: 390, height: 664 },
+  deviceScaleFactor: 1,
+  launchOptions: {},
+}
+
+// The five widths the design is held to (visual-language.md, Accessibility), and an iPhone; dark, reduced motion.
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
@@ -30,6 +38,11 @@ export default defineConfig({
     { name: 'tablet', use: viewport(820, 1180, true), testIgnore: /(team|agents|keyboard)\.spec/ },
     { name: 'phone', use: viewport(390, 844, true), testIgnore: /(team|agents)\.spec/ },
     { name: 'small', use: viewport(320, 568, true), testIgnore: /(team|agents|keyboard)\.spec/ },
+    {
+      name: 'iphone',
+      use: iphone,
+      testIgnore: /(team|agents|keyboard|audio-player|audition|benchmarks)\.spec/,
+    },
   ],
   ...(process.env['E2E_BASE_URL']
     ? {}

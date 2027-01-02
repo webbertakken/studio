@@ -10,6 +10,7 @@ A shared workshop for making, reviewing and handing on AI assets; see [PRODUCT.m
 - Every push runs `yarn format:check`, `yarn lint`, `yarn typecheck` and the tests that its changes reach
   ([pre-push.ts](apps/studio/scripts/pre-push.ts)); CI runs all of `yarn test`, and nothing merges before it passes.
 - `yarn e2e <spec>` verifies one change; the whole suite runs once before a release, never in CI or before a merge.
+  Its project `iphone` runs in Safari's engine: `yarn workspace @studio/app playwright install webkit` once.
 - `yarn build && yarn scan:build` proves nothing local ships.
 - `yarn studio help`: the CLI for agents and people: `--studio <url>` or `STUDIO_URL` (default https://studio.takken.io);
   `yarn studio auth login` stores its agent token in `~/.secrets/studio-agent-token`,
