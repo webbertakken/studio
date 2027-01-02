@@ -49,10 +49,9 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
 
 ## Questions
 
-- A game may **ask** something at one stop of an item: a question, and the two buttons that say yes and no to it. A person who
-  may steer answers it, signed in to the studio. An agent and an app are refused (`403`), also when they take an answer back.
-- A new answer stands in the stead of the last. What the owner answered only the owner changes or takes back; anybody else is
-  refused (`409`).
+- A game may **ask** something at one stop of an item: a question, and the two buttons that say yes and no to it. Only the
+  owner answers it or takes an answer back, signed in to the studio; anybody else is refused (`403`), whoever may steer too.
+- A new answer stands in the stead of the last, also where it says the same.
 - An answer stands the moment it is given. It is no errand: no keeper is handed it, it is never pending feedback, and the game
   reads it in the [stock](#the-stock-and-the-bell). Taken back, the question waits again.
 - An item that goes takes its answer along: when it comes back, it is asked anew.
@@ -61,7 +60,7 @@ The examples are of "Harbour Lights", an invented game ([audition.md](../010-aud
   reason. The left arrow says no and the right arrow yes, as the buttons lie.
 - Undo puts back what stood before the last answer, and shows that one again. Back and Next go through them without an answer.
 - Those that were answered yes, and those that were answered no, are gone through the same way, to change them.
-- Whoever may only look goes through them, and answers nothing.
+- Anybody else who may look goes through them, and answers nothing.
 
 ## Finding a game
 

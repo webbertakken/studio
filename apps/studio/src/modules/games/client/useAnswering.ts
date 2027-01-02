@@ -106,13 +106,11 @@ export const useAnswering = ({ game, line, first, among, client }: Walk) => {
     const asked = askedAt(item)
     if (!asked) return
     setRefusal(undefined)
-    if (stands !== yes) {
-      const word = say(index, item, yes, stands)
-      const one: Given = { index, item: item.id, before: stands, word }
-      setGiven((all) => [...all, one])
-      void word.then((id) => id ?? setGiven((all) => all.filter((each) => each !== one)))
-      setAnswer(item.id, yes)
-    }
+    const word = say(index, item, yes, stands)
+    const now: Given = { index, item: item.id, before: stands, word }
+    setGiven((all) => [...all, now])
+    void word.then((id) => id ?? setGiven((all) => all.filter((each) => each !== now)))
+    setAnswer(item.id, yes)
     setSays(`${asked.asks[yes ? 'yes' : 'no']}: ${item.name}`)
     void goOn((one) => one.id === item.id || (among === 'not' && standsAt(one) !== null))
   }

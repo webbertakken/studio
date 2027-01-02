@@ -48,12 +48,12 @@ const open = ({
   first = card('a'),
   next = [card('b'), card('c'), null],
   among = 'not',
-  maySteer = true,
+  mayAnswer = true,
 }: {
   first?: Item
   next?: (Item | null)[]
   among?: Answered
-  maySteer?: boolean
+  mayAnswer?: boolean
 } = {}) => {
   const coming = [...next]
   const client = {
@@ -75,7 +75,7 @@ const open = ({
       line={{ id: 'postcards', asks: { waits: 3, yes: 0, no: 0 } }}
       first={first}
       among={among}
-      maySteer={maySteer}
+      mayAnswer={mayAnswer}
       client={client}
       onChanged={async () => {}}
       onClose={onClose}
@@ -166,8 +166,15 @@ describe('answering what a game asks', () => {
     expect(client.next).toHaveBeenCalledWith(expect.anything(), 'yes')
   })
 
-  it('asks nothing of whoever may only look, who still goes through them', async () => {
-    const { client } = open({ maySteer: false })
+  it('says an answer that stands already once more, as the game may have moved on since', async () => {
+    const { client } = open({ first: card('a', [word(true, 'word-old')]), among: 'yes' })
+    await press('Hang it')
+    await shows('b')
+    expect(client.say).toHaveBeenCalledOnce()
+  })
+
+  it('asks nothing of anybody but the owner, who still goes through them', async () => {
+    const { client } = open({ mayAnswer: false })
     expect(button('Hang it')).toHaveProperty('disabled', true)
     key('ArrowRight')
     await press('Next')
