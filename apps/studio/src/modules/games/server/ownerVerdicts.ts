@@ -1,12 +1,12 @@
 // What the studio's owner last made of each item of a game (docs/specs/011-games/games.md, Who may see and steer): read
 // by the app whose tool is of that game and, in the stock, by the game itself.
 import { and, eq, isNotNull, type SQL, sql } from 'drizzle-orm'
-import { user } from '../../../server/auth/schema'
 import type { Caller } from '../../../server/caller'
 import type { Database } from '../../../server/db/database'
 import type { OwnerVerdicts as Answered, Rating } from '../../../shared/games/gamesApi'
 import { telemetry } from '../../../shared/telemetry'
 import { noSuchGame } from './doors'
+import { isOwnersOwn } from './ownersOwn'
 import type { LineOf } from './parcels'
 import { gameItem, gameWord, houseGame } from './schema'
 
@@ -54,13 +54,11 @@ const among = async (db: Database, where: SQL): Promise<readonly Verdict[]> => {
       at: sql<number>`max(${gameWord.saidAt})`,
     })
     .from(gameWord)
-    .innerJoin(user, eq(user.id, gameWord.saidBy))
     .where(
       and(
         where,
         eq(gameWord.kind, 'verdict'),
-        eq(user.role, 'owner'),
-        eq(gameWord.byAgent, false),
+        isOwnersOwn,
         isNotNull(gameWord.rating),
         sql`${gameWord.state} <> 'withdrawn'`,
         sql`NOT ${isMadeAnew}`,

@@ -2,20 +2,26 @@
 // it stands from the moment it is said, and the game reads it in its stock.
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import type { Database } from '../../../server/db/database'
-import type { Answered, Asks } from '../../../shared/games/gamesApi'
+import type { Answered, Asks, Stock } from '../../../shared/games/gamesApi'
 import { onwardFrom } from './onward'
+import { isOwnersOwn } from './ownersOwn'
 import type { LineOf } from './parcels'
 import { gameItem, gameWord } from './schema'
 
-type Answer = { readonly yes: boolean; readonly at: string }
+type Answer = NonNullable<Stock['items'][number]['answer']>
 
-/** The answers that stand on a line, by item. */
+/** The answers that stand on a line, by item: the owner's own before one that came in at the same moment. */
 const ofLine = async (
   db: Database,
   { gameId, line }: LineOf,
 ): Promise<ReadonlyMap<string, Answer>> => {
   const rows = await db
-    .select({ item: gameWord.item, yes: gameWord.yes, at: gameWord.saidAt })
+    .select({
+      item: gameWord.item,
+      yes: gameWord.yes,
+      at: gameWord.saidAt,
+      byOwner: isOwnersOwn.mapWith(Boolean),
+    })
     .from(gameWord)
     .where(
       and(
@@ -25,9 +31,12 @@ const ofLine = async (
         sql`${gameWord.state} <> 'withdrawn'`,
       ),
     )
-    .orderBy(asc(gameWord.saidAt))
+    .orderBy(asc(isOwnersOwn), asc(gameWord.saidAt))
   return new Map(
-    rows.map(({ item, yes, at }) => [item, { yes: yes === true, at: at.toISOString() }]),
+    rows.map(({ item, yes, at, byOwner }) => [
+      item,
+      { yes: yes === true, at: at.toISOString(), byOwner },
+    ]),
   )
 }
 

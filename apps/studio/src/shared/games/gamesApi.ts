@@ -388,8 +388,8 @@ const stock = z.object({
       mark: z.string(),
       /** How the studio's owner last rated the item as it stands. */
       word: z.object({ rating, at: z.string() }).nullable(),
-      /** What was answered to what the item asks. */
-      answer: z.object({ yes: z.boolean(), at: z.string() }).nullable(),
+      /** What was answered to what the item asks, and whether the studio's owner did so in person. */
+      answer: z.object({ yes: z.boolean(), at: z.string(), byOwner: z.boolean() }).nullable(),
     }),
   ),
 })
